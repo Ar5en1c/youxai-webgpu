@@ -14,13 +14,15 @@ export type CardData = {
   exact: boolean;
   exactLine: string; // e.g. "720/720 live runs" or "sha256 3fa1c0..."
   date: string;
+  /** Live runs only: how this GPU compares with the recorded Apple M1 receipt. */
+  vsM1?: string;
 };
 
 const W = 1200, H = 675;
 
 type Pal = { bg: string; card: string; ink: string; ink2: string; muted: string; line: string; signal: string; titanium: string; ok: string; bad: string; grid: string };
-const DARK: Pal = { bg: '#0d0f13', card: '#151820', ink: '#eceae5', ink2: '#b4b9c3', muted: '#7f8794', line: 'rgba(255,255,255,0.09)', signal: '#e85d2a', titanium: '#7c8698', ok: '#2ec27e', bad: '#ef5b4f', grid: 'rgba(255,255,255,0.06)' };
-const LIGHT: Pal = { bg: '#f8f6f1', card: '#ffffff', ink: '#14171d', ink2: '#3c424d', muted: '#6b7280', line: 'rgba(20,23,29,0.12)', signal: '#d9531f', titanium: '#6f7a8c', ok: '#138a52', bad: '#c0352b', grid: 'rgba(20,23,29,0.07)' };
+const DARK: Pal = { bg: '#0b0c0e', card: '#121317', ink: '#f4f2ec', ink2: '#b4b9c3', muted: '#7f8794', line: 'rgba(255,255,255,0.09)', signal: '#e85d2a', titanium: '#7c8698', ok: '#2ec27e', bad: '#ef5b4f', grid: 'rgba(255,255,255,0.06)' };
+const LIGHT: Pal = { bg: '#f7f5ef', card: '#fffdf8', ink: '#14171d', ink2: '#3c424d', muted: '#6b7280', line: 'rgba(20,23,29,0.12)', signal: '#d9531f', titanium: '#6f7a8c', ok: '#138a52', bad: '#c0352b', grid: 'rgba(20,23,29,0.07)' };
 
 const SANS = '"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace';
@@ -47,11 +49,22 @@ export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d')!;
 
-  // Canvas and paper texture.
+  // Matte canvas with the house ring motif: hairline concentric rings and a soft vermilion core, top right.
   c.fillStyle = p.bg; c.fillRect(0, 0, W, H);
-  const g = c.createRadialGradient(1050, -40, 10, 1050, -40, 700);
-  g.addColorStop(0, theme === 'light' ? 'rgba(217,83,31,0.10)' : 'rgba(232,93,42,0.16)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  const cx = 1080, cy = 40;
+  const g = c.createRadialGradient(cx, cy, 10, cx, cy, 420);
+  g.addColorStop(0, theme === 'light' ? 'rgba(217,83,31,0.10)' : 'rgba(232,93,42,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.save();
+  c.beginPath(); c.rect(28, 28, W - 56, H - 56); c.clip();
+  const hair = theme === 'light' ? '20,23,29' : '255,255,255';
+  ([[380, 0.07, []], [290, 0.06, []], [200, 0.06, [3, 7]], [112, 0.0, []]] as [number, number, number[]][]).forEach(([r, a, dash]) => {
+    c.setLineDash(dash); c.lineWidth = 1;
+    c.strokeStyle = a ? `rgba(${hair},${a})` : (theme === 'light' ? 'rgba(217,83,31,0.35)' : 'rgba(232,93,42,0.40)');
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+  });
+  c.setLineDash([]);
+  c.restore();
   c.strokeStyle = p.line; c.lineWidth = 1;
   rr(c, 28.5, 28.5, W - 57, H - 57, 22); c.stroke();
 
@@ -97,7 +110,8 @@ export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise
   // Detail grid.
   const rows: [string, string][] = [
     ['GPU', d.gpu], ['BROWSER', d.browser],
-    ['TAU (TOKENS/PASS)', Number.isFinite(d.tau) && d.tau > 0 ? d.tau.toFixed(3) : 'n/a'], ['DRAFTER', 'EAGL1 25.9 MiB, 4-bit target'],
+    ['TAU (TOKENS/PASS)', Number.isFinite(d.tau) && d.tau > 0 ? d.tau.toFixed(3) : 'n/a'],
+    d.vsM1 ? ['VS APPLE M1 RECEIPT', d.vsM1] : ['DRAFTER', 'EAGL1 25.9 MiB, 4-bit target'],
   ];
   const gy = 420;
   c.strokeStyle = p.line; c.beginPath(); c.moveTo(64, gy - 22); c.lineTo(W - 64, gy - 22); c.stroke();

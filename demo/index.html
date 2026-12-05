@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YouxAI Labs Draft Race</title>
 <meta name="description" content="YouxAI Labs Speculative WebGPU Runtime: Qwen3.5-2B in your browser, plain greedy decode against GPU-resident speculative decoding with a 25.9 MiB EAGL1 drafter, checked token for token with SHA-256.">
-<meta name="theme-color" content="#0d0f13">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%23e85d2a%22/%3E%3Ctext x=%2216%22 y=%2224%22 text-anchor=%22middle%22 font-family=%22Georgia,serif%22 font-style=%22italic%22 font-size=%2222%22 fill=%22%23fff%22%3EY%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%228%22 fill=%22%230b0c0e%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2212%22 fill=%22none%22 stroke=%22%23e85d2a%22 stroke-width=%221.2%22/%3E%3Ctext x=%2216%22 y=%2224%22 text-anchor=%22middle%22 font-family=%22Georgia,serif%22 font-style=%22italic%22 font-size=%2218%22 fill=%22%23f4f2ec%22%3EY%3C/text%3E%3C/svg%3E">
 <script>
+  // Motion is opt in: reveal choreography only runs when JS is up and the visitor allows motion.
+  try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion'); } catch {}
   // Set the theme before first paint. Dark is the default; a saved choice wins.
   try { const t = localStorage.getItem('yx-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
 </script>
@@ -25,10 +27,11 @@
       <span class="brand-tag" data-product>Speculative WebGPU Runtime</span>
     </a>
     <nav class="nav" aria-label="Sections">
-      <a href="#stage">Live Race</a>
+      <a href="#stage"><span class="l">Draft Race</span><span class="s">Race</span></a>
+      <a href="#live">Your GPU</a>
       <a href="#rewind">Rewind</a>
-      <a href="#drift">Quant-Drift</a>
-      <a href="#bench">Benchmarks</a>
+      <a href="#drift"><span class="l">Quant-Drift</span><span class="s">Drift</span></a>
+      <a href="#bench"><span class="l">Benchmarks</span><span class="s">Bench</span></a>
     </nav>
     <div class="top-actions">
       <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to light theme" title="Switch theme">
@@ -43,17 +46,59 @@
   </div>
 </header>
 
-<main id="top" class="wrap">
-  <section class="hero">
-    <p class="eyebrow"><span class="pulse" aria-hidden="true"></span><span data-brand>YouxAI Labs</span> · <span data-product>Speculative WebGPU Runtime</span></p>
-    <h1>Speculative decoding in a browser tab, <em>exact</em> to the token.</h1>
-    <p class="lede">Qwen3.5-2B on WebGPU with a 25.9 MiB EAGL1 drafter and a DeltaNet state that rewinds.
-      On an Apple M1 it writes JSON at <b class="num">103.16 tok/s</b>, 1.94x plain greedy decode. All 720
-      recorded runs matched plain decode token for token, checked with SHA-256.</p>
+<main id="top">
+<div class="hero-band">
+  <svg class="rings" viewBox="0 0 680 680" fill="none" aria-hidden="true">
+    <defs>
+      <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" style="stop-color:var(--signal);stop-opacity:var(--glow-a)"/>
+        <stop offset="55%" style="stop-color:var(--signal);stop-opacity:var(--glow-b)"/>
+        <stop offset="100%" style="stop-color:var(--signal);stop-opacity:0"/>
+      </radialGradient>
+      <linearGradient id="ringEdge" x1="0" y1="0" x2="680" y2="680" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" style="stop-color:var(--ring);stop-opacity:.16"/>
+        <stop offset="50%" style="stop-color:var(--signal);stop-opacity:.32"/>
+        <stop offset="100%" style="stop-color:var(--ring);stop-opacity:.04"/>
+      </linearGradient>
+    </defs>
+    <circle class="r-glow" cx="340" cy="340" r="290" fill="url(#ringGlow)"/>
+    <circle cx="340" cy="340" r="275" stroke="url(#ringEdge)" stroke-width="1"/>
+    <circle class="r-hair" cx="340" cy="340" r="210"/>
+    <g class="r-spin"><circle class="r-hair r-dash" cx="340" cy="340" r="145"/></g>
+    <circle class="r-core" cx="340" cy="340" r="78"/>
+    <line class="r-axis" x1="65" y1="340" x2="615" y2="340"/>
+    <line class="r-axis" x1="340" y1="65" x2="340" y2="615"/>
+    <g class="r-orbit"><circle class="r-dot" cx="340" cy="65" r="2.6"/></g>
+    <text class="r-mono" x="340" y="362" text-anchor="middle">Y</text>
+  </svg>
+  <div class="wrap">
+  <section class="hero" aria-labelledby="heroTitle">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="dot" aria-hidden="true"></span><span data-brand>YouxAI Labs</span></p>
+      <h1 id="heroTitle">Speculative decoding in a browser tab, <em>exact</em> to the token.</h1>
+      <p class="lede">Qwen3.5-2B on WebGPU with a 25.9 MiB EAGL1 drafter and a DeltaNet state that rewinds.
+        On an Apple M1 it writes JSON at <b class="num">103.16 tok/s</b>, 1.94x plain greedy decode. All 720
+        recorded runs matched plain decode token for token, checked with SHA-256.</p>
+      <div class="hero-cta">
+        <button id="heroPlay" class="btn btn-play" type="button">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.8v10.4L13 8z"/></svg><span>Watch the race</span>
+        </button>
+        <a class="btn btn-ghost" href="#live" data-live-link>Run it on your GPU
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4"/></svg></a>
+      </div>
+      <dl class="figs">
+        <div><dt>JSON · Apple M1</dt><dd>103.16<small>tok/s</small></dd></div>
+        <div><dt>Over plain decode</dt><dd>1.94<small>x</small></dd></div>
+        <div><dt>Exact · SHA-256</dt><dd>720<small>/720</small></dd></div>
+      </dl>
+    </div>
   </section>
+  </div>
+</div>
 
+<div class="wrap">
   <!-- Recorded race stage: the M1 receipt, playable in one click. -->
-  <section id="stage" class="stage" aria-labelledby="stageTitle">
+  <section id="stage" class="reveal stage" aria-labelledby="stageTitle">
     <div class="stage-head">
       <div>
         <h2 id="stageTitle" class="kicker"><span class="idx">01</span> Draft race</h2>
@@ -65,13 +110,15 @@
     <div class="lanes">
       <article class="lane lane-a" aria-label="Plain greedy decode">
         <header class="lane-head"><span class="swatch a"></span><span>Plain greedy</span><span class="tagline">d0</span></header>
-        <div class="gauge" data-gauge="a"></div>
-        <dl class="lane-stats">
-          <div><dt>ms/token</dt><dd data-s="ms">-</dd></div>
-          <div><dt>tokens</dt><dd data-s="n">-</dd></div>
-          <div><dt>time</dt><dd data-s="t">-</dd></div>
-        </dl>
-        <div class="cells" data-cells="a" aria-hidden="true"></div>
+        <div class="lane-top">
+          <div class="gauge" data-gauge="a"></div>
+          <dl class="lane-stats">
+            <div><dt>ms/token</dt><dd data-s="ms">-</dd></div>
+            <div><dt>tokens</dt><dd data-s="n">-</dd></div>
+            <div><dt>time</dt><dd data-s="t">-</dd></div>
+          </dl>
+        </div>
+        <div class="stream" data-stream="a"><div class="stream-bar" aria-hidden="true"><i></i></div><div class="stream-box"><pre class="stream-text" aria-hidden="true"></pre></div></div>
       </article>
 
       <div class="versus" aria-live="polite">
@@ -82,13 +129,15 @@
 
       <article class="lane lane-b" aria-label="Speculative decode">
         <header class="lane-head"><span class="swatch b"></span><span>Speculative</span><span class="tagline">K=2 · GPU-resident</span></header>
-        <div class="gauge" data-gauge="b"></div>
-        <dl class="lane-stats">
-          <div><dt>ms/token</dt><dd data-s="ms">-</dd></div>
-          <div><dt>tokens</dt><dd data-s="n">-</dd></div>
-          <div><dt>time</dt><dd data-s="t">-</dd></div>
-        </dl>
-        <div class="cells" data-cells="b" aria-hidden="true"></div>
+        <div class="lane-top">
+          <div class="gauge" data-gauge="b"></div>
+          <dl class="lane-stats">
+            <div><dt>ms/token</dt><dd data-s="ms">-</dd></div>
+            <div><dt>tokens</dt><dd data-s="n">-</dd></div>
+            <div><dt>time</dt><dd data-s="t">-</dd></div>
+          </dl>
+        </div>
+        <div class="stream" data-stream="b"><div class="stream-bar" aria-hidden="true"><i></i></div><div class="stream-box"><pre class="stream-text" aria-hidden="true"></pre></div></div>
       </article>
     </div>
 
@@ -104,14 +153,15 @@
         </button>
       </div>
       <p class="seal" id="seal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1 2.5 3.2v4.1c0 3.4 2.4 6.3 5.5 7.4 3.1-1.1 5.5-4 5.5-7.4V3.2z"/><path class="tick" d="m5.3 8 1.9 1.9 3.6-3.7"/></svg>
-        <span>SHA-256 EXACT MATCH · 720/720 LIVE RUNS</span></p>
+        <span class="seal-txt"><span class="seal-main">SHA-256 EXACT MATCH</span><span class="seal-sub">720/720 recorded M1 runs exact</span></span></p>
     </div>
-    <p class="fine">Cells fill at each run's recorded ms per token. Drafted cells land in verify-pass bursts of 1 to 3
-      tokens with the recorded mean tau. The burst order is simulated, the totals and timing are not. No text is replayed.</p>
+    <p class="fine">Timing replays the recorded Apple M1 Wave 14A receipt: each lane's ms per token, with drafted tokens landing in
+      verify bursts of 1 to 3 at the recorded mean tau. The burst order is simulated. The text is a sample written for this page, since
+      the receipts keep timings and no output text. The live runner below streams the model's real tokens on your hardware.</p>
   </section>
 
   <!-- Live runner: everything below runs the real engine in this tab. -->
-  <section id="live" class="panel live" aria-labelledby="liveTitle">
+  <section id="live" class="reveal panel live" aria-labelledby="liveTitle">
     <div class="sec-head">
       <h2 id="liveTitle" class="kicker"><span class="idx">02</span> Live runner</h2>
       <p class="h2">Run it on <em>your</em> GPU</p>
@@ -147,12 +197,23 @@
           <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
           <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL.
             The drafter download is checked against the SHA-256 before it is used.</p>
+          <p class="note"><button id="clearCache" class="linkish" type="button">Clear cached weights</button></p>
         </details>
         <div class="row">
           <button id="load" class="btn btn-primary" type="button">Load model and drafter</button>
-          <span id="loadStatus" class="note"></span>
+          <span id="cacheChip" class="cache-chip" hidden></span>
         </div>
-        <progress id="loadBar" max="1" value="0" hidden></progress>
+        <ol class="phases" id="phases" hidden>
+          <li data-ph="check"><span class="ph-dot"></span><span class="ph-name">Check weight host</span><span class="ph-note"></span></li>
+          <li data-ph="weights"><span class="ph-dot"></span><span class="ph-name">Model weights</span><span class="ph-note"></span></li>
+          <li data-ph="drafter"><span class="ph-dot"></span><span class="ph-name">Drafter and SHA-256</span><span class="ph-note"></span></li>
+          <li data-ph="compile"><span class="ph-dot"></span><span class="ph-name">Compile kernels</span><span class="ph-note"></span></li>
+        </ol>
+        <div class="meter" id="meter" hidden>
+          <div class="meter-track"><i id="meterFill"></i></div>
+          <div class="meter-read"><span id="meterBytes">0 / 0 MB</span><span id="meterRate"></span></div>
+        </div>
+        <div id="loadStatus" class="status" role="status"></div>
         <div class="row prompts" role="radiogroup" aria-label="Prompt"></div>
         <div class="row">
           <button id="race" class="btn btn-play" type="button" disabled>Start race</button>
@@ -186,10 +247,11 @@
       </article>
     </div>
     <p id="exact" class="exact" role="status"></p>
+    <div id="youLive" class="you-strip" hidden></div>
   </section>
 
   <!-- How the rewind works -->
-  <section id="rewind" class="panel" aria-labelledby="rewindTitle">
+  <section id="rewind" class="reveal panel" aria-labelledby="rewindTitle">
     <div class="sec-head">
       <h2 id="rewindTitle" class="kicker"><span class="idx">03</span> How rewind works</h2>
       <p class="h2">Undoing a token inside a <em>running sum</em></p>
@@ -236,7 +298,7 @@
   </section>
 
   <!-- Quant drift -->
-  <section id="drift" class="panel" aria-labelledby="driftTitle">
+  <section id="drift" class="reveal panel" aria-labelledby="driftTitle">
     <div class="sec-head">
       <h2 id="driftTitle" class="kicker"><span class="idx">04</span> Quant-Drift</h2>
       <p class="h2">The 4-bit <em>cliff</em></p>
@@ -251,19 +313,21 @@
   </section>
 
   <!-- Benchmarks -->
-  <section id="bench" class="panel" aria-labelledby="benchTitle">
+  <section id="bench" class="reveal panel" aria-labelledby="benchTitle">
     <div class="sec-head">
       <h2 id="benchTitle" class="kicker"><span class="idx">05</span> Benchmarks</h2>
       <p class="h2">Every number comes from a <em>receipt</em></p>
       <p class="sec-lede" id="benchNote"></p>
     </div>
     <div class="tiles" id="tiles"></div>
+    <div id="youBench" class="you-strip" hidden></div>
     <figure class="chart-fig">
       <figcaption>Decode speed per prompt, tokens per second (higher is faster)</figcaption>
       <div class="legend">
         <span><span class="swatch a"></span>Plain d0</span>
         <span><span class="swatch h"></span>Drafter, host loop</span>
         <span><span class="swatch b"></span>Drafter, GPU-resident</span>
+        <span class="legend-you" hidden><span class="you-tag">Your GPU</span>live run in this tab</span>
       </div>
       <div id="chart" class="chart"></div>
       <div id="tip" class="tip" hidden></div>
@@ -289,6 +353,7 @@
       </div>
     </div>
   </section>
+</div>
 </main>
 
 <footer class="foot">
