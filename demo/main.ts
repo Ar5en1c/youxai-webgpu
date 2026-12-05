@@ -3,6 +3,10 @@
 // Without WebGPU + shader-f16 the page still shows the recorded M1 receipts and their replay.
 import { loadDecoder, decodeEagleModel, type DecoderEngine } from '../src/decoder';
 import { RECEIPTS } from './receipts';
+import { BRAND, PRODUCT, REPO_URL, repoPath } from './config';
+import { mountStage, type Row } from './stage';
+import { mountRewind, mountDrift, mountBench } from './viz';
+import { downloadReceipt } from './card';
 
 // Placeholders until the weights are uploaded. Override with ?model= and ?drafter=.
 const DEFAULT_MODEL = 'https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e/resolve/main';
@@ -21,91 +25,77 @@ const PROMPTS = [
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const fmt = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------------------------------------------------------------------------------- chrome
+function theme(): 'dark' | 'light' { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; }
+function setTheme(t: 'dark' | 'light'): void {
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('yx-theme', t); } catch { /* private mode */ }
+  $('#themeToggle').setAttribute('aria-label', `Switch to ${t === 'dark' ? 'light' : 'dark'} theme`);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0d0f13' : '#f8f6f1');
+}
+
+function chrome(): void {
+  document.querySelectorAll<HTMLElement>('[data-brand]').forEach((el) => { el.textContent = BRAND; });
+  document.querySelectorAll<HTMLElement>('[data-product]').forEach((el) => { el.textContent = PRODUCT; });
+  document.querySelectorAll<HTMLAnchorElement>('a[data-repo]').forEach((a) => { a.href = REPO_URL; });
+  document.querySelectorAll<HTMLAnchorElement>('a[data-repo-path]').forEach((a) => { a.href = repoPath(a.dataset.repoPath!); });
+  setTheme(theme());
+  $('#themeToggle').addEventListener('click', () => setTheme(theme() === 'dark' ? 'light' : 'dark'));
+  $('#ctaLive').addEventListener('click', (e) => {
+    e.preventDefault();
+    const live = $('#live');
+    live.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    live.classList.remove('flash'); void live.offsetWidth; live.classList.add('flash');
+    setTimeout(() => live.classList.remove('flash'), 1400);
+    history.replaceState(null, '', `${location.search}#live`);
+    const btn = $<HTMLButtonElement>('#load');
+    if (!btn.disabled) setTimeout(() => btn.focus({ preventScroll: true }), 500);
+  });
+}
 
 // ---------------------------------------------------------------------------------- probe
-async function probe(): Promise<{ ok: boolean; why: string }> {
+type Probe = { ok: boolean; why: string; webgpu: boolean; f16: boolean | null; adapter: string; arch: string };
+async function probe(): Promise<Probe> {
   const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
-  if (!gpu) return { ok: false, why: 'This browser has no WebGPU.' };
+  const base: Probe = { ok: false, why: '', webgpu: !!gpu, f16: null, adapter: 'none', arch: '-' };
+  if (!gpu) return { ...base, why: 'This browser has no WebGPU.' };
   let adapter: GPUAdapter | null = null;
   try { adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }); } catch { adapter = null; }
-  if (!adapter) return { ok: false, why: 'WebGPU is present but no GPU adapter was granted.' };
-  if (!adapter.features.has('shader-f16')) return { ok: false, why: 'This GPU adapter has no shader-f16 support, which the engine needs.' };
-  return { ok: true, why: 'WebGPU with shader-f16 is available.' };
+  if (!adapter) return { ...base, why: 'WebGPU is present but no GPU adapter was granted.' };
+  const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
+  const name = [info?.vendor, info?.description || info?.device].filter(Boolean).join(' ') || 'granted (name hidden)';
+  const out = { ...base, adapter: name, arch: info?.architecture || '-', f16: adapter.features.has('shader-f16') };
+  if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16 support, which the engine needs.' };
+  return { ...out, ok: true, why: 'WebGPU with shader-f16 is available.' };
+}
+
+function browserName(): string {
+  const ua = navigator.userAgent;
+  const m = ua.match(/Edg\/(\d+)/) ?? ua.match(/Chrome\/(\d+)/) ?? ua.match(/Firefox\/(\d+)/) ?? ua.match(/Version\/(\d+).*Safari/);
+  const name = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : '';
+  return `${name}${m ? ` ${m[1]}` : ''}${os ? ` · ${os}` : ''}`;
 }
 
 // ------------------------------------------------------------------------------ recorded
 const Q = RECEIPTS.qwen;
-function renderRecorded(): void {
-  $('#recordedNote').textContent = `${Q.machine}, drafter ${Q.drafter}, K=${Q.K}, GPU-resident rounds (B=${Q.gpuResident}, ${Q.gpuResidentDepth} batches in flight). `
-    + `Mean ${fmt(Q.meanPlain, 2)} tok/s plain, ${fmt(Q.meanDraft, 2)} tok/s with the drafter (${fmt(Q.meanDraft / Q.meanPlain, 2)}x). `
-    + `The host-driven drafter loop ran ${fmt(Q.meanHost, 2)} tok/s in the same session. ${Q.exactRuns}/${Q.totalRuns} runs in this session matched plain greedy decode, `
-    + `${Q.cumulativeExactRuns}/${Q.cumulativeRuns} across every recorded M1 run.`;
-  const pick = $<HTMLSelectElement>('#recordedPick');
-  pick.innerHTML = Q.rows.map((r, i) => `<option value="${i}">${r.label}</option>`).join('');
-
-  // Paired horizontal bars: one shared tok/s axis, values labeled on every bar.
-  const max = Math.ceil(Math.max(...Q.rows.map((r) => r.draftTokS)) / 20) * 20;
-  const ticks = Array.from({ length: max / 20 + 1 }, (_, i) => i * 20);
-  const chart = $('#chart');
-  chart.innerHTML = `<div class="axis">${ticks.map((t) => `<span style="left:${(t / max) * 100}%">${t}</span>`).join('')}</div>`
-    + Q.rows.map((r, i) => `
-    <div class="crow" data-i="${i}" tabindex="0">
-      <div class="clabel">${r.label}<small>${r.speedup.toFixed(2)}x</small></div>
-      <div class="ctrack">
-        ${ticks.map((t) => `<i class="grid" style="left:${(t / max) * 100}%"></i>`).join('')}
-        <div class="cbar a" style="width:${(r.plainTokS / max) * 100}%"><b>${fmt(r.plainTokS)}</b></div>
-        <div class="cbar b" style="width:${(r.draftTokS / max) * 100}%"><b>${fmt(r.draftTokS)}</b></div>
-      </div>
-    </div>`).join('');
-  const tip = $('#tip');
-  const show = (el: HTMLElement) => {
-    const r = Q.rows[Number(el.dataset.i)];
-    tip.innerHTML = `<strong>${r.label}</strong> (${r.tokens} tokens)<br>Plain ${fmt(r.plainTokS, 2)} tok/s, ${fmt(r.plainMsPerTok, 2)} ms/token`
-      + `<br>Drafter, GPU-resident ${fmt(r.draftTokS, 2)} tok/s, ${fmt(r.draftMsPerTok, 2)} ms/token<br>Drafter, host loop ${fmt(r.hostTokS, 2)} tok/s (same session)`
-      + `<br>tau ${r.tau.toFixed(3)}, speedup ${r.speedup.toFixed(2)}x`;
-    tip.hidden = false;
-    const box = el.getBoundingClientRect(), fig = chart.getBoundingClientRect();
-    tip.style.top = `${box.bottom - fig.top + 4}px`;
-  };
-  chart.querySelectorAll<HTMLElement>('.crow').forEach((el) => {
-    el.addEventListener('mouseenter', () => show(el)); el.addEventListener('focus', () => show(el));
-    el.addEventListener('mouseleave', () => { tip.hidden = true; }); el.addEventListener('blur', () => { tip.hidden = true; });
-  });
-
-  $('#table').innerHTML = '<thead><tr><th>Prompt</th><th>Tokens</th><th>Plain tok/s</th><th>Host loop tok/s</th><th>GPU-resident tok/s</th><th>Speedup</th><th>tau</th></tr></thead><tbody>'
-    + Q.rows.map((r) => `<tr><td>${r.label}</td><td class="n">${r.tokens}</td><td class="n">${fmt(r.plainTokS, 2)}</td><td class="n">${fmt(r.hostTokS, 2)}</td><td class="n">${fmt(r.draftTokS, 2)}</td><td class="n">${r.speedup.toFixed(2)}x</td><td class="n">${r.tau.toFixed(3)}</td></tr>`).join('')
-    + `</tbody><tfoot><tr><td>Mean</td><td></td><td class="n">${fmt(Q.meanPlain, 2)}</td><td class="n">${fmt(Q.meanHost, 2)}</td><td class="n">${fmt(Q.meanDraft, 2)}</td><td class="n">${fmt(Q.meanDraft / Q.meanPlain, 2)}x</td><td></td></tr></tfoot>`;
-
-  $('#playRecorded').addEventListener('click', () => playRecorded(Q.rows[Number(pick.value)]));
-}
-
-let recordedTimer = 0;
-function playRecorded(r: (typeof Q.rows)[number]): void {
-  cancelAnimationFrame(recordedTimer);
-  const host = $('#raceBars');
-  host.innerHTML = ['a', 'b'].map((k) => `<div class="race"><span class="swatch ${k}"></span><div class="rtrack"><div class="rfill ${k}"></div></div><span class="rcount" data-k="${k}">0</span></div>`).join('')
-    + '<p class="note">Token counts advance at the recorded ms/token of each run. No text is replayed, only the timing.</p>';
-  const fills = host.querySelectorAll<HTMLElement>('.rfill'), counts = host.querySelectorAll<HTMLElement>('.rcount');
-  const ms = [r.plainMsPerTok, r.draftMsPerTok];
-  const t0 = performance.now();
-  const frame = (now: number) => {
-    let done = true;
-    ms.forEach((m, i) => {
-      const n = Math.min(r.tokens, Math.floor((now - t0) / m));
-      if (n < r.tokens) done = false;
-      fills[i]!.style.width = `${(n / r.tokens) * 100}%`;
-      counts[i]!.textContent = n < r.tokens ? `${n}` : `${r.tokens} in ${fmt((r.tokens * m) / 1000, 2)} s`;
-    });
-    if (!done) recordedTimer = requestAnimationFrame(frame);
-  };
-  recordedTimer = requestAnimationFrame(frame);
+function downloadRecorded(r: Row): void {
+  void downloadReceipt({
+    kind: 'recorded', prompt: r.label, tokens: r.tokens, plainTps: r.plainTokS, specTps: r.draftTokS, tau: r.tau,
+    gpu: 'Apple M1 (AC power)', browser: 'Chrome 158 · macOS', exact: true,
+    exactLine: `${Q.cumulativeExactRuns}/${Q.cumulativeRuns} live M1 runs matched plain greedy decode token for token`,
+    date: 'WAVE 14A · 2026-12-05',
+  }, theme(), `youxai-labs-receipt-m1-${r.id}.png`);
 }
 
 // ----------------------------------------------------------------------------------- live
 type Run = { ids: number[]; text: string; texts: string[]; times: number[]; tps: number; msPerTok: number; eagle: DecoderEngine['lastEagleStats'] };
 let engine: DecoderEngine | null = null;
 let promptIdx = 0;
-let last: { a: Run; b: Run } | null = null;
+let last: { a: Run; b: Run; same: boolean; hash: string } | null = null;
+let hw: Probe | null = null;
 
 function params(): void {
   const q = new URLSearchParams(location.search);
@@ -175,8 +165,8 @@ function setStat(pane: HTMLElement, k: string, v: string): void {
 }
 
 async function race(): Promise<void> {
-  const btn = $<HTMLButtonElement>('#race'), rep = $<HTMLButtonElement>('#replay'), ex = $('#exact');
-  btn.disabled = true; rep.disabled = true; ex.textContent = ''; ex.className = 'exact';
+  const btn = $<HTMLButtonElement>('#race'), rep = $<HTMLButtonElement>('#replay'), dl = $<HTMLButtonElement>('#dlLive'), ex = $('#exact');
+  btn.disabled = true; rep.disabled = true; dl.disabled = true; ex.textContent = ''; ex.className = 'exact';
   const A = $('#paneA'), B = $('#paneB');
   for (const pane of [A, B]) pane.querySelectorAll('dd').forEach((d) => { d.textContent = '-'; });
   $('.out', B).textContent = '';
@@ -196,16 +186,29 @@ async function race(): Promise<void> {
     const same = ha === hb && a.ids.length === b.ids.length;
     ex.className = `exact ${same ? 'ok' : 'bad'}`;
     ex.innerHTML = same
-      ? `Bit-exact match verified: both runs produced the same ${a.ids.length} token ids. SHA-256 <code>${ha.slice(0, 16)}...</code>`
+      ? `SHA-256 EXACT MATCH · both runs produced the same ${a.ids.length} token ids · <code>${ha.slice(0, 16)}...</code>`
       : `Mismatch: the two runs differ (SHA-256 ${ha.slice(0, 12)} vs ${hb.slice(0, 12)}). Please report this with your GPU and browser.`;
-    last = { a, b };
-    rep.disabled = false;
+    last = { a, b, same, hash: ha };
+    rep.disabled = false; dl.disabled = false;
   } catch (e) {
     ex.className = 'exact bad';
     ex.textContent = `Run failed: ${e instanceof Error ? e.message : String(e)}`;
   } finally {
     btn.disabled = false;
   }
+}
+
+function downloadLive(): void {
+  if (!last) return;
+  const { a, b, same, hash } = last;
+  const st = b.eagle;
+  void downloadReceipt({
+    kind: 'live', prompt: PROMPTS[promptIdx]!.label, tokens: b.ids.length, plainTps: a.tps, specTps: b.tps,
+    tau: st && st.passes ? st.tokens / st.passes : NaN,
+    gpu: hw?.adapter ?? 'unknown GPU', browser: browserName(), exact: same,
+    exactLine: same ? `sha256 ${hash.slice(0, 24)}... · ${a.ids.length} token ids identical` : 'the two token streams differ, please report it',
+    date: `LIVE · ${today()}`,
+  }, theme(), `youxai-labs-receipt-live-${today()}.png`);
 }
 
 // Plays both recorded runs at once, each token at the time it arrived in its own run.
@@ -232,27 +235,44 @@ async function replay(): Promise<void> {
 
 function renderPrompts(): void {
   const host = $('.prompts');
-  host.innerHTML = PROMPTS.map((p, i) => `<button class="chip" role="radio" aria-checked="${i === 0}" data-i="${i}">${p.label}</button>`).join('');
+  host.innerHTML = PROMPTS.map((p, i) => `<button class="chip" type="button" role="radio" aria-checked="${i === 0}" data-i="${i}">${p.label}</button>`).join('');
   host.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
     promptIdx = Number(b.dataset.i);
     host.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String(c === b)));
   }));
 }
 
+function showHardware(p: Probe): void {
+  const set = (k: string, v: string, cls = '') => { const el = $(`[data-hw="${k}"]`); el.textContent = v; el.className = cls; };
+  set('webgpu', p.webgpu ? 'yes' : 'no', p.webgpu ? 'yes' : 'no');
+  set('adapter', p.adapter);
+  set('arch', p.arch);
+  set('f16', p.f16 === null ? '-' : p.f16 ? 'yes' : 'no', p.f16 === null ? '' : p.f16 ? 'yes' : 'no');
+  set('browser', browserName());
+}
+
 // ----------------------------------------------------------------------------------- boot
-renderRecorded();
+chrome();
+mountStage(downloadRecorded);
+mountRewind();
+mountDrift();
+mountBench();
+params(); renderPrompts();
+$('#dlLive').addEventListener('click', downloadLive);
+
 const pr = await probe();
-const probeEl = $('#probe');
+hw = pr;
+showHardware(pr);
+const probeEl = $('#probe'), probeText = $('.probe-text', probeEl);
 if (pr.ok) {
-  probeEl.textContent = `${pr.why} You can run the live race below.`;
+  probeText.textContent = `${pr.why} You can run the live race here.`;
   probeEl.classList.add('ok');
-  $('#live').hidden = false;
-  params(); renderPrompts();
   $('#load').addEventListener('click', load);
   $('#race').addEventListener('click', race);
   $('#replay').addEventListener('click', replay);
 } else {
-  probeEl.textContent = `${pr.why} The live race needs desktop Chrome or Edge 121+ (or another browser with WebGPU and shader-f16). `
-    + 'Below is a recorded run from an Apple M1 in Chrome, with the numbers taken straight from the receipts.';
+  probeText.textContent = `${pr.why} The live race needs desktop Chrome or Edge 121+ (or another browser with WebGPU and shader-f16). `
+    + 'The recorded Apple M1 race above uses the numbers straight from the receipts.';
   probeEl.classList.add('warnline');
+  $<HTMLButtonElement>('#load').disabled = true;
 }
