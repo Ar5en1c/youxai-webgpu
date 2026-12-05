@@ -1,17 +1,16 @@
-# Gemma 4 WebGPU Engine
+# YouxAI WebGPU (by YouxAI Labs)
 
-A WebGPU inference engine for Google's **Gemma 4 E2B**, running in the browser.
-No server, no WASM runtime, no ONNX. It fetches the quantized weights from Hugging Face, keeps them
-in IndexedDB, and does every matmul in WGSL compute shaders.
+A zero-dependency speculative WebGPU inference runtime for running quantized language models directly inside the browser. No server, no WASM runtime, no ONNX. It fetches quantized weights, caches them in IndexedDB, and runs every kernel in plain WGSL compute shaders.
 
-**Status: alpha.** It runs, it is measured against the transformers reference, and it is not yet a
-package on npm. The API is small and will change.
+Supports **Qwen3.5-2B** (hybrid Gated DeltaNet + attention with GPU-resident speculative decoding, hitting **103.16 tok/s** on Apple M1 Chrome) and **Gemma 4 E2B** (formerly published as `gemma4-webgpu-engine`).
 
-## New: Qwen3.5-2B with speculative decoding
+**Status: alpha.** Measured against transformers references with 720/720 exact live WebGPU runs (0 token mismatches). Not yet published as an npm package; APIs will evolve.
 
-The repo also has a second engine in `src/decoder`, for Llama-style and hybrid models. Its main target is Qwen3.5-2B, which mixes attention layers with Gated DeltaNet layers. Speculative decoding on a model like that needs a way to undo rejected draft tokens in the DeltaNet state, which is a running sum. This engine keeps the live state untouched during a verify pass, writes candidate states to an 18.9 MB side buffer, and on a partial accept replays only the accepted tokens from a 4.7 MB projection buffer (0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one, Apple M1).
+## Interactive Demo & Speculative Decoding
 
-Try it: the [draft race demo](https://ar5en1c.github.io/gemma4-webgpu-engine/demo/) runs plain decoding and drafted decoding side by side in your browser and checks with SHA-256 that both produce the same tokens. Without WebGPU it shows the recorded M1 run instead.
+Try the **[YouxAI Labs Draft Race Demo](https://ar5en1c.github.io/youxai-webgpu/demo/)** to watch plain greedy decode race against GPU-resident speculative decoding (25.9 MiB `EAGL1` drafter + rewindable Gated DeltaNet) and verify token-for-token parity via SHA-256. Without WebGPU it plays the recorded Apple M1 receipt and lets you export a `1200x675` PNG benchmark card.
+
+The decoder in `src/decoder` targets Llama-style and hybrid models such as Qwen3.5-2B, which mixes attention layers with Gated DeltaNet layers. Speculative decoding on a hybrid model needs a way to undo rejected draft tokens in the DeltaNet state, which is a running sum. This runtime leaves the live state untouched during a verify pass, writes candidate states to an 18.9 MB side buffer, and on a partial accept replays only the accepted tokens from a 4.7 MB projection buffer (0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one on Apple M1).
 
 ### GPU-resident rounds
 

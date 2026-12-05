@@ -71,4 +71,4 @@ for await (const chunk of engine.generate(messages, { maxNewTokens: 256, draft: 
 
 `MODEL_BASE_URL` serves `config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab_keep.json` and `model.safetensors` (999,099,472 bytes, SHA-256 `95359260b3f2aa6c3d2e639953fdbad5d3a9b689c1535b9c1f374e6ad67f794c` for our export).
 
-Source and license: Apache-2.0, https://github.com/Ar5en1c/gemma4-webgpu-engine
+Source and license: Apache-2.0, https://github.com/Ar5en1c/youxai-webgpu

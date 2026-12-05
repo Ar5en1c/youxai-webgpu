@@ -46,4 +46,4 @@ Live on Apple M1, Chrome 158: 84/84 runs matched plain greedy decode by SHA-256 
 
 Self-distilled from the QAT target on 2,016 public prompts (442,650 tokens) across 8 domains, K=1..4 rollout loss (softcapped KL + 0.5 CE + 0.3 cosine), 41,616 steps (20 minutes on one A100), group-32 4-bit export. No private or user data.
 
-Source and license: Apache-2.0, https://github.com/Ar5en1c/gemma4-webgpu-engine. Gemma model use is subject to Google's Gemma terms.
+Source and license: Apache-2.0, https://github.com/Ar5en1c/youxai-webgpu. Gemma model use is subject to Google's Gemma terms.
