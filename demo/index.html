@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeltaNet Draft Race</title>
+<meta name="description" content="Qwen3.5-2B in your browser on WebGPU: plain greedy decode against speculative decoding with a 25.9 MiB EAGL1 drafter, checked token for token.">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Draft race: Qwen3.5-2B on WebGPU</h1>
+    <p class="lede">Plain greedy decoding on the left. On the right, the same model with a 25.9 MiB
+      EAGL1 drafter and a rewindable Gated DeltaNet state. Both run in this tab, on your GPU.
+      The outputs have to match token for token, and the page checks that with SHA-256.</p>
+    <p id="probe" class="probe" role="status">Checking for WebGPU...</p>
+  </header>
+
+  <section id="live" hidden>
+    <h2>Live race</h2>
+    <div class="warn">This downloads about 1 GB of model weights plus a 26 MB drafter. Don't start
+      it on a metered connection. It needs about 1.2 GB of GPU memory.</div>
+    <details class="urls">
+      <summary>Weights location</summary>
+      <label>Model base URL <input id="modelUrl" spellcheck="false"></label>
+      <label>Drafter URL <input id="drafterUrl" spellcheck="false"></label>
+      <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
+      <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL.
+        The drafter download is checked against the SHA-256 before it is used.</p>
+    </details>
+    <div class="row">
+      <button id="load">Load model and drafter</button>
+      <span id="loadStatus" class="note"></span>
+    </div>
+    <progress id="loadBar" max="1" value="0" hidden></progress>
+
+    <div class="row prompts" role="radiogroup" aria-label="Prompt"></div>
+    <div class="row">
+      <button id="race" disabled>Start race</button>
+      <button id="replay" class="ghost" disabled>Replay side by side</button>
+    </div>
+    <p class="note">One GPU can't decode two streams at once without them slowing each other down,
+      so the two runs go back to back. "Replay side by side" then plays both at the timing each run
+      actually had.</p>
+
+    <div class="panes">
+      <article class="pane" id="paneA">
+        <h3><span class="swatch a"></span>Plain greedy decode</h3>
+        <dl class="stats">
+          <div><dt>tok/s</dt><dd data-k="tps">-</dd></div>
+          <div><dt>ms/token</dt><dd data-k="ms">-</dd></div>
+          <div><dt>tokens</dt><dd data-k="n">-</dd></div>
+        </dl>
+        <pre class="out" aria-live="off"></pre>
+      </article>
+      <article class="pane" id="paneB">
+        <h3><span class="swatch b"></span>DeltaNet rewind + EAGL1 drafter, K=2</h3>
+        <dl class="stats">
+          <div><dt>tok/s</dt><dd data-k="tps">-</dd></div>
+          <div><dt>speedup</dt><dd data-k="speedup">-</dd></div>
+          <div><dt>tau (tokens/pass)</dt><dd data-k="tau">-</dd></div>
+          <div><dt>accepted drafts</dt><dd data-k="acc">-</dd></div>
+          <div><dt>draft ms/call</dt><dd data-k="draftMs">-</dd></div>
+          <div><dt>verify ms/pass</dt><dd data-k="verifyMs">-</dd></div>
+        </dl>
+        <pre class="out" aria-live="off"></pre>
+      </article>
+    </div>
+    <p id="exact" class="exact" role="status"></p>
+  </section>
+
+  <section id="recorded">
+    <h2>Recorded run: Apple M1, Chrome 158</h2>
+    <p id="recordedNote" class="note"></p>
+    <div class="row">
+      <button id="playRecorded" class="ghost">Play recorded race</button>
+      <label class="note">Prompt <select id="recordedPick"></select></label>
+    </div>
+    <div class="bars" id="raceBars"></div>
+    <figure>
+      <figcaption>Decode speed per prompt, tokens per second (higher is faster)</figcaption>
+      <div class="legend"><span><span class="swatch a"></span>Plain greedy</span><span><span class="swatch b"></span>With drafter, K=2</span></div>
+      <div id="chart" class="chart"></div>
+      <div id="tip" class="tip" hidden></div>
+    </figure>
+    <details>
+      <summary>Table view</summary>
+      <div class="scroll"><table id="table"></table></div>
+    </details>
+  </section>
+
+  <section>
+    <h2>How the rewind works</h2>
+    <p>Qwen3.5-2B mixes attention layers with Gated DeltaNet layers. An attention layer can drop
+      rejected draft tokens by moving a KV pointer back. A DeltaNet layer can't: its state is a
+      running sum, and every token was already folded in. This engine leaves the live state
+      untouched during a verify pass, writes the candidate states to an 18.9 MB side buffer, and on
+      a partial accept replays only the accepted tokens from a 4.7 MB projection buffer. Measured on
+      the M1: 0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one.</p>
+    <p>Input-buffer replay for speculative decoding of linear-attention models is prior work in 2026:
+      ReplaySSM (arXiv:2610.13778), SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and
+      TreeWY (arXiv:2608.20961). This is a browser WebGPU version of the same idea, written in plain WGSL.</p>
+    <p>Across all recorded M1 runs, 576 of 576 matched plain greedy decode token for token.
+      The drafter was trained on the 4-bit engine's own hidden states, which turned out to matter:
+      4-bit weights move them far more than bf16 does.
+      <a href="https://github.com/Ar5en1c/gemma4-webgpu-engine/tree/main/research/quant-drift">The measurements are here.</a></p>
+  </section>
+
+  <footer>Zero-dependency WGSL WebGPU engine by Kuldeep Singh (Ar5en1c).
+    <a href="https://github.com/Ar5en1c/gemma4-webgpu-engine">Source</a></footer>
+</div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>

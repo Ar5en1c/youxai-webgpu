@@ -7,6 +7,46 @@ in IndexedDB, and does every matmul in WGSL compute shaders.
 **Status: alpha.** It runs, it is measured against the transformers reference, and it is not yet a
 package on npm. The API is small and will change.
 
+## New: Qwen3.5-2B with speculative decoding
+
+The repo also has a second engine in `src/decoder`, for Llama-style and hybrid models. Its main target is Qwen3.5-2B, which mixes attention layers with Gated DeltaNet layers. Speculative decoding on a model like that needs a way to undo rejected draft tokens in the DeltaNet state, which is a running sum. This engine keeps the live state untouched during a verify pass, writes candidate states to an 18.9 MB side buffer, and on a partial accept replays only the accepted tokens from a 4.7 MB projection buffer (0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one, Apple M1).
+
+Try it: the [draft race demo](https://ar5en1c.github.io/gemma4-webgpu-engine/demo/) runs plain decoding and drafted decoding side by side in your browser and checks with SHA-256 that both produce the same tokens. Without WebGPU it shows the recorded M1 run instead.
+
+Measured on an Apple M1 in Chrome 158 (AC power) with the 25.93 MiB `qwen35-2b-eagle-w12a-v8k.eagl1` drafter at K=2, 6 prompts, 2 reps each:
+
+| prompt | plain tok/s | with drafter tok/s | speedup |
+|---|---:|---:|---:|
+| json_autofill | 50.44 | 97.47 | 1.93x |
+| cold_math | 53.00 | 93.22 | 1.76x |
+| code_edit | 52.77 | 79.31 | 1.50x |
+| cover_letter | 49.47 | 75.50 | 1.53x |
+| essay | 52.98 | 66.73 | 1.26x |
+| cold_general | 50.32 | 62.94 | 1.25x |
+| mean | 51.50 | 79.20 | 1.54x |
+
+Every recorded live run so far matched plain greedy decoding token for token: 576 of 576 across four rounds of M1 tests. Six prompts on one machine is a small sample, and your speedup depends on the text.
+
+The drafter only works this well because it was trained on the hidden states of the 4-bit weights the engine actually runs. On CPU, bf16 vs fp32 hidden states agree at 0.9997 cosine and 98.81% argmax, while the 4-bit engine weights vs fp32 drop to 0.8667 cosine and 75.99% argmax. The same check on Gemma 4 E2B gives 0.9008 cosine for plain 4-bit and 0.4896 for Google's QAT mobile checkpoint. A Gemma drafter trained this way raised offline tau at K=4 from 1.252 to 2.048, but it does not speed Gemma up yet: the Gemma verify pass costs about 2x to 3.5x a plain step, so wall clock went down to 0.39x to 0.80x. All of it, with scripts and receipts, is in [research/quant-drift](research/quant-drift/README.md).
+
+Prior art: rolling back linear-attention state by replaying saved inputs is known datacenter work in 2026, see ReplaySSM (arXiv:2610.13778), SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and TreeWY (arXiv:2608.20961). This repo is a browser WebGPU version of that pattern. It is not the first rewindable DeltaNet.
+
+| what | where |
+|---|---|
+| decoder engine, DeltaNet kernels, rewind | `src/decoder/`, `src/decoder/kernels/deltanet.ts` |
+| EAGL1 format and WGSL drafter | `src/neuralDraft.ts`, `src/draft.ts` |
+| weight export and vocabulary trim | `tools/export_g32.py`, `scripts/*.py`, see [tools/README.md](tools/README.md) |
+| drift reproducer and drafter training | `research/quant-drift/` |
+| model cards for the drafter files | `docs/hf-cards/` |
+| offline tests (no GPU, no weights) | `npm test` |
+
+Drafter files (to be hosted on Hugging Face, not in git):
+
+| file | bytes | SHA-256 |
+|---|---:|---|
+| `qwen35-2b-eagle-w12a-v8k.eagl1` | 27,190,992 | `81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3` |
+| `gemma4-e2b-eagle-w13b-v8k.eagl1` | 22,171,328 | `db684b5ff2c3ade37d987a1823946822f38df39695cc286a5674ee3c96becf25` |
+
 ## Why it exists
 
 It was written to replace a vendored third-party engine in a product that promises nothing leaves
@@ -47,7 +87,7 @@ Blackwell-specific settings remain confined to that profile; Mac hardware uses i
 
 On the RTX 5070, the latest eight-prompt runs measured 296.5 to 296.95 tokens/sec against
 272.75 to 273.25 in matching controls, with identical generated IDs. Those numbers use the
-Purrview benchmark harness, not this page's three-prompt test.
+Purrview benchmark setup, not this page's three-prompt test.
 
 ## Try it
 
@@ -85,7 +125,7 @@ point it somewhere else.
 
 ## How it is built
 
-TypeScript and WGSL source under `src/`, with no runtime dependencies.
+TypeScript and WGSL source under `src/`, with no runtime dependencies. The notes below are about the Gemma engine.
 
 - `plan.ts` builds a forward pass as a list of dispatches before anything touches the GPU, which is
   what makes the prefill exit a scheduling change rather than a kernel change.

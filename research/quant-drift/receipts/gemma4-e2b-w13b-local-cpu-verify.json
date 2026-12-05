@@ -1,0 +1,32 @@
+{
+ "file": "gemma4-e2b-eagle-w13b-v8k.eagl1",
+ "bytes": 22171328,
+ "mib": 21.144,
+ "underMax35MiB": true,
+ "sha256": "db684b5ff2c3ade37d987a1823946822f38df39695cc286a5674ee3c96becf25",
+ "kind": "eagle",
+ "config": {
+  "hiddenSize": 1536,
+  "intermediateSize": 2048,
+  "vocabSize": 262144,
+  "draftVocabSize": 8192,
+  "maxDraftSteps": 4,
+  "groupSize": 32,
+  "rmsEps": 1e-06,
+  "hasFcFusion": true,
+  "activation": "silu",
+  "embedScale": 1
+ },
+ "embedByTarget": false,
+ "nonFiniteCount": 0,
+ "unkRowTargetId": 3,
+ "oovSampleTokenId": 0,
+ "oovMappedRow": 0,
+ "d2tRoundtripOk": true,
+ "probes": {
+  "total": 12,
+  "exactChains": 12,
+  "maxLogitDiff": 2.3092638912203256e-14
+ },
+ "pass": true
+}

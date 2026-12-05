@@ -107,6 +107,13 @@ export interface ChatOptions {
    * opens the thinking channel. Default false: v1 is a two sentence interviewer, not a reasoner.
    */
   enableThinking?: boolean;
+  /**
+   * Neutralize control and added token strings (`<turn|>`, `<|turn>`, `<|channel>`, ...) inside
+   * `user` message content, so untrusted text cannot close its own turn and open a `system` one.
+   * Each match gets a zero width space after its first character, which makes the tokenizer read
+   * it as ordinary text. Default false, which leaves every prompt id exactly as before.
+   */
+  escapeSpecialTokens?: boolean;
 }
 
 export interface TokenizerLoadOptions {
@@ -153,6 +160,44 @@ export function stripThinking(text: string): string {
     result += cut === -1 ? part : part.slice(0, cut);
   }
   return jinjaTrim(result);
+}
+
+/** Control markup of the chat templates this repo renders. Matched even when a tokenizer lacks them. */
+export const KNOWN_CONTROL_STRINGS: readonly string[] = [
+  // Gemma 4
+  '<|turn>', '<turn|>', '<|channel>', '<channel|>', '<|think|>', '<|tool_call>', '<tool_call|>',
+  '<|tool_response>', '<tool_response|>', '<|tool>', '<tool|>', '<|"|>', '<bos>', '<eos>', '<pad>',
+  '<|image>', '<image|>', '<|audio>', '<audio|>',
+  // ChatML (Qwen, SmolLM3), Llama 3, Phi, and the Hermes tool markup
+  '<|im_start|>', '<|im_end|>', '<|endoftext|>', '<|eot_id|>', '<|eom_id|>', '<|start_header_id|>',
+  '<|end_header_id|>', '<|python_tag|>', '<|begin_of_text|>', '<|end_of_text|>', '<|end|>',
+  '<|system|>', '<|user|>', '<|assistant|>', '<|tool|>',
+  '<tool_call>', '</tool_call>', '<tool_response>', '</tool_response>', '<tools>', '</tools>',
+  '<think>', '</think>',
+];
+
+const ZERO_WIDTH_SPACE = '\u200b';
+
+/**
+ * A function that breaks every one of `strings` inside a text by putting a zero width space after
+ * its first character. It runs to a fixed point, so a string cannot be rebuilt from the pieces on
+ * either side of a match. Strings that do not start with `<` are ignored: plain words in the
+ * vocabulary are not control markup.
+ */
+export function makeControlEscaper(strings: Iterable<string>): (text: string) => string {
+  const unique = [...new Set([...strings].filter((x) => x.length > 1 && x.startsWith('<')))]
+    .sort((a, b) => b.length - a.length);
+  if (unique.length === 0) return (text) => text;
+  const pattern = new RegExp(unique.map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+  return (text) => {
+    let current = text;
+    for (let round = 0; round < 4; round += 1) {
+      const next = current.replace(pattern, (m) => m[0] + ZERO_WIDTH_SPACE + m.slice(1));
+      if (next === current) break;
+      current = next;
+    }
+    return current;
+  };
 }
 
 interface AddedToken {
@@ -263,6 +308,7 @@ export class Gemma4Tokenizer {
   private readonly ignoreMerges: boolean;
   private readonly config: TokenizerConfigJson;
   private readonly droppedMerges: number;
+  private controlEscaper: ((text: string) => string) | null = null;
 
   readonly bosTokenId: number;
   readonly eosTokenId: number;
@@ -733,6 +779,7 @@ export class Gemma4Tokenizer {
   renderChat(messages: Gemma4Message[], options: ChatOptions = {}): string {
     const addGenerationPrompt = options.addGenerationPrompt !== false;
     const enableThinking = options.enableThinking === true;
+    const escape = options.escapeSpecialTokens === true;
     const bos = this.config.bos_token ?? '<bos>';
 
     for (const message of messages) {
@@ -763,7 +810,9 @@ export class Gemma4Tokenizer {
       const role = message.role === 'assistant' ? 'model' : message.role;
       const continuesFromPrevious = role === 'model' && previousRole === 'assistant';
       if (!continuesFromPrevious) out += `<|turn>${role}\n`;
-      out += role === 'model' ? stripThinking(message.content) : jinjaTrim(message.content);
+      out += role === 'model' ? stripThinking(message.content)
+        : role === 'user' && escape ? this.escapeControlText(jinjaTrim(message.content))
+          : jinjaTrim(message.content);
       const nextRole = i + 1 < rest.length ? rest[i + 1]!.role : null;
       const continuesIntoNext = role === 'model' && nextRole === 'assistant';
       if (!continuesIntoNext) out += '<turn|>\n';
@@ -772,6 +821,16 @@ export class Gemma4Tokenizer {
 
     if (addGenerationPrompt) out += '<|turn>model\n';
     return out;
+  }
+
+  /** Break every control token string (the special added tokens and the known template markup) inside `text`, so it tokenizes as ordinary text. */
+  escapeControlText(text: string): string {
+    if (!this.controlEscaper) {
+      const added: string[] = [];
+      for (const list of this.addedByFirstChar.values()) for (const token of list) if (this.specialIds.has(token.id)) added.push(token.content);
+      this.controlEscaper = makeControlEscaper([...KNOWN_CONTROL_STRINGS, ...added]);
+    }
+    return this.controlEscaper(text);
   }
 
   /**

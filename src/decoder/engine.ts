@@ -1,0 +1,2465 @@
+// SPDX-License-Identifier: Apache-2.0
+// A config-driven Llama-style decoder (Qwen3 first) on WebGPU over purrview-g32 weights.
+//
+// Per layer (C token columns at positions pos0 .. pos0 + C - 1):
+//   qkv   = W_qkv . rmsnorm(x)                       g32 GEMV/GEMM, norm fused
+//   q, K, V cache <- QK-norm + RoPE (+ f16 store)     prologue
+//   attn  = GQA attention over the cache             split chunks + merge
+//   x    += W_o . attn                               residual fused
+//   h     = silu(W_g . n) * (W_u . n), n = rmsnorm(x) one GEMV/GEMM, norm and SwiGLU fused
+//   x    += W_down . h                               residual fused
+// then logits = W_embed . rmsnorm(x_last) (tied head) and a two-stage argmax that writes the next
+// token id straight into the embedding gather's id buffer.
+import { readConfig, type ModelConfig } from './config';
+import { DEFAULT_MAX_CONTEXT } from './kv';
+import { BpeTokenizer, type ChatMessage } from './tokenizer';
+import { CumulativeJsonStop } from '../jsonStop';
+import { gemvWgsl, gemvDispatch, gemvParams, gemvName, type GemvOpts, type GemvMode } from './kernels/gemv';
+import { wordWgsl, wordName, multiDispatch, type WordOpts } from './kernels/gemvMulti';
+import { COPY_ROW_WGSL, EMBED_WGSL, prologueWgsl, ARGMAX_PARTIAL_WGSL, ARGMAX_FINAL_WGSL, ARGMAX_PER, REP_PENALTY_WGSL, REP_RING, type ReduceMode } from './kernels/misc';
+import { ArrayItemCap, findTailCycle, tailCycleExtent, repairTruncatedJson, stripLeadingFence } from '../jsonLoop';
+import { attnDecodeWgsl, ATTN_MERGE_WGSL, partStride } from './kernels/attention';
+import { word8Name, word8Wgsl, word8Dispatch, type Word8Opts } from './kernels/gemv8';
+import { gemmWgsl, gemmName, gemmDispatch, gemmParams, GEMM_DEFAULT, type GemmOpts, CAST_F16_WGSL } from './kernels/gemm';
+import { attnPrefillWgsl, attnPrefillStorageBytes, ATTN_PREFILL_DEFAULT } from './kernels/attnPrefill';
+import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/attnTile';
+import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
+import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, a256QkvRows } from './kernels/attn256';
+import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
+import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
+import {
+  resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
+  type DecoderKvQuant, type DecoderKvQuantGroup,
+} from './kvQuant';
+import {
+  PrefixKvCache, createPrefixKvLayout, DEFAULT_PREFIX_MIN_TOKENS,
+  type PrefixCacheStats, type PrefixGpuBuffer, type PrefixGpuDevice, type PrefixKvCacheOptions, type PrefixKvCopy, type PrefixKvCopyBackend,
+  type PrefixKvLayout, type PrefixSaveOptions, type PrefixSaveResult,
+} from '../prefixCache';
+
+/** Exact GPU bytes the engine holds, by purpose. `totalLiveBytes` is their sum; `peakLiveBytes` its high-water mark.
+ * Transient staging buffers (prompt id uploads, one-shot readbacks) are not counted. Zero after `dispose()`. */
+export interface DecoderVramReport {
+  /** Quantized weights, scales, norms (embedding and a tied head count once). */
+  weightBytes: number;
+  /** Live K and V caches (a hybrid model's: the full-attention layers' f16 K / V plus every DeltaNet layer's f32 state and conv ring): f16 is layers * 2 * kvHeads * maxContext * headDim * 2; with `kvQuant: 'q8_0'` it is
+   * layers * 2 * kvHeads * maxContext * (headDim / 4 + scale words) * 4 (see kvQuant.ts). */
+  kvBytes: number;
+  /** Scratch and activation slots, the RoPE table, readback buffers and the uniform arena. */
+  activationBytes: number;
+  /** Prefix cache snapshots (compact, K then V per layer). */
+  prefixCacheBytes: number;
+  totalLiveBytes: number;
+  peakLiveBytes: number;
+}
+
+export type DecoderVramCategory = 'weight' | 'kv' | 'activation' | 'prefix';
+
+/** Running totals of the engine's buffer allocations. Pure bookkeeping, no GPU. */
+export class DecoderVramTracker {
+  private bytes: Record<DecoderVramCategory, number> = { weight: 0, kv: 0, activation: 0, prefix: 0 };
+  private peak = 0;
+  private total(): number { return this.bytes.weight + this.bytes.kv + this.bytes.activation + this.bytes.prefix; }
+  add(category: DecoderVramCategory, bytes: number): void {
+    this.bytes[category] += bytes;
+    const t = this.total();
+    if (t > this.peak) this.peak = t;
+  }
+  sub(category: DecoderVramCategory, bytes: number): void { this.bytes[category] = Math.max(0, this.bytes[category] - bytes); }
+  reset(): void { this.bytes = { weight: 0, kv: 0, activation: 0, prefix: 0 }; this.peak = 0; }
+  report(): DecoderVramReport {
+    const total = this.total();
+    return { weightBytes: this.bytes.weight, kvBytes: this.bytes.kv, activationBytes: this.bytes.activation, prefixCacheBytes: this.bytes.prefix,
+      totalLiveBytes: total, peakLiveBytes: Math.max(this.peak, total) };
+  }
+}
+
+type KvShape = { layers: number; kvHeads: number; headDim: number };
+
+/** Bytes of one position's K row (also V's) of one layer: kvHeads head rows, each headDim f16 values (the
+ * default) or, with `kvQuant: 'q8_0'`, headDim / 4 code words and one f32 scale word. */
+export function decoderKvRowBytes(c: Pick<KvShape, 'kvHeads' | 'headDim'>, kvQuant: DecoderKvQuant = 'f16', group = KV_Q8_GROUP): number {
+  return c.kvHeads * decoderKvHeadRowBytes(c.headDim, kvQuant, group);
+}
+
+/** Bytes of one position's K row of each layer: f16 by default, q8_0 with `kvQuant`, f16 again for the `f16Layers` of a q8_0 cache. */
+function layerKvRowBytes(c: KvShape, kvQuant: DecoderKvQuant, group: number, f16Layers: readonly number[]): number[] {
+  const f16Row = decoderKvRowBytes(c, 'f16', group), q8Row = kvQuant === 'q8_0' ? decoderKvRowBytes(c, 'q8_0', group) : f16Row;
+  const keep = new Set(f16Layers);
+  return Array.from({ length: c.layers }, (_, l) => (keep.has(l) ? f16Row : q8Row));
+}
+
+/** Bytes of the live K and V caches of every layer (f16 by default, q8_0 with `kvQuant`, the `f16Layers` of a q8_0 cache stay f16). */
+export function decoderKvBytes(c: KvShape, maxContext: number, kvQuant: DecoderKvQuant = 'f16', group = KV_Q8_GROUP, f16Layers: readonly number[] = []): number {
+  return layerKvRowBytes(c, kvQuant, group, f16Layers).reduce((a, r) => a + 2 * r * maxContext, 0);
+}
+
+/** The prefix cache's view of the decoder's live KV: one row width per layer. */
+export function decoderPrefixLayout(c: KvShape, maxContext: number, kvQuant: DecoderKvQuant = 'f16', group = KV_Q8_GROUP, f16Layers: readonly number[] = []): PrefixKvLayout {
+  return createPrefixKvLayout(maxContext, layerKvRowBytes(c, kvQuant, group, f16Layers));
+}
+
+/** Sizes (bytes, 16 byte granular) of the engine's named scratch buffers for `maxCols` columns. */
+export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64): Record<string, number> {
+  if (c.hybrid) return hybridScratchBytes(c, maxContext, maxCols, attnChunk);
+  const C = maxCols, qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, maxChunks = Math.ceil(maxContext / attnChunk);
+  const raw: Record<string, number> = {
+    x: C * c.hidden * 4, qkv: C * (qd + 2 * kvd) * 4, q: C * qd * 4, attn: C * qd * 4, h: C * c.intermediate * 4,
+    logits: 8 * c.vocab * 4, ids: C * 4, part: PREFILL_GEMV_COLS * c.heads * maxChunks * partStride(c.headDim) * 4,
+    argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8,
+    x16: C * Math.max(c.hidden, c.intermediate, qd) * 2, a16: C * qd * 2, h16: C * c.intermediate * 2,
+  };
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
+  return out;
+}
+
+/**
+ * Qwen3.5 (`qwen3_5_text`) scratch for `maxCols` columns. `proj` holds the DeltaNet in-projection rows (q | k | v | z | b | a = 8,224 f32 a token) or the
+ * full-attention rows ([q | gate] per head, k, v = 5,120); `q` and `gate` the attention prologue's outputs; `part` the flash-decode partials of the one
+ * decode column. Only the C = 1 decode step and the f16 GEMM chunk use them; nothing here is a Llama-form buffer.
+ */
+export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64): Record<string, number> {
+  const C = maxCols, H = c.hybrid!.deltaHeads, qd = c.heads * c.headDim, maxChunks = Math.ceil(maxContext / attnChunk);
+  const raw: Record<string, number> = {
+    x: C * c.hidden * 4, proj: C * Math.max(deltaProjStride(H), a256QkvRows(c.heads, c.kvHeads)) * 4, cv: C * deltaConvCh(H) * 4, gb: C * 2 * H * 4,
+    oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * 2, x16: C * Math.max(c.hidden, c.intermediate, qd) * 2,
+    h16: C * c.intermediate * 2, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
+  };
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
+  return out;
+}
+
+/** Bytes of the Gated DeltaNet recurrent state of one layer (f32 [heads][128][128]) and of its conv ring (f32 [3][3 * heads * 128]). */
+export const deltaLayerStateBytes = (c: ModelConfig): { state: number; conv: number } => ({ state: deltaStateWords(c.hybrid!.deltaHeads) * 4, conv: 3 * deltaConvCh(c.hybrid!.deltaHeads) * 4 });
+/** Bytes of the recurrent part of a prefix snapshot of a hybrid model: every DeltaNet layer's state and conv ring. Independent of the prefix length. */
+export function hybridSnapshotStateBytes(c: ModelConfig): number {
+  const { state, conv } = deltaLayerStateBytes(c);
+  return c.hybrid!.layerTypes.filter((t) => t === 'delta').length * (state + conv);
+}
+/** Layers that keep a KV cache, in order (the full-attention layers of a hybrid model; every layer otherwise). */
+export function kvLayersOf(c: ModelConfig): number[] {
+  return c.hybrid ? c.hybrid.layerTypes.flatMap((t, i) => (t === 'attn' ? [i] : [])) : Array.from({ length: c.layers }, (_, i) => i);
+}
+
+/** Activation bytes after load, before any uniform buffer: scratch slots, the RoPE table and the two readbacks. */
+export function decoderActivationBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64): number {
+  const scratch = Object.values(decoderScratchBytes(c, maxContext, maxCols, attnChunk)).reduce((a, b) => a + b, 0);
+  return scratch + maxContext * c.rotaryDim * 4 + 16 + c.vocab * 4;
+}
+
+/** `true` is the cache's defaults; an object its options; anything else (false, undefined) no cache. */
+export function resolvePrefixCacheOptions(v: boolean | PrefixKvCacheOptions | undefined | null): PrefixKvCacheOptions | null {
+  if (v === true) return {};
+  return v && typeof v === 'object' ? v : null;
+}
+
+/** The GEMM options the engine runs: the shipped defaults, then `prefillPrecision` ('fast' picks the faster
+ * non-bit-identical blocked chains), then an explicit `gemm.blk`, which always wins. */
+export function resolveGemmOptions(opts: Pick<EngineOptions, 'gemm' | 'prefillPrecision'>): GemmOpts {
+  const p = opts.prefillPrecision ?? 'exact';
+  if (p !== 'exact' && p !== 'fast' && p !== 'hmul') throw Error(`decoder: prefillPrecision must be 'exact', 'fast' or 'hmul', got ${JSON.stringify(p)}`);
+  const base = { ...GEMM_DEFAULT, ...(opts.gemm ?? {}) };
+  if (opts.gemm?.blk === undefined && p !== 'exact') base.blk = p;
+  return base;
+}
+
+/** What a snapshot needs from the live caches: the K and V buffers of each layer (two buffers, each from offset 0). */
+export interface DecoderLiveKv<B> { k: B; v: B }
+
+/**
+ * The prefix cache's copy backend over the decoder's TWO buffers per layer. The cache speaks Gemma 4's
+ * one-buffer layout (K at live offset 0, V at maxContext * rowBytes); here live offset 0 is `layer.k`
+ * at offset 0 and the V offset is `layer.v` at offset 0. A snapshot buffer is compact: n K rows, then n V rows.
+ * `account` sees every snapshot allocation and free, for the VRAM report.
+ */
+export function createDecoderPrefixCopyBackend<B extends PrefixGpuBuffer>(
+  device: PrefixGpuDevice<B>,
+  layout: PrefixKvLayout,
+  live: (layer: number) => DecoderLiveKv<B>,
+  account?: { add(bytes: number): void; sub(bytes: number): void },
+  kvHeads = 1,
+): PrefixKvCopyBackend<B> {
+  if (!Number.isInteger(kvHeads) || kvHeads < 1) {
+    throw new Error(`prefix cache: kvHeads must be a positive integer, got ${kvHeads}`);
+  }
+  const sizes = new Map<B, number>();
+  const run = (batch: readonly PrefixKvCopy<B>[], toLive: boolean) => {
+    if (batch.length === 0) return;
+    const encoder = device.createCommandEncoder({ label: toLive ? 'decoder-prefix-kv restore' : 'decoder-prefix-kv save' });
+    for (const c of batch) {
+      if (c.bytes <= 0 || c.bytes % 4 || c.snapshotOffset % 4 || c.liveOffset % 4) {
+        throw new Error(`prefix cache: copy of layer ${c.layer} is not 4 byte aligned (bytes ${c.bytes}, snapshot ${c.snapshotOffset}, live ${c.liveOffset})`);
+      }
+      const r = layout.rowBytes[c.layer];
+      if (r === undefined) throw new Error(`prefix cache: no layer ${c.layer}`);
+      if (c.bytes > layout.maxContext * r) throw new Error(`prefix cache: copy of layer ${c.layer} is ${c.bytes} B, over the live cache's ${layout.maxContext * r} B`);
+      const kv = live(c.layer);
+      let buffer: B;
+      if (c.liveOffset === 0) buffer = kv.k;
+      else if (c.liveOffset === layout.maxContext * r) buffer = kv.v;
+      else throw new Error(`prefix cache: live offset ${c.liveOffset} of layer ${c.layer} is neither the K start (0) nor the V start (${layout.maxContext * r})`);
+      // Decoder live K/V buffers are head-major: [kvHead][maxContext][headDim] in f16, or [kvHead][maxContext][headDim / 4 + scale words]
+      // u32 words with `kvQuant: 'q8_0'`; either way a head's rows are contiguous and `r` is the row bytes of ALL heads.
+      // Each snapshot buffer holds N saved positions (total size 2 * N * r), laid out head-major inside
+      // its K half [0 .. N*r) and V half [N*r .. 2*N*r), so head h starts at snapshotOffset + h * (N*r / kvHeads)
+      // even on a partial prefix restore (k < N positions).
+      const headBytes = c.bytes / kvHeads;
+      const headStride = (layout.maxContext * r) / kvHeads;
+      const snapTotal = sizes.get(c.snapshot);
+      const snapHeadStride = kvHeads === 1 ? headBytes : snapTotal !== undefined ? (snapTotal / 2) / kvHeads : headBytes;
+      if (
+        !Number.isInteger(headBytes) || headBytes % 4 !== 0
+        || !Number.isInteger(headStride) || headStride % 4 !== 0
+        || !Number.isInteger(snapHeadStride) || snapHeadStride % 4 !== 0
+        || headBytes > snapHeadStride
+      ) {
+        throw new Error(
+          `prefix cache: layer ${c.layer} head slice is invalid (headBytes ${headBytes}, snapHeadStride ${snapHeadStride}, headStride ${headStride}, kvHeads ${kvHeads})`,
+        );
+      }
+      for (let h = 0; h < kvHeads; h++) {
+        const liveOff = h * headStride;
+        const snapOff = c.snapshotOffset + h * snapHeadStride;
+        if (toLive) encoder.copyBufferToBuffer(c.snapshot, snapOff, buffer, liveOff, headBytes);
+        else encoder.copyBufferToBuffer(buffer, liveOff, c.snapshot, snapOff, headBytes);
+      }
+    }
+    device.queue.submit([encoder.finish()]);
+  };
+  return {
+    allocate: (_layer, bytes, label) => {
+      const b = device.createBuffer({ size: bytes, usage: 4 | 8, label }); // COPY_SRC | COPY_DST
+      sizes.set(b, bytes); account?.add(bytes);
+      return b;
+    },
+    destroy: (buffer) => {
+      const n = sizes.get(buffer);
+      if (n !== undefined) { sizes.delete(buffer); account?.sub(n); }
+      buffer.destroy();
+    },
+    copyFromLive: (batch) => run(batch, false),
+    copyToLive: (batch) => run(batch, true),
+  };
+}
+
+/** Per request knobs of `generate`, `generateIds` and `prefillPrompt` for the prefix cache. */
+export interface DecoderPrefixRequest {
+  /** A label `invalidatePrefixTag` drops as a group. */
+  prefixCacheTag?: string;
+  /** Never evicted to make room. */
+  pinPrefix?: boolean;
+  /** false skips the automatic snapshot of this prompt. Default true. */
+  savePrefix?: boolean;
+  /**
+   * Snapshot only the first N prompt tokens (the part later requests share: a system prompt, tools, a
+   * document) instead of the whole prompt, as `Gemma4Mobile`'s `savePrefixTokens` does. Floored and clamped
+   * to 0..prompt length; 0 saves nothing. Absent saves the whole prompt. Ignored when `savePrefix` is false.
+   */
+  savePrefixTokens?: number;
+}
+
+export interface DecoderGenerateOptions extends DecoderPrefixRequest {
+  maxNewTokens?: number;
+  draft?: number;
+  /**
+   * Wave 11A, off by default. Which drafter feeds the exact greedy verify when `draft` > 0: 'lookup' (default, prompt lookup, the Wave 10C loop),
+   * 'eagle' (the neural drafter attached with attachEagle, `draft` tokens per pass, at most its maxDraftSteps), or 'hybrid' (a prompt lookup match
+   * of 2 or more tokens proposes up to `lookupDraft` tokens, otherwise the neural drafter does). The reply equals plain greedy in every mode.
+   */
+  drafter?: 'lookup' | 'eagle' | 'hybrid';
+  /** Wave 11A, with drafter 'hybrid': the most prompt lookup tokens per verify pass (default 7). */
+  lookupDraft?: number;
+  /**
+   * Stop the reply as soon as the first top-level JSON object closes: brace depth back to 0, strings with `\"` and `\\`
+   * escapes respected, an optional markdown fence and leading whitespace before the `{` allowed (src/jsonStop.ts). Kills
+   * duplicate `{...}{...}` objects and runaway tails. The last chunk's `text` ends at the closing brace; the token ids
+   * include the token that closed it. A reply that does not begin with an object (a top-level array, prose) is never
+   * stopped early. Default false: behaviour and kernels unchanged.
+   */
+  stopOnJsonComplete?: boolean;
+  /**
+   * JSON mode for a model asked for one JSON object (off by default; greedy decoding is untouched). Implies
+   * `stopOnJsonComplete`, plus: a tail that repeats one cycle of tokens (a list that loops one item) ends the reply with
+   * stop reason 'loop'; the repeated copies are cut and the open object is closed (`repairTruncatedJson`) so the reply parses;
+   * and a leading markdown fence is removed from the text, so the reply is bare JSON. The token ids are the raw tokens.
+   */
+  jsonMode?: boolean;
+  /** Stop with reason 'loop' when the tail of the reply repeats one cycle of tokens (see `jsonMode`); the repeated copies are cut from the text, no repair. */
+  stopOnLoop?: boolean;
+  /** With `jsonMode`: end the reply (reason 'loop') once any array would get more than this many items; the list is cut at that item and closed. Default 12; 0 = no cap. */
+  jsonMaxArrayItems?: number;
+  /**
+   * Repetition penalty over the last `repetitionWindow` (default 64, max 128) distinct generated tokens: a positive logit is
+   * divided, a negative one multiplied, by this factor (1.05 to 1.10 is the useful range). Needs `EngineOptions.repetitionControl`
+   * (the kernel is recorded into the decode step at load); throws without it. Hybrid (Qwen3.5) decode only. 1 or absent = off.
+   */
+  repetitionPenalty?: number;
+  repetitionWindow?: number;
+  /**
+   * Wave 9A, hybrid (Qwen3.5) only, off by default. Mask the end tokens in the GPU argmax while the reply's root JSON object is open (brace
+   * depth > 0 as far as the host has read), so a JSON reply cannot stop half written. Records a separate decode step with the mask kernel.
+   */
+  suppressEosInJson?: boolean;
+  /**
+   * Wave 9A, hybrid only, off by default. JSON key teleport: token spans fed straight into the model instead of decoded one step each.
+   * `open` is appended to the prompt (prefilled with it) and comes first in the reply; `afterComma[i]` is fed, in one multi-column GEMV pass,
+   * right after the token that ends with the reply's (i+1)-th top-level comma (the comma must be that token's last character, else the span is
+   * left to the model). The forced tokens are part of the reply (ids and text). Build spans with `buildJsonTeleport` (kernels/prune.ts).
+   * Implies `suppressEosInJson` while the object is open. Spans longer than 8 tokens are refused.
+   */
+  teleport?: { open?: number[]; afterComma?: (number[] | null)[] };
+  /**
+   * Wave 9A, hybrid only, off by default. Mid-prefill token pruning: the not yet cached part of the prompt runs layers 0..afterLayer (a full
+   * attention layer, default the first one), then the positions in [max(start, protectHeadTo), length - protectTail) that the last `queries`
+   * prompt columns attend to least in that layer are dropped (keep is the fraction kept), the hidden states and that layer's K/V rows are
+   * compacted, and the remaining layers run on the kept columns at their original RoPE positions. Decoding continues at position
+   * length (RoPE) with the compacted rows. Approximate by design; a region shorter than 64 tokens is prefilled normally.
+   */
+  prefillPrune?: { keep: number; protectHeadTo?: number; protectTail?: number; queries?: number; afterLayer?: number };
+}
+
+export interface EngineOptions {
+  /** Record the repetition-penalty kernel into the decode step (default false: the decode step is exactly as before). Per request `repetitionPenalty` then turns it on. Hybrid models only. */
+  repetitionControl?: boolean;
+  maxContext?: number;
+  /** GEMV geometry per matmul role; defaults from the M1 kbench tune. */
+  gemv?: Partial<Record<'qkv' | 'o' | 'gateUp' | 'down' | 'head', Partial<GemvOpts>>>;
+  attnChunk?: number;
+  attnUnroll?: number;
+  /** NVIDIA lane: loads in flight in the decode attention merge (1 = shipped text). Bit-identical fold order. */
+  mergeUnroll?: number;
+  /** NVIDIA lane: decode steps in flight in generate() (2 = shipped). Host only. */
+  decodeDepth?: number;
+  /** Prefill attention: the tiled kernel (default) or false for the subgroup kernel. */
+  attnTile?: boolean;
+  /** Prompt-lookup drafting: the largest number of draft tokens per verify pass (0 = off). */
+  draft?: number;
+  /** Prefill: stop every non-final chunk's last layer after its K/V store, and run the final chunk's last layer for its last token only (default on). */
+  pruneLastLayer?: boolean;
+  /** Prefill tokens per chunk (the GEMM's M). 0 = GEMV prefill in 8-token steps (reference path). */
+  prefillChunk?: number;
+  gemm?: Partial<GemmOpts>;
+  onProgress?: (p: { phase: string; loaded?: number; total?: number }) => void;
+  timestamps?: boolean;
+  /** Reduction policy. 'auto' (default): subgroup kernels when the device grants the subgroups feature, its
+   * subgroup size range includes 32 and the known-answer self test passes; otherwise the portable
+   * workgroup-memory kernels. 'workgroup' forces the portable kernels (testing, or a driver you distrust). */
+  reduce?: 'auto' | 'workgroup';
+  /** Fetch used for every model file (config, tokenizer, weights); default the global fetch. The SDK
+   * passes an OPFS-backed one so a second load reads from disk. Host side only. */
+  fetch?: typeof fetch;
+  /** Multi-slot GPU prefix KV cache (`true` for defaults, or its options). Off by default. With it on, generate()
+   * and prefillPrompt() restore the longest saved prefix of a prompt (GPU to GPU copy, no prefill) when it beats the
+   * live cache, and snapshot each prompt after its prefill. Reuse is bit-exact only when prefill is chunk
+   * invariant for the model (see src/prefixCache.ts); the KV buffers gain COPY usage when it is on. */
+  prefixCache?: boolean | PrefixKvCacheOptions;
+  /**
+   * KV cache storage. 'f16' (default, bit-identical to every earlier build) or 'q8_0': one signed int8 code
+   * per element and one f16 scale per block of `kvQuantGroup` (32) elements of a (position, KV head) row,
+   * 1.88x smaller at head_dim 128 (136 B a row against 256 B) in live KV bytes, prefix snapshot bytes and per
+   * token attention traffic, at the cost of a per block rounding error of at most scale / 2 (src/decoder/kvQuant.ts).
+   * head_dim 64 or 128. Prefix snapshots are saved and restored in the same packed form, so a cache never mixes the two.
+   */
+  kvQuant?: DecoderKvQuant;
+  /** q8_0 only: elements per scale, 16, 32 (default, llama.cpp's block), 64 or 128 (one scale per head row). Smaller
+   * blocks cost bytes (head_dim 128: 144 B at 16, 136 at 32, 132 at 64 and 128) and track outlier channels better. */
+  kvQuantGroup?: DecoderKvQuantGroup;
+  /**
+   * Mixed precision q8_0: the layers listed here keep the lossless f16 KV cache (the shipped f16 kernels and layout, byte
+   * for byte), every other layer is q8_0. Needs `kvQuant: 'q8_0'`. Qwen3-1.7B's K rows have one dominant channel (10 to 11
+   * times the row rms) in layers 0, 1, 5 and 27, which is where nearly all of q8_0's drift comes from; `[0, 1, 5, 27]` keeps
+   * those four layers exact for 4/28 of an f16 cache's bytes. Prefix snapshots and the VRAM report use each layer's own width.
+   */
+  kvQuantF16Layers?: number[];
+  /** GEMM prefill arithmetic. 'exact' (default) keeps the bit-identical blocked chains; 'fast' takes the faster
+   * non-bit-identical ones (PREFILL.md: -14% TTFT on Qwen3-1.7B); 'hmul' (Wave 10E) the exact preset's tiles with f16 products,
+   * the same outputs as 'fast' on the M1 and 5% faster than 'exact' on the Qwen3.5-2B prefill. An explicit `gemm.blk` overrides any. */
+  prefillPrecision?: 'exact' | 'fast' | 'hmul';
+}
+
+interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
+interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
+  convW: GPUBuffer; gp: GPUBuffer; gnw: GPUBuffer; S: GPUBuffer; conv: [GPUBuffer, GPUBuffer] }
+interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
+  qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
+type HybridLayerW = DeltaLayerW | AttnLayerW;
+interface LayerW { qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer; qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
+
+// M1 picks from kbench-g32 out/gemv-out.json (f16 activations; Nov 14 15:14 sweep).
+const GEMV_M1: Record<string, Partial<GemvOpts>> = {
+  qkv: { wg: 256, R: 1 }, o: { wg: 256, R: 1 }, gateUp: { wg: 64, R: 2 }, down: { wg: 128, R: 4 }, head: { wg: 256, R: 1 },
+};
+const PREFILL_GEMV_COLS = 8;
+/** Wave 9A: most query columns a pruned prefill scores keys with (sizes its score buffer). */
+const PRUNE_MAX_QUERIES = 32;
+
+// Word-form GEMV geometry per role and column count, M1 picks from kbench-g32 out/word-out.json. The
+// per-row arithmetic of the word form does not depend on the geometry, so every width gives the
+// same bits per column as a C = 1 decode step.
+function wordGeom(role: string, C: number): { wg: number; R: number } {
+  if (C === 1) return role === 'down' ? { wg: 128, R: 4 } : { wg: 64, R: 2 };
+  if (C === 2) return role === 'qkv' ? { wg: 128, R: 4 } : role === 'head' ? { wg: 64, R: 4 } : { wg: 64, R: 2 };
+  if (C <= 4) return role === 'head' ? { wg: 64, R: 8 } : role === 'gateUp' ? { wg: 128, R: 4 } : { wg: 256, R: 4 };
+  return role === 'gateUp' ? { wg: 64, R: 2 } : { wg: 128, R: 4 };
+}
+
+function f16ToF32(h: number): number {
+  const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, m = h & 1023;
+  if (e === 0) return s * m * 2 ** -24;
+  if (e === 31) return m ? NaN : s * Infinity;
+  return s * (1 + m / 1024) * 2 ** (e - 15);
+}
+
+// Known-answer subgroup self test. The decoder kernels assume the 32 lanes of an aligned group are one
+// subgroup (subgroupAdd / Max over them, shuffles inside them). This dispatches a 64-wide workgroup that
+// takes every subgroup builtin the kernels use over a known input and demands the exact answers, with the
+// pipeline compile and the run under error scopes. A granted feature is permission to compile, not proof.
+const SELFTEST_GROUPS = 4;
+const SUBGROUP_SELFTEST_WGSL = /* wgsl */ `
+enable subgroups;
+@group(0) @binding(0) var<storage, read_write> out: array<f32>;
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid: vec3<u32>) {
+  let idx = wid.x * 64u + lid;
+  let v = f32(idx);
+  out[idx * 4u] = subgroupAdd(v);
+  out[idx * 4u + 1u] = subgroupMax(v);
+  out[idx * 4u + 2u] = subgroupShuffle(v, 5u);
+  out[idx * 4u + 3u] = subgroupShuffleXor(v, 8u);
+}
+`;
+/** What SUBGROUP_SELFTEST_WGSL must write at out[4 * idx + k] when subgroups are exactly 32 lanes. */
+export function subgroupSelfTestExpected(idx: number, k: number): number {
+  const base = Math.floor(idx / 32) * 32, lane = idx % 32;
+  return [32 * base + 496, base + 31, base + 5, base + (lane ^ 8)][k];
+}
+
+/** Run the self test; true only when every value is exactly right. Never throws. */
+export async function runSubgroupSelfTest(device: GPUDevice): Promise<boolean> {
+  const n = SELFTEST_GROUPS * 64;
+  let out: GPUBuffer | null = null, staging: GPUBuffer | null = null;
+  let scopes = 0;
+  try {
+    for (const f of ['out-of-memory', 'validation', 'internal'] as GPUErrorFilter[]) { device.pushErrorScope(f); scopes++; }
+    const pipeline = device.createComputePipeline({ label: 'subgroup-selftest', layout: 'auto',
+      compute: { module: device.createShaderModule({ label: 'subgroup-selftest', code: SUBGROUP_SELFTEST_WGSL }), entryPoint: 'main' } });
+    out = device.createBuffer({ label: 'subgroup-selftest:out', size: n * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    staging = device.createBuffer({ label: 'subgroup-selftest:staging', size: n * 16, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const bg = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: out } }] });
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginComputePass();
+    pass.setPipeline(pipeline); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(SELFTEST_GROUPS); pass.end();
+    enc.copyBufferToBuffer(out, 0, staging, 0, n * 16);
+    device.queue.submit([enc.finish()]);
+    await staging.mapAsync(GPUMapMode.READ);
+    const got = new Float32Array(staging.getMappedRange().slice(0));
+    staging.unmap();
+    let error: GPUError | null = null;
+    while (scopes > 0) { scopes--; const e = await device.popErrorScope(); error = error ?? e; }
+    if (error) return false;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) if (got[i * 4 + k] !== subgroupSelfTestExpected(i, k)) return false;
+    return true;
+  } catch {
+    return false;
+  } finally {
+    while (scopes > 0) { scopes--; try { await device.popErrorScope(); } catch { /* ignore */ } }
+    try { out?.destroy(); staging?.destroy(); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * Wave 11A: map an EAGL1 drafter's draft_to_target (ids of the full tokenizer) onto an engine vocabulary of `vocab` rows. `keep[newId]` is the
+ * original id of each kept row (a trimmed vocabulary, strictly ascending) or null (untrimmed). A hot token the engine cannot emit maps to `vocab`
+ * (one past the last row; config.vocabSize becomes max(vocab, draftVocabSize) + 1); the drafting loop ends a draft there. A model without a table is returned as is.
+ */
+export function remapEagleVocab(model: EagleModel, vocab: number, keep: ArrayLike<number> | null): EagleModel {
+  if (!model.draftToTarget) return model;
+  const toNew = new Map<number, number>();
+  if (keep) for (let i = 0; i < keep.length; i++) toNew.set(keep[i], i);
+  const lut = new Uint32Array(model.draftToTarget.length);
+  for (let i = 0; i < lut.length; i++) {
+    const t = model.draftToTarget[i];
+    lut[i] = keep ? (toNew.get(t) ?? vocab) : (t < vocab ? t : vocab);
+  }
+  // vocabSize stays above draftVocabSize, so the embed table keeps being read by draft row (eagleEmbedByTarget), whatever the engine vocabulary.
+  return { ...model, draftToTarget: lut, config: { ...model.config, vocabSize: Math.max(vocab, model.config.draftVocabSize) + 1 } };
+}
+
+/** Wave 11A: unpack f16 pairs to f32 (the final-norm feature rows for a neural drafter). Params {words}. */
+const FEAT_F16_TO_F32_WGSL = /* wgsl */ `
+struct P { n: u32, p1: u32, p2: u32, p3: u32 }
+@group(0) @binding(0) var<storage, read> src: array<u32>;
+@group(0) @binding(1) var<storage, read_write> dst: array<vec2<f32>>;
+@group(0) @binding(2) var<uniform> params: P;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.n) { return; }
+  dst[i] = unpack2x16float(src[i]);
+}
+`;
+
+export class Qwen3Engine {
+  readonly cfg: ModelConfig;
+  readonly tok: BpeTokenizer;
+  readonly device: GPUDevice;
+  readonly maxContext: number;
+  /** KV cache storage this engine runs: 'f16' or 'q8_0'. */
+  readonly kvQuant: DecoderKvQuant;
+  /** Elements per q8_0 scale (32 unless `kvQuantGroup` says otherwise); 0 with the f16 cache. */
+  readonly kvQuantGroup: number;
+  /** Layers that keep an f16 cache inside a q8_0 engine (`kvQuantF16Layers`), sorted; empty for a uniform cache. */
+  readonly kvQuantF16Layers: readonly number[];
+  /** Per layer: elements per q8_0 scale, 0 where that layer's cache is f16. */
+  private readonly layerKv: readonly number[];
+  /** Which reduction kernels this device runs: subgroup builtins, or the portable workgroup-memory trees. */
+  private readonly reduce: ReduceMode;
+  private opts: EngineOptions;
+  private layers: LayerW[] = [];
+  /** `qwen3_5_text` only: every layer, in order (this.layers stays empty). */
+  private hl: HybridLayerW[] = [];
+  /** Which of a DeltaNet layer's two conv ring buffers holds the current ring (the next pass reads it and writes the other). */
+  private convPar = 0;
+  /** Tokens the DeltaNet state has consumed. A recurrent state cannot be cut back, so it is reusable only when this equals the length of the prefix being reused. */
+  private deltaPos = 0;
+  private deltaZero = true;
+  /** Recurrent halves of the prefix snapshots, by prefix-cache slot id (the KV halves live in the prefix cache). */
+  private deltaSnaps = new Map<number, GPUBuffer>();
+  private pendingDelta: { at: number; buf: GPUBuffer } | null = null;
+  private prefixMinTokens = DEFAULT_PREFIX_MIN_TOKENS;
+  private prefixUserMaxBytes = 0;
+  /** Wave 10E: the slot count the hybrid prefix cache actually uses (see initHybridPrefixCache). */
+  private prefixSlotsEffective = 0;
+  private embed!: [GPUBuffer, GPUBuffer];
+  private head!: [GPUBuffer, GPUBuffer];
+  private finalNorm!: GPUBuffer;
+  private rope!: GPUBuffer;
+  private bufs: Record<string, GPUBuffer> = {};
+  private pipes = new Map<string, GPUComputePipeline>();
+  private uni: GPUBuffer[] = [];
+  private uniUsed = 0;
+  private pos = 0;
+  private errors: string[] = [];
+  private lost: string | null = null;
+  private maxCols: number;
+  private attnChunk: number;
+  private maxChunks: number;
+  private bytesLoaded = 0;
+  readonly adapterInfo: Record<string, string> = {};
+  private nextIdsRead!: GPUBuffer;
+  private verifyRead: GPUBuffer | null = null;
+  /** Decode recording: ops built once for one column, replayed every step. */
+  private rec: { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[] | null = null;
+  private decodeDyn: { proU: GPUBuffer; pro: ArrayBuffer; attU: GPUBuffer; att: ArrayBuffer; grid: [number, number, number] } | null = null;
+  /** Recorded passes by column count: C = 1 is the decode step, C > 1 a verify pass (all heads). */
+  private passes = new Map<number, { ops: { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[]; dyn: NonNullable<Qwen3Engine['decodeDyn']> }>();
+  private get decodeOps() { return (this.passes.get(1) ?? this.passes.get(1001))?.ops ?? null; }
+  /** Weight buffers stored as signed bytes (a mixed precision export, meta down_bits '8': the down projections); every other matrix is 4 bit g32. */
+  private w8 = new Set<GPUBuffer>();
+  /** Wave 10C: the rewindable verify of a hybrid model (allocated on first use). projSave holds every DeltaNet layer's in-projection rows of
+   * the verify columns (layer i at i * projStride bytes); sOut every DeltaNet layer's recurrent state after the pass (layer i at i * state bytes:
+   * the verify recurrence writes there, so the live state stays the state before the pass); logits the head output of every column. */
+  private vfy: { projSave: GPUBuffer; projStride: number; sOut: GPUBuffer; logits: GPUBuffer } | null = null;
+  /** Per-column decode attention uniforms of a recorded multi-column pass: their position word and grid are rewritten every run. */
+  private colDyn: { u: GPUBuffer; a: ArrayBuffer; t: number; grid: [number, number, number] }[] = [];
+  /** Recorded DeltaNet replays (restore + conv + recurrence for k tokens), keyed by k + 16 * conv parity. */
+  private rollOps = new Map<number, { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[]>();
+  private passColDyn = new Map<number, Qwen3Engine['colDyn']>();
+  private get hy(): boolean { return this.cfg.hybrid !== undefined; }
+  /** Why the last generate() ended: 'json' (stopOnJsonComplete saw the object close), 'eos', 'length' (the token budget) or 'aborted' (the consumer stopped reading). Null before the first. */
+  lastStopReason: 'json' | 'eos' | 'length' | 'aborted' | 'loop' | null = null;
+  /** Prompt tokens the last generate() / prefillPrompt() did not prefill because the live cache or a prefix snapshot already held them (0 on a cold prompt). */
+  lastReusedTokens = 0;
+  /** Drafting statistics of the last generate(). */
+  lastStats: { passes: number; drafted: number; accepted: number; tokens: number; rollbacks?: number; plain?: number; restarts?: number; verifyMs?: number; byC?: number[]; accByC?: number[] } | null = null;
+  /** Wave 9A: what the last generate() teleported (spans fed, tokens forced, how often the discarded model guess matched the span's first token). */
+  lastTeleportStats: { spans: number; forced: number; openTokens: number; firstTokenAgree: number } | null = null;
+  /** Wave 9A: the last pruned prefill (null when the last generate() did not prune). */
+  lastPruneStats: { region: number; eligible: number; dropped: number; kept: number; layer: number; queries: number; fallback: boolean } | null = null;
+  /** RoPE position minus KV row of the next column (the tokens a pruned prefill dropped); 0 otherwise. */
+  private ropeOff = 0;
+  /** Record / encode the logit mask kernel into heads (set around the encodes of a request that asks for it). */
+  private maskEos = false;
+  private maskCfg: GPUBuffer | null = null;
+  private pruneBufs: { stash: GPUBuffer; kvTmp: GPUBuffer; score: GPUBuffer; scoreRead: GPUBuffer; pos: GPUBuffer; idx: GPUBuffer } | null = null;
+  /** Residual taps: the hidden-state taps of prefillHidden (MAX_TAPS rows of `hidden` f32) and their readback, allocated on first use. */
+  private tapBufs: { taps: GPUBuffer; read: GPUBuffer } | null = null;
+  private readRing: GPUBuffer[] = [];
+  private readNext = 0;
+  /** Wave 11A: the attached neural (EAGL1) drafter, and the f32 copy of the final-norm feature rows of the last pass it reads (PREFILL_GEMV_COLS rows). */
+  private eagle: GpuNeuralDrafter | null = null;
+  private featBuf: GPUBuffer | null = null;
+  /** Wave 11A: encode the feature copy after every verify pass (only inside a neural drafting generate()). */
+  private featOn = false;
+  /** Wave 11A: drafting statistics of the last neural generate(). */
+  lastEagleStats: { eaglePasses: number; lookupPasses: number; eagleDrafted: number; eagleAccepted: number; lookupDrafted: number; lookupAccepted: number; draftMs: number; verifyMs: number; passes: number; tokens: number; byC: number[]; accByC: number[] } | null = null;
+  private logitsRead!: GPUBuffer;
+  private readonly vram = new DecoderVramTracker();
+  private readonly gemmBase: GemmOpts;
+  private prefixCache: PrefixKvCache<GPUBuffer> | null = null;
+  /** Token at each KV position written so far, -1 where the id is unknown (a decode fed from the GPU argmax). */
+  private cached: number[] = [];
+  private generating = false;
+  private disposed = false;
+
+  private constructor(device: GPUDevice, cfg: ModelConfig, tok: BpeTokenizer, opts: EngineOptions, reduce: ReduceMode) {
+    this.device = device; this.cfg = cfg; this.tok = tok; this.opts = opts; this.reduce = reduce;
+    this.gemmBase = resolveGemmOptions(opts);
+    this.kvQuant = resolveKvQuant(opts.kvQuant);
+    if (cfg.hybrid && this.kvQuant !== 'f16') throw Error(`decoder: ${cfg.family} keeps a lossless f16 KV cache for its full-attention layers; kvQuant '${this.kvQuant}' is not supported`);
+    if (this.kvQuant === 'q8_0' && cfg.headDim !== 64 && cfg.headDim !== 128) {
+      throw Error(`decoder: kvQuant 'q8_0' supports head_dim 64 or 128, this model has ${cfg.headDim}`);
+    }
+    this.kvQuantGroup = this.kvQuant === 'q8_0' ? resolveKvQuantGroup(opts.kvQuantGroup, cfg.headDim) : 0;
+    this.kvQuantF16Layers = resolveKvQuantF16Layers(opts.kvQuantF16Layers, cfg.layers, this.kvQuant);
+    this.layerKv = decoderLayerKvGroups(cfg.layers, this.kvQuant, this.kvQuantGroup, this.kvQuantF16Layers);
+    this.maxContext = opts.maxContext ?? DEFAULT_MAX_CONTEXT;
+    this.attnChunk = opts.attnChunk ?? 64;
+    this.maxChunks = Math.ceil(this.maxContext / this.attnChunk);
+    this.maxCols = Math.max(PREFILL_GEMV_COLS, opts.prefillChunk ?? 0);
+    device.addEventListener('uncapturederror', (e: any) => { this.errors.push(String(e.error?.message ?? e)); });
+    device.lost.then(i => { this.lost = i.message || i.reason || 'lost'; });
+  }
+
+  static async load(root: string, opts: EngineOptions = {}): Promise<Qwen3Engine> {
+    resolveGemmOptions(opts); // throws on a bad prefillPrecision before any GPU work
+    resolveKvQuant(opts.kvQuant); // and on a bad kvQuant
+    if (opts.kvQuantGroup !== undefined) resolveKvQuantGroup(opts.kvQuantGroup, 128);
+    normalizeKvQuantF16Layers(opts.kvQuantF16Layers);
+    const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
+    if (!adapter) throw Error('no WebGPU adapter');
+    if (!adapter.features.has('shader-f16')) throw Error('adapter lacks shader-f16');
+    // NVIDIA lane (Nov 18 2026): per-device default. The unrolled merge is bit-identical (same fold order);
+    // on the RTX 5070 it cuts the 8K decode merge from 1.11 to 0.13 ms a step (d2). Other vendors keep 1.
+    if (((adapter as any).info?.vendor ?? '').toLowerCase() === 'nvidia') {
+      if (opts.mergeUnroll === undefined) opts = { ...opts, mergeUnroll: 8 };
+    }
+    // Subgroups are optional. The kernels assume every subgroup is at least 32 lanes wide; variable
+    // width adapters that can pick SIMD8/16 under register pressure (sgMin < 32, e.g. Intel) or
+    // adapters without subgroups (Safari, iOS, 64-wide-only GPUs) take the portable workgroup-memory
+    // kernels instead.
+    const sgMin = (adapter.info as any)?.subgroupMinSize, sgMax = (adapter.info as any)?.subgroupMaxSize;
+    const sgSizeOk = sgMin === undefined || (sgMin === 32 && sgMax >= 32);
+    const wantSubgroups = opts.reduce !== 'workgroup' && adapter.features.has('subgroups') && sgSizeOk;
+    const features: GPUFeatureName[] = ['shader-f16'];
+    if (wantSubgroups) features.push('subgroups' as GPUFeatureName);
+    if (opts.timestamps && adapter.features.has('timestamp-query')) features.push('timestamp-query');
+    const L = adapter.limits;
+    const device = await adapter.requestDevice({
+      requiredFeatures: features,
+      requiredLimits: { maxStorageBufferBindingSize: L.maxStorageBufferBindingSize, maxBufferSize: L.maxBufferSize,
+        maxStorageBuffersPerShaderStage: L.maxStorageBuffersPerShaderStage, maxComputeWorkgroupStorageSize: L.maxComputeWorkgroupStorageSize,
+        maxComputeInvocationsPerWorkgroup: L.maxComputeInvocationsPerWorkgroup, maxComputeWorkgroupSizeX: L.maxComputeWorkgroupSizeX },
+    });
+    let reduce: ReduceMode = 'workgroup', reduceWhy = opts.reduce === 'workgroup' ? 'forced' : !adapter.features.has('subgroups') ? 'no subgroups feature'
+      : !sgSizeOk ? `subgroup size ${sgMin}..${sgMax} excludes 32` : 'subgroups not granted';
+    if (wantSubgroups && device.features.has('subgroups' as GPUFeatureName)) {
+      if (await runSubgroupSelfTest(device)) { reduce = 'subgroup'; reduceWhy = 'self test passed'; } else reduceWhy = 'subgroup self test failed';
+    }
+    const get = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+    const [cfgJson, tok] = await Promise.all([get(`${root}/config.json`).then(r => r.json()), BpeTokenizer.load(root, get)]);
+    const cfg = readConfig(cfgJson);
+    if (cfg.hybrid && reduce !== 'subgroup') throw Error(`decoder: ${cfg.family} needs the subgroups feature (the DeltaNet recurrence and the head_dim 256 attention use subgroup shuffles); reduce policy is '${reduce}' (${reduceWhy})`);
+    const e = new Qwen3Engine(device, cfg, tok, opts, reduce);
+    for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
+    e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
+    await e.loadWeights(`${root}/model.safetensors`);
+    e.allocate();
+    e.initPrefixCache();
+    return e;
+  }
+
+  /** createBuffer with the allocation recorded for vramReport(). */
+  private buf(category: DecoderVramCategory, desc: GPUBufferDescriptor): GPUBuffer {
+    const b = this.device.createBuffer(desc);
+    this.vram.add(category, desc.size);
+    return b;
+  }
+
+  private initPrefixCache(): void {
+    const options = resolvePrefixCacheOptions(this.opts.prefixCache);
+    if (!options) return;
+    if (this.hy) { this.initHybridPrefixCache(options); return; }
+    const layout = decoderPrefixLayout(this.cfg, this.maxContext, this.kvQuant, this.kvQuantGroup || KV_Q8_GROUP, this.kvQuantF16Layers);
+    const backend = createDecoderPrefixCopyBackend<GPUBuffer>(
+      this.device as unknown as PrefixGpuDevice<GPUBuffer>,
+      layout,
+      (layer) => ({ k: this.layers[layer].k, v: this.layers[layer].v }),
+      { add: (n) => this.vram.add('prefix', n), sub: (n) => this.vram.sub('prefix', n) },
+      this.cfg.kvHeads,
+    );
+    // Decoder prefill must always run at least one token to produce logits for the first output token.
+    this.prefixCache = new PrefixKvCache<GPUBuffer>(layout, backend, {
+      ...options,
+      leaveTokens: Math.max(1, options.leaveTokens ?? 1),
+    });
+  }
+
+  // ------------------------------------------------------------------------------------ weights
+  private async loadWeights(url: string): Promise<void> {
+    const d = this.device;
+    const fetch = this.opts.fetch ?? globalThis.fetch.bind(globalThis);
+    const headLen = await fetch(url, { headers: { Range: 'bytes=0-7' } }).then(r => r.arrayBuffer()).then(b => Number(new DataView(b).getBigUint64(0, true)));
+    const header = JSON.parse(await fetch(url, { headers: { Range: `bytes=8-${8 + headLen - 1}` } }).then(r => r.text())) as Record<string, Tensor>;
+    const meta = (header as any).__metadata__ ?? {};
+    if (meta.format !== 'purrview-g32') throw Error('weights: not a purrview-g32 export: ' + JSON.stringify(meta));
+    if (this.cfg.hybrid && meta.arch !== 'qwen3_5_text') throw Error('weights: a qwen3_5_text config needs a qwen3_5_text export (scripts/export-qwen35-g32.py): ' + JSON.stringify(meta));
+    delete (header as any).__metadata__;
+    const bodyStart = 8 + headLen;
+    const names = Object.keys(header).sort((a, b) => header[a].data_offsets[0] - header[b].data_offsets[0]);
+    const bufs = new Map<string, GPUBuffer>();
+    const c = this.cfg;
+    const qkNormBufs: GPUBuffer[] = [];
+    for (const n of names) {
+      const t = header[n];
+      const size = t.data_offsets[1] - t.data_offsets[0];
+      if (/q_norm|k_norm/.test(n)) continue;
+      bufs.set(n, this.buf('weight', { label: n, size: Math.ceil(size / 4) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST }));
+    }
+    for (let i = 0; i < c.layers; i++) {
+      const b = this.buf('weight', { label: `layers.${i}.qk_norm`, size: 2 * c.headDim * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      qkNormBufs.push(b);
+      if (!c.qkNorm) d.queue.writeBuffer(b, 0, new Float32Array(2 * c.headDim).fill(1));
+    }
+    const total = header[names[names.length - 1]].data_offsets[1];
+    const res = await fetch(url, { headers: { Range: `bytes=${bodyStart}-${bodyStart + total - 1}` } });
+    if (!res.ok || !res.body) throw Error('weights: fetch failed ' + res.status);
+    const reader = res.body.getReader();
+    let pending: Uint8Array[] = []; let pendingLen = 0; let offset = 0; let ti = 0;
+    const take = (n: number): Uint8Array => {
+      const out = new Uint8Array(n); let w = 0;
+      while (w < n) {
+        const head = pending[0]; const k = Math.min(n - w, head.length);
+        out.set(head.subarray(0, k), w); w += k;
+        if (k === head.length) pending.shift(); else pending[0] = head.subarray(k);
+      }
+      pendingLen -= n; return out;
+    };
+    while (ti < names.length) {
+      const t = header[names[ti]];
+      const [s, e] = t.data_offsets;
+      if (offset < s) { // gap
+        if (pendingLen >= s - offset) { take(s - offset); offset = s; continue; }
+      } else if (pendingLen >= e - s) {
+        const bytes = take(e - s); offset = e;
+        const n = names[ti++];
+        const m = /^layers\.(\d+)\.(q_norm|k_norm)$/.exec(n);
+        if (m) this.device.queue.writeBuffer(qkNormBufs[+m[1]], m[2] === 'q_norm' ? 0 : c.headDim * 4, bytes);
+        else {
+          const padded = bytes.length % 4 ? (() => { const p = new Uint8Array(Math.ceil(bytes.length / 4) * 4); p.set(bytes); return p; })() : bytes;
+          this.device.queue.writeBuffer(bufs.get(n)!, 0, padded);
+        }
+        this.opts.onProgress?.({ phase: 'weights', loaded: offset, total });
+        continue;
+      }
+      const { done, value } = await reader.read();
+      if (done) throw Error('weights: file ended early');
+      pending.push(value); pendingLen += value.length;
+    }
+    reader.cancel().catch(() => {});
+    this.bytesLoaded = total;
+    const get = (n: string) => { const b = bufs.get(n); if (!b) throw Error('weights: missing ' + n); return b; };
+    const pair = (n: string): [GPUBuffer, GPUBuffer] => [get(n + '.qweight'), get(n + '.scales')];
+    // Mixed precision (Wave 8): meta down_bits '8' stores every down projection as signed bytes (scripts/export-qwen35-g32.py --down-bits 8). Sizes are checked
+    // against the layout (K bytes per row, K / 32 f16 scales) so a 4-bit file cannot be read as 8-bit or the reverse.
+    const down8 = meta.down_bits === '8';
+    if (meta.down_bits !== undefined && meta.down_bits !== '8' && meta.down_bits !== '4') throw Error('weights: down_bits ' + meta.down_bits);
+    const downPair = (n: string): [GPUBuffer, GPUBuffer] => {
+      const r = pair(n);
+      // Checked only when the file declares down_bits; older exports (and the small synthetic ones in the tests) carry no such key.
+      const q = header[n + '.qweight'].data_offsets; if (meta.down_bits === undefined) { return r; }
+      const want = down8 ? c.hidden * c.intermediate : (c.hidden * c.intermediate) / 2;
+      if (q[1] - q[0] !== want) throw Error(`weights: ${n}.qweight is ${q[1] - q[0]} bytes, ${down8 ? '8' : '4'} bit g32 needs ${want}`);
+      if (down8) this.w8.add(r[0]);
+      return r;
+    };
+    this.embed = pair('embed');
+    this.head = c.tied ? this.embed : pair('lm_head');
+    this.finalNorm = get('final_norm');
+    const kvBytesOf = (l: number) => c.kvHeads * this.maxContext * decoderKvHeadRowBytes(c.headDim, this.layerKv[l] ? 'q8_0' : 'f16', this.layerKv[l] || KV_Q8_GROUP);
+    // The prefix cache copies to and from the live K and V buffers, so they need COPY usage when it is on.
+    // A hybrid model's full-attention K/V can also be compacted by a pruned prefill (Wave 9A), which copies rows through a scratch buffer.
+    const kvUsage = GPUBufferUsage.STORAGE | (resolvePrefixCacheOptions(this.opts.prefixCache) || this.cfg.hybrid ? GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST : 0);
+    if (c.hybrid) {
+      const { state, conv } = deltaLayerStateBytes(c), kvB = c.kvHeads * this.maxContext * c.headDim * 2;
+      const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+      for (let i = 0; i < c.layers; i++) {
+        const p = `layers.${i}.`;
+        const base = { o: pair(p + 'o'), gateUp: pair(p + 'gate_up'), down: downPair(p + 'down'), inNorm: get(p + 'input_norm'), postNorm: get(p + 'post_norm') };
+        if (c.hybrid.layerTypes[i] === 'delta') {
+          this.hl.push({ kind: 'delta', ...base, proj: pair(p + 'proj'), convW: get(p + 'conv_w'), gp: get(p + 'dn_gp'), gnw: get(p + 'dn_norm'),
+            S: this.buf('kv', { label: p + 'dn_state', size: state, usage: SU }),
+            conv: [this.buf('kv', { label: p + 'dn_conv0', size: conv, usage: SU }), this.buf('kv', { label: p + 'dn_conv1', size: conv, usage: SU })] });
+        } else {
+          this.hl.push({ kind: 'attn', ...base, qkv: pair(p + 'qkv'), qkNorm: qkNormBufs[i],
+            k: this.buf('kv', { label: p + 'k', size: kvB, usage: kvUsage }), v: this.buf('kv', { label: p + 'v', size: kvB, usage: kvUsage }) });
+        }
+      }
+      return;
+    }
+    for (let i = 0; i < c.layers; i++) {
+      const p = `layers.${i}.`;
+      this.layers.push({ qkv: pair(p + 'qkv'), o: pair(p + 'o'), gateUp: pair(p + 'gate_up'), down: downPair(p + 'down'),
+        inNorm: get(p + 'input_norm'), postNorm: get(p + 'post_norm'), qkNorm: qkNormBufs[i],
+        k: this.buf('kv', { label: p + 'k', size: kvBytesOf(i), usage: kvUsage }),
+        v: this.buf('kv', { label: p + 'v', size: kvBytesOf(i), usage: kvUsage }) });
+    }
+  }
+
+  private allocate(): void {
+    const d = this.device, c = this.cfg;
+    for (const [name, size] of Object.entries(decoderScratchBytes(c, this.maxContext, this.maxCols, this.attnChunk))) {
+      this.bufs[name] = this.buf('activation', { label: name, size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    }
+    if (this.opts.repetitionControl) {
+      if (!this.hy) throw Error('decoder: repetitionControl is only wired into the hybrid (Qwen3.5) decode step');
+      const st = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
+      this.bufs.repRing = this.buf('activation', { label: 'rep-ring', size: (1 + REP_RING) * 4, usage: st });
+      this.bufs.repCfg = this.buf('activation', { label: 'rep-cfg', size: 16, usage: st });
+      this.setRepetition(1, 0);
+    }
+    // RoPE table: [maxContext][rotaryDim / 2] (cos, sin), angle in f32 as transformers computes it, from
+    // the config's inverse frequencies (rope_scaling applied there) and times longrope's factor.
+    const half = c.rotaryDim / 2, tab = new Float32Array(this.maxContext * half * 2);
+    const f = Math.fround, inv = c.invFreq, sc = c.ropeScale;
+    for (let p = 0; p < this.maxContext; p++) for (let i = 0; i < half; i++) {
+      const a = f(f(p) * inv[i]);
+      tab[(p * half + i) * 2] = sc === 1 ? Math.cos(a) : f(f(Math.cos(a)) * sc);
+      tab[(p * half + i) * 2 + 1] = sc === 1 ? Math.sin(a) : f(f(Math.sin(a)) * sc);
+    }
+    this.rope = this.buf('activation', { label: 'rope', size: tab.byteLength, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    d.queue.writeBuffer(this.rope, 0, tab);
+    this.nextIdsRead = this.buf('activation', { size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    this.logitsRead = this.buf('activation', { size: c.vocab * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  }
+
+  // ---------------------------------------------------------------------------------- pipelines
+  /** True when the tiled prefill attention fits this device's compute limits under the active reduce policy. */
+  private tileFits(G: number): boolean {
+    const L = this.device.limits;
+    return 256 <= L.maxComputeInvocationsPerWorkgroup && 256 <= L.maxComputeWorkgroupSizeX
+      && attnTileStorageBytes(this.cfg.headDim, G, this.reduce) <= L.maxComputeWorkgroupStorageSize;
+  }
+
+  /** Query tokens per workgroup of the general prefill attention: `want` when its block fits the device's
+   * workgroup memory, else the largest smaller BQ (BQ * G a multiple of 4) that does. */
+  private prefillBq(G: number, want: number): number {
+    const L = this.device.limits, D = this.cfg.headDim;
+    for (let bq = want; bq >= 1; bq--) {
+      if ((bq * G) % 4) continue;
+      if (128 <= L.maxComputeInvocationsPerWorkgroup && attnPrefillStorageBytes(D, G, bq, ATTN_PREFILL_DEFAULT.BK, this.reduce) <= L.maxComputeWorkgroupStorageSize) return bq;
+    }
+    throw Error(`decoder: no prefill attention block fits maxComputeWorkgroupStorageSize ${L.maxComputeWorkgroupStorageSize} (reduce ${this.reduce}, head_dim ${D}, G ${G})`);
+  }
+
+  /** Pipeline name suffix of the q8_0 KV kernel builds of a layer with scale group `g`; empty for an f16 layer, so every f16 pipeline keeps its name. */
+  private kvq8Name(g: number): string { return g ? `-kq8g${g}` : ''; }
+
+  /** The decode attention pipeline for a layer whose KV scale group is `g` (0 = f16). */
+  private decodeAttnPipe(g: number): GPUComputePipeline {
+    const c = this.cfg, G = c.heads / c.kvHeads, U = this.opts.attnUnroll ?? 4;
+    return this.pipe(`attn-g${G}-u${U}-d${c.headDim}${this.kvq8Name(g)}`, () => attnDecodeWgsl(c.headDim, G, U, this.reduce, g));
+  }
+
+  /** The attention prologue of every layer (RoPE or NoPE, partial rotary from the config). */
+  private prologues(): GPUComputePipeline[] {
+    const c = this.cfg;
+    return c.ropeLayers.map((r, li) => {
+      const g = this.layerKv[li] ?? 0;
+      return this.pipe(`prologue-r${r ? c.rotaryDim : 0}-d${c.headDim}${this.kvq8Name(g)}`, () => prologueWgsl(c.headDim, c.qkNorm, c.rotaryDim, r, this.reduce, g));
+    });
+  }
+
+  private pipe(name: string, code: () => string): GPUComputePipeline {
+    // The workgroup policy is part of the key (and the label), so the two builds of a kernel never share an entry.
+    const key = this.reduce === 'workgroup' ? name + '-wg' : name;
+    let p = this.pipes.get(key);
+    if (!p) {
+      p = this.device.createComputePipeline({ label: key, layout: 'auto', compute: { module: this.device.createShaderModule({ label: key, code: code() }), entryPoint: 'main' } });
+      this.pipes.set(key, p);
+    }
+    return p;
+  }
+
+  /** A uniform from the per-encode arena (reset at the start of every encode). */
+  private uniform(data: ArrayBuffer): GPUBuffer {
+    if (this.rec) {
+      const b = this.buf('activation', { size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(b, 0, data);
+      return b;
+    }
+    let b = this.uni[this.uniUsed];
+    if (!b) { b = this.buf('activation', { size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); this.uni.push(b); }
+    this.uniUsed++;
+    this.device.queue.writeBuffer(b, 0, data);
+    return b;
+  }
+
+  private dispatch(pass: GPUComputePassEncoder | null, p: GPUComputePipeline, entries: (GPUBuffer | GPUBufferBinding)[], grid: [number, number, number]) {
+    const bg = this.device.createBindGroup({ layout: p.getBindGroupLayout(0),
+      entries: entries.map((e, i) => ({ binding: i, resource: e instanceof GPUBuffer ? { buffer: e } : e })) });
+    if (this.rec) { this.rec.push({ p, bg, grid }); return; }
+    pass!.setPipeline(p); pass!.setBindGroup(0, bg); pass!.dispatchWorkgroups(...grid);
+  }
+
+  /**
+   * y[c] (+)= W x16[c] for C columns, f16 activations; `rows` of swiglu = intermediate. out16 writes
+   * f16 (the swiglu output, which only feeds the next GEMV).
+   */
+  private gemv(pass: GPUComputePassEncoder | null, role: 'qkv' | 'o' | 'gateUp' | 'down' | 'head', mode: GemvMode, w: [GPUBuffer, GPUBuffer],
+    x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16 = false) {
+    const u = this.uniform(gemvParams(rows, K, this.cfg.eps, rows, K));
+    if (this.w8.has(w[0])) {
+      if (mode === 'swiglu' || out16) throw Error('decoder: an 8 bit matrix is only used by the down projection (store / add)');
+      const o8: Word8Opts = { ...wordGeom(role, C), ...(this.opts.gemv?.[role] ?? {}), C, mode };
+      this.dispatch(pass, this.pipe(word8Name(o8), () => word8Wgsl(o8, this.reduce)), [w[0], w[1], x, dst, u], word8Dispatch(o8, rows));
+      return;
+    }
+    const o: WordOpts = { ...wordGeom(role, C), ...(this.opts.gemv?.[role] ?? {}), C, mode, out16 };
+    const p = this.pipe(wordName(o), () => wordWgsl(o, this.reduce));
+    this.dispatch(pass, p, [w[0], w[1], x, dst, u], multiDispatch(o as any, rows));
+  }
+
+  /** x16[c] = f16(rmsnorm(x[c]) * w) for C rows of K (or a plain cast without w). */
+  private castNorm(pass: GPUComputePassEncoder | null, x: GPUBufferBinding, K: number, C: number, normW?: GPUBuffer) {
+    const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW));
+    const cu = new ArrayBuffer(32); { const u = new Uint32Array(cu), f = new Float32Array(cu); u[0] = K; u[1] = C; f[2] = this.cfg.eps; }
+    const u = this.uniform(cu);
+    this.dispatch(pass, cast, normW ? [x, this.bufs.x16, u, normW] : [x, this.bufs.x16, u], [C, 1, 1]);
+  }
+
+  // ------------------------------------------------------------------------------------ forward
+  /**
+   * Encode C columns (tokens already in `ids[0..C)`) at positions pos0.. through every layer,
+   * GEMV path. When `head`, also the logits of the last column and the argmax into ids[0].
+   */
+  private encodeGemvColumns(enc: GPUCommandEncoder | null, C: number, pos0: number, head: boolean, allHeads = false) {
+    const c = this.cfg, d = this.device, B = this.bufs;
+    const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, qkvRows = qd + 2 * kvd;
+    const pass = this.rec ? null : enc!.beginComputePass();
+    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, C, 0, 0]).buffer)],
+      [Math.ceil((C * c.hidden) / 4 / 64), 1, 1]);
+    const pros = this.prologues();
+    const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = c.rotaryDim; }
+    const proUni = this.uniform(proU);
+    const att = (li: number) => this.decodeAttnPipe(this.layerKv[li] ?? 0);
+    const mrg = this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(true, c.headDim, this.opts.mergeUnroll ?? 1));
+    const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
+    const attUni = this.uniform(attU);
+    const attGrid: [number, number, number] = [Math.ceil((pos0 + C) / this.attnChunk), c.kvHeads, C];
+    if (this.rec) this.decodeDyn = { proU: proUni, pro: proU, attU: attUni, att: attU, grid: attGrid };
+    for (const [li, L] of this.layers.entries()) {
+      this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.inNorm);
+      this.gemv(pass, 'qkv', 'store', L.qkv, { buffer: B.x16 }, { buffer: B.qkv }, qkvRows, c.hidden, C);
+      this.dispatch(pass, pros[li], [B.qkv, B.q, L.k, L.v, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, C, 1]);
+      this.dispatch(pass, att(li), [B.q, L.k, L.v, B.part, attUni], attGrid);
+      this.dispatch(pass, mrg, [B.part, B.a16, attUni], [c.heads, C, 1]);
+      this.gemv(pass, 'o', 'add', L.o, { buffer: B.a16 }, { buffer: B.x }, c.hidden, qd, C);
+      this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.postNorm);
+      this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, C, true);
+      this.gemv(pass, 'down', 'add', L.down, { buffer: B.h16 }, { buffer: B.x }, c.hidden, c.intermediate, C);
+    }
+    if (head && allHeads) this.encodeHeadAll(pass, C);
+    else if (head) this.encodeHead(pass, C - 1);
+    pass?.end();
+  }
+
+  /** Logits and argmax of every column (verify passes): ids[c] = argmax of column c. */
+  private encodeHeadAll(pass: GPUComputePassEncoder | null, C: number, logits: GPUBuffer = this.bufs.logits) {
+    const c = this.cfg, B = this.bufs;
+    this.castNorm(pass, { buffer: B.x }, c.hidden, C, this.finalNorm);
+    this.gemv(pass, 'head', 'store', this.head, { buffer: B.x16 }, { buffer: logits }, c.vocab, c.hidden, C);
+    const parts = Math.ceil(c.vocab / (256 * ARGMAX_PER));
+    const au = this.uniform(new Uint32Array([c.vocab, C, c.vocab, parts]).buffer);
+    this.dispatch(pass, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [logits, B.argPart, au], [parts, C, 1]);
+    this.dispatch(pass, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [C, 1, 1]);
+  }
+
+  /** Reset the repetition window and set the penalty for the next reply (penalty <= 1 or window 0 = off). */
+  private setRepetition(penalty: number, window: number) {
+    const cfg = new ArrayBuffer(16);
+    new Float32Array(cfg)[0] = penalty; new Uint32Array(cfg)[1] = window;
+    this.device.queue.writeBuffer(this.bufs.repCfg, 0, cfg);
+    this.device.queue.writeBuffer(this.bufs.repRing, 0, new Uint32Array(1 + REP_RING));
+  }
+
+  private encodeHead(pass: GPUComputePassEncoder | null, col: number, penalize = false) {
+    const c = this.cfg, B = this.bufs;
+    this.castNorm(pass, { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 }, c.hidden, 1, this.finalNorm);
+    this.gemv(pass, 'head', 'store', this.head, { buffer: B.x16 }, { buffer: B.logits }, c.vocab, c.hidden, 1);
+    if (penalize && this.rec && this.opts.repetitionControl) {
+      this.dispatch(pass, this.pipe('rep-penalty', () => REP_PENALTY_WGSL), [B.logits, B.ids, B.repRing, B.repCfg], [1, 1, 1]);
+    }
+    if (this.maskEos && this.maskCfg) this.dispatch(pass, this.pipe('logit-mask', () => LOGIT_MASK_WGSL), [B.logits, this.maskCfg], [1, 1, 1]);
+    const parts = Math.ceil(c.vocab / (256 * ARGMAX_PER));
+    const au = this.uniform(new Uint32Array([c.vocab, 1, c.vocab, parts]).buffer);
+    this.dispatch(pass, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [B.logits, B.argPart, au], [parts, 1, 1]);
+    this.dispatch(pass, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [1, 1, 1]);
+  }
+
+  /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. */
+  private encodePrefill(enc: GPUCommandEncoder, ids: number[], snap: { at: number; buf: GPUBuffer } | null = null) {
+    const step = this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS;
+    if (this.hy) { this.encodePrefillHybrid(enc, ids, step, snap); return; }
+    for (let s = 0; s < ids.length; s += step) {
+      const part = ids.slice(s, s + step);
+      // ids for this chunk go in through a copy so the encoder stays ordered with earlier chunks.
+      const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+      new Uint32Array(staging.getMappedRange()).set(part); staging.unmap();
+      enc.copyBufferToBuffer(staging, 0, this.bufs.ids, 0, part.length * 4);
+      const last = s + step >= ids.length;
+      // Remainders of up to 8 tokens go through the GEMV columns: one 64-token GEMM tile costs
+      // several times a C <= 8 GEMV pass. The GEMV path has no last-layer pruning; it is only ever
+      // the final chunk here, and its columns all feed the head's last one anyway.
+      if (this.opts.prefillChunk && part.length > PREFILL_GEMV_COLS) this.encodeGemmColumns(enc, part.length, this.pos, last);
+      else this.encodeGemvColumns(enc, part.length, this.pos, last);
+      this.pos += part.length;
+    }
+  }
+
+  // ------------------------------------------------------------------------------------ Qwen3.5 (hybrid)
+  /**
+   * One pass of the hybrid model over T columns (tokens in ids[0..T)) at positions pos0 .. pos0 + T - 1. T = 1 is the decode step (word GEMVs, the
+   * flash-decode attention and its merge); T > 1 is a prefill chunk (f16 GEMMs, the general head_dim 256 prefill attention). Per layer:
+   *   DeltaNet:  x16 = norm(x); proj = W_proj x16 (q | k | v | z | b | a rows); conv + silu + L2 norm + gates; the sequential recurrence;
+   *              gated RMSNorm to f16; x += W_o a16
+   *   attention: x16 = norm(x); proj = W_qkv x16 ([q | gate] per head, k, v); QK-norm + partial RoPE + f16 K / V store; GQA attention with the
+   *              output gate folded in (f16); x += W_o a16
+   *   both:      x += W_down (silu(W_gate n) * W_up n), n = norm(x)
+   * When recording (decode), the conv ring's ping-pong is fixed by `convPar` at record time and the caller flips it after every run.
+   */
+  /**
+   * Wave 9A options (all off by default, the pass is then exactly as before):
+   *   cols     T in 2..8 runs the GEMV path for T columns (each column's attention is the decode kernel at its own row): a multi-token decode
+   *            advance, the same arithmetic per column as T single steps. Used by the JSON teleport.
+   *   layers   run only layers [from, to) (a pruned prefill's two halves); the caller owns the conv ring parity across the halves.
+   *   skipEmbed  the columns are already in x (the second half of a pruned prefill).
+   *   posIdx   RoPE position of column t is posIdx[posOff + t] (compacted columns at their original positions).
+   * Residual taps (off by default):
+   *   taps     after layer `after - 1` (the residual after `after` layers, no final norm), copy the LAST column of x into row `row` of the tap
+   *            buffer. A tap at the last layer also makes a pruned last layer compute its last column when there is no head.
+   */
+  private encodeHybrid(enc: GPUCommandEncoder | null, T: number, pos0: number, head: boolean,
+    xo: { cols?: boolean; layers?: [number, number]; skipEmbed?: boolean; posIdx?: GPUBuffer; posOff?: number; taps?: { after: number; row: number }[]; verify?: boolean } = {}) {
+    const c = this.cfg, B = this.bufs, H = c.hybrid!.deltaHeads;
+    const vf = xo.verify === true ? this.vfy : null;
+    if (xo.verify && (!vf || xo.cols !== true || T < 2 || !head)) throw Error('decoder: a verify pass is a multi-column GEMV pass with a head, after ensureVerifyBufs()');
+    const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H);
+    const cols = xo.cols === true && T > 1;
+    if (cols && T > PREFILL_GEMV_COLS) throw Error(`decoder: a multi-column GEMV pass takes at most ${PREFILL_GEMV_COLS} columns, got ${T}`);
+    const gemmPath = T > 1 && !cols;
+    const C = T; // columns of the GEMV path (1 for a decode step, T for a teleport pass)
+    const [l0, l1] = xo.layers ?? [0, this.hl.length];
+    const pass = this.rec ? null : enc!.beginComputePass();
+    if (!xo.skipEmbed) this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
+      [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+    const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = this.ropeOff; u[7] = xo.posOff ?? 0; }
+    const proUni = this.uniform(proU);
+    const BQ = 8;
+    const attU = new ArrayBuffer(32); {
+      const u = new Uint32Array(attU), f = new Float32Array(attU);
+      u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; f[5] = 1 / Math.sqrt(c.headDim);
+      if (gemmPath) u[3] = T; else { u[3] = this.attnChunk; u[4] = this.maxChunks; }
+    }
+    const attUni = this.uniform(attU);
+    const attGrid: [number, number, number] = gemmPath ? [Math.ceil(T / BQ), c.kvHeads, 1] : [Math.ceil((pos0 + 1) / this.attnChunk), c.kvHeads, 1];
+    if (this.rec) this.decodeDyn = { proU: proUni, pro: proU, attU: attUni, att: attU, grid: attGrid };
+    const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', deltaRecWgsl), gnorm = this.pipe('delta-gnorm', deltaGnormWgsl);
+    const prol = xo.posIdx ? this.pipe('a256-prologue-pos', () => attn256PrologueWgsl(true)) : this.pipe('a256-prologue', () => attn256PrologueWgsl());
+    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4)), mrg = this.pipe('a256-merge', attn256MergeWgsl);
+    const pre = this.pipe(`a256-prefill-bq${BQ}`, () => attn256PrefillWgsl(BQ));
+    // x16 = norm(x) then a GEMV, or the GEMM that casts (with the norm) itself.
+    const proj = (w: [GPUBuffer, GPUBuffer], norm: GPUBuffer, rows: number) => {
+      if (gemmPath) this.gemm(pass, 'store', w, B.x, B.proj, rows, c.hidden, T, norm);
+      else { this.castNorm(pass, { buffer: B.x }, c.hidden, C, norm); this.gemv(pass, 'qkv', 'store', w, { buffer: B.x16 }, { buffer: B.proj }, rows, c.hidden, C); }
+    };
+    const outProj = (w: [GPUBuffer, GPUBuffer], K: number) => {
+      if (gemmPath) this.gemm(pass, 'add', w, B.a16, B.x, c.hidden, K, T, undefined, true);
+      else this.gemv(pass, 'o', 'add', w, { buffer: B.a16 }, { buffer: B.x }, c.hidden, K, C);
+    };
+    // Last layer pruning (Wave 8, the dense path's rule): when the last layer is a full-attention layer, its output is only read by the head for
+    // the prompt's final token. Every chunk still stores that layer's K and V (the prologue); a non-final chunk stops there, and the final
+    // chunk runs the decode attention, o and the MLP for its last column only. A DeltaNet last layer keeps its recurrent state, so it is never pruned.
+    const prune = gemmPath && this.opts.pruneLastLayer !== false && this.hl[this.hl.length - 1].kind !== 'delta';
+    const tapRow = new Map((xo.taps ?? []).map((t) => [t.after, t.row]));
+    const tap = (li: number) => {
+      const row = tapRow.get(li + 1);
+      if (row === undefined) return;
+      this.dispatch(pass, this.pipe('tap-copy', () => COPY_ROW_WGSL), [B.x, this.tapBufs!.taps, this.uniform(new Uint32Array([c.hidden, (T - 1) * c.hidden, row * c.hidden, 0]).buffer)],
+        [Math.ceil(c.hidden / 64), 1, 1]);
+    };
+    let di = 0; // DeltaNet layer index (verify: its slot in projSave)
+    for (const [li, L] of this.hl.entries()) {
+      if (li < l0 || li >= l1) { if (L.kind === 'delta') di++; continue; }
+      if (L.kind === 'delta') {
+        const [cin, cout] = this.convPar === 0 ? [L.conv[0], L.conv[1]] : [L.conv[1], L.conv[0]];
+        // Wave 10C verify: the in-projection rows go to this layer's slot of projSave (same GEMV, other destination), so a partial accept can
+        // replay the conv and the recurrence for the accepted columns without any matmul.
+        const pj: GPUBufferBinding = vf ? { buffer: vf.projSave, offset: di * vf.projStride, size: T * projRows * 4 } : { buffer: B.proj };
+        if (vf) { this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.inNorm); this.gemv(pass, 'qkv', 'store', L.proj, { buffer: B.x16 }, pj, projRows, c.hidden, C); }
+        else proj(L.proj, L.inNorm, projRows);
+        this.dispatch(pass, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(T, H))], [H, T, 1]);
+        if (vf) {
+          const { state } = deltaLayerStateBytes(c);
+          this.dispatch(pass, this.pipe('delta-rec-split', () => deltaRecWgsl(true)), [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H)), { buffer: vf.sOut, offset: di * state, size: state }], [4, H, 1]);
+        } else this.dispatch(pass, rec, [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H))], [4, H, 1]);
+        this.dispatch(pass, gnorm, [B.oraw, pj, L.gnw, B.a16, this.uniform(deltaGnormParams(T, H))], [H, T, 1]);
+        outProj(L.o, H * 128);
+        di++;
+      } else {
+        proj(L.qkv, L.inNorm, qkvRows);
+        this.dispatch(pass, prol, xo.posIdx ? [B.proj, B.q, B.gate, L.k, L.v, this.rope, L.qkNorm, proUni, xo.posIdx] : [B.proj, B.q, B.gate, L.k, L.v, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, T, 1]);
+        if (prune && li === this.hl.length - 1) {
+          if (!head && !tapRow.has(li + 1)) continue;
+          const col = T - 1, p1 = pos0 + col;
+          const dU = new ArrayBuffer(32); { const u = new Uint32Array(dU), f = new Float32Array(dU); u[0] = c.heads; u[1] = this.maxContext; u[2] = p1; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
+          const dUni = this.uniform(dU);
+          const xCol: GPUBufferBinding = { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 };
+          this.dispatch(pass, dec, [{ buffer: B.q, offset: col * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1]);
+          this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: col * qd * 4, size: qd * 4 }, B.a16, dUni], [c.heads, 1, 1]);
+          this.gemv(pass, 'o', 'add', L.o, { buffer: B.a16 }, xCol, c.hidden, qd, 1);
+          this.castNorm(pass, xCol, c.hidden, 1, L.postNorm);
+          this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, 1, true);
+          this.gemv(pass, 'down', 'add', L.down, { buffer: B.h16 }, xCol, c.hidden, c.intermediate, 1);
+          tap(li);
+          continue;
+        }
+        if (gemmPath) this.dispatch(pass, pre, [B.q, L.k, L.v, B.gate, B.a16, attUni], attGrid);
+        else if (!cols) {
+          this.dispatch(pass, dec, [B.q, L.k, L.v, B.part, attUni], attGrid);
+          this.dispatch(pass, mrg, [B.part, B.gate, B.a16, attUni], [c.heads, 1, 1]);
+        } else {
+          // Teleport columns: column t is a decode query at row pos0 + t over rows 0..pos0 + t (the prologue stored all T rows first).
+          for (let t = 0; t < T; t++) {
+            const p1 = pos0 + t;
+            const dU = new ArrayBuffer(32); { const u = new Uint32Array(dU), f = new Float32Array(dU); u[0] = c.heads; u[1] = this.maxContext; u[2] = p1; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
+            const dUni = this.uniform(dU);
+            const g: [number, number, number] = [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1];
+            if (this.rec) this.colDyn.push({ u: dUni, a: dU, t, grid: g });
+            this.dispatch(pass, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], g);
+            this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * 2, size: qd * 2 }, dUni], [c.heads, 1, 1]);
+          }
+        }
+        outProj(L.o, qd);
+      }
+      if (gemmPath) {
+        this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h16, c.intermediate, c.hidden, T, L.postNorm, false, true);
+        this.gemm(pass, 'add', L.down, B.h16, B.x, c.hidden, c.intermediate, T, undefined, true);
+      } else {
+        this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.postNorm);
+        this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, C, true);
+        this.gemv(pass, 'down', 'add', L.down, { buffer: B.h16 }, { buffer: B.x }, c.hidden, c.intermediate, C);
+      }
+      tap(li);
+    }
+    if (vf) this.encodeHeadAll(pass, T, vf.logits);
+    else if (head) this.encodeHead(pass, T - 1, T === 1);
+    pass?.end();
+    if (!this.rec) { this.convPar ^= 1; this.deltaPos = pos0 + T; this.deltaZero = false; }
+  }
+
+  /** The hybrid prefill loop: chunks of `step`, cut at `snap.at` (so the recurrent state exists at exactly that position) where the snapshot copy is encoded.
+   *  Tap `xo` (absent = as before): chunks from position `fullTo` on run only layers [0, stopAt); the last chunk carries `taps`. */
+  private encodePrefillHybrid(enc: GPUCommandEncoder, ids: number[], step: number, snap: { at: number; buf: GPUBuffer } | null, withHead = true,
+    xo: { stopAt?: number; fullTo?: number; taps?: { after: number; row: number }[] } = {}) {
+    for (let s = 0; s < ids.length;) {
+      let e = Math.min(s + step, ids.length);
+      if (snap && this.pos < snap.at && this.pos + (e - s) > snap.at) e = s + (snap.at - this.pos);
+      const part = ids.slice(s, e);
+      const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+      new Uint32Array(staging.getMappedRange()).set(part); staging.unmap();
+      enc.copyBufferToBuffer(staging, 0, this.bufs.ids, 0, part.length * 4);
+      const shallow = xo.stopAt !== undefined && this.pos >= (xo.fullTo ?? 0);
+      const last = e >= ids.length;
+      if (shallow || (last && xo.taps)) this.encodeHybrid(enc, part.length, this.pos, withHead && last, { ...(shallow ? { layers: [0, xo.stopAt!] as [number, number] } : {}), ...(last && xo.taps ? { taps: xo.taps } : {}) });
+      else this.encodeHybrid(enc, part.length, this.pos, withHead && last);
+      this.pos += part.length;
+      if (snap && this.pos === snap.at) this.encodeDeltaCopy(enc, snap.buf, false);
+      s = e;
+    }
+  }
+
+  // ------------------------------------------------------------------------------------ Wave 9A: pruned prefill
+  private ensurePruneBufs() {
+    if (this.pruneBufs) return this.pruneBufs;
+    const c = this.cfg, M = this.maxContext, st = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    this.pruneBufs = {
+      stash: this.buf('activation', { label: 'prune-stash', size: M * c.hidden * 4, usage: st }),
+      kvTmp: this.buf('activation', { label: 'prune-kv-tmp', size: c.kvHeads * M * c.headDim * 2, usage: st }),
+      score: this.buf('activation', { label: 'prune-score', size: PRUNE_MAX_QUERIES * c.heads * M * 4, usage: st }),
+      scoreRead: this.buf('activation', { label: 'prune-score-read', size: PRUNE_MAX_QUERIES * c.heads * M * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }),
+      pos: this.buf('activation', { label: 'prune-pos', size: M * 4, usage: st }),
+      idx: this.buf('activation', { label: 'prune-idx', size: M * 4, usage: st }),
+    };
+    return this.pruneBufs;
+  }
+
+  /**
+   * The pruned prefill of `ids` from the current position (see `prefillPrune`). Positions up to the snapshot point are prefilled normally (with
+   * the snapshot copy), the rest runs layers 0..layer, one GPU readback scores the eligible positions, then the kept columns run the remaining
+   * layers. Resolves with the encoder of the last pass (not yet submitted; the caller submits it with its read) and the count of leading rows
+   * that are still the prompt's own positions (null when it fell back to a normal prefill).
+   * Tap `xo` (absent = as before): the kept columns stop at layer `stopAt` and the last chunk carries `taps` instead of the head.
+   */
+  private async prefillPruned(ids: number[], P: NonNullable<DecoderGenerateOptions['prefillPrune']>, snap: { at: number; buf: GPUBuffer } | null,
+    xo: { stopAt?: number; taps?: { after: number; row: number }[] } = {}): Promise<{ enc: GPUCommandEncoder; known: number | null }> {
+    const c = this.cfg, N = ids.length, start0 = this.pos, step = this.opts.prefillChunk || 512, d = this.device;
+    const attnLayers = this.hl.flatMap((L, i) => (L.kind === 'attn' ? [i] : []));
+    const layer = P.afterLayer ?? attnLayers[0];
+    if (this.hl[layer]?.kind !== 'attn' || layer >= this.hl.length - 1) throw Error(`decoder: prefillPrune.afterLayer ${layer} is not a full-attention layer before the last`);
+    const stopAt = xo.stopAt ?? this.hl.length;
+    if (stopAt <= layer + 1) throw Error(`decoder: stopAtLayer ${stopAt} must be past the prune layer ${layer}`);
+    const P0 = snap && snap.at > start0 ? snap.at : start0;
+    const e0 = Math.max(P0, Math.floor(P.protectHeadTo ?? 0));
+    const e1 = N - Math.max(1, Math.floor(P.protectTail ?? 32));
+    const Qn = Math.max(1, Math.min(PRUNE_MAX_QUERIES, Math.floor(P.queries ?? 16), N - P0, step));
+    const keep = Math.max(0, Math.min(1, P.keep));
+    if (e1 - e0 < 64) {
+      this.lastPruneStats = { region: N - P0, eligible: Math.max(0, e1 - e0), dropped: 0, kept: N - P0, layer, queries: Qn, fallback: true };
+      const enc = d.createCommandEncoder();
+      this.uniUsed = 0;
+      if (xo.taps) this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: xo.taps });
+      else this.encodePrefill(enc, ids.slice(this.pos), snap);
+      this.markPos();
+      this.cached = ids.slice();
+      return { enc, known: null };
+    }
+    const pb = this.ensurePruneBufs(), B = this.bufs, hid = c.hidden;
+    const gather = this.pipe('prune-gather', gatherRowsWgsl);
+    // Phase 0 + A: the shared part normally, then layers 0..layer over [P0, N), stashing each chunk's hidden states. Chunks are aligned to the
+    // end so the last one (whose layer-`layer` queries score the keys) is a full chunk.
+    const enc = d.createCommandEncoder();
+    this.uniUsed = 0;
+    if (P0 > this.pos) this.encodePrefillHybrid(enc, ids.slice(this.pos, P0), step, snap, false);
+    const M = N - P0, par0 = this.convPar;
+    let lastT = 0;
+    for (let s = 0; s < M;) {
+      const T = s === 0 ? (M % step || step) : step;
+      const staging = d.createBuffer({ size: Math.max(16, T * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+      new Uint32Array(staging.getMappedRange()).set(ids.slice(P0 + s, P0 + s + T)); staging.unmap();
+      enc.copyBufferToBuffer(staging, 0, B.ids, 0, T * 4);
+      this.encodeHybrid(enc, T, P0 + s, false, { layers: [0, layer + 1] });
+      enc.copyBufferToBuffer(B.x, 0, pb.stash, s * hid * 4, T * hid * 4);
+      s += T; lastT = T;
+    }
+    const parA = this.convPar;
+    this.convPar = par0;
+    const LA = this.hl[layer] as AttnLayerW;
+    const iu = new ArrayBuffer(32); { const u = new Uint32Array(iu), f = new Float32Array(iu); u[0] = c.heads; u[1] = this.maxContext; u[2] = lastT - Qn; u[3] = N - Qn; u[4] = N; u[5] = N; f[6] = 1 / Math.sqrt(c.headDim); u[7] = c.heads / c.kvHeads; }
+    {
+      const pass = enc.beginComputePass();
+      this.dispatch(pass, this.pipe('prune-importance', attnImportanceWgsl), [B.q, LA.k, pb.score, this.uniform(iu)], [c.heads, Qn, 1]);
+      pass.end();
+    }
+    const scoreBytes = Qn * c.heads * N * 4;
+    enc.copyBufferToBuffer(pb.score, 0, pb.scoreRead, 0, scoreBytes);
+    d.queue.submit([enc.finish()]);
+    this.uniUsed = 0;
+    await pb.scoreRead.mapAsync(GPUMapMode.READ, 0, scoreBytes);
+    const sc = new Float32Array(pb.scoreRead.getMappedRange(0, scoreBytes).slice(0));
+    pb.scoreRead.unmap();
+    const recv = new Float64Array(N);
+    for (let r = 0; r < Qn * c.heads; r++) for (let j = e0; j < e1; j++) recv[j] += sc[r * N + j];
+    const kept = choosePrunedPositions(P0, N, e0, e1, (p) => recv[p], keep);
+    const K = kept.length;
+    // Phase B: compact the K/V rows of the full-attention layers already run, then the kept columns through the remaining layers at their
+    // original RoPE positions.
+    d.queue.writeBuffer(pb.pos, 0, new Uint32Array(kept));
+    d.queue.writeBuffer(pb.idx, 0, new Uint32Array(kept.map((p) => p - P0)));
+    const enc2 = d.createCommandEncoder();
+    const rowBytes = c.headDim * 2, rowWords = rowBytes / 4, planeWords = this.maxContext * rowWords;
+    for (const li of attnLayers) {
+      if (li > layer) break;
+      const L = this.hl[li] as AttnLayerW;
+      for (const kv of [L.k, L.v]) {
+        for (let h = 0; h < c.kvHeads; h++) enc2.copyBufferToBuffer(kv, (h * this.maxContext + P0) * rowBytes, pb.kvTmp, h * this.maxContext * rowBytes, M * rowBytes);
+        const pass = enc2.beginComputePass();
+        this.dispatch(pass, gather, [pb.kvTmp, kv, pb.idx, this.uniform(gatherParams(K, rowWords, planeWords, planeWords, 0, P0, 0))], [Math.ceil(rowWords / 64), K, c.kvHeads]);
+        pass.end();
+      }
+    }
+    for (let s = 0; s < K;) {
+      const T = s === 0 ? (K % step || step) : step;
+      const pass = enc2.beginComputePass();
+      this.dispatch(pass, gather, [pb.stash, B.x, pb.idx, this.uniform(gatherParams(T, hid, 0, 0, 0, 0, s))], [Math.ceil(hid / 64), T, 1]);
+      pass.end();
+      const lastB = s + T >= K;
+      this.encodeHybrid(enc2, T, P0 + s, lastB && !xo.taps, { layers: [layer + 1, stopAt], skipEmbed: true, posIdx: pb.pos, posOff: s, ...(lastB && xo.taps ? { taps: xo.taps } : {}) });
+      s += T;
+    }
+    // The layers of phase A advanced their conv rings once per phase A chunk, the rest once per phase B chunk: give them one parity.
+    const parB = this.convPar;
+    if (parA !== parB) {
+      const { conv } = deltaLayerStateBytes(c);
+      for (let li = 0; li <= layer; li++) { const L = this.hl[li]; if (L.kind === 'delta') enc2.copyBufferToBuffer(L.conv[parA], 0, L.conv[parB], 0, conv); }
+    }
+    this.pos = P0 + K;
+    this.ropeOff = N - this.pos;
+    this.deltaPos = this.pos; this.deltaZero = false;
+    this.cached = ids.slice(0, P0);
+    this.markPos();
+    this.lastPruneStats = { region: M, eligible: e1 - e0, dropped: N - P0 - K, kept: K, layer, queries: Qn, fallback: false };
+    return { enc: enc2, known: P0 };
+  }
+
+  /** Copy every DeltaNet layer's state and CURRENT conv ring into (toLive false) or out of (toLive true) a snapshot buffer; ring slot 0 of the live pair on restore. */
+  private encodeDeltaCopy(enc: GPUCommandEncoder, buf: GPUBuffer, toLive: boolean) {
+    const { state, conv } = deltaLayerStateBytes(this.cfg);
+    let off = 0;
+    for (const L of this.hl) {
+      if (L.kind !== 'delta') continue;
+      const ring = toLive ? L.conv[0] : L.conv[this.convPar];
+      if (toLive) { enc.copyBufferToBuffer(buf, off, L.S, 0, state); enc.copyBufferToBuffer(buf, off + state, ring, 0, conv); }
+      else { enc.copyBufferToBuffer(L.S, 0, buf, off, state); enc.copyBufferToBuffer(ring, 0, buf, off + state, conv); }
+      off += state + conv;
+    }
+  }
+
+  /** Zero every DeltaNet state and conv ring (a new sequence from position 0). A no-op while they already are zero. */
+  private resetDeltaState() {
+    if (!this.deltaZero) {
+      const enc = this.device.createCommandEncoder({ label: 'delta-state reset' });
+      for (const L of this.hl) if (L.kind === 'delta') { enc.clearBuffer(L.S); enc.clearBuffer(L.conv[0]); enc.clearBuffer(L.conv[1]); }
+      this.device.queue.submit([enc.finish()]);
+    }
+    this.convPar = 0; this.deltaPos = 0; this.deltaZero = true;
+  }
+
+  private restoreDeltaState(slotId: number) {
+    const buf = this.deltaSnaps.get(slotId);
+    if (!buf) throw Error(`decoder: prefix slot ${slotId} has no DeltaNet state`);
+    const enc = this.device.createCommandEncoder({ label: 'delta-state restore' });
+    this.encodeDeltaCopy(enc, buf, true);
+    this.device.queue.submit([enc.finish()]);
+    this.convPar = 0; this.deltaZero = false;
+  }
+
+  /** Hybrid prefix cache: the KV of the full-attention layers goes through the shared cache (exact slots only), the recurrent halves through `deltaSnaps`. */
+  private initHybridPrefixCache(options: PrefixKvCacheOptions) {
+    const c = this.cfg, kvLayers = kvLayersOf(c);
+    const layout = createPrefixKvLayout(this.maxContext, kvLayers.map(() => decoderKvRowBytes(c, 'f16')));
+    const backend = createDecoderPrefixCopyBackend<GPUBuffer>(
+      this.device as unknown as PrefixGpuDevice<GPUBuffer>, layout,
+      (i) => { const L = this.hl[kvLayers[i]] as AttnLayerW; return { k: L.k, v: L.v }; },
+      { add: (n) => this.vram.add('prefix', n), sub: (n) => this.vram.sub('prefix', n) }, c.kvHeads);
+    // The recurrent halves are not in the cache's byte count; hold back their worst case so the user's maxBytes stays an upper bound on both.
+    const askedSlots = options.maxSlots ?? 4, userMax = options.maxBytes ?? 256 * 1024 * 1024;
+    // Wave 10E: a budget whose recurrent reserve (slots x the DeltaNet state, about 20 MB a slot on Qwen3.5-2B) left no room for any KV rows
+    // made every save fail as 'too-large', so prefix reuse silently never happened (e.g. { maxSlots: 8, maxBytes: 128 MB }). Such a budget now
+    // keeps fewer slots, as many as leave at least a quarter of maxBytes for KV rows (at least one slot), and says so once. Budgets that already
+    // left that much (the defaults among them) are unchanged.
+    const stateBytes = hybridSnapshotStateBytes(c);
+    let slots = askedSlots;
+    while (slots > 1 && userMax - slots * stateBytes < userMax / 4) slots--;
+    if (slots !== askedSlots) console.warn(`decoder: prefix cache maxBytes ${userMax} holds the recurrent state of ${slots} of the ${askedSlots} requested slots (${stateBytes} B each) with room left for KV rows; using maxSlots ${slots}`);
+    this.prefixSlotsEffective = slots;
+    this.prefixUserMaxBytes = userMax;
+    this.prefixMinTokens = options.minPrefixTokens ?? DEFAULT_PREFIX_MIN_TOKENS;
+    this.prefixCache = new PrefixKvCache<GPUBuffer>(layout, backend, {
+      ...options, maxSlots: slots, maxBytes: Math.max(1, userMax - slots * stateBytes), leaveTokens: Math.max(1, options.leaveTokens ?? 1), exactSlots: true, canCutAt: undefined,
+    });
+  }
+
+  /** Before a hybrid prefill: decide whether this prompt's snapshot is taken, and at which position (savePrefixTokens, else the whole prompt). */
+  private planDeltaSnap(ids: readonly number[], o: DecoderPrefixRequest): { at: number; buf: GPUBuffer } | null {
+    this.discardPendingDelta();
+    if (!this.prefixCache || o.savePrefix === false) return null;
+    const n = o.savePrefixTokens !== undefined ? Math.min(ids.length, Math.max(0, Math.floor(o.savePrefixTokens))) : ids.length;
+    // The state at position n exists only if prefill passes through it: n must be ahead of the position this prefill starts from.
+    if (n < this.prefixMinTokens || n <= this.pos) return null;
+    const bytes = hybridSnapshotStateBytes(this.cfg);
+    const buf = this.buf('prefix', { label: 'delta-snapshot', size: bytes, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    this.pendingDelta = { at: n, buf };
+    return this.pendingDelta;
+  }
+
+  private discardPendingDelta() {
+    const p = this.pendingDelta; this.pendingDelta = null;
+    if (p) { this.vram.sub('prefix', hybridSnapshotStateBytes(this.cfg)); p.buf.destroy(); }
+  }
+
+  /** Free the recurrent halves of every slot the cache no longer holds (evicted, superseded, invalidated, cleared). */
+  private reconcileDeltaSnaps() {
+    if (this.deltaSnaps.size === 0) return;
+    const live = new Set(this.prefixCache?.slotInfo().map((s) => s.slotId) ?? []);
+    for (const [id, buf] of [...this.deltaSnaps]) if (!live.has(id)) { this.deltaSnaps.delete(id); this.vram.sub('prefix', hybridSnapshotStateBytes(this.cfg)); buf.destroy(); }
+  }
+
+  /** After a hybrid snapshot's KV was offered to the cache: keep its recurrent half when the slot was saved at exactly the planned position. */
+  private finishDeltaSnap(res: PrefixSaveResult | null) {
+    const p = this.pendingDelta;
+    if (!p) return;
+    if (res && res.saved && res.tokens === p.at) { this.pendingDelta = null; this.deltaSnaps.set(res.slotId, p.buf); }
+    else this.discardPendingDelta();
+    this.reconcileDeltaSnaps();
+  }
+
+  /** The best whole-slot snapshot for `ids` (longest, leaving at least one token to prefill), restored into the live KV and state; 0 when none. */
+  private restoreBestSnapshot(ids: readonly number[], floor: number): number {
+    const pc = this.prefixCache;
+    if (!pc || ids.length <= 1) return 0;
+    const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1 });
+    if (!peek || peek.reuseTokens <= floor || !this.deltaSnaps.has(peek.slotId)) return 0;
+    const hit = pc.matchPrefix(ids, { leaveTokens: 1 });
+    if (!hit || hit.reuseTokens <= floor) return 0;
+    const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
+    this.restoreDeltaState(hit.slotId);
+    this.pos = restored.restored; this.deltaPos = restored.restored; this.cached = restored.tokens;
+    return restored.restored;
+  }
+
+  // GEMM prefill path, filled in kernels/gemm.ts and kernels/attnPrefill.ts.
+  private encodeGemmColumns(enc: GPUCommandEncoder | null, T: number, pos0: number, head: boolean) {
+    const c = this.cfg, B = this.bufs;
+    const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, qkvRows = qd + 2 * kvd;
+    const pass = this.rec ? null : enc!.beginComputePass();
+    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
+      [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+    const pros = this.prologues();
+    const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = c.rotaryDim; }
+    const proUni = this.uniform(proU);
+    const ao = { ...ATTN_PREFILL_DEFAULT };
+    const G = c.heads / c.kvHeads;
+    // The tiled kernel (kernels/attnTile.ts) takes head_dim 64 or 128 and G up to 16, and 256 invocations
+    // and attnTileStorageBytes of workgroup memory (31,488 B at head_dim 128: more than the 16,384 B the
+    // specification guarantees, so a floor-limit device cannot take it); anything else uses the general
+    // kernel, whose block is sized to the device.
+    const tiled = (c.headDim === 128 || c.headDim === 64) && G <= 16 && this.opts.attnTile !== false && this.tileFits(G);
+    if (!tiled) ao.BQ = this.prefillBq(G, ao.BQ);
+    // One prefill attention pipeline per KV precision in use (a uniform cache has exactly one, as before).
+    const att = (li: number) => {
+      const kq8 = this.layerKv[li] ?? 0;
+      return tiled ? this.pipe(`attn-tile-g${G}-d${c.headDim}-o16${this.kvq8Name(kq8)}`, () => attnTileWgsl(c.headDim, G, true, this.reduce, kq8))
+        : this.pipe(`attn-prefill-g${G}-${ao.BQ}-${ao.BK}-${ao.qGlobal}-${ao.vGlobal}-d${c.headDim}${this.kvq8Name(kq8)}`, () => attnPrefillWgsl(c.headDim, G, ao.BQ, ao.BK, ao.qGlobal, ao.vGlobal, this.reduce, kq8));
+    };
+    const attGroups = tiled ? Math.ceil(T / attnTileTokens(G)) : Math.ceil(T / ao.BQ);
+    const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = T; f[5] = 1 / Math.sqrt(c.headDim); }
+    const attUni = this.uniform(attU);
+    // The last layer's output is only ever read by the head, for the prompt's final token. Every
+    // chunk still stores that layer's K and V (above); a non-final chunk stops there, and the final
+    // chunk runs attention, o and the MLP for its last column only.
+    const prune = this.opts.pruneLastLayer !== false;
+    for (const [li, L] of this.layers.entries()) {
+      this.gemm(pass, 'store', L.qkv, B.x, B.qkv, qkvRows, c.hidden, T, L.inNorm);
+      this.dispatch(pass, pros[li], [B.qkv, B.q, L.k, L.v, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, T, 1]);
+      if (prune && li === this.layers.length - 1) {
+        if (!head) continue;
+        const col = T - 1, p1 = pos0 + col;
+        const dAtt = this.decodeAttnPipe(this.layerKv[li] ?? 0);
+        const dU = new ArrayBuffer(32); { const u = new Uint32Array(dU), f = new Float32Array(dU); u[0] = c.heads; u[1] = this.maxContext; u[2] = p1; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
+        const dUni = this.uniform(dU);
+        const xCol: GPUBufferBinding = { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 };
+        this.dispatch(pass, dAtt, [{ buffer: B.q, offset: col * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1]);
+        this.dispatch(pass, this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(true, c.headDim, this.opts.mergeUnroll ?? 1)), [B.part, B.a16, dUni], [c.heads, 1, 1]);
+        this.gemv(pass, 'o', 'add', L.o, { buffer: B.a16 }, xCol, c.hidden, qd, 1);
+        this.castNorm(pass, xCol, c.hidden, 1, L.postNorm);
+        this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, 1, true);
+        this.gemv(pass, 'down', 'add', L.down, { buffer: B.h16 }, xCol, c.hidden, c.intermediate, 1);
+        continue;
+      }
+      if (tiled) {
+        // f16 straight out of attention and out of the SwiGLU GEMM: no cast pass before o or down.
+        this.dispatch(pass, att(li), [B.q, L.k, L.v, B.a16, attUni], [attGroups, c.heads / G, 1]);
+        this.gemm(pass, 'add', L.o, B.a16, B.x, c.hidden, qd, T, undefined, true);
+        this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h16, c.intermediate, c.hidden, T, L.postNorm, false, true);
+        this.gemm(pass, 'add', L.down, B.h16, B.x, c.hidden, c.intermediate, T, undefined, true);
+        continue;
+      }
+      this.dispatch(pass, att(li), [B.q, L.k, L.v, B.attn, attUni], [attGroups, c.heads / G, 1]);
+      this.gemm(pass, 'add', L.o, B.attn, B.x, c.hidden, qd, T);
+      this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h, c.intermediate, c.hidden, T, L.postNorm);
+      this.gemm(pass, 'add', L.down, B.h, B.x, c.hidden, c.intermediate, T);
+    }
+    if (head) this.encodeHead(pass, T - 1);
+    pass?.end();
+  }
+
+  /** x is f32 (cast to f16 first, through RMSNorm when normW) or, with xIs16, already f16. */
+  private gemm(pass: GPUComputePassEncoder | null, mode: GemvMode, w: [GPUBuffer, GPUBuffer], x: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number,
+    normW?: GPUBuffer, xIs16 = false, out16 = false) {
+    const o: GemmOpts = { ...this.gemmBase, mode, norm: !!normW, out16, w8: this.w8.has(w[0]) };
+    let xin = x;
+    if (!xIs16) {
+      const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW));
+      const cu = new ArrayBuffer(32); { const u = new Uint32Array(cu), f = new Float32Array(cu); u[0] = K; u[1] = T; f[2] = this.cfg.eps; }
+      this.dispatch(pass, cast, normW ? [x, this.bufs.x16, this.uniform(cu), normW] : [x, this.bufs.x16, this.uniform(cu)], [T, 1, 1]);
+      xin = this.bufs.x16;
+    }
+    if (o.w8 && !o.blk) throw Error('decoder: 8 bit weights need the blocked GEMM (gemm.blk)');
+    const p = this.pipe(gemmName(o), () => gemmWgsl(o));
+    this.dispatch(pass, p, [w[0], w[1], xin, dst, this.uniform(gemmParams(rows, K, T))], gemmDispatch(o, rows, T));
+  }
+
+  private async submitAndReadId(enc: GPUCommandEncoder): Promise<number> {
+    enc.copyBufferToBuffer(this.bufs.ids, 0, this.nextIdsRead, 0, 4);
+    this.device.queue.submit([enc.finish()]);
+    this.uniUsed = 0;
+    await this.nextIdsRead.mapAsync(GPUMapMode.READ);
+    const id = new Uint32Array(this.nextIdsRead.getMappedRange().slice(0))[0];
+    this.nextIdsRead.unmap();
+    return id;
+  }
+
+  // -------------------------------------------------------------------------------- public API
+  reset() {
+    this.pos = 0; this.cached.length = 0; this.ropeOff = 0;
+    this.discardPendingDelta();
+    if (this.hy) this.resetDeltaState();
+  }
+  /** Keep `cached` the same length as the write position: new positions are unknown (-1) until a caller names them. */
+  private markPos(): void {
+    const c = this.cached;
+    if (c.length > this.pos) c.length = this.pos;
+    while (c.length < this.pos) c.push(-1);
+  }
+  /** The token ids whose K/V is live at positions 0..n-1, up to the first position whose id is not known. */
+  private liveTokens(): number[] {
+    const n = Math.min(this.pos, this.cached.length);
+    let k = 0;
+    while (k < n && this.cached[k] >= 0) k++;
+    return this.cached.slice(0, k);
+  }
+  /** KV positions written so far (the prompt and the tokens fed back since the last reset). */
+  get position(): number { return this.pos; }
+  /** Move the write position back to `position` (0 <= position <= current). Later K/V rows are
+   * overwritten before they are read, as the drafting verify already relies on. */
+  rewind(position: number): void {
+    if (!Number.isInteger(position) || position < 0 || position > this.pos) throw Error(`rewind: ${position} outside 0..${this.pos}`);
+    if (this.hy && position !== this.pos) throw Error('rewind: a Gated DeltaNet state cannot be cut back; reset() and prefill again, or restore a prefix snapshot taken at that position');
+    this.pos = position;
+    this.markPos();
+  }
+  encodePrompt(messages: ChatMessage[]): number[] { return this.tok.encodeChat(messages); }
+
+  /** Prefill the ids from the current position and return the greedy next id. */
+  async prefill(ids: number[], snap: { at: number; buf: GPUBuffer } | null = null): Promise<number> {
+    if (this.pos + ids.length >= this.maxContext) throw Error(`context ${this.pos + ids.length} exceeds ${this.maxContext}`);
+    if (this.hy && this.deltaPos !== this.pos) throw Error(`decoder: the DeltaNet state holds ${this.deltaPos} tokens but the write position is ${this.pos}; reset() first`);
+    this.markPos();
+    const start = this.pos;
+    const enc = this.device.createCommandEncoder();
+    this.uniUsed = 0;
+    this.encodePrefill(enc, ids, snap);
+    this.markPos();
+    for (let i = 0; i < ids.length; i++) this.cached[start + i] = ids[i];
+    return this.submitAndReadId(enc);
+  }
+
+  /**
+   * Prefill a whole prompt when the KV cache already holds the first `position` ids of it (the caller's
+   * promise, as with the step backend's own reuse). With the prefix cache on, a saved prefix longer than
+   * `position` is copied in GPU to GPU first and only the rest is prefilled; afterwards the whole prompt
+   * is snapshotted unless `savePrefix` is false. Resolves to the greedy next id, like `prefill`.
+   * Submits its GPU work before returning, so it may stand in for `prefill` in a step loop.
+   */
+  prefillPrompt(prompt: readonly number[], o: DecoderPrefixRequest = {}): Promise<number> {
+    if (this.generating) throw Error('decoder: prefillPrompt() cannot run while generate() is active');
+    if (prompt.length === 0) throw Error('decoder: prefillPrompt() needs at least one token');
+    if (prompt.length >= this.maxContext) throw Error(`context ${prompt.length} exceeds ${this.maxContext}`);
+    if (this.hy) return this.prefillPromptHybrid(prompt, o);
+    this.markPos();
+    const live = Math.min(this.pos, prompt.length - 1);
+    this.pos = live;
+    this.markPos();
+    for (let i = 0; i < live; i++) this.cached[i] = prompt[i] ?? -1;
+    const pc = this.prefixCache;
+    if (pc && prompt.length > 1 && live < prompt.length - 1) {
+      const peek = pc.matchPrefix(prompt, { peek: true, leaveTokens: 1 });
+      if (peek && peek.reuseTokens > live) {
+        const hit = pc.matchPrefix(prompt, { leaveTokens: 1 });
+        if (hit && hit.reuseTokens > live) {
+          const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
+          this.pos = restored.restored;
+          this.cached = restored.tokens;
+        }
+      }
+    }
+    this.lastReusedTokens = this.pos;
+    const p = this.prefill(prompt.slice(this.pos) as number[]);
+    this.savePromptPrefix(prompt, o);
+    return p;
+  }
+
+  private prefillPromptHybrid(prompt: readonly number[], o: DecoderPrefixRequest): Promise<number> {
+    this.markPos();
+    if (this.ropeOff !== 0) { this.reset(); }
+    // The caller promises the cache holds the first `position` ids; a recurrent state can only honour that when it sits exactly there.
+    let live = Math.min(this.pos, prompt.length - 1);
+    if (live > 0 && this.deltaPos !== live) live = 0;
+    this.pos = live;
+    this.markPos();
+    for (let i = 0; i < live; i++) this.cached[i] = prompt[i] ?? -1;
+    if (live === 0) this.resetDeltaState();
+    this.restoreBestSnapshot(prompt, live);
+    this.lastReusedTokens = this.pos;
+    const snap = this.planDeltaSnap(prompt, o);
+    const p = this.prefill(prompt.slice(this.pos) as number[], snap);
+    this.savePromptPrefix(prompt, o);
+    return p;
+  }
+
+  /** Snapshot `ids` (valid at KV positions 0..n-1 and submitted) into the prefix cache, with an out-of-memory
+   * error scope: a slot whose allocation failed asynchronously is dropped. Null when there is no cache. */
+  private saveTokens(ids: readonly number[], options: PrefixSaveOptions): PrefixSaveResult | null {
+    const pc = this.prefixCache;
+    if (!pc || ids.length === 0) return null;
+    const d = this.device;
+    const scoped = typeof d.pushErrorScope === 'function';
+    if (scoped) d.pushErrorScope('out-of-memory');
+    let result: PrefixSaveResult;
+    try { result = pc.savePrefix(ids, undefined, options); } catch (e) { if (scoped) d.popErrorScope().catch(() => {}); throw e; }
+    if (scoped) {
+      d.popErrorScope().then((oom) => {
+        if (oom && result.saved && this.prefixCache === pc) { try { pc.invalidate(result.slotId); } catch { /* disposed meanwhile */ } }
+      }, () => {});
+    }
+    return result;
+  }
+
+  private savePromptPrefix(ids: readonly number[], o: DecoderPrefixRequest): PrefixSaveResult | null {
+    if (o.savePrefix === false) return null;
+    if (this.hy) {
+      // Only the position the prefill passed through (planDeltaSnap) has a recurrent state to go with it.
+      const p = this.pendingDelta;
+      if (!p) return null;
+      const res = this.saveTokens(p.at === ids.length ? ids : ids.slice(0, p.at), { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+      this.finishDeltaSnap(res);
+      return res;
+    }
+    // savePrefixTokens: only the leading N ids go into the snapshot (the live rows 0..N-1 are all written, as the
+    // prompt's prefill has been submitted), so a shared system prompt is stored once, not with every tail.
+    const n = o.savePrefixTokens !== undefined ? Math.min(ids.length, Math.max(0, Math.floor(o.savePrefixTokens))) : ids.length;
+    if (!(n > 0)) return null; // 0 (or NaN) saves nothing, as Gemma4Mobile's savePrefixTokens does
+    return this.saveTokens(n === ids.length ? ids : ids.slice(0, n), { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+  }
+
+  /** Before generateIds' prefill: the longest of the live cache's and the prefix cache's reuse of `ids`
+   * (always leaving one id to prefill). Sets the write position and token list; returns the reused count. */
+  private reusePrompt(ids: readonly number[]): number {
+    const pc = this.prefixCache!;
+    this.ropeOff = 0; // every reuse below lands on rows that are positions (a pruned tail is never reused)
+    const live = this.liveTokens();
+    if (this.hy) {
+      // The live state is reusable only if it sits exactly at the end of the live tokens that match the prompt.
+      let liveReuse = 0;
+      const lim = Math.min(live.length, ids.length - 1);
+      while (liveReuse < lim && live[liveReuse] === ids[liveReuse]) liveReuse++;
+      if (liveReuse !== this.deltaPos) liveReuse = 0;
+      const restored = this.restoreBestSnapshot(ids, liveReuse);
+      if (restored > 0) return restored;
+      this.pos = liveReuse; this.cached = live.slice(0, liveReuse);
+      if (liveReuse === 0) this.resetDeltaState();
+      return liveReuse;
+    }
+    let liveReuse = 0;
+    const lim = Math.min(live.length, ids.length - 1);
+    while (liveReuse < lim && live[liveReuse] === ids[liveReuse]) liveReuse++;
+    if (ids.length > 1) {
+      const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1 });
+      if (peek && peek.reuseTokens > liveReuse) {
+        const hit = pc.matchPrefix(ids, { leaveTokens: 1 });
+        if (hit && hit.reuseTokens > liveReuse) {
+          const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
+          this.pos = restored.restored;
+          this.cached = restored.tokens;
+          return restored.restored;
+        }
+      }
+    }
+    this.pos = liveReuse;
+    this.cached = live.slice(0, liveReuse);
+    return liveReuse;
+  }
+
+  /** Encode one recorded pass of C columns (tokens in ids[0..C)) at the current position. C = 1 is the
+   * decode step (argmax of its column into ids[0]); C > 1 a verify pass (argmax of every column). */
+  private encodePass(enc: GPUCommandEncoder, C = 1) {
+    // A hybrid pass of C > 1 columns is the Wave 10C rewindable verify: the caller (verifyDraftTokens) owns the snapshot and the rollback.
+    if (this.hy && C !== 1 && (!this.vfy || this.maskEos)) throw Error('decoder: a Gated DeltaNet verify pass runs through verifyDraftTokens()');
+    const key = this.hy ? C + 1000 * this.convPar + (this.maskEos ? 10000 : 0) : C;
+    let rp = this.passes.get(key);
+    if (!rp) {
+      this.rec = []; this.colDyn = [];
+      if (this.hy) this.encodeHybrid(null, C, 0, true, C > 1 ? { cols: true, verify: true } : {}); else this.encodeGemvColumns(null, C, 0, true, C > 1);
+      rp = { ops: this.rec, dyn: this.decodeDyn! }; this.rec = null;
+      this.passes.set(key, rp);
+      if (this.colDyn.length) this.passColDyn.set(key, this.colDyn);
+      this.colDyn = [];
+    }
+    const d = rp.dyn;
+    new Uint32Array(d.pro)[2] = this.pos; new Uint32Array(d.att)[2] = this.pos;
+    if (this.hy) new Uint32Array(d.pro)[6] = this.ropeOff;
+    this.device.queue.writeBuffer(d.proU, 0, d.pro); this.device.queue.writeBuffer(d.attU, 0, d.att);
+    d.grid[0] = Math.ceil((this.pos + C) / this.attnChunk);
+    for (const cd of this.passColDyn.get(key) ?? []) {
+      const p1 = this.pos + cd.t;
+      new Uint32Array(cd.a)[2] = p1; this.device.queue.writeBuffer(cd.u, 0, cd.a);
+      cd.grid[0] = Math.ceil((p1 + 1) / this.attnChunk);
+    }
+    const pass = enc.beginComputePass();
+    for (const o of rp.ops) { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); }
+    pass.end();
+    this.pos += C;
+    this.markPos();
+    if (this.hy) { this.convPar ^= 1; this.deltaPos = this.pos; this.deltaZero = false; }
+  }
+  private encodeStep(enc: GPUCommandEncoder) { this.encodePass(enc, 1); }
+
+  /** Run one pass over `tokens` (C = tokens.length) synchronously; returns the C argmax ids. */
+  private async runPass(tokens: number[]): Promise<Uint32Array> {
+    this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array(tokens));
+    const enc = this.device.createCommandEncoder();
+    this.encodePass(enc, tokens.length);
+    const rb = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, 32);
+    this.device.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ);
+    const out = new Uint32Array(rb.getMappedRange().slice(0, tokens.length * 4)); rb.unmap(); rb.destroy();
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------ Wave 10C: rewindable DeltaNet verify
+  /** Allocate the verify side buffers of a hybrid model once (about 25 MB on Qwen3.5-2B): projSave, the state snapshot, the C-column logits. */
+  private ensureVerifyBufs() {
+    if (this.vfy || !this.hy) return;
+    const c = this.cfg, H = c.hybrid!.deltaHeads, nd = c.hybrid!.layerTypes.filter((t) => t === 'delta').length;
+    const align = Math.max(256, this.device.limits.minStorageBufferOffsetAlignment);
+    const projStride = Math.ceil((PREFILL_GEMV_COLS * deltaProjStride(H) * 4) / align) * align;
+    const { state } = deltaLayerStateBytes(c);
+    const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    this.vfy = {
+      projSave: this.buf('activation', { label: 'verify-proj', size: nd * projStride, usage: SU }), projStride,
+      sOut: this.buf('activation', { label: 'verify-state-out', size: nd * state, usage: SU }),
+      logits: this.buf('activation', { label: 'verify-logits', size: PREFILL_GEMV_COLS * c.vocab * 4, usage: SU }),
+    };
+  }
+
+  /** Commit a fully accepted verify pass: copy every DeltaNet layer's state after the pass (sOut) into the live state. */
+  private encodeStateCommit(enc: GPUCommandEncoder) {
+    const { state } = deltaLayerStateBytes(this.cfg);
+    let di = 0;
+    for (const L of this.hl) {
+      if (L.kind !== 'delta') continue;
+      enc.copyBufferToBuffer(this.vfy!.sOut, di * state, L.S, 0, state);
+      di++;
+    }
+  }
+
+  /**
+   * Advance every DeltaNet layer by the k kept columns of a verify pass: the live state is still the state before the pass (the verify recurrence
+   * wrote sOut), so this replays the conv and the recurrence for the first k columns from the saved in-projection rows, in place. `par` is the
+   * conv parity the verify pass ran with: its input ring was never written by the pass, so the replay reads it again and rewrites the other ring
+   * (the parity after the pass stays correct). No matmul, no attention, no state copy. Same kernels, same per-token arithmetic as the pass
+   * itself, so the state is bit-identical to k single decode steps.
+   */
+  private encodeDeltaReplay(enc: GPUCommandEncoder, k: number, par: number) {
+    const c = this.cfg, H = c.hybrid!.deltaHeads, B = this.bufs, vf = this.vfy!, projRows = deltaProjStride(H);
+    const key = k + 16 * par;
+    let ops = this.rollOps.get(key);
+    if (!ops) {
+      this.rec = [];
+      const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', deltaRecWgsl);
+      let di = 0;
+      for (const L of this.hl) {
+        if (L.kind !== 'delta') continue;
+        const [cin, cout] = par === 0 ? [L.conv[0], L.conv[1]] : [L.conv[1], L.conv[0]];
+        const pj: GPUBufferBinding = { buffer: vf.projSave, offset: di * vf.projStride, size: k * projRows * 4 };
+        this.dispatch(null, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(k, H))], [H, k, 1]);
+        this.dispatch(null, rec, [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(k, H))], [4, H, 1]);
+        di++;
+      }
+      ops = this.rec; this.rec = null;
+      this.rollOps.set(key, ops);
+    }
+    const pass = enc.beginComputePass({ label: 'delta-replay' });
+    for (const o of ops) { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); }
+    pass.end();
+  }
+
+  // ------------------------------------------------------------------------------------ Wave 11A: neural (EAGL1) drafter
+  /**
+   * Attach an EAGL1 drafter trained on this model (Wave 10D: Qwen3.5-2B, hidden 2048). Its draft_to_target table holds ids of the full tokenizer;
+   * on a trimmed vocabulary they are mapped to the engine's ids here, and a hot token the trim dropped maps to `vocab` (one past the last row),
+   * which the drafting loop treats as the end of the draft (the target can never pick it). Runs on this engine's GPUDevice. Returns the drafter's
+   * weight bytes. Attaching again replaces the previous drafter. Nothing changes for a generate() that does not ask for drafter 'eagle' / 'hybrid'.
+   */
+  attachEagle(model: EagleModel, options: NeuralDrafterOptions = {}): number {
+    if (model.config.hiddenSize !== this.cfg.hidden) throw Error(`decoder: the drafter is for hidden ${model.config.hiddenSize}, the model has ${this.cfg.hidden}`);
+    const keep = this.tok.trimmed ? Uint32Array.from({ length: this.tok.vocabSize }, (_, i) => this.tok.originalId(i)) : null;
+    const m = remapEagleVocab(model, this.cfg.vocab, keep);
+    this.eagle?.dispose();
+    this.eagle = createNeuralDrafter(this.device, m, options);
+    if (!this.featBuf) this.featBuf = this.buf('activation', { label: 'eagle-features', size: PREFILL_GEMV_COLS * this.cfg.hidden * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    return this.eagle.vramBytes;
+  }
+  detachEagle(): void { this.eagle?.dispose(); this.eagle = null; }
+  get eagleDrafter(): GpuNeuralDrafter | null { return this.eagle; }
+
+  /** featBuf[0..C) = f32 of the C final-norm rows the head just read (x16, f16): the target features a neural drafter starts from. */
+  private encodeFeatureCopy(enc: GPUCommandEncoder, C: number) {
+    const words = (C * this.cfg.hidden) / 2;
+    const pass = enc.beginComputePass({ label: 'eagle-feature-copy' });
+    this.dispatch(pass, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [this.bufs.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)],
+      [Math.ceil(words / 64), 1, 1]);
+    pass.end();
+  }
+
+  /**
+   * Exact greedy verify of draft tokens (prompt lookup today; a neural drafter plugs in here). Feeds [last, ...draft] at the current position in
+   * one pass of C = 1 + draft.length columns (at most 8) and returns the greedy tokens it proves: preds[0..j], where draft[0..j) matched (j accepted
+   * drafts plus the model's own next token). The write position ends after the fed tokens that were kept (last and the j accepted drafts).
+   * Dense models rewind by moving the position (rejected K/V rows are overwritten before they are read). A hybrid (Gated DeltaNet) model also
+   * snapshots its recurrent states before the pass and, when j < draft.length, restores them and replays the conv and recurrence for the j + 1
+   * kept columns (encodeDeltaReplay); a full accept needs no rollback. Every column's argmax is bit-identical to a single decode step at that
+   * position, so the tokens equal plain greedy decoding.
+   */
+  async verifyDraftTokens(last: number, draft: readonly number[]): Promise<{ tokens: number[]; accepted: number; rolledBack: boolean }> {
+    const C = 1 + draft.length;
+    if (C > PREFILL_GEMV_COLS) throw Error(`decoder: a verify pass takes at most ${PREFILL_GEMV_COLS - 1} draft tokens, got ${draft.length}`);
+    if (this.pos + C >= this.maxContext) throw Error('context full');
+    if (this.hy && this.deltaPos !== this.pos) throw Error(`decoder: the DeltaNet state holds ${this.deltaPos} tokens but the write position is ${this.pos}`);
+    const base = this.pos, par = this.convPar;
+    if (this.hy && C > 1) this.ensureVerifyBufs();
+    this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array([last, ...draft]));
+    const enc = this.device.createCommandEncoder();
+    this.encodePass(enc, C);
+    if (this.featOn) this.encodeFeatureCopy(enc, C);
+    if (!this.verifyRead) this.verifyRead = this.buf('activation', { size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyBufferToBuffer(this.bufs.ids, 0, this.verifyRead, 0, 32);
+    this.device.queue.submit([enc.finish()]);
+    this.uniUsed = 0;
+    await this.verifyRead.mapAsync(GPUMapMode.READ);
+    const preds = new Uint32Array(this.verifyRead.getMappedRange().slice(0, C * 4)); this.verifyRead.unmap();
+    let j = 0;
+    while (j < draft.length && draft[j] === preds[j]) j++;
+    const k = j + 1;
+    this.cached[base] = last;
+    for (let i = 0; i < j; i++) this.cached[base + 1 + i] = draft[i];
+    let rolledBack = false;
+    if (k < C) {
+      this.pos = base + k;
+      this.markPos();
+      if (this.hy) {
+        const e = this.device.createCommandEncoder({ label: 'delta-rollback' });
+        this.encodeDeltaReplay(e, k, par);
+        this.device.queue.submit([e.finish()]);
+        this.deltaPos = this.pos; // the conv parity after the pass (par ^ 1) is the replay's output ring
+        rolledBack = true;
+      }
+    } else if (this.hy && C > 1) {
+      const e = this.device.createCommandEncoder({ label: 'delta-commit' });
+      this.encodeStateCommit(e);
+      this.device.queue.submit([e.finish()]);
+    }
+    // The next pass reads ids[0] as its input only through a fresh write, so the id buffer can hold the column argmaxes.
+    return { tokens: Array.from(preds.subarray(0, k)), accepted: j, rolledBack };
+  }
+
+  /** Prompt lookup: the most recent earlier match of the last n tokens (n = 3, 2, 1) proposes the
+   * tokens that followed it; up to `max` of them for n >= 2, one for n = 1 (a 2-column pass costs
+   * about one step, a 4-column pass about 1.35). */
+  private lookup(h: number[], max: number): number[] { return this.lookupN(h, max, 3).d; }
+  /** lookup() from the longest match of up to `nMax` tokens down; also returns the match length n (0 = no match). */
+  private lookupN(h: number[], max: number, nMax: number): { d: number[]; n: number } {
+    for (let n = nMax; n >= 1; n--) {
+      if (h.length <= n) continue;
+      const end = h.length - n;
+      for (let j = end - 1; j >= 0; j--) {
+        let ok = true;
+        for (let t = 0; t < n; t++) if (h[j + t] !== h[end + t]) { ok = false; break; }
+        if (!ok) continue;
+        const k = n >= 2 ? max : 1;
+        const d = h.slice(j + n, j + n + k);
+        if (d.length) return { d, n };
+      }
+    }
+    return { d: [], n: 0 };
+  }
+
+  /** Submit the encoder with a copy of ids[0] into a fresh readback slot; resolves to that id. */
+  private submitWithRead(enc: GPUCommandEncoder): Promise<number> {
+    if (this.readRing.length < 4) for (let i = 0; i < 4; i++) this.readRing.push(this.buf('activation', { size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
+    const rb = this.readRing[this.readNext++ % this.readRing.length];
+    enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, 4);
+    this.device.queue.submit([enc.finish()]);
+    this.uniUsed = 0;
+    // mapAsync before any later submit, so it waits only for this submission.
+    return rb.mapAsync(GPUMapMode.READ).then(() => { const id = new Uint32Array(rb.getMappedRange())[0]; rb.unmap(); return id; });
+  }
+
+  /** One decode step feeding `id` (or the previous argmax, which is already in ids[0]). */
+  async step(id?: number): Promise<number> {
+    if (this.pos + 1 >= this.maxContext) throw Error('context full');
+    if (id !== undefined) this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array([id]));
+    const enc = this.device.createCommandEncoder();
+    this.encodeStep(enc);
+    if (id !== undefined) this.cached[this.pos - 1] = id;
+    return this.submitWithRead(enc);
+  }
+
+  /**
+   * Dev: GPU time of the recorded decode step. mode 'pass' times the whole pass n times;
+   * mode 'each' gives every dispatch its own pass with timestamps (per-kernel attribution).
+   */
+  async profileStep(n = 8, mode: 'pass' | 'each' = 'pass'): Promise<any> {
+    if (!this.device.features.has('timestamp-query')) throw Error('load with timestamps: true');
+    if (!this.decodeOps) { const e = this.device.createCommandEncoder(); this.encodeStep(e); this.device.queue.submit([e.finish()]); this.pos -= 1; }
+    if (!this.decodeOps) throw Error('no decode pass');
+    const ops = this.decodeOps!;
+    const count = mode === 'pass' ? 2 * n : 2 * ops.length;
+    const qs = this.device.createQuerySet({ type: 'timestamp', count });
+    const res = this.device.createBuffer({ size: count * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    const rd = this.device.createBuffer({ size: count * 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    const t0 = performance.now();
+    if (mode === 'pass') {
+      for (let i = 0; i < n; i++) {
+        const pass = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } });
+        for (const o of ops) { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); }
+        pass.end();
+      }
+    } else {
+      ops.forEach((o, i) => {
+        const pass = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } });
+        pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); pass.end();
+      });
+    }
+    enc.resolveQuerySet(qs, 0, count, res, 0); enc.copyBufferToBuffer(res, 0, rd, 0, count * 8);
+    this.device.queue.submit([enc.finish()]);
+    await rd.mapAsync(GPUMapMode.READ);
+    const wall = performance.now() - t0;
+    const t = new BigUint64Array(rd.getMappedRange().slice(0)); rd.unmap();
+    const ms = (i: number) => Number(t[2 * i + 1] - t[2 * i]) / 1e6;
+    if (mode === 'pass') return { passMs: Array.from({ length: n }, (_, i) => ms(i)), wallMs: wall, dispatches: ops.length };
+    const by: Record<string, number> = {};
+    ops.forEach((o, i) => { by[o.p.label] = (by[o.p.label] ?? 0) + ms(i); });
+    return { byKernel: by, totalMs: Object.values(by).reduce((a, b) => a + b, 0), wallMs: wall, dispatches: ops.length };
+  }
+
+  /** Dev: per-kernel GPU time of one prefill chunk of T tokens at pos0 (each dispatch its own pass). */
+  async profilePrefill(T: number, pos0: number): Promise<any> {
+    this.rec = [];
+    if (this.hy) this.encodeHybrid(null, T, pos0, true); else this.encodeGemmColumns(null, T, pos0, true);
+    const ops = this.rec; this.rec = null;
+    const count = 2 * ops.length;
+    const qs = this.device.createQuerySet({ type: 'timestamp', count });
+    const res = this.device.createBuffer({ size: count * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    const rd = this.device.createBuffer({ size: count * 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    ops.forEach((o, i) => {
+      const pass = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } });
+      pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); pass.end();
+    });
+    enc.resolveQuerySet(qs, 0, count, res, 0); enc.copyBufferToBuffer(res, 0, rd, 0, count * 8);
+    this.device.queue.submit([enc.finish()]);
+    await rd.mapAsync(GPUMapMode.READ);
+    const t = new BigUint64Array(rd.getMappedRange().slice(0)); rd.unmap();
+    const by: Record<string, number> = {};
+    ops.forEach((o, i) => { by[o.p.label] = (by[o.p.label] ?? 0) + Number(t[2 * i + 1] - t[2 * i]) / 1e6; });
+    return { T, pos0, byKernel: by, totalMs: Object.values(by).reduce((a, b) => a + b, 0), dispatches: ops.length };
+  }
+
+  /** Dev: logits of the last prefilled/stepped token. */
+  async readLogits(): Promise<Float32Array> {
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(this.bufs.logits, 0, this.logitsRead, 0, this.cfg.vocab * 4);
+    this.device.queue.submit([enc.finish()]);
+    await this.logitsRead.mapAsync(GPUMapMode.READ);
+    const out = new Float32Array(this.logitsRead.getMappedRange().slice(0));
+    this.logitsRead.unmap();
+    return out;
+  }
+
+  async *generate(messages: ChatMessage[], o: DecoderGenerateOptions = {}): AsyncGenerator<{ token: number; text: string }> {
+    yield* this.generateIds(this.encodePrompt(messages), o);
+  }
+
+  async *generateIds(ids: number[], o: DecoderGenerateOptions = {}): AsyncGenerator<{ token: number; text: string }> {
+    // Without a prefix cache every request starts from position 0, as it always did. With one, the live cache
+    // and the saved snapshots compete: the longest reusable prefix of `ids` wins and only the rest is prefilled.
+    if (this.generating) throw Error('decoder: generate() is already running on this engine');
+    if (!this.prefixCache) this.reset();
+    const n = o.maxNewTokens ?? 256;
+    // Wave 9A options (hybrid only): the teleport's open span joins the prompt; the end-token mask; the pruned prefill.
+    const tp = this.hy && o.teleport ? o.teleport : null;
+    const openToks = tp?.open ?? [];
+    if (tp) for (const sp of tp.afterComma ?? []) if (sp && sp.length > PREFILL_GEMV_COLS) throw Error(`decoder: a teleport span has ${sp.length} tokens, at most ${PREFILL_GEMV_COLS}`);
+    const maskOn = this.hy && (o.suppressEosInJson === true || tp !== null);
+    const prune = this.hy && o.prefillPrune && o.prefillPrune.keep < 1 ? o.prefillPrune : null;
+    // Drafting (exact greedy verify). Wave 10C: a hybrid (Gated DeltaNet) model drafts too, through the rewindable verify; it stays off with
+    // the options that change its decode step (the end-token mask, the teleport, the repetition penalty) and with a pruned prefill.
+    const hyNoDraft = this.hy && (maskOn || tp !== null || prune !== null || (o.repetitionPenalty ?? 1) > 1);
+    const draft = hyNoDraft ? 0 : Math.min(PREFILL_GEMV_COLS - 1, o.draft ?? this.opts.draft ?? 0);
+    const promptIds = openToks.length ? ids.concat(openToks) : ids;
+    // Wave 11A: neural drafting (opt-in per request, needs attachEagle); 'lookup' or absent keeps the loops below exactly as they were.
+    const neural = draft > 0 && (o.drafter === 'eagle' || o.drafter === 'hybrid') ? this.eagle : null;
+    if ((o.drafter === 'eagle' || o.drafter === 'hybrid') && draft > 0 && !this.eagle) throw Error(`decoder: drafter '${o.drafter}' needs attachEagle() first`);
+    const lookupMax = neural && o.drafter === 'hybrid' ? Math.max(1, Math.min(PREFILL_GEMV_COLS - 1, o.lookupDraft ?? 7)) : 0;
+    if (promptIds.length + n + Math.max(draft, lookupMax) + 2 >= this.maxContext) throw Error(`context ${promptIds.length + n} exceeds ${this.maxContext}`);
+    const out: number[] = [];
+    let knownPrefix: number | null = null; // a pruned prefill: rows past this are compacted, their ids unknown
+    this.lastTeleportStats = null; this.lastPruneStats = null;
+    let prefilled = false;
+    const jsonMode = o.jsonMode === true;
+    const jsonStop = o.stopOnJsonComplete === true || jsonMode ? new CumulativeJsonStop() : null;
+    const loopStop = o.stopOnLoop === true || jsonMode;
+    if (o.repetitionPenalty !== undefined && o.repetitionPenalty > 1 && !this.opts.repetitionControl) throw Error('decoder: repetitionPenalty needs the engine loaded with repetitionControl: true');
+    if (this.opts.repetitionControl) {
+      const pen = o.repetitionPenalty ?? 1;
+      this.setRepetition(pen, pen > 1 ? Math.max(1, Math.min(REP_RING, Math.floor(o.repetitionWindow ?? 64))) : 0);
+    }
+    // The chunk for the token just appended to `out`: its cumulative text, cut after the object's closing brace when that token closed it.
+    let jsonClosed = false;
+    const arrayCap = jsonMode && (o.jsonMaxArrayItems ?? 12) > 0 ? new ArrayItemCap(o.jsonMaxArrayItems ?? 12) : null;
+    let loopCut = 0; // tokens of the repeated tail that were cut from the text (0 = no loop seen)
+    let lastRaw = '';
+    const textOf = (): string => {
+      let text = this.tok.decode(out);
+      lastRaw = text;
+      if (jsonStop) {
+        jsonClosed = jsonStop.update(text);
+        if (jsonClosed) text = jsonStop.trim(text);
+      }
+      if (loopStop && !jsonClosed && !loopCut) {
+        const p = findTailCycle(out);
+        if (p > 0) {
+          // keep one copy of the cycle: drop the later ones, then close what is open
+          loopCut = Math.max(1, tailCycleExtent(out, p));
+          text = this.tok.decode(out.slice(0, out.length - loopCut));
+          if (jsonMode) text = repairTruncatedJson(text) ?? text;
+        }
+      }
+      if (arrayCap && !jsonClosed && !loopCut && arrayCap.update(text)) {
+        loopCut = 1;
+        text = text.slice(0, arrayCap.cutAt);
+        text = repairTruncatedJson(text) ?? text;
+      }
+      return jsonMode ? stripLeadingFence(text) : text;
+    };
+    this.lastStopReason = 'aborted';
+    this.generating = true;
+    let maskState = -1;
+    const setMask = (on: boolean) => {
+      const v = on ? 1 : 0;
+      if (!maskOn || v === maskState) return;
+      maskState = v;
+      this.device.queue.writeBuffer(this.maskCfg!, 0, new Uint32Array([v]));
+    };
+    if (maskOn) {
+      if (!this.maskCfg) {
+        this.maskCfg = this.buf('activation', { label: 'logit-mask', size: 32, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        const e = this.tok.eosIds.slice(0, 6);
+        this.device.queue.writeBuffer(this.maskCfg, 0, new Uint32Array([0, e.length, ...e, ...new Array(6 - e.length).fill(0)]));
+      }
+      this.maskEos = true;
+      setMask(true); // until the root object closes (jsonMode stops there anyway)
+    }
+    try {
+      this.lastReusedTokens = this.prefixCache ? this.reusePrompt(promptIds) : 0;
+      const enc = this.device.createCommandEncoder();
+      this.uniUsed = 0;
+      let firstRead: Promise<number> | null = null;
+      if (prune) {
+        const r = await this.prefillPruned(promptIds, prune, this.planDeltaSnap(promptIds, o));
+        firstRead = this.submitWithRead(r.enc); knownPrefix = r.known;
+      } else {
+        this.encodePrefill(enc, promptIds.slice(this.pos), this.hy ? this.planDeltaSnap(promptIds, o) : null);
+        this.markPos();
+        this.cached = promptIds.slice();
+      }
+      if (neural) {
+        // Wave 11A: neural drafting. Every pass is a verify of [last, d1..dk] (the Wave 10C rewindable verify on a hybrid model); the drafter reads
+        // the final-norm feature of the column that produced `last` (copied to featBuf by each pass) plus last's embedding, and drafts k tokens.
+        const K = Math.min(draft, 4);
+        const hid = this.cfg.hidden, V = this.cfg.vocab;
+        const st = { eaglePasses: 0, lookupPasses: 0, eagleDrafted: 0, eagleAccepted: 0, lookupDrafted: 0, lookupAccepted: 0, draftMs: 0, verifyMs: 0, passes: 0, tokens: 0,
+          byC: new Array(PREFILL_GEMV_COLS + 1).fill(0), accByC: new Array(PREFILL_GEMV_COLS + 1).fill(0) };
+        this.lastEagleStats = st;
+        this.lastStats = null;
+        this.featOn = true;
+        try {
+          this.encodeFeatureCopy(enc, 1); // the prefill's head left the last prompt column's final-norm row in x16[0]
+          const first = this.submitWithRead(enc);
+          prefilled = true;
+          this.savePromptPrefix(ids, o);
+          let last = await first;
+          neural.setTargetFeature(this.featBuf!, 0);
+          out.push(last); st.tokens++;
+          yield { token: last, text: textOf() };
+          if (jsonClosed) { this.lastStopReason = 'json'; return; }
+          if (loopCut) { this.lastStopReason = 'loop'; return; }
+          const hist = ids.slice(); hist.push(last);
+          while (out.length < n && !this.tok.eosIds.includes(last)) {
+            const room = n - out.length - 1;
+            let d: number[] = [], fromLookup = false;
+            if (lookupMax > 0 && room > 0) { const lk = this.lookupN(hist, lookupMax, 6); if (lk.n >= 2 && lk.d.length) { d = lk.d; fromLookup = true; } }
+            if (!fromLookup && room > 0) {
+              const t0 = performance.now();
+              d = await neural.propose(hist, Math.min(K, room));
+              st.draftMs += performance.now() - t0;
+              const cut = d.findIndex((t) => t >= V);
+              if (cut >= 0) d = d.slice(0, cut);
+            }
+            d = d.slice(0, room);
+            const t1 = performance.now();
+            const v = await this.verifyDraftTokens(last, d);
+            st.verifyMs += performance.now() - t1;
+            st.passes++; st.byC[d.length + 1]++; st.accByC[d.length + 1] += v.accepted;
+            if (fromLookup) { st.lookupPasses++; st.lookupDrafted += d.length; st.lookupAccepted += v.accepted; }
+            else { st.eaglePasses++; st.eagleDrafted += d.length; st.eagleAccepted += v.accepted; if (d.length) neural.onOutcome(d.length, v.accepted); }
+            neural.setTargetFeature(this.featBuf!, (v.tokens.length - 1) * hid * 4);
+            for (const t of v.tokens) {
+              last = t;
+              out.push(last); hist.push(last); st.tokens++;
+              yield { token: last, text: textOf() };
+              if (jsonClosed) { this.lastStopReason = 'json'; return; }
+              if (loopCut) { this.lastStopReason = 'loop'; return; }
+              if (this.tok.eosIds.includes(last) || out.length >= n) break;
+            }
+          }
+          this.lastStopReason = this.tok.eosIds.includes(last) ? 'eos' : 'length';
+          return;
+        } finally {
+          this.featOn = false;
+        }
+      }
+      if (draft > 0) {
+        // Prompt-lookup drafting with exact greedy verify. Each pass feeds [last, d1..dk]; column i's
+        // argmax is the greedy token after its input, bit-identical to a single decode step at that
+        // position (kernels/gemvMulti.ts), so d_i is accepted iff it equals column i-1's argmax and the
+        // output equals plain greedy. K/V of rejected positions is overwritten before it is ever read;
+        // a DeltaNet state is rewound by verifyDraftTokens (snapshot, then replay of the kept columns).
+        const st = { passes: 0, drafted: 0, accepted: 0, tokens: 0, rollbacks: 0, plain: 0, restarts: 0, verifyMs: 0, byC: [0, 0, 0, 0, 0, 0, 0, 0, 0], accByC: [0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        this.lastStats = st;
+        const first = this.submitWithRead(enc);
+        prefilled = true;
+        this.savePromptPrefix(ids, o); // after the prefill's submit, before any decode row is written
+        let last = await first;
+        out.push(last); st.tokens++;
+        yield { token: last, text: textOf() };
+        if (jsonClosed) { this.lastStopReason = 'json'; return; }
+        if (loopCut) { this.lastStopReason = 'loop'; return; }
+        const hist = ids.slice();
+        hist.push(last);
+        // Wave 10C (hybrid only): a lookup miss, or a draft the cost model says will not pay, runs the normal two-deep pipelined decode instead
+        // of a synchronous one-column pass (the circuit breaker). The cost model is self-calibrating: expected kept tokens of a C-column pass
+        // (geometric acceptance p, from decayed accept / reject counts) over its wall time relative to a pipelined step (measured, with the M1
+        // Qwen3.5-2B table as the prior). Dense models keep the original loop: every pass is a verify, misses included.
+        const adaptive = this.hy;
+        const prior = [0, 1.15, 1.20, 1.29, 1.47, 1.83, 1.99, 2.04, 2.44];
+        const passMs = new Float64Array(PREFILL_GEMV_COLS + 1), passSeen = new Uint32Array(PREFILL_GEMV_COLS + 1);
+        let stepMs = 0;
+        // acceptance evidence per match length bucket (n = 1, n = 2, n >= 3), Beta priors: a one-token match is weak evidence of a copy
+        const accN = [0, 0, 0], rejN = [0, 0, 0], priorA = [1, 1, 2], priorR = [3, 1, 1];
+        const bucket = (n: number) => (n >= 3 ? 2 : Math.max(0, n - 1));
+        const look = (): { d: number[]; n: number } => (adaptive ? this.lookupN(hist, draft, 6) : { d: this.lookup(hist, draft), n: 3 });
+        const rel = (C: number) => (stepMs > 0 && passSeen[C] >= 2 ? passMs[C] / stepMs : prior[C]);
+        const pickC = (dLen: number, n: number): number => {
+          if (!adaptive) return dLen + 1;
+          const b = bucket(n);
+          const p = Math.min(0.98, (accN[b] + priorA[b]) / (accN[b] + rejN[b] + priorA[b] + priorR[b]));
+          let best = 1, bestScore = 1; // a pipelined step: one token per step time
+          for (let C = 2; C <= dLen + 1; C++) {
+            const score = (1 - p ** C) / (1 - p) / rel(C);
+            if (score > bestScore) { best = C; bestScore = score; }
+          }
+          return best;
+        };
+        let inflight: Promise<number> | null = null;
+        let lastRead = 0;
+        const stepFrom = (id: number | undefined): Promise<number> => {
+          const e = this.device.createCommandEncoder();
+          if (id !== undefined) { this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array([id])); }
+          this.encodeStep(e);
+          if (id !== undefined) this.cached[this.pos - 1] = id;
+          return this.submitWithRead(e);
+        };
+        try {
+          while (out.length < n && !this.tok.eosIds.includes(last)) {
+            let fresh: number[] = [];
+            if (!inflight) {
+              const lk = look(), d0 = lk.d.slice(0, n - out.length - 1);
+              const C = pickC(d0.length, lk.n);
+              if (C > 1 || !adaptive) {
+                const d = d0.slice(0, C - 1);
+                const t0 = performance.now();
+                const v = await this.verifyDraftTokens(last, d);
+                const ms = performance.now() - t0;
+                passMs[C] = passSeen[C] ? 0.8 * passMs[C] + 0.2 * ms : ms; passSeen[C]++;
+                st.verifyMs += ms; st.byC[C]++; st.accByC[C] += v.accepted;
+                st.passes++; st.drafted += d.length;
+                st.accepted += v.accepted; if (v.rolledBack) st.rollbacks++;
+                const b = bucket(lk.n);
+                accN[b] += v.accepted; if (v.accepted < d.length) rejN[b] += 1;
+                fresh = v.tokens;
+              } else {
+                // circuit breaker: plain pipelined decode from `last` until a draft is worth a verify pass again
+                inflight = stepFrom(last); lastRead = 0; st.plain++; st.restarts++;
+              }
+            }
+            if (inflight) {
+              const next: Promise<number> | null = out.length + 1 < n ? stepFrom(undefined) : null;
+              if (next) st.plain++;
+              const tok = await inflight;
+              const now = performance.now();
+              if (lastRead) stepMs = stepMs ? 0.8 * stepMs + 0.2 * (now - lastRead) : now - lastRead;
+              lastRead = now;
+              inflight = next;
+              fresh = [tok];
+            }
+            for (const t of fresh) {
+              last = t;
+              out.push(last); hist.push(last); st.tokens++;
+              for (let b = 0; b < 3; b++) { accN[b] *= 0.98; rejN[b] *= 0.98; }
+              yield { token: last, text: textOf() };
+              if (jsonClosed) { this.lastStopReason = 'json'; return; }
+              if (loopCut) { this.lastStopReason = 'loop'; return; }
+              if (this.tok.eosIds.includes(last) || out.length >= n) break;
+            }
+            // Leave the pipeline when a draft would pay: the step in flight is a real greedy step, so it is drained (its token kept) first.
+            if (inflight && adaptive && !this.tok.eosIds.includes(last) && out.length < n && (() => { const lk = look(); return pickC(lk.d.length, lk.n) > 1; })()) {
+              const tok = await inflight; inflight = null;
+              last = tok; out.push(last); hist.push(last); st.tokens++;
+              yield { token: last, text: textOf() };
+              if (jsonClosed) { this.lastStopReason = 'json'; return; }
+              if (loopCut) { this.lastStopReason = 'loop'; return; }
+            }
+          }
+        } finally {
+          if (inflight) await inflight.catch(() => 0);
+        }
+        this.lastStopReason = this.tok.eosIds.includes(last) ? 'eos' : 'length';
+        return;
+      }
+      // Two steps in flight: step i+1 is submitted (its input token comes from step i's argmax on the
+      // GPU) before step i's id is read back. A stop token costs at most one wasted step.
+      // NVIDIA lane: opts.decodeDepth steps in flight (default 2, the shipped loop).
+      if (tp) {
+        // Teleport loop: at most one step in flight past the token being read, so a span can replace the token after a top-level comma
+        // (the step in flight consumed the comma itself; its argmax, the model's guess at the span's first token, is dropped).
+        const st = { spans: 0, forced: 0, openTokens: openToks.length, firstTokenAgree: 0 };
+        this.lastTeleportStats = st;
+        let pendingRead: Promise<number> = firstRead ?? this.submitWithRead(enc);
+        prefilled = true;
+        this.savePromptPrefix(promptIds, o); // after the prefill's submit, before any decode row is written
+        const stepRead = () => { const e = this.device.createCommandEncoder(); this.encodeStep(e); return this.submitWithRead(e); };
+        let inflight: Promise<number> | null = openToks.length + 1 < n ? stepRead() : null;
+        const used = new Set<number>();
+        let firstTok = true;
+        try {
+          for (;;) {
+            const id = await pendingRead;
+            if (firstTok) { firstTok = false; for (const t of openToks) { out.push(t); yield { token: t, text: textOf() }; } }
+            out.push(id);
+            yield { token: id, text: textOf() };
+            if (jsonClosed) { this.lastStopReason = 'json'; break; }
+            if (loopCut) { this.lastStopReason = 'loop'; break; }
+            if (this.tok.eosIds.includes(id)) { this.lastStopReason = 'eos'; break; }
+            if (out.length >= n) { this.lastStopReason = 'length'; break; }
+            const js = jsonReplyState(lastRaw);
+            setMask(!(js.started && js.depth <= 0));
+            const k = js.topCommas - 1;
+            const span = !js.inString && js.depth === 1 && k >= 0 && !used.has(k) && lastRaw.endsWith(',') ? tp.afterComma?.[k] ?? null : null;
+            if (span && span.length > 0 && out.length + span.length < n && inflight) {
+              used.add(k);
+              const guess = await inflight;
+              inflight = null;
+              if (guess === span[0]) st.firstTokenAgree++;
+              this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array(span));
+              const e = this.device.createCommandEncoder();
+              this.uniUsed = 0;
+              this.encodeHybrid(e, span.length, this.pos, true, { cols: span.length > 1 });
+              this.pos += span.length;
+              this.markPos();
+              pendingRead = this.submitWithRead(e);
+              st.spans++; st.forced += span.length;
+              for (const t of span) { out.push(t); yield { token: t, text: textOf() }; }
+              inflight = out.length + 1 < n ? stepRead() : null;
+              continue;
+            }
+            if (!inflight) { this.lastStopReason = 'length'; break; }
+            pendingRead = inflight;
+            inflight = out.length + 1 < n ? stepRead() : null;
+          }
+        } finally {
+          if (inflight) await inflight.catch(() => 0);
+        }
+        return;
+      }
+      const depth = Math.max(2, Math.min(this.readRing.length || 2, this.opts.decodeDepth ?? 2));
+      const pending: Promise<number>[] = [firstRead ?? this.submitWithRead(enc)];
+      prefilled = true;
+      this.savePromptPrefix(promptIds, o); // after the prefill's submit, before any decode row is written
+      const submitStep = () => { const e = this.device.createCommandEncoder(); this.encodeStep(e); pending.push(this.submitWithRead(e)); };
+      for (let k = 1; k < Math.min(depth, n); k++) submitStep();
+      for (let i = 0; i < n; i++) {
+        const id = await pending.shift()!;
+        if (i + depth < n) submitStep();
+        out.push(id);
+        yield { token: id, text: textOf() };
+        if (jsonClosed) { this.lastStopReason = 'json'; break; }
+        if (loopCut) { this.lastStopReason = 'loop'; break; }
+        if (this.tok.eosIds.includes(id)) { this.lastStopReason = 'eos'; break; }
+        if (i === n - 1) this.lastStopReason = 'length';
+        if (maskOn) { const js = jsonReplyState(lastRaw); setMask(!(js.started && js.depth <= 0)); }
+      }
+      await Promise.all(pending);
+    } catch (e) {
+      this.cached.length = 0;
+      prefilled = false;
+      throw e;
+    } finally {
+      this.generating = false;
+      this.maskEos = false;
+      // Positions 0..ids.length + out.length - 2 hold the prompt and every reply token that was fed back;
+      // the last reply token never was. Rows past that (a stop token's wasted step) are not claimed.
+      // A pruned prefill compacted the rows after `knownPrefix`: only that prefix is known.
+      if (prefilled) {
+        if (knownPrefix !== null) { this.cached = promptIds.slice(0, knownPrefix); this.markPos(); }
+        else this.cached = promptIds.concat(out.slice(openToks.length, -1));
+      }
+    }
+  }
+
+  /**
+   * Residual taps, hybrid (Qwen3.5) only. Prefill `ids` without decoding and read back the last prompt token's residual stream after each layer
+   * count in `taps` (1..layers; 16 is the state after layers 0..15, before any final norm). Layers from `stopAtLayer` on (default: the largest
+   * tap) are skipped for the part of the prompt after the planned snapshot point, so a 16 layer tap costs about 16/24 of a prefill. Prefix
+   * reuse, `savePrefixTokens` snapshots and `prefillPrune` work as in generateIds; the part up to a planned snapshot runs every layer so the
+   * snapshot stays whole. The live state is left unusable (deeper layers stopped early): the next request restores a snapshot or starts at 0.
+   */
+  async prefillHidden(ids: number[], o: DecoderPrefixRequest & { taps: number[]; stopAtLayer?: number; prefillPrune?: DecoderGenerateOptions['prefillPrune'] }): Promise<Float32Array[]> {
+    if (!this.hy) throw Error('decoder: prefillHidden is wired into the hybrid (Qwen3.5) prefill only');
+    if (this.generating) throw Error('decoder: generate() is already running on this engine');
+    const NL = this.hl.length, hid = this.cfg.hidden, MAX_TAPS = 8;
+    const taps = o.taps.map((t) => Math.floor(t));
+    if (taps.length === 0 || taps.length > MAX_TAPS || taps.some((t) => !(t >= 1 && t <= NL))) throw Error(`decoder: taps must be 1 to ${MAX_TAPS} layer counts in 1..${NL}`);
+    const stopAt = Math.floor(o.stopAtLayer ?? Math.max(...taps));
+    if (!(stopAt >= Math.max(...taps) && stopAt <= NL)) throw Error(`decoder: stopAtLayer ${stopAt} must be in max(taps)..${NL}`);
+    if (ids.length + 2 >= this.maxContext) throw Error(`context ${ids.length} exceeds ${this.maxContext}`);
+    if (!this.tapBufs) {
+      const st = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+      this.tapBufs = { taps: this.buf('activation', { label: 'hidden-taps', size: MAX_TAPS * hid * 4, usage: st }), read: this.buf('activation', { label: 'hidden-taps-read', size: MAX_TAPS * hid * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }) };
+    }
+    const tb = this.tapBufs;
+    const tapRows = taps.map((after, row) => ({ after, row }));
+    if (!this.prefixCache) this.reset();
+    this.lastTeleportStats = null; this.lastPruneStats = null; this.lastStats = null;
+    const prune = o.prefillPrune && o.prefillPrune.keep < 1 ? o.prefillPrune : null;
+    this.generating = true;
+    let submitted = false;
+    try {
+      this.lastReusedTokens = this.prefixCache ? this.reusePrompt(ids) : 0;
+      const snap = this.planDeltaSnap(ids, o);
+      let enc: GPUCommandEncoder;
+      if (prune) enc = (await this.prefillPruned(ids, prune, snap, { stopAt, taps: tapRows })).enc;
+      else {
+        enc = this.device.createCommandEncoder();
+        this.uniUsed = 0;
+        this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: tapRows });
+      }
+      const bytes = taps.length * hid * 4;
+      enc.copyBufferToBuffer(tb.taps, 0, tb.read, 0, bytes);
+      this.device.queue.submit([enc.finish()]);
+      this.uniUsed = 0;
+      submitted = true;
+      // The rows before the snapshot point ran every layer, so the snapshot (KV rows below it, the DeltaNet state at it) is whole.
+      this.savePromptPrefix(ids, o);
+      await tb.read.mapAsync(GPUMapMode.READ, 0, bytes);
+      const all = new Float32Array(tb.read.getMappedRange(0, bytes).slice(0));
+      tb.read.unmap();
+      return taps.map((_, i) => all.slice(i * hid, (i + 1) * hid));
+    } finally {
+      this.generating = false;
+      if (!submitted) this.discardPendingDelta();
+      // Layers past stopAt did not see the uncached part: no live position is reusable. A snapshot restore or a reset comes next.
+      this.pos = 0; this.cached.length = 0; this.ropeOff = 0; this.deltaPos = -1; this.deltaZero = false;
+    }
+  }
+
+  /** Compile every pipeline a real request uses: the GEMM prefill path (> 8 tokens), the GEMV
+   * remainder path, and the recorded decode step. */
+  async warmup() {
+    const ids = this.tok.encode('Warm up the kernels with a sentence long enough to take the GEMM prefill path through every layer.');
+    this.reset();
+    await this.prefill(ids.slice(0, 20));
+    await this.prefill(ids.slice(20, 23));
+    const id = await this.step(); const id2 = await this.step(id);
+    if (this.opts.draft && this.hy) {
+      // Wave 10C: compile the verify passes and the DeltaNet replays (the made-up drafts below are rejected, so a replay runs too).
+      let last = id2;
+      for (const C of [2, Math.min(8, this.opts.draft + 1)]) last = (await this.verifyDraftTokens(last, ids.slice(0, C - 1))).tokens.at(-1)!;
+    } else if (this.opts.draft) for (const C of [2, Math.min(8, this.opts.draft + 1)]) await this.runPass(ids.slice(0, C));
+    this.reset();
+  }
+
+  bufferStats() { return { weightBytes: this.bytesLoaded, kvBytes: this.hy ? this.hybridLiveBytes() : decoderKvBytes({ layers: this.layers.length, kvHeads: this.cfg.kvHeads, headDim: this.cfg.headDim }, this.maxContext, this.kvQuant, this.kvQuantGroup || KV_Q8_GROUP, this.kvQuantF16Layers), kvQuant: this.kvQuant, kvQuantGroup: this.kvQuantGroup, kvQuantF16Layers: this.kvQuantF16Layers.slice() }; }
+  /** Live bytes of a hybrid model's sequence state: the attention layers' f16 K / V plus every DeltaNet layer's state and conv ring. */
+  private hybridLiveBytes(): number {
+    const c = this.cfg, { state, conv } = deltaLayerStateBytes(c);
+    const attn = kvLayersOf(c).length, delta = c.layers - attn;
+    return attn * 2 * c.kvHeads * this.maxContext * c.headDim * 2 + delta * (state + 2 * conv);
+  }
+  deviceInfo() { return { ...this.adapterInfo, config: this.cfg }; }
+  reducePolicy(): ReduceMode { return this.reduce; }
+  deviceErrors() { return { lostReason: this.lost, errors: this.errors.slice() }; }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.discardPendingDelta();
+    this.eagle?.dispose(); this.eagle = null;
+    this.prefixCache?.dispose();
+    this.prefixCache = null;
+    for (const b of this.deltaSnaps.values()) b.destroy();
+    this.deltaSnaps.clear();
+    this.cached.length = 0;
+    this.vram.reset();
+    this.device.destroy();
+  }
+
+  /** Exact GPU bytes by purpose, with live and peak totals. All zero after dispose(). */
+  vramReport(): DecoderVramReport { return this.vram.report(); }
+
+  /** Prefix cache counters and byte use, or null when the cache is off (or the engine disposed). */
+  prefixCacheStats(): PrefixCacheStats | null {
+    const st = this.prefixCache?.stats() ?? null;
+    // A hybrid slot's recurrent half is outside the cache's own count: report it, against the user's budget.
+    if (st && this.hy) return { ...st, bytesUsed: st.bytesUsed + this.deltaSnaps.size * hybridSnapshotStateBytes(this.cfg), maxBytes: this.prefixUserMaxBytes, maxSlots: this.prefixSlotsEffective };
+    return st;
+  }
+
+  /**
+   * Snapshot the leading known token ids of the live KV cache (the first `tokens` of them when given) as a
+   * named or pinned slot. Null with no cache or nothing known; throws while generate() runs.
+   */
+  saveCurrentPrefix(options: PrefixSaveOptions & { tokens?: number } = {}): PrefixSaveResult | null {
+    if (this.generating) throw Error('decoder: saveCurrentPrefix() cannot run while generate() is active');
+    if (!this.prefixCache) return null;
+    const live = this.liveTokens();
+    const n = options.tokens !== undefined ? Math.min(live.length, Math.max(0, Math.floor(options.tokens))) : live.length;
+    if (n === 0) return null;
+    if (this.hy) {
+      // A recurrent state exists only at the position it is at: a cut anywhere else cannot be snapshotted.
+      if (n !== this.deltaPos || n < this.prefixMinTokens) return null;
+      this.discardPendingDelta();
+      const buf = this.buf('prefix', { label: 'delta-snapshot', size: hybridSnapshotStateBytes(this.cfg), usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+      const enc = this.device.createCommandEncoder({ label: 'delta-state save' });
+      this.encodeDeltaCopy(enc, buf, false);
+      this.device.queue.submit([enc.finish()]);
+      this.pendingDelta = { at: n, buf };
+      const res = this.saveTokens(live.slice(0, n), options);
+      this.finishDeltaSnap(res);
+      return res;
+    }
+    return this.saveTokens(live.slice(0, n), options);
+  }
+
+  invalidatePrefix(slotId: number): boolean { const r = this.prefixCache ? this.prefixCache.invalidate(slotId) : false; this.reconcileDeltaSnaps(); return r; }
+  invalidatePrefixTag(tag: string): number { const r = this.prefixCache ? this.prefixCache.invalidateByTag(tag) : 0; this.reconcileDeltaSnaps(); return r; }
+  clearPrefixCache(): void { this.prefixCache?.clear(); this.reconcileDeltaSnaps(); }
+  get kvLayout() { return { totalBytes: this.bufferStats().kvBytes, maxContext: this.maxContext }; }
+}
+
+export { f16ToF32 };

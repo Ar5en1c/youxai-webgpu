@@ -28,6 +28,11 @@ jobs:
       - run: npx vite build
         env:
           PAGES_BASE: /gemma4-webgpu-engine/
+      # The draft race demo, served at /<repo>/demo/.
+      - run: npx vite build --config demo/vite.config.mjs
+        env:
+          DEMO_BASE: /gemma4-webgpu-engine/demo/
+          DEMO_OUT: ${{ github.workspace }}/dist/demo
       # An unhashed marker naming the build this deploy published. The page fetches it with
       # cache: no-store, which bypasses the HTTP cache, and compares it against the build id
       # compiled into the bundle. index.html itself is cacheable and its asset names are hashed,
