@@ -9,6 +9,8 @@ const DEFAULT_MODEL = 'https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e
 const DEFAULT_DRAFTER = 'https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k/resolve/main/qwen35-2b-eagle-w12a-v8k.eagl1';
 const DRAFTER_SHA256 = '81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3';
 const K = 2;
+// GPU-resident rounds: B draft/verify/accept rounds per submit, with D batches in flight (the setting the recorded M1 run used).
+const GPU_RESIDENT = { gpuResident: 2, gpuResidentDepth: 2 } as const;
 
 const PROMPTS = [
   { id: 'json', label: 'JSON extraction', max: 160, text: 'Extract every person from this text as a JSON array of objects with keys name, role and city. Return only JSON.\n\nAt the harbour meeting, Lena Ortiz (harbour master, Porto) opened the session. Sam Whitaker, a ferry engineer from Bristol, reported on the new engines. Priya Nair, the council treasurer from Kochi, presented the budget, and Tomas Berg (marine biologist, Bergen) closed with the survey results.' },
@@ -34,8 +36,10 @@ async function probe(): Promise<{ ok: boolean; why: string }> {
 // ------------------------------------------------------------------------------ recorded
 const Q = RECEIPTS.qwen;
 function renderRecorded(): void {
-  $('#recordedNote').textContent = `${Q.machine}, drafter ${Q.drafter}, K=${Q.K}. Mean ${fmt(Q.meanPlain)} tok/s plain, `
-    + `${fmt(Q.meanDraft)} tok/s with the drafter (${fmt(Q.meanDraft / Q.meanPlain, 2)}x). ${Q.exactRuns}/${Q.totalRuns} runs matched plain greedy decode.`;
+  $('#recordedNote').textContent = `${Q.machine}, drafter ${Q.drafter}, K=${Q.K}, GPU-resident rounds (B=${Q.gpuResident}, ${Q.gpuResidentDepth} batches in flight). `
+    + `Mean ${fmt(Q.meanPlain, 2)} tok/s plain, ${fmt(Q.meanDraft, 2)} tok/s with the drafter (${fmt(Q.meanDraft / Q.meanPlain, 2)}x). `
+    + `The host-driven drafter loop ran ${fmt(Q.meanHost, 2)} tok/s in the same session. ${Q.exactRuns}/${Q.totalRuns} runs in this session matched plain greedy decode, `
+    + `${Q.cumulativeExactRuns}/${Q.cumulativeRuns} across every recorded M1 run.`;
   const pick = $<HTMLSelectElement>('#recordedPick');
   pick.innerHTML = Q.rows.map((r, i) => `<option value="${i}">${r.label}</option>`).join('');
 
@@ -57,7 +61,8 @@ function renderRecorded(): void {
   const show = (el: HTMLElement) => {
     const r = Q.rows[Number(el.dataset.i)];
     tip.innerHTML = `<strong>${r.label}</strong> (${r.tokens} tokens)<br>Plain ${fmt(r.plainTokS, 2)} tok/s, ${fmt(r.plainMsPerTok, 2)} ms/token`
-      + `<br>Drafter ${fmt(r.draftTokS, 2)} tok/s, ${fmt(r.draftMsPerTok, 2)} ms/token<br>tau ${r.tau.toFixed(3)}, speedup ${r.speedup.toFixed(2)}x`;
+      + `<br>Drafter, GPU-resident ${fmt(r.draftTokS, 2)} tok/s, ${fmt(r.draftMsPerTok, 2)} ms/token<br>Drafter, host loop ${fmt(r.hostTokS, 2)} tok/s (same session)`
+      + `<br>tau ${r.tau.toFixed(3)}, speedup ${r.speedup.toFixed(2)}x`;
     tip.hidden = false;
     const box = el.getBoundingClientRect(), fig = chart.getBoundingClientRect();
     tip.style.top = `${box.bottom - fig.top + 4}px`;
@@ -67,9 +72,9 @@ function renderRecorded(): void {
     el.addEventListener('mouseleave', () => { tip.hidden = true; }); el.addEventListener('blur', () => { tip.hidden = true; });
   });
 
-  $('#table').innerHTML = '<thead><tr><th>Prompt</th><th>Tokens</th><th>Plain tok/s</th><th>Drafter tok/s</th><th>Speedup</th><th>tau</th></tr></thead><tbody>'
-    + Q.rows.map((r) => `<tr><td>${r.label}</td><td class="n">${r.tokens}</td><td class="n">${fmt(r.plainTokS, 2)}</td><td class="n">${fmt(r.draftTokS, 2)}</td><td class="n">${r.speedup.toFixed(2)}x</td><td class="n">${r.tau.toFixed(3)}</td></tr>`).join('')
-    + `</tbody><tfoot><tr><td>Mean</td><td></td><td class="n">${fmt(Q.meanPlain, 2)}</td><td class="n">${fmt(Q.meanDraft, 2)}</td><td class="n">${fmt(Q.meanDraft / Q.meanPlain, 2)}x</td><td></td></tr></tfoot>`;
+  $('#table').innerHTML = '<thead><tr><th>Prompt</th><th>Tokens</th><th>Plain tok/s</th><th>Host loop tok/s</th><th>GPU-resident tok/s</th><th>Speedup</th><th>tau</th></tr></thead><tbody>'
+    + Q.rows.map((r) => `<tr><td>${r.label}</td><td class="n">${r.tokens}</td><td class="n">${fmt(r.plainTokS, 2)}</td><td class="n">${fmt(r.hostTokS, 2)}</td><td class="n">${fmt(r.draftTokS, 2)}</td><td class="n">${r.speedup.toFixed(2)}x</td><td class="n">${r.tau.toFixed(3)}</td></tr>`).join('')
+    + `</tbody><tfoot><tr><td>Mean</td><td></td><td class="n">${fmt(Q.meanPlain, 2)}</td><td class="n">${fmt(Q.meanHost, 2)}</td><td class="n">${fmt(Q.meanDraft, 2)}</td><td class="n">${fmt(Q.meanDraft / Q.meanPlain, 2)}x</td><td></td></tr></tfoot>`;
 
   $('#playRecorded').addEventListener('click', () => playRecorded(Q.rows[Number(pick.value)]));
 }
@@ -144,7 +149,7 @@ async function load(): Promise<void> {
   }
 }
 
-async function runOnce(pane: HTMLElement, opts: { draft: number; drafter?: 'eagle' }): Promise<Run> {
+async function runOnce(pane: HTMLElement, opts: { draft: number; drafter?: 'eagle'; gpuResident?: number; gpuResidentDepth?: number }): Promise<Run> {
   const eng = engine!;
   const p = PROMPTS[promptIdx]!;
   const out = $('.out', pane); out.textContent = '';
@@ -177,14 +182,15 @@ async function race(): Promise<void> {
   $('.out', B).textContent = '';
   try {
     const a = await runOnce(A, { draft: 0 });
-    const b = await runOnce(B, { draft: K, drafter: 'eagle' });
+    const b = await runOnce(B, { draft: K, drafter: 'eagle', ...($<HTMLInputElement>('#gres').checked ? GPU_RESIDENT : {}) });
     const st = b.eagle;
     setStat(B, 'speedup', a.tps ? `${fmt(b.tps / a.tps, 2)}x` : '-');
     if (st && st.passes) {
       setStat(B, 'tau', fmt(st.tokens / st.passes, 2));
       setStat(B, 'acc', `${st.eagleAccepted}/${st.eagleDrafted}`);
-      setStat(B, 'draftMs', st.eaglePasses ? fmt(st.draftMs / st.eaglePasses, 2) : '-');
-      setStat(B, 'verifyMs', fmt(st.verifyMs / st.passes, 2));
+      // GPU-resident rounds draft and verify inside one submit, so only the whole round has a time: decode ms per pass.
+      setStat(B, 'draftMs', st.gpuResident ? 'on GPU' : st.eaglePasses ? fmt(st.draftMs / st.eaglePasses, 2) : '-');
+      setStat(B, 'verifyMs', st.gpuResident ? `${fmt((b.times[b.times.length - 1]! - b.times[0]!) / st.passes, 2)} (round)` : fmt(st.verifyMs / st.passes, 2));
     }
     const [ha, hb] = await Promise.all([sha256Hex(new Uint32Array(a.ids)), sha256Hex(new Uint32Array(b.ids))]);
     const same = ha === hb && a.ids.length === b.ids.length;

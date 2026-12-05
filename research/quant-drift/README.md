@@ -86,7 +86,7 @@ Wall clock on Gemma 4 E2B went down, to 0.39x to 0.80x of plain decode, even wit
 
 ## Exactness, all waves
 
-Live greedy runs on the M1 that matched plain decode token for token: 60 (rewindable DeltaNet) + 288 (EAGL1 wiring) + 144 (Qwen drafter v8k and v12k) + 84 (Gemma drafter) = 576 of 576, 0 mismatches.
+Live greedy runs on the M1 that matched plain decode token for token: 60 (rewindable DeltaNet) + 288 (EAGL1 wiring) + 144 (Qwen drafter v8k and v12k) + 84 (Gemma drafter) + 144 (GPU-resident rounds, `receipts/qwen35-2b-w14a-m1-gpuresident-run1.json` and `-run2-quiet.json`) = 720 of 720, 0 mismatches.
 
 ## Prior art
 

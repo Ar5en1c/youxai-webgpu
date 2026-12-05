@@ -1,0 +1,29 @@
+{
+ "dir": "weights/qwen3.5-2b-g32-d8-v64k-w8e",
+ "compactFile": "tokenizer.compact.json",
+ "compactBytes": 1793290,
+ "compactSha256": "e9daf3447f798bcc9458ad731049ded0bd7dd1021fd49836aa3f09bdf68c86e3",
+ "shippedBytes": 12807982,
+ "vocabSize": 64000,
+ "sameEos": true,
+ "sameIdDecode": "64000/64000",
+ "mainPrompts": 446,
+ "oovPrompts": 5,
+ "zeroDropExact": "206/206",
+ "dropPromptsExact": "12/240",
+ "roundTrip": "451/451",
+ "shippedRoundTrip": "446/446",
+ "chatPromptsZeroDropExact": "10/10",
+ "chatPromptsRoundTrip": "18/18",
+ "ids": {
+  "full248k": 54871,
+  "shipped64k": 61580,
+  "compact64k": 56956
+ },
+ "inflationVs248kPct": {
+  "shipped": 12.23,
+  "compact": 3.8
+ },
+ "compactVsShippedPct": -7.51,
+ "mismatches": []
+}

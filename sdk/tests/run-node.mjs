@@ -28,6 +28,8 @@ const AJV_FREE = new Set([
   'wave7b-qwen35-engine',
   'wave10c-rewind-deltanet',
   'wave11a-eagle-q08',
+  'wave14a-gpuresident-spec',
+  'wave14a-compact-tokenizer',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

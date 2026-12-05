@@ -1,0 +1,79 @@
+{
+ "startedAt": "2026-12-05T05:28:42.138Z",
+ "battery": "AC Power",
+ "chrome": "Google Chrome 158.0.8127.108",
+ "repoHead": "94948e1c2cd626c1e67f599f8e4a943b7a143217",
+ "dirty": "M src/decoder/engine.ts\n M src/decoder/kernels/deltanet.ts\n M src/neuralDraft.ts\n?? src/decoder/kernels/specResident.ts",
+ "weights": "weights/qwen3.5-2b-g32-d8-v64k-w8e",
+ "eagleFile": "qwen35-2b-eagle-w12a-v8k.eagl1",
+ "eagleBytes": 27190992,
+ "eagleSha256": "81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3",
+ "settings": [
+  "d0",
+  "lookup7",
+  "eagle2",
+  "eagle3",
+  "eagle4",
+  "hybrid3",
+  "hybrid4"
+ ],
+ "reps": 2,
+ "decode": {
+  "runs": [],
+  "load": {
+   "loadMs": 1812,
+   "warmupMs": 565.2,
+   "vram": {
+    "weightBytes": 999107840,
+    "kvBytes": 71860224,
+    "activationBytes": 88741008,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1159709072,
+    "peakLiveBytes": 1159709072
+   },
+   "reduce": "subgroup",
+   "family": "qwen3_5_text",
+   "vocab": 64000,
+   "hidden": 2048
+  },
+  "attach": {
+   "drafterVramBytes": 30203904,
+   "config": {
+    "hiddenSize": 2048,
+    "intermediateSize": 1024,
+    "vocabSize": 248320,
+    "draftVocabSize": 8192,
+    "maxDraftSteps": 4,
+    "groupSize": 32,
+    "rmsEps": 1e-06,
+    "hasFcFusion": true,
+    "activation": "silu",
+    "embedScale": 1
+   },
+   "kind": "eagle",
+   "reduce": "subgroup"
+  },
+  "parity": {
+   "reduce": "subgroup",
+   "trials": 8,
+   "chainMatches": 8,
+   "firstTokenMatches": 8,
+   "maxRelHidden": 2.7001784137573647e-06,
+   "maxRelLogits": 1.0821884470960977e-06
+  },
+  "profile": {
+   "draft": 0.885,
+   "verify": 21.856,
+   "accept": 0.016,
+   "commit": 0.098,
+   "replay": 0.745,
+   "hostVerify": 22.143,
+   "hostCommit": null,
+   "hostReplay": 0.819,
+   "hostVerifyRecorded": 1
+  },
+  "errors": []
+ },
+ "finishedAt": "2026-12-05T05:28:51.617Z",
+ "note": "hostCommit is not valid in this run (the gap between two timestamped passes did not resolve); it is set to null."
+}

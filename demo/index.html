@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DeltaNet Draft Race</title>
-<meta name="description" content="Qwen3.5-2B in your browser on WebGPU: plain greedy decode against speculative decoding with a 25.9 MiB EAGL1 drafter, checked token for token.">
+<meta name="description" content="Qwen3.5-2B in your browser on WebGPU: plain greedy decode against GPU-resident speculative decoding with a 25.9 MiB EAGL1 drafter, checked token for token.">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -36,6 +36,7 @@
     <progress id="loadBar" max="1" value="0" hidden></progress>
 
     <div class="row prompts" role="radiogroup" aria-label="Prompt"></div>
+    <label class="note"><input type="checkbox" id="gres" checked> GPU-resident rounds (2 rounds per submit, 2 batches in flight)</label>
     <div class="row">
       <button id="race" disabled>Start race</button>
       <button id="replay" class="ghost" disabled>Replay side by side</button>
@@ -80,7 +81,7 @@
     <div class="bars" id="raceBars"></div>
     <figure>
       <figcaption>Decode speed per prompt, tokens per second (higher is faster)</figcaption>
-      <div class="legend"><span><span class="swatch a"></span>Plain greedy</span><span><span class="swatch b"></span>With drafter, K=2</span></div>
+      <div class="legend"><span><span class="swatch a"></span>Plain greedy</span><span><span class="swatch b"></span>With drafter, K=2, GPU-resident</span></div>
       <div id="chart" class="chart"></div>
       <div id="tip" class="tip" hidden></div>
     </figure>
@@ -88,6 +89,20 @@
       <summary>Table view</summary>
       <div class="scroll"><table id="table"></table></div>
     </details>
+  </section>
+
+  <section>
+    <h2>Keeping the loop on the GPU</h2>
+    <p>The drafted run above keeps the whole loop on the GPU: draft, verify, accept, and the DeltaNet
+      commit or replay. It records two rounds per submit and reads back once per batch, and the next
+      batch is queued before the current one is read, so the GPU never waits on the page. On the M1
+      that ran 85.32 tok/s mean against 69.04 for the host-driven loop in the same session, with
+      103.16 tok/s on JSON and 100.39 on math.</p>
+    <p>A first version used <code>dispatchWorkgroupsIndirect</code> to skip work the GPU decided was
+      not needed. It was exact, but each round cost about 7 ms more, because Chrome validates every
+      indirect dispatch. Plain dispatches gated by uniform flags were faster.</p>
+    <p>Most of what is left is the verify pass. Its two biggest kernels, the FFN gate and up GEMV and the
+      int8 FFN down GEMV, take about 12 ms of a 21 ms pass and already stream weights at about 53 GB/s.</p>
   </section>
 
   <section>
@@ -101,7 +116,7 @@
     <p>Input-buffer replay for speculative decoding of linear-attention models is prior work in 2026:
       ReplaySSM (arXiv:2610.13778), SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and
       TreeWY (arXiv:2608.20961). This is a browser WebGPU version of the same idea, written in plain WGSL.</p>
-    <p>Across all recorded M1 runs, 576 of 576 matched plain greedy decode token for token.
+    <p>Across all recorded M1 runs, 720 of 720 matched plain greedy decode token for token.
       The drafter was trained on the 4-bit engine's own hidden states, which turned out to matter:
       4-bit weights move them far more than bf16 does.
       <a href="https://github.com/Ar5en1c/gemma4-webgpu-engine/tree/main/research/quant-drift">The measurements are here.</a></p>

@@ -42,7 +42,7 @@ export const deltaStateWords = (H: number) => H * DN.DK * DN.DV;
 const f32s = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 /** conv1d + silu + L2 norm + gates. Bindings: 0 proj, 1 convIn [3][C], 2 convW [C][4], 3 convOut [3][C], 4 cv [T][C], 5 gb [T][2H], 6 gp [aLog H | dtBias H], 7 params. Grid (H, T). */
-export function deltaPrepWgsl(): string {
+export function deltaPrepWgsl(guard = false): string {
   const sec = [0, 1, 2];
   return /* wgsl */ `
 struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, qscale: f32, p1: u32, p2: u32 }
@@ -57,7 +57,7 @@ struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, qscale: f32, p1: u32, p2:
 var<workgroup> red: array<f32, 256>;
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) d: u32) {
-  let h = wid.x; let t = wid.y;
+  let h = wid.x; let t = wid.y;${guard ? '\n  if (t >= params.T) { return; } // Wave 14A replay: a grid of C - 1 rows, T = k (0 = no replay this round)' : ''}
   let HD = params.H * 128u;
   let C = 3u * HD;
   let last = t == params.T - 1u;
@@ -109,7 +109,7 @@ ${sec.map(s => `  var y${s} = 0.0;
  * split (Wave 10C, the rewindable verify): the final state goes to binding 5 `stOut` instead of back to `st`, which the pass then leaves as it
  * was (a free snapshot). The loop and every expression are unchanged, so the state and outputs are the same bits.
  */
-export function deltaRecWgsl(split = false): string {
+export function deltaRecWgsl(split = false, guard = false): string {
   const rows = f32s(32), g8 = f32s(8);
   return /* wgsl */ `
 enable subgroups;
@@ -121,7 +121,7 @@ struct P { T: u32, H: u32, p0: u32, p1: u32 }
 @group(0) @binding(4) var<uniform> params: P;${split ? '\n@group(0) @binding(5) var<storage, read_write> stOut: array<f32>;' : ''}
 fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }
 @compute @workgroup_size(128)
-fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) tid: u32) {
+fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) tid: u32) {${guard ? '\n  if (params.T == 0u) { return; } // Wave 14A replay: T = 0 when this round commits or does nothing' : ''}
   let vb = wid.x; let h = wid.y;
   let H = params.H;
   let HD = H * 128u;

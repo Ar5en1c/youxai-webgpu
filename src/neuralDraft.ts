@@ -1278,6 +1278,13 @@ abstract class NeuralDrafterBase implements Drafter {
     }
   }
 
+  /** Wave 14A: the embed row `propose` would use for every target id below `vocab` (eagleEmbedRow), as a GPU lookup table. */
+  embedRowTable(vocab: number): Uint32Array {
+    const t = new Uint32Array(vocab);
+    for (let id = 0; id < vocab; id++) t[id] = eagleEmbedRow(this.model, id, this.inverse);
+    return t;
+  }
+
   onOutcome(proposed: number, accepted: number): void {
     if (!(proposed > 0)) return;
     this.counters.proposed += proposed;
@@ -1612,6 +1619,29 @@ export class GpuNeuralDrafter extends NeuralDrafterBase {
     const all = new Float32Array(this.debugStaging.getMappedRange().slice(0));
     this.debugStaging.unmap();
     return { hidden: all.slice(0, c.hiddenSize), logits: all.slice(c.hiddenSize, c.hiddenSize + c.draftVocabSize) };
+  }
+
+  /**
+   * Wave 14A, GPU-resident speculation: the drafter's input and output buffers, for a caller that fills them on the GPU (the engine's
+   * spec-begin kernel copies the target feature into `hidden` and the first embed row into `tok[0]`; `out[0..K)` holds the drafted
+   * target ids after `encodeChain`). No queue work, no readback.
+   */
+  gpuResidentIO(): { hidden: GPUBuffer; tok: GPUBuffer; out: GPUBuffer } {
+    if (this.disposed) throw new Error('neural drafter: disposed');
+    return { hidden: this.hiddenBuf, tok: this.tokBuf, out: this.outBuf };
+  }
+
+  /** Wave 14A: encode a `steps` step draft chain into the caller's compute pass (inputs already in place, see gpuResidentIO). */
+  encodeChain(pass: GPUComputePassEncoder, steps: number): void {
+    if (this.disposed) throw new Error('neural drafter: disposed');
+    const k = Math.min(steps, this.plan.length);
+    for (let s = 0; s < k; s += 1) {
+      for (const inst of this.plan[s]!) {
+        pass.setPipeline(inst.pipeline);
+        pass.setBindGroup(0, inst.bind);
+        pass.dispatchWorkgroups(inst.dispatch[0], inst.dispatch[1], inst.dispatch[2]);
+      }
+    }
   }
 
   /** Steps the last proposal ran. */

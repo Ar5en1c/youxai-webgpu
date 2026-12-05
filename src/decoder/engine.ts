@@ -26,6 +26,7 @@ import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/at
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
+import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
@@ -272,6 +273,14 @@ export interface DecoderGenerateOptions extends DecoderPrefixRequest {
   /** Wave 11A, with drafter 'hybrid': the most prompt lookup tokens per verify pass (default 7). */
   lookupDraft?: number;
   /**
+   * Wave 14A, off by default (0). With drafter 'eagle' on a hybrid (Gated DeltaNet) model: run B (1 to 8) draft -> verify -> accept ->
+   * commit / replay rounds per queue submit, entirely on the GPU, with one readback per batch (kernels/specResident.ts). Every round
+   * drafts `draft` tokens (at most 4, fixed). The reply equals plain greedy, as in every other mode.
+   */
+  gpuResident?: number;
+  /** Wave 14A, with gpuResident: batches in flight (1 default: submit, read, submit; 2: the next batch is queued before the current one is read). */
+  gpuResidentDepth?: number;
+  /**
    * Stop the reply as soon as the first top-level JSON object closes: brace depth back to 0, strings with `\"` and `\\`
    * escapes respected, an optional markdown fence and leading whitespace before the `{` allowed (src/jsonStop.ts). Kills
    * duplicate `{...}{...}` objects and runaway tails. The last chunk's `text` ends at the closing brace; the token ids
@@ -385,6 +394,18 @@ interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuff
 interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
   qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
 type HybridLayerW = DeltaLayerW | AttnLayerW;
+type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
+/** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
+interface GresState {
+  drafter: GpuNeuralDrafter; K: number; cfg: SpecConfig;
+  spec: GPUBuffer; dyn: GPUBuffer; t2d: GPUBuffer; reads: GPUBuffer[]; readNext: number; owned: { b: GPUBuffer; size: number }[];
+  begin: RecOp; ids: RecOp; accept: RecOp; feat: RecOp;
+  /** By conv parity: the C column verify pass, the replay of k < C columns. */
+  verify: [RecOp[], RecOp[]]; replay: [RecOp[], RecOp[]];
+  commit: RecOp[];
+  /** The verify passes' per-column attention grids: x is set per batch to the chunks of the furthest position the batch can reach. */
+  attnGrids: [number, number, number][];
+}
 interface LayerW { qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer; qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
 
 // M1 picks from kbench-g32 out/gemv-out.json (f16 activations; Nov 14 15:14 sweep).
@@ -590,11 +611,16 @@ export class Qwen3Engine {
   private readNext = 0;
   /** Wave 11A: the attached neural (EAGL1) drafter, and the f32 copy of the final-norm feature rows of the last pass it reads (PREFILL_GEMV_COLS rows). */
   private eagle: GpuNeuralDrafter | null = null;
+  /** Wave 14A: the GPU-resident speculation objects, built for one drafter and one K (ensureGres). */
+  private gres: GresState | null = null;
+  /** Wave 14A: set while recording the GPU-resident verify pass: its position uniforms go to slots of one GPU-writable buffer. */
+  private gresRec: { dyn: GPUBuffer; slot0: number; cols: { grid: [number, number, number]; t: number }[] } | null = null;
   private featBuf: GPUBuffer | null = null;
   /** Wave 11A: encode the feature copy after every verify pass (only inside a neural drafting generate()). */
   private featOn = false;
   /** Wave 11A: drafting statistics of the last neural generate(). */
-  lastEagleStats: { eaglePasses: number; lookupPasses: number; eagleDrafted: number; eagleAccepted: number; lookupDrafted: number; lookupAccepted: number; draftMs: number; verifyMs: number; passes: number; tokens: number; byC: number[]; accByC: number[] } | null = null;
+  lastEagleStats: { eaglePasses: number; lookupPasses: number; eagleDrafted: number; eagleAccepted: number; lookupDrafted: number; lookupAccepted: number; draftMs: number; verifyMs: number; passes: number; tokens: number; byC: number[]; accByC: number[];
+    gpuResident?: number; gpuResidentDepth?: number; batches?: number; noopRounds?: number; overshootTokens?: number; kHist?: number[]; encodeMs?: number; waitMs?: number; drainMs?: number } | null = null;
   private logitsRead!: GPUBuffer;
   private readonly vram = new DecoderVramTracker();
   private readonly gemmBase: GemmOpts;
@@ -1056,7 +1082,7 @@ export class Qwen3Engine {
     if (!xo.skipEmbed) this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
       [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = this.ropeOff; u[7] = xo.posOff ?? 0; }
-    const proUni = this.uniform(proU);
+    const proUni = this.gresRec ? this.gresSlot(0, proU) : this.uniform(proU);
     const BQ = 8;
     const attU = new ArrayBuffer(32); {
       const u = new Uint32Array(attU), f = new Float32Array(attU);
@@ -1065,7 +1091,7 @@ export class Qwen3Engine {
     }
     const attUni = this.uniform(attU);
     const attGrid: [number, number, number] = gemmPath ? [Math.ceil(T / BQ), c.kvHeads, 1] : [Math.ceil((pos0 + 1) / this.attnChunk), c.kvHeads, 1];
-    if (this.rec) this.decodeDyn = { proU: proUni, pro: proU, attU: attUni, att: attU, grid: attGrid };
+    if (this.rec && !this.gresRec) this.decodeDyn = { proU: proUni as GPUBuffer, pro: proU, attU: attUni, att: attU, grid: attGrid };
     const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', deltaRecWgsl), gnorm = this.pipe('delta-gnorm', deltaGnormWgsl);
     const prol = xo.posIdx ? this.pipe('a256-prologue-pos', () => attn256PrologueWgsl(true)) : this.pipe('a256-prologue', () => attn256PrologueWgsl());
     const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4)), mrg = this.pipe('a256-merge', attn256MergeWgsl);
@@ -1135,9 +1161,11 @@ export class Qwen3Engine {
           for (let t = 0; t < T; t++) {
             const p1 = pos0 + t;
             const dU = new ArrayBuffer(32); { const u = new Uint32Array(dU), f = new Float32Array(dU); u[0] = c.heads; u[1] = this.maxContext; u[2] = p1; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
-            const dUni = this.uniform(dU);
+            // Wave 14A recording: column t's uniform is the same for every layer, one GPU-written slot; its grid becomes indirect.
+            const dUni = this.gresRec ? this.gresSlot(1 + t, dU) : this.uniform(dU);
             const g: [number, number, number] = [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1];
-            if (this.rec) this.colDyn.push({ u: dUni, a: dU, t, grid: g });
+            if (this.gresRec) this.gresRec.cols.push({ grid: g, t });
+            else if (this.rec) this.colDyn.push({ u: dUni as GPUBuffer, a: dU, t, grid: g });
             this.dispatch(pass, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], g);
             this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * 2, size: qd * 2 }, dUni], [c.heads, 1, 1]);
           }
@@ -1789,12 +1817,13 @@ export class Qwen3Engine {
     if (model.config.hiddenSize !== this.cfg.hidden) throw Error(`decoder: the drafter is for hidden ${model.config.hiddenSize}, the model has ${this.cfg.hidden}`);
     const keep = this.tok.trimmed ? Uint32Array.from({ length: this.tok.vocabSize }, (_, i) => this.tok.originalId(i)) : null;
     const m = remapEagleVocab(model, this.cfg.vocab, keep);
+    this.releaseGres();
     this.eagle?.dispose();
     this.eagle = createNeuralDrafter(this.device, m, options);
     if (!this.featBuf) this.featBuf = this.buf('activation', { label: 'eagle-features', size: PREFILL_GEMV_COLS * this.cfg.hidden * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
     return this.eagle.vramBytes;
   }
-  detachEagle(): void { this.eagle?.dispose(); this.eagle = null; }
+  detachEagle(): void { this.releaseGres(); this.eagle?.dispose(); this.eagle = null; }
   get eagleDrafter(): GpuNeuralDrafter | null { return this.eagle; }
 
   /** featBuf[0..C) = f32 of the C final-norm rows the head just read (x16, f16): the target features a neural drafter starts from. */
@@ -1855,6 +1884,163 @@ export class Qwen3Engine {
     }
     // The next pass reads ids[0] as its input only through a fresh write, so the id buffer can hold the column argmaxes.
     return { tokens: Array.from(preds.subarray(0, k)), accepted: j, rolledBack };
+  }
+
+  // ------------------------------------------------------------------------------------ Wave 14A: GPU-resident speculation
+  /** While recording the GPU-resident verify pass: put a position uniform in slot `i` of the GPU-written uniform buffer. */
+  private gresSlot(i: number, data: ArrayBuffer): GPUBufferBinding {
+    const r = this.gresRec!, off = (r.slot0 + i) * SPEC_SLOT_BYTES;
+    this.device.queue.writeBuffer(r.dyn, off, data);
+    return { buffer: r.dyn, offset: off, size: 32 };
+  }
+
+  private releaseGres() {
+    if (!this.gres) return;
+    for (const o of this.gres.owned) { o.b.destroy(); this.vram.sub('activation', o.size); }
+    this.gres = null;
+  }
+
+  /**
+   * Build (once per drafter and K) the GPU-resident round: the control block, the GPU-written uniform slots, the target to embed-row table,
+   * and the recorded dispatches. The verify pass is the Wave 10C pass recorded again (same kernels, same weights, same scratch); only its
+   * position uniforms are slots spec-begin writes, and its per-column attention grids are sized per batch. The commit is a copy kernel per
+   * DeltaNet layer gated by a flag slot (a copyBufferToBuffer cannot be skipped on the GPU); the replay is encodeDeltaReplay's dispatches over
+   * C - 1 columns, gated by T (= k, or 0) in a slot. All plain dispatches.
+   */
+  private ensureGres(drafter: GpuNeuralDrafter, K: number): GresState {
+    if (this.gres && this.gres.drafter === drafter && this.gres.K === K) return this.gres;
+    this.releaseGres();
+    this.ensureVerifyBufs();
+    const c = this.cfg, Hd = c.hybrid!.deltaHeads, C = K + 1, vf = this.vfy!, B = this.bufs, projRows = deltaProjStride(Hd);
+    const { state } = deltaLayerStateBytes(c);
+    const vec4s = state / 16;
+    const eos = this.tok.eosIds.slice(0, 4);
+    const cfg: SpecConfig = { C, K, vocab: c.vocab, eos, hidden: c.hidden };
+    const owned: { b: GPUBuffer; size: number }[] = [];
+    const mk = (label: string, size: number, usage: number) => { const b = this.buf('activation', { label, size, usage }); owned.push({ b, size }); return b; };
+    const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    const sl = specSlots(C);
+    const spec = mk('spec-state', SPEC.WORDS * 4, SU);
+    const dyn = mk('spec-dyn-uniforms', sl.COUNT * SPEC_SLOT_BYTES, GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+    const t2dData = drafter.embedRowTable(c.vocab);
+    const t2d = mk('spec-t2d', t2dData.byteLength, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST);
+    this.device.queue.writeBuffer(t2d, 0, t2dData);
+    const reads = [0, 1, 2].map((i) => mk(`spec-read-${i}`, SPEC.WORDS * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST));
+    // The replay's params and the commit flag: spec-accept rewrites T (word 0) and the flag every round.
+    this.device.queue.writeBuffer(dyn, sl.PREP * SPEC_SLOT_BYTES, deltaPrepParams(0, Hd));
+    this.device.queue.writeBuffer(dyn, sl.REC * SPEC_SLOT_BYTES, deltaRecParams(0, Hd));
+    this.device.queue.writeBuffer(dyn, sl.COMMIT * SPEC_SLOT_BYTES, new Uint32Array(4));
+    const io = drafter.gpuResidentIO();
+    const op = (p: GPUComputePipeline, entries: (GPUBuffer | GPUBufferBinding)[], grid: [number, number, number]): RecOp => {
+      const bg = this.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: entries.map((e, i) => ({ binding: i, resource: e instanceof GPUBuffer ? { buffer: e } : e })) });
+      return { p, bg, grid };
+    };
+    const tag = `c${C}-v${c.vocab}-e${eos.join('.')}-h${c.hidden}`;
+    const begin = op(this.pipe(`spec-begin-${tag}`, () => specBeginWgsl(cfg)), [spec, this.featBuf!, io.hidden, io.tok, t2d, dyn], [Math.ceil(c.hidden / 256), 1, 1]);
+    const ids = op(this.pipe(`spec-ids-${tag}`, () => specIdsWgsl(cfg)), [spec, io.out, B.ids], [1, 1, 1]);
+    const accept = op(this.pipe(`spec-accept-${tag}`, () => specAcceptWgsl(cfg)), [spec, B.ids, dyn], [1, 1, 1]);
+    // Recorded with dedicated uniforms (rec mode), like every recorded pass.
+    this.rec = [];
+    const words = (C * c.hidden) / 2;
+    this.dispatch(null, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
+    const feat = this.rec[0]; this.rec = null;
+    const par0 = this.convPar;
+    const verify: [RecOp[], RecOp[]] = [[], []], replay: [RecOp[], RecOp[]] = [[], []];
+    const attnGrids: [number, number, number][] = [];
+    try {
+      for (const par of [0, 1]) {
+        this.convPar = par;
+        this.rec = []; this.gresRec = { dyn, slot0: 0, cols: [] };
+        this.encodeHybrid(null, C, 0, true, { cols: true, verify: true });
+        const cols = this.gresRec.cols;
+        verify[par] = this.rec;
+        if (cols.length !== C * this.hl.filter((L) => L.kind !== 'delta').length || !cols.every((x) => this.rec!.some((o) => o.grid === x.grid))) throw Error('decoder: GPU-resident verify recording lost an attention dispatch');
+        attnGrids.push(...cols.map((x) => x.grid));
+        this.rec = null; this.gresRec = null;
+        const prep = this.pipe('delta-prep-guard', () => deltaPrepWgsl(true)), rec = this.pipe('delta-rec-guard', () => deltaRecWgsl(false, true));
+        let di = 0;
+        for (const L of this.hl) {
+          if (L.kind !== 'delta') continue;
+          const [cin, cout] = par === 0 ? [L.conv[0], L.conv[1]] : [L.conv[1], L.conv[0]];
+          const pj: GPUBufferBinding = { buffer: vf.projSave, offset: di * vf.projStride, size: C * projRows * 4 };
+          replay[par].push(op(prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, { buffer: dyn, offset: sl.PREP * SPEC_SLOT_BYTES, size: 32 }], [Hd, C - 1, 1]));
+          replay[par].push(op(rec, [B.cv, B.gb, L.S, B.oraw, { buffer: dyn, offset: sl.REC * SPEC_SLOT_BYTES, size: 32 }], [4, Hd, 1]));
+          di++;
+        }
+      }
+    } finally {
+      this.convPar = par0; this.rec = null; this.gresRec = null;
+    }
+    const cp = this.pipe(`spec-commit-${vec4s}`, () => specCommitWgsl(vec4s));
+    const commit: RecOp[] = [];
+    let di = 0;
+    for (const L of this.hl) {
+      if (L.kind !== 'delta') continue;
+      commit.push(op(cp, [{ buffer: vf.sOut, offset: di * state, size: state }, L.S, { buffer: dyn, offset: sl.COMMIT * SPEC_SLOT_BYTES, size: 16 }], [Math.ceil(vec4s / 256), 1, 1]));
+      di++;
+    }
+    this.gres = { drafter, K, cfg, spec, dyn, t2d, reads, readNext: 0, owned, begin, ids, accept, feat, verify, replay, commit, attnGrids };
+    return this.gres;
+  }
+
+  /** Encode one GPU-resident round (conv parity `par`) into `pass`. */
+  private encodeGresRound(pass: GPUComputePassEncoder, g: GresState, par: number) {
+    const run = (o: RecOp) => { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); };
+    run(g.begin);
+    g.drafter.encodeChain(pass, g.K);
+    run(g.ids);
+    for (const o of g.verify[par]) run(o);
+    run(g.feat);
+    run(g.accept);
+    for (const o of g.commit) run(o);
+    for (const o of g.replay[par]) run(o);
+  }
+
+  /**
+   * Dev (Wave 14A): GPU time of each stage of `rounds` GPU-resident rounds, continuing from the control block a GPU-resident generate left
+   * (load with timestamps: true). Each stage gets its own compute pass with timestamps. The engine's live state is not reusable afterwards.
+   * Also times the Wave 11A host path's pieces on the same device: a C column verify pass, the copyBufferToBuffer commit, a k = 1 replay.
+   */
+  async profileGres(rounds = 8): Promise<Record<string, number>> {
+    const g = this.gres;
+    if (!g || !this.device.features.has('timestamp-query')) throw Error('profileGres: load with timestamps: true and run a GPU-resident generate first');
+    const stages = ['draft', 'verify', 'accept', 'commit', 'replay', 'hostVerify', 'hostCommit', 'hostReplay'];
+    const n = 2 * stages.length * rounds;
+    const qs = this.device.createQuerySet({ type: 'timestamp', count: n });
+    const res = this.device.createBuffer({ size: n * 8, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC });
+    const rd = this.device.createBuffer({ size: n * 8, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder();
+    let q = 0;
+    const seg = (fn: (p: GPUComputePassEncoder) => void) => { const p = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: q, endOfPassWriteIndex: q + 1 } }); q += 2; fn(p); p.end(); };
+    const run = (p: GPUComputePassEncoder, o: RecOp) => { p.setPipeline(o.p); p.setBindGroup(0, o.bg); p.dispatchWorkgroups(...o.grid); };
+    const C = g.K + 1;
+    for (const gr of g.attnGrids) gr[0] = Math.ceil((this.pos + rounds * C) / this.attnChunk);
+    this.device.queue.writeBuffer(g.spec, SPEC.OUTN * 4, new Uint32Array([0, 0, 0]));
+    const host = this.passes.get(C + 1000 * 0);
+    for (let r = 0; r < rounds; r++) {
+      const par = (this.convPar ^ r) & 1;
+      seg((p) => { run(p, g.begin); g.drafter.encodeChain(p, g.K); run(p, g.ids); });
+      seg((p) => { for (const o of g.verify[par]) run(p, o); });
+      seg((p) => { run(p, g.feat); run(p, g.accept); });
+      seg((p) => { for (const o of g.commit) run(p, o); });
+      seg((p) => { for (const o of g.replay[par]) run(p, o); });
+      // Host-path pieces (their effect on the state does not matter here).
+      seg((p) => { if (host) for (const o of host.ops) run(p, o); });
+      { const p = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: q, endOfPassWriteIndex: q + 1 } }); q += 2; p.end(); this.encodeStateCommit(enc); }
+      { const p = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: q, endOfPassWriteIndex: q + 1 } }); q += 2; for (const o of g.replay[par]) run(p, o); p.end(); }
+    }
+    enc.resolveQuerySet(qs, 0, n, res, 0); enc.copyBufferToBuffer(res, 0, rd, 0, n * 8);
+    this.device.queue.submit([enc.finish()]);
+    await rd.mapAsync(GPUMapMode.READ);
+    const t = new BigUint64Array(rd.getMappedRange().slice(0)); rd.unmap(); rd.destroy(); res.destroy(); qs.destroy();
+    const out: Record<string, number> = {};
+    stages.forEach((s, i) => { let sum = 0; for (let r = 0; r < rounds; r++) { const k = (r * stages.length + i) * 2; sum += Number(t[k + 1] - t[k]) / 1e6; } out[s] = +(sum / rounds).toFixed(3); });
+    // The commit copy ran between two empty timestamped passes: its time is the gap between them.
+    let gap = 0; for (let r = 0; r < rounds; r++) { const a = (r * stages.length + 6) * 2, b = (r * stages.length + 7) * 2; gap += Number(t[b] - t[a + 1]) / 1e6; }
+    out.hostCommit = +(gap / rounds).toFixed(3);
+    out.hostVerifyRecorded = host ? 1 : 0;
+    this.deltaPos = -1;
+    return out;
   }
 
   /** Prompt lookup: the most recent earlier match of the last n tokens (n = 3, 2, 1) proposes the
@@ -1997,6 +2183,8 @@ export class Qwen3Engine {
     const neural = draft > 0 && (o.drafter === 'eagle' || o.drafter === 'hybrid') ? this.eagle : null;
     if ((o.drafter === 'eagle' || o.drafter === 'hybrid') && draft > 0 && !this.eagle) throw Error(`decoder: drafter '${o.drafter}' needs attachEagle() first`);
     const lookupMax = neural && o.drafter === 'hybrid' ? Math.max(1, Math.min(PREFILL_GEMV_COLS - 1, o.lookupDraft ?? 7)) : 0;
+    // Wave 14A: GPU-resident rounds (eagle drafter, hybrid model only; anything else keeps the loops below).
+    const gB = neural && this.hy && o.drafter === 'eagle' ? Math.max(0, Math.min(SPEC.MAX_ROUNDS, Math.floor(o.gpuResident ?? 0))) : 0;
     if (promptIds.length + n + Math.max(draft, lookupMax) + 2 >= this.maxContext) throw Error(`context ${promptIds.length + n} exceeds ${this.maxContext}`);
     const out: number[] = [];
     let knownPrefix: number | null = null; // a pruned prefill: rows past this are compacted, their ids unknown
@@ -2074,7 +2262,7 @@ export class Qwen3Engine {
         // the final-norm feature of the column that produced `last` (copied to featBuf by each pass) plus last's embedding, and drafts k tokens.
         const K = Math.min(draft, 4);
         const hid = this.cfg.hidden, V = this.cfg.vocab;
-        const st = { eaglePasses: 0, lookupPasses: 0, eagleDrafted: 0, eagleAccepted: 0, lookupDrafted: 0, lookupAccepted: 0, draftMs: 0, verifyMs: 0, passes: 0, tokens: 0,
+        const st: NonNullable<Qwen3Engine['lastEagleStats']> = { eaglePasses: 0, lookupPasses: 0, eagleDrafted: 0, eagleAccepted: 0, lookupDrafted: 0, lookupAccepted: 0, draftMs: 0, verifyMs: 0, passes: 0, tokens: 0,
           byC: new Array(PREFILL_GEMV_COLS + 1).fill(0), accByC: new Array(PREFILL_GEMV_COLS + 1).fill(0) };
         this.lastEagleStats = st;
         this.lastStats = null;
@@ -2090,6 +2278,108 @@ export class Qwen3Engine {
           yield { token: last, text: textOf() };
           if (jsonClosed) { this.lastStopReason = 'json'; return; }
           if (loopCut) { this.lastStopReason = 'loop'; return; }
+          if (gB > 0) {
+            // Wave 14A: B rounds of draft -> verify -> accept -> commit / replay per submit, decided on the GPU (kernels/specResident.ts);
+            // one readback per batch. Every round drafts K tokens and verifies C = K + 1 columns; tokens past maxNewTokens are exact greedy
+            // tokens too, they are only not returned. Rounds after an end token do nothing to the state (their gates are off).
+            // Depth 2 queues the next batch before reading the current one, so the GPU never waits for the host; a batch queued past the
+            // end token or past maxNewTokens is drained after the last token is returned.
+            const C = K + 1;
+            const g = this.ensureGres(neural, K);
+            await neural.ready;
+            const depth = Math.max(1, Math.min(2, Math.floor(o.gpuResidentDepth ?? 1)));
+            st.gpuResident = gB; st.gpuResidentDepth = depth; st.batches = 0; st.noopRounds = 0; st.overshootTokens = 0; st.kHist = new Array(C + 1).fill(0);
+            st.encodeMs = 0; st.waitMs = 0; st.drainMs = 0;
+            const init = new Uint32Array(16);
+            init[SPEC.POS] = this.pos; init[SPEC.PAR] = this.convPar; init[SPEC.LAST] = last; init[SPEC.FEAT] = 0; // featBuf row 0: the prefill's last column
+            this.device.queue.writeBuffer(g.spec, 0, init);
+            this.device.queue.writeBuffer(g.dyn, 6 * 4, new Uint32Array([this.ropeOff])); // proU word 6 (slot 0); word 2 is spec-begin's
+            if (this.deltaPos !== this.pos) throw Error(`decoder: the DeltaNet state holds ${this.deltaPos} tokens but the write position is ${this.pos}`);
+            type Batch = { R: number; rb: GPUBuffer; read: Promise<void>; expect: number };
+            const pending: Batch[] = [];
+            const parGen = this.convPar;
+            let posUpper = this.pos, parNext = this.convPar, expectTok = 0, liveRounds = 0, liveTotal = 0, noopTotal = 0;
+            const perRound = () => (liveRounds ? Math.max(1, st.tokens / liveRounds) : 1.5);
+            const submit = (R: number) => {
+              const t0 = performance.now();
+              if (posUpper + R * C + 2 >= this.maxContext) throw Error('context full');
+              // Column t of a round at position p reads rows 0..p + t; the furthest row this batch can reach is posUpper + R * C - 1.
+              const chunks = Math.ceil((posUpper + R * C) / this.attnChunk);
+              for (const gr of g.attnGrids) gr[0] = chunks;
+              // Out count and round counter only: the end flag carries over, so a batch queued behind an end token does nothing.
+              this.device.queue.writeBuffer(g.spec, SPEC.OUTN * 4, new Uint32Array([0]));
+              this.device.queue.writeBuffer(g.spec, SPEC.ROUND * 4, new Uint32Array([0]));
+              const e = this.device.createCommandEncoder({ label: 'spec-batch' });
+              const pass = e.beginComputePass({ label: 'spec-batch' });
+              for (let r = 0; r < R; r++) this.encodeGresRound(pass, g, parNext ^ (r & 1));
+              pass.end();
+              const rb = g.reads[g.readNext++ % g.reads.length];
+              e.copyBufferToBuffer(g.spec, 0, rb, 0, SPEC.WORDS * 4);
+              this.device.queue.submit([e.finish()]);
+              this.uniUsed = 0;
+              const expect = R * perRound();
+              pending.push({ R, rb, read: rb.mapAsync(GPUMapMode.READ), expect });
+              posUpper += R * C; parNext ^= R & 1; expectTok += expect;
+              st.encodeMs! += performance.now() - t0;
+            };
+            /** Read the oldest batch and move the engine to the state it left: position, the ids at the positions it fed, the conv parity. */
+            const take = async () => {
+              const b = pending.shift()!;
+              const t0 = performance.now();
+              await b.read;
+              const w = new Uint32Array(b.rb.getMappedRange().slice(0)); b.rb.unmap();
+              st.waitMs! += performance.now() - t0;
+              expectTok -= b.expect;
+              const r = specReadBatch(g.cfg, w, b.R);
+              const pos0 = this.pos;
+              if (r.pos - pos0 !== r.all.length) throw Error(`decoder: GPU-resident batch moved ${r.pos - pos0} positions for ${r.all.length} tokens`);
+              // Every round fed [lastTok, accepted drafts]: k tokens at the next k positions, i.e. [last, ...all] without its final token.
+              const seq = [last, ...r.all];
+              this.pos = r.pos; this.markPos();
+              for (let i = 0; i < r.pos - pos0; i++) this.cached[pos0 + i] = seq[i];
+              if (r.all.length) last = r.all[r.all.length - 1];
+              liveTotal += r.live; noopTotal += r.noop;
+              this.convPar = parGen ^ (liveTotal & 1); this.deltaPos = this.pos; this.deltaZero = false;
+              // Two or more rounds after the end token: the second one rewrote the live conv ring (each round still runs its verify pass,
+              // whose conv prep writes the ring of the other parity). The state is no longer reusable; the next request starts afresh.
+              if (noopTotal >= 2) this.deltaPos = -1;
+              st.batches!++; st.noopRounds! += r.noop;
+              for (const k of r.roundK) {
+                if (k === 0) continue;
+                st.passes++; st.eaglePasses++; st.eagleDrafted += K; st.eagleAccepted += k - 1; st.byC[C]++; st.accByC[C] += k - 1; st.kHist![k]++;
+                neural.onOutcome(K, k - 1);
+              }
+              return r;
+            };
+            const nextR = () => Math.max(1, Math.min(gB, Math.ceil((n - out.length - expectTok) / perRound())));
+            try {
+              submit(nextR());
+              let done = false;
+              while (pending.length && !done) {
+                if (depth === 2 && pending.length < 2 && n - out.length - expectTok > 0 && posUpper + gB * C + 2 < this.maxContext) submit(nextR());
+                const r = await take();
+                liveRounds += r.live;
+                for (const t of r.tokens) {
+                  if (out.length >= n) { st.overshootTokens!++; continue; }
+                  out.push(t); st.tokens++;
+                  yield { token: t, text: textOf() };
+                  if (jsonClosed) { this.lastStopReason = 'json'; done = true; break; }
+                  if (loopCut) { this.lastStopReason = 'loop'; done = true; break; }
+                }
+                if (done) break;
+                if (r.eos || out.length >= n) { done = true; break; }
+                if (!pending.length) submit(nextR());
+              }
+              if (!done) throw Error('decoder: GPU-resident loop ended without a stop');
+              if (!jsonClosed && !loopCut) this.lastStopReason = this.tok.eosIds.includes(out[out.length - 1]) ? 'eos' : 'length';
+            } finally {
+              // Drain what is still queued (past the end token: no-op rounds; past maxNewTokens: real greedy rounds) so the state is consistent.
+              const t0 = performance.now();
+              while (pending.length) { const r = await take(); liveRounds += r.live; st.overshootTokens! += r.all.length; }
+              st.drainMs! += performance.now() - t0;
+            }
+            return;
+          }
           const hist = ids.slice(); hist.push(last);
           while (out.length < n && !this.tok.eosIds.includes(last)) {
             const room = n - out.length - 1;

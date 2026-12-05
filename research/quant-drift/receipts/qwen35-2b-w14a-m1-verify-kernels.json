@@ -1,0 +1,305 @@
+{
+ "startedAt": "2026-12-05T21:03:41.383Z",
+ "battery": "AC Power",
+ "chrome": "Google Chrome 158.0.8127.108",
+ "runs": [
+  {
+   "prompt": "json",
+   "d0TokS": 52.77,
+   "gresTokS": 86.85,
+   "tokens": 120,
+   "exact": true
+  },
+  {
+   "prompt": "prose",
+   "d0TokS": 52.74,
+   "gresTokS": 65.61,
+   "tokens": 106,
+   "exact": true
+  }
+ ],
+ "load": {
+  "vram": 1159709072,
+  "reduce": "subgroup",
+  "ts": true
+ },
+ "prof_json": {
+  "stages": {
+   "draft": 0.86,
+   "verify": 20.947,
+   "accept": 0.008,
+   "commit": 0.27,
+   "replay": 0.59,
+   "hostVerify": 0,
+   "hostCommit": 1153416333.992,
+   "hostReplay": 0.582,
+   "hostVerifyRecorded": 0
+  },
+  "verify": {
+   "dispatches": 245,
+   "wholeMs": [
+    27.394,
+    20.709,
+    20.84,
+    20.775,
+    20.775
+   ],
+   "sumEachMs": 21.758,
+   "byKernel": {
+    "embed": {
+     "ms": 0,
+     "n": 1,
+     "grid": "[24,1,1]"
+    },
+    "cast-f16-norm": {
+     "ms": 0,
+     "n": 49,
+     "grid": "[3,1,1]"
+    },
+    "g32-gemvw-store-c3-w256r4": {
+     "ms": 4.194,
+     "n": 24,
+     "grid": "[257,1,1]"
+    },
+    "delta-prep": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[16,3,1]"
+    },
+    "delta-rec-split": {
+     "ms": 0.983,
+     "n": 18,
+     "grid": "[4,16,1]"
+    },
+    "delta-gnorm": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[16,3,1]"
+    },
+    "g32-gemvw-add-c3-w256r4": {
+     "ms": 1.573,
+     "n": 24,
+     "grid": "[64,1,1]"
+    },
+    "g32-gemvw-swiglu-o16-c3-w128r4": {
+     "ms": 6.423,
+     "n": 24,
+     "grid": "[384,1,1]"
+    },
+    "g32-gemvw8-add-c3-w256r4": {
+     "ms": 6.029,
+     "n": 24,
+     "grid": "[64,1,1]"
+    },
+    "a256-prologue": {
+     "ms": 0,
+     "n": 6,
+     "grid": "[12,3,1]"
+    },
+    "a256-decode-u4": {
+     "ms": 1.114,
+     "n": 18,
+     "grid": "[4,2,1]"
+    },
+    "a256-merge": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[8,1,1]"
+    },
+    "g32-gemvw-store-c3-w64r8": {
+     "ms": 1.376,
+     "n": 1,
+     "grid": "[4000,1,1]"
+    },
+    "argmax-partial": {
+     "ms": 0.066,
+     "n": 1,
+     "grid": "[16,3,1]"
+    },
+    "argmax-final": {
+     "ms": 0,
+     "n": 1,
+     "grid": "[3,1,1]"
+    }
+   },
+   "pos": 185
+  },
+  "step": {
+   "byKernel": {
+    "embed": 0,
+    "cast-f16-norm": 0.32767999999999997,
+    "g32-gemvw-store-c1-w64r2": 4.849664000000001,
+    "delta-prep": 0.262144,
+    "delta-rec": 0.45875199999999994,
+    "delta-gnorm": 0.131072,
+    "g32-gemvw-add-c1-w64r2": 0.9830400000000002,
+    "g32-gemvw-swiglu-o16-c1-w64r2": 6.422528000000002,
+    "g32-gemvw8-add-c1-w128r4": 5.308416000000001,
+    "a256-prologue": 0,
+    "a256-decode-u4": 0.39321599999999995,
+    "a256-merge": 0,
+    "argmax-partial": 0,
+    "argmax-final": 0
+   },
+   "totalMs": 19.136512,
+   "wallMs": 32.200000047683716,
+   "dispatches": 221
+  },
+  "stepPass": {
+   "passMs": [
+    18.808832,
+    18.874368,
+    19.070976,
+    18.808832,
+    18.874368,
+    19.398656,
+    18.67776,
+    19.595264
+   ],
+   "wallMs": 161.79999995231628,
+   "dispatches": 221
+  }
+ },
+ "prof_prose": {
+  "stages": {
+   "draft": 0.844,
+   "verify": 20.791,
+   "accept": 0.016,
+   "commit": 0.016,
+   "replay": 0.844,
+   "hostVerify": 0,
+   "hostCommit": 1153423185.854,
+   "hostReplay": 0.868,
+   "hostVerifyRecorded": 0
+  },
+  "verify": {
+   "dispatches": 245,
+   "wholeMs": [
+    20.775,
+    20.775,
+    20.972,
+    20.644,
+    20.775
+   ],
+   "sumEachMs": 21.497,
+   "byKernel": {
+    "embed": {
+     "ms": 0,
+     "n": 1,
+     "grid": "[24,1,1]"
+    },
+    "cast-f16-norm": {
+     "ms": 0.066,
+     "n": 49,
+     "grid": "[3,1,1]"
+    },
+    "g32-gemvw-store-c3-w256r4": {
+     "ms": 4.325,
+     "n": 24,
+     "grid": "[257,1,1]"
+    },
+    "delta-prep": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[16,3,1]"
+    },
+    "delta-rec-split": {
+     "ms": 0.918,
+     "n": 18,
+     "grid": "[4,16,1]"
+    },
+    "delta-gnorm": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[16,3,1]"
+    },
+    "g32-gemvw-add-c3-w256r4": {
+     "ms": 1.573,
+     "n": 24,
+     "grid": "[64,1,1]"
+    },
+    "g32-gemvw-swiglu-o16-c3-w128r4": {
+     "ms": 6.357,
+     "n": 24,
+     "grid": "[384,1,1]"
+    },
+    "g32-gemvw8-add-c3-w256r4": {
+     "ms": 5.833,
+     "n": 24,
+     "grid": "[64,1,1]"
+    },
+    "a256-prologue": {
+     "ms": 0,
+     "n": 6,
+     "grid": "[12,3,1]"
+    },
+    "a256-decode-u4": {
+     "ms": 1.049,
+     "n": 18,
+     "grid": "[3,2,1]"
+    },
+    "a256-merge": {
+     "ms": 0,
+     "n": 18,
+     "grid": "[8,1,1]"
+    },
+    "g32-gemvw-store-c3-w64r8": {
+     "ms": 1.376,
+     "n": 1,
+     "grid": "[4000,1,1]"
+    },
+    "argmax-partial": {
+     "ms": 0,
+     "n": 1,
+     "grid": "[16,3,1]"
+    },
+    "argmax-final": {
+     "ms": 0,
+     "n": 1,
+     "grid": "[3,1,1]"
+    }
+   },
+   "pos": 91
+  },
+  "step": {
+   "byKernel": {
+    "embed": 0,
+    "cast-f16-norm": 0.262144,
+    "g32-gemvw-store-c1-w64r2": 4.718592,
+    "delta-prep": 0.131072,
+    "delta-rec": 0.524288,
+    "delta-gnorm": 0,
+    "g32-gemvw-add-c1-w64r2": 0.9830400000000002,
+    "g32-gemvw-swiglu-o16-c1-w64r2": 6.488064000000002,
+    "g32-gemvw8-add-c1-w128r4": 5.636096000000002,
+    "a256-prologue": 0.065536,
+    "a256-decode-u4": 0.39321599999999995,
+    "a256-merge": 0.131072,
+    "argmax-partial": 0,
+    "argmax-final": 0
+   },
+   "totalMs": 19.333120000000005,
+   "wallMs": 32.89999985694885,
+   "dispatches": 221
+  },
+  "stepPass": {
+   "passMs": [
+    19.070976,
+    18.874368,
+    19.33312,
+    19.00544,
+    19.00544,
+    19.726336,
+    20.381696,
+    20.31616
+   ],
+   "wallMs": 165.80000019073486,
+   "dispatches": 221
+  }
+ },
+ "errors": [],
+ "consoleErrors": [],
+ "finishedAt": "2026-12-05T21:03:57.916Z",
+ "what": "Per-kernel GPU time of the GPU-resident K+1 verify pass (C = 3) next to a plain single-token decode step, Qwen3.5-2B qwen3.5-2b-g32-d8-v64k-w8e, drafter qwen35-2b-eagle-w12a-v8k.eagl1, K = 2. Each dispatch in its own timestamped compute pass, median of 5. Chrome quantizes timestamps to 0.0655 ms, so kernels under that read as 0. Prompts: the demo page json and prose prompts.",
+ "consoleErrorsNote": "two favicon 404s removed"
+}
