@@ -6,7 +6,7 @@ It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention, with an exact EAGL1 specu
 
 Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs in the shootout below, 0 mismatches. It isn't on npm yet and the API will change.
 
-Most of the engine and demo code was written with Claude Code. Kuldeep Singh designed the architecture, the experiments and the verification harness, and checked every receipt.
+Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
 
 ## Same-session engine shootout (Apple M1, Chrome 158)
 
@@ -18,8 +18,10 @@ YouxAI runs the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPT
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | YouxAI WebGPU Turbo (EAGL1) | 86.63 | 95.32 | 83.84 | 57.15 | **80.73** | 3.40x | 5.47x | 224 ms | 2.54 GB | 249 KB |
 | YouxAI WebGPU plain | 46.83 | 46.81 | 48.37 | 48.32 | **47.58** | 2.01x | 3.23x | 225 ms | 2.54 GB | 249 KB |
-| Transformers.js 4.3.2 (q4f16) | 24.14 | 23.58 | 23.91 | 23.26 | **23.72** | 1.00x | 1.61x | 347 ms | 5.59 GB | 27.6 MB |
+| Transformers.js 4.3.2 (q4f16) | 24.14 | 23.58 | 23.91 | 23.26 | **23.72** | 1.00x | 1.61x | 347 ms | 5.59 GB | 27.6 MB* |
 | WebLLM 0.2.89 (q4f16_1) | 14.76 | 14.73 | 14.80 | 14.70 | **14.75** | 0.62x | 1.00x | 449 ms | 3.60 GB | 13.5 MB |
+
+*As served over the network (JS + other runtime + WASM; `runtimeTotalBytes` in the receipt is 27.4 MB).
 
 Read the two YouxAI rows separately:
 
@@ -39,7 +41,7 @@ Some caveats. Each engine runs a different 4-bit build, so outputs differ. Memor
 
 ### How much of the gap is the vocabulary trim
 
-YouxAI keeps 140,189 of Qwen3.5's 248,320 tokens (English, code and Latin script), and the other two engines use the full vocabulary. A smaller vocabulary makes the output layer cheaper. No full-vocabulary export was measured, so here's the bound by byte arithmetic. The embedding and LM head are one tied 4-bit g32 matrix at 1,152 bytes per row (1,024 bytes of weights plus 128 bytes of f16 scales). The 108,131 dropped rows add 124.6 MB of head reads per token. At the roughly 53 GB/s the M1's GEMV kernels stream ([docs/VERIFY_BOTTLENECK_PROFILE.md](docs/VERIFY_BOTTLENECK_PROFILE.md)) that's about 2.35 ms on a 21.0 ms plain step, which costs about 10% of plain decode speed.
+YouxAI keeps 140,189 of Qwen3.5's 248,320 tokens (English, code and Latin script), and the other two engines use the full vocabulary. A smaller vocabulary makes the output layer cheaper. An earlier same-session M1 run with a full 248K-vocabulary export (round-to-nearest head, older drafter) was 9.1% slower plain and 8.2% slower with the drafter than the 140K build, in line with the ~10% byte-arithmetic bound ([research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md](research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md)). By byte arithmetic, the embedding and LM head are one tied 4-bit g32 matrix at 1,152 bytes per row (1,024 bytes of weights plus 128 bytes of f16 scales). The 108,131 dropped rows add 124.6 MB of head reads per token. At the roughly 53 GB/s the M1's GEMV kernels stream ([docs/VERIFY_BOTTLENECK_PROFILE.md](docs/VERIFY_BOTTLENECK_PROFILE.md)) that's about 2.35 ms on a 21.0 ms plain step, which costs about 10% of plain decode speed.
 
 | | measured, 140K vocabulary | estimated, full 248K vocabulary |
 |---|---:|---:|
@@ -50,7 +52,7 @@ YouxAI keeps 140,189 of Qwen3.5's 248,320 tokens (English, code and Latin script
 | Turbo vs Transformers.js | 3.40x | about 3.11x |
 | Turbo vs WebLLM | 5.47x | about 5.00x |
 
-The estimates are arithmetic, not a measurement.
+The right column keeps the conservative ~10% byte-arithmetic estimate applied to the Wave 0 run; the earlier same-session full-248K measurement was 9.1% slower plain (44.85 vs 49.35 tok/s) and 8.2% slower with the older drafter (72.91 vs 79.46 tok/s).
 
 Receipt: [`demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json). The earlier run with the `w12a_v8k` drafter (76.05 tok/s Turbo, 47.71 plain, AC power) stays at [`demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json`](demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json).
 
@@ -82,7 +84,7 @@ A rival is faster in 10 places, all on the RTX 5070:
 - LiteRT-LM also decodes faster on Gemma 4 E2B at 8K, 119.43 against 115.51 tok/s.
 - Transformers.js has the faster first token on SmolLM3-3B at 256, 193.4 against 195.8 ms.
 
-In LiteRT-LM's captured shaders every module runs f16 activations with f16 accumulation. This engine keeps f32 so its tokens stay identical to the transformers reference, so part of that first-token gap is our choice. YouxAI ran all 72 cells with 0 failures and the same token ids in all 6 of its sessions per cell. Rivals returned no number 26 times: Transformers.js 22 (on a dev build of onnxruntime-web), WebLLM 3 and wllama 1. The receipt gives the reason for each one.
+In LiteRT-LM's captured shaders every module runs f16 activations with f16 accumulation. This engine keeps f32 so its tokens stay identical to the transformers reference, so part of that first-token gap is my choice. YouxAI ran all 72 cells with 0 failures and the same token ids in all 6 of its sessions per cell. Rivals returned no number 26 times: Transformers.js 22 (on a dev build of onnxruntime-web), WebLLM 3 and wllama 1. The receipt gives the reason for each one.
 
 Limits of this matrix:
 
@@ -115,9 +117,9 @@ The engine reads `tokenizer.json`; the compact file is exact on the 140K list an
 
 ## How rewind works
 
-The decoder in `src/decoder` targets Llama style and hybrid models such as Qwen3.5-2B, which mixes attention layers with Gated DeltaNet layers. Speculative decoding on a hybrid model needs a way to undo rejected draft tokens in the DeltaNet state, which is a running sum. This runtime leaves the live state untouched during a verify pass, writes candidate states to an 18.9 MB side buffer, and on a partial accept replays only the accepted tokens from a 4.7 MB projection buffer (0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one on Apple M1).
+The decoder in `src/decoder` targets Llama style and hybrid models such as Qwen3.5-2B, which mixes attention layers with Gated DeltaNet layers. Speculative decoding on a hybrid model needs a way to undo rejected draft tokens in the DeltaNet state, which is a running sum. This runtime leaves the live state untouched during a verify pass, writes candidate states to an 18.9 MB side buffer, and on a partial accept replays only the accepted tokens from a 4.7 MB projection buffer (0.71 ms to commit a full accept, 1.01 to 1.41 ms to replay a partial one on Apple M1; measured on the earlier 64K build, and the kernels are unchanged).
 
-Prior art: rolling back linear-attention state by replaying saved inputs is known datacenter work in 2026, see ReplaySSM (arXiv:2610.13778), SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and TreeWY (arXiv:2608.20961). This repo is a browser WebGPU version of that pattern. It is not the first rewindable DeltaNet.
+Prior art: rolling back linear-attention state by replaying saved inputs is known datacenter work in 2026, see ReplaySSM (arXiv:2610.13778), SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and TreeWY (arXiv:2608.20961). For GPU-resident speculative decoding in browser WebGPU, Song et al. (arXiv:2610.39761) published prior work on standard Transformers. This repo applies the rewind pattern to a hybrid Gated DeltaNet model in WebGPU. It is not the first rewindable DeltaNet or the first WebGPU speculative decoder.
 
 ### GPU-resident rounds
 
@@ -127,9 +129,9 @@ The drafter loop can stay on the GPU. Draft, verify, accept and the DeltaNet com
 engine.generate(messages, { drafter: 'eagle', draft: 2, gpuResident: 2, gpuResidentDepth: 2 });
 ```
 
-On the earlier 64K vocabulary weights it was +23.6% over the host loop in the same session, and every recorded M1 run with those weights (720 of 720) matched plain greedy decode token for token. The first version used `dispatchWorkgroupsIndirect` for the gated commit, replay and attention grids. It was exact but cost about 7 ms more per round, because Chrome validates every indirect dispatch. The shipped version uses plain dispatches gated by uniform flags. Details and receipts: [docs/GPU_RESIDENT_SPECULATION.md](docs/GPU_RESIDENT_SPECULATION.md).
+On the earlier 64K vocabulary weights it was +23.6% over the host loop in the same session, and 636 of 636 Qwen3.5 runs with those weights (720 of 720 counting 84 Gemma 4 drafter runs) matched plain greedy decode token for token. The first version used `dispatchWorkgroupsIndirect` for the gated commit, replay and attention grids. It was exact but cost about 7 ms more per round, because Chrome validates every indirect dispatch. The shipped version uses plain dispatches gated by uniform flags. Details and receipts: [docs/GPU_RESIDENT_SPECULATION.md](docs/GPU_RESIDENT_SPECULATION.md).
 
-A per-kernel profile puts 92% of each round in the K+1 verify pass. The two biggest pieces are the FFN gate and up GEMV (about 6.4 ms) and the int8 FFN down GEMV (about 5.9 ms), and both already stream weights at about 53 GB/s on a 68.25 GB/s chip. See [docs/VERIFY_BOTTLENECK_PROFILE.md](docs/VERIFY_BOTTLENECK_PROFILE.md).
+A per-kernel profile (measured on the earlier 64K build; the kernels are unchanged) puts 92% of each round in the K+1 verify pass. The two biggest pieces are the FFN gate and up GEMV (about 6.4 ms) and the int8 FFN down GEMV (about 5.9 ms), and both already stream weights at about 53 GB/s on a 68.25 GB/s chip. See [docs/VERIFY_BOTTLENECK_PROFILE.md](docs/VERIFY_BOTTLENECK_PROFILE.md).
 
 ### Compact tokenizer
 
@@ -137,7 +139,7 @@ A trimmed model doesn't need the full 248K `tokenizer.json`. `scripts/compact-to
 
 ### Why the drafter was retrained on 4-bit features
 
-The drafter only works this well because it was trained on the hidden states of the 4-bit weights the engine actually runs. On CPU, over the same 2,021 positions from 24 public prompts, bf16 and fp32 hidden states agree at 0.9992 cosine and 98.17% argmax. The shipped 4-bit weights (`v140k-broad`) drop to 0.8463 cosine and 83.18% argmax against fp32. An earlier build with a fine-tune merged in (`v64k-w8e`) drops further, to 0.7967 and 77.24%. The 0.8667 figure this README used to quote came from that earlier fine-tuned build on a larger prompt set, not from the shipped weights. The same check on Gemma 4 E2B gives 0.9008 cosine for plain 4-bit and 0.4896 for Google's QAT mobile checkpoint. A Gemma drafter trained this way raised offline tau at K=4 from 1.252 to 2.048, but it doesn't speed Gemma up yet: the Gemma verify pass costs about 2x to 3.5x a plain step, so wall clock went down to 0.39x to 0.80x. Scripts and receipts are in [research/quant-drift](research/quant-drift/README.md).
+The drafter only works this well because it was trained on the hidden states of the 4-bit weights the engine actually runs. On CPU, over the same 2,021 positions from 24 public prompts, bf16 and fp32 hidden states agree at 0.9992 cosine and 98.17% argmax. The shipped 4-bit weights (`v140k-broad`) drop to 0.8463 cosine and 83.18% argmax against fp32. An earlier build with a fine-tune merged in (`v64k-w8e`) drops further, to 0.7967 and 77.24%. The 0.8667 figure this README used to quote came from that earlier fine-tuned build on a larger prompt set, not from the shipped weights. On the exact 30 prompts behind the old 0.8667 figure, the shipped weights give 0.9261 cosine and 86.60% argmax against fp32 ([Wave 22D receipt](research/quant-drift/receipts/w22d-drift-v140k-broad-gpu.json)). On GSM8K (200 problems) and HumanEval (164 problems) in the same PyTorch 4-bit simulator, the shipped weights score 134/200 flex and 87/164 against 136/200 and 88/164 in fp32 ([Wave 22D benchmark receipt](research/quant-drift/receipts/w22d-scores-gsm8k-humaneval-3way.json); full diagnosis in [research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md](research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md)). The same check on Gemma 4 E2B gives 0.9008 cosine for plain 4-bit and 0.4896 for Google's QAT mobile checkpoint. A Gemma drafter trained this way raised offline tau at K=4 from 1.252 to 2.048, but it doesn't speed Gemma up yet: the Gemma verify pass costs about 2x to 3.5x a plain step, so wall clock went down to 0.39x to 0.80x. Scripts and receipts are in [research/quant-drift](research/quant-drift/README.md).
 
 | what | where |
 |---|---|

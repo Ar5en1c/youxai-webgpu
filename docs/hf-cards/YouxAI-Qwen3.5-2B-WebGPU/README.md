@@ -65,19 +65,19 @@ Output checks on the same runs: JSON extraction got 4 of 4 people exactly. The c
 
 Receipt: https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json
 
-Caveats. Each engine runs its own 4-bit build, so outputs differ. The other two engines use the full vocabulary, and a smaller vocabulary makes the output layer cheaper. By byte arithmetic the 108,131 dropped rows would add 124.6 MB of head reads per token, about 2.35 ms per step on the M1, so a full-vocabulary build would plain decode at about 42.8 tok/s, about 1.80x Transformers.js and 2.90x WebLLM. That's an estimate, not a measurement. Memory is the Chrome process footprint, not GPU memory. It's one Mac and four prompts.
+Caveats. Each engine runs its own 4-bit build, so outputs differ. The other two engines use the full vocabulary, and a smaller vocabulary makes the output layer cheaper. By byte arithmetic the 108,131 dropped rows would add 124.6 MB of head reads per token, about 2.35 ms per step on the M1, so a full-vocabulary build would plain decode at about 42.8 tok/s, about 1.80x Transformers.js and 2.90x WebLLM. An earlier same-session M1 run with a full 248K-vocabulary export (round-to-nearest head, older drafter) was 9.1% slower plain and 8.2% slower with the drafter than the 140K build, in line with that ~10% byte-arithmetic bound. Memory is the Chrome process footprint, not GPU memory. It's one Mac and four prompts.
 
 ## Known limits
 
 - The engine's hybrid kernels need WebGPU subgroups exactly 32 lanes wide plus `shader-f16`. Today that means Apple Silicon or NVIDIA in desktop Chrome or Edge. Intel, 64-wide AMD, Safari and iOS don't run it yet.
-- The model can't emit the 108,131 dropped tokens. On our test prompts the 140K list takes 2.85% more tokens than the full vocabulary.
+- The model can't emit the 108,131 dropped tokens. On the test prompts the 140K list takes 2.85% more tokens than the full vocabulary.
 
 ## Use
 
     import { loadDecoder, decodeEagleModel } from 'youxai-webgpu';
     const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
     const url = 'https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1/resolve/main/qwen35-2b-w19a-bal-v8k.eagl1';
-    engine.attachEagle(decodeEagleModel(new Uint8Array(await (await fetch(url)).arrayBuffer())), { initialK: 2, minK: 2, maxK: 2 });
+    engine.attachEagle(decodeEagleModel(new Uint8Array(await (await fetch(url)).arrayBuffer())), { initialK: 2, minK: 2, maxK: 2, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
     for await (const chunk of engine.generate(messages, { maxNewTokens: 256, drafter: 'eagle', draft: 2, gpuResident: 2, gpuResidentDepth: 2 })) {
       console.log(chunk.text);
     }

@@ -47,6 +47,8 @@ Zero LoRA, GPTQ 4-bit g32 on a broad public corpus, int8 `down_proj`, 140,189 ke
 
 On the shipped weights the drift is quantization alone. The `v64k-w8e` rows mix quantization with a merged job-scoring fine-tune, which moves the hidden states further. 99.90% of fp32's argmax tokens fall inside the 140K kept vocabulary.
 
+On the exact 30 prompts behind the earlier 0.8667 figure (`p30`, NVIDIA L4, TF32 off), the shipped weights give 0.9261 cosine and 86.60% argmax against fp32 (`receipts/w22d-drift-v140k-broad-gpu.json`). In the same PyTorch 4-bit simulator (`receipts/w22d-scores-gsm8k-humaneval-3way.json`), they score 134/200 flex (126/200 strict) on GSM8K and 87/164 on HumanEval against 136/200 (128/200) and 88/164 in fp32, with 37 of 117,449 bf16 tokens falling outside the 140K keep list. See [QUALITY_DIAGNOSIS_SUMMARY.md](QUALITY_DIAGNOSIS_SUMMARY.md) for the Wave 22D tables and the earlier 64K vs 140K vs 248K vocabulary diagnosis.
+
 ### The earlier build, `qwen3.5-2b-g32-d8-v64k-w8e`
 
 This is the run the drafter story started from, and where the older 0.8667 figure comes from. It used the fine-tuned `v64k-w8e` build, not the shipped clean base. Engine weights `qwen3.5-2b-g32-d8-v64k-w8e`: GPTQ 4-bit g32, int8 `down_proj`, 64K vocabulary, Wave 8E job-scoring LoRA merged. CPU, `float32`, 5,128 identical-prefix positions over 30 prompts from a larger set that isn't shipped, plus 256 fp32-generated continuation tokens (fp32 reproduced its own greedy output 256/256). Receipt: `receipts/qwen35-2b-sim4-vs-fp32-confound.json`.

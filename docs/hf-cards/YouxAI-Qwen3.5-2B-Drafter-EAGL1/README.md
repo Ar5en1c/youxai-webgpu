@@ -65,7 +65,7 @@ Loss: K=1..4 rollout loss (KL + 0.5 CE + 0.3 cosine feature loss), then group-32
     const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
     const url = 'https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1/resolve/main/qwen35-2b-w19a-bal-v8k.eagl1';
     const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
-    engine.attachEagle(decodeEagleModel(bytes), { initialK: 2, minK: 2, maxK: 2 });
+    engine.attachEagle(decodeEagleModel(bytes), { initialK: 2, minK: 2, maxK: 2, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
     for await (const chunk of engine.generate(messages, { maxNewTokens: 256, draft: 2, drafter: 'eagle', gpuResident: 2, gpuResidentDepth: 2 })) {
       console.log(chunk.text);
     }
