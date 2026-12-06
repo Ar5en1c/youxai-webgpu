@@ -9,13 +9,17 @@ import { mountVelocity } from './velocity';
 import { mountShootout } from './shootoutView';
 import { mountRewind, mountDrift } from './viz';
 import { mountPlayground, type Probe } from './playground';
-import { checkModel, checkDrafter, readWithProgress, explain, LoadError } from './loader';
-import { cachingFetch, markModel, modelMark, clearCache, freeBytes } from './weightCache';
+import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError } from './loader';
+import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
+import { mountScoreboard } from './scoreboard';
 
 const DEFAULT_MODEL = 'https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e/resolve/main';
 const DEFAULT_DRAFTER = 'https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k/resolve/main/qwen35-2b-eagle-w12a-v8k.eagl1';
 const DRAFTER_SHA256 = '81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3';
 const K = 2;
+// Optional files the tokenizer probes that the default weight repo doesn't publish. Answering them here keeps a
+// 404 out of the console on every load; any other base URL is probed as usual.
+const ABSENT: Record<string, readonly string[]> = { [DEFAULT_MODEL]: ['generation_config.json'] };
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -84,7 +88,7 @@ function phase(name: Phase, state: 'run' | 'ok' | 'fail' | '', note = ''): void 
   const li = $(`#phases [data-ph="${name}"]`);
   li.className = state; $('.ph-note', li).textContent = note;
 }
-function status(kind: 'info' | 'ok' | 'bad', html: string): void {
+function status(kind: 'info' | 'ok' | 'bad' | 'note', html: string): void {
   const el = $('#loadStatus'); el.className = `status ${kind}`; el.innerHTML = html;
 }
 function conState(s: 'idle' | 'load' | 'ready' | 'fail' | 'busy', text: string): void {
@@ -147,24 +151,30 @@ async function doLoad(): Promise<void> {
   const drafterUrl = $<HTMLInputElement>('#drafterUrl').value.trim();
   let weightsTotal = 0, drafterTotal = 0, stage: 'weights' | 'drafter' = 'weights';
   const meter = meterFor(() => (stage === 'weights' ? weightsTotal : drafterTotal));
-  const room = await freeBytes();
-  const useCache = room > 1.3e9;
-  try { if (useCache) await navigator.storage?.persist?.(); } catch { /* optional */ }
+  const [room, mark, idb] = await Promise.all([freeBytes(), modelMark(base), cacheAvailable()]);
+  // A model already marked cached reads from IndexedDB whatever the quota says. A fresh download only writes a copy when there's room.
+  const useCache = idb && (!!mark || room > 1.3e9);
+  try { if (useCache && !mark) await navigator.storage?.persist?.(); } catch { /* optional */ }
   const net = cachingFetch((n, fromDisk) => meter.add(n, fromDisk), useCache);
+  const get = skipAbsent(base, ABSENT[base] ?? [], net.fetch);
   let current: Phase = 'check';
+  let eng: DecoderEngine | null = null;
+  let ready = '';
   const t0 = performance.now();
   try {
     // 1. Both hosts answer before any big download starts.
     phase('check', 'run');
-    const [cfg, drafterLen] = await Promise.all([checkModel(base, net.fetch), checkDrafter(drafterUrl)]);
+    const [cfg, drafterLen] = await Promise.all([checkModel(base, get), checkDrafter(drafterUrl)]);
     phase('check', 'ok', cfg.arch);
 
     // 2. Weights, streamed straight into GPU buffers.
     current = 'weights'; phase('weights', 'run'); meterEl.hidden = false; meter.reset();
-    status('info', useCache ? 'Streaming weights to the GPU. A copy stays in IndexedDB for your next visit.'
-      : 'Streaming weights to the GPU. This browser doesn\'t have room to keep a copy, so the next visit downloads them again.');
-    const eng = await loadDecoder(base, {
-      maxContext: 4096, prefillChunk: 512, fetch: net.fetch,
+    status('info', mark && useCache ? 'Reading the weights from IndexedDB into the GPU.'
+      : useCache ? 'Streaming weights to the GPU. A copy stays in IndexedDB for your next visit.'
+      : idb ? 'Streaming weights to the GPU. This browser doesn\'t have room to keep a copy, so the next visit downloads them again.'
+      : 'Streaming weights to the GPU. IndexedDB is off in this window (private browsing or blocked site data), so the next visit downloads them again.');
+    eng = await loadDecoder(base, {
+      maxContext: 4096, prefillChunk: 512, fetch: get,
       onProgress: (p) => { if (p.total) weightsTotal = p.total; },
     });
     const fromDisk = net.stats.fromDisk > net.stats.fromNet;
@@ -191,14 +201,16 @@ async function doLoad(): Promise<void> {
     phase('compile', 'ok');
     engine = eng;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    status('ok', `Ready in ${secs} s. Drafter SHA-256 verified (<code>${got.slice(0, 12)}...</code>)${fromDisk ? ', weights read from IndexedDB.' : '.'}`);
+    ready = `Ready in ${secs} s. Drafter SHA-256 verified (<code>${got.slice(0, 12)}...</code>)${fromDisk ? ', weights read from IndexedDB.' : '.'}`;
+    status('ok', ready);
     conState('ready', `Ready · ${secs} s`);
     setLaunch('Open Playground', 'Ready');
     $<HTMLButtonElement>('#launch').disabled = false;
     document.body.classList.add('loaded');
-    pg.ready(eng);
-    if (useCache) { await net.settled(); if (!net.stats.writeFailed) { await markModel(base, weightsTotal); await showCacheState(); } }
+    pg.ready(eng, { modelId: modelIdOf(base), drafterSha: got });
   } catch (e) {
+    // Weights already on the GPU (about 1 GB) go with the engine: free them so Retry doesn't stack a second copy.
+    if (eng && eng !== engine) { try { eng.dispose(); } catch { /* device already lost */ } }
     meter.stop(); meterEl.hidden = true;
     phase(current, 'fail');
     const { msg, hint } = explain(e);
@@ -206,7 +218,20 @@ async function doLoad(): Promise<void> {
     conState('fail', 'Load failed');
     btn.disabled = false; $('#load .bl-main').textContent = 'Retry';
     $<HTMLButtonElement>('#launch').disabled = false; setLaunch('Retry Launch', '1.04 GB');
+    return;
   }
+  // The engine is live. Now find out whether the IndexedDB copy actually landed, and say so if it didn't.
+  if (!useCache) return;
+  await net.settled();
+  const kept = !net.stats.writeFailed && await markModel(base, weightsTotal);
+  if (kept) { await showCacheState(); return; }
+  status('note', `${ready}<span>The copy for your next visit didn't fit in IndexedDB (storage full, or the browser refused it), so the next visit downloads the weights again.</span>`);
+}
+
+/** "owner/repo" for a Hugging Face base URL, otherwise the URL itself. */
+function modelIdOf(base: string): string {
+  const m = /huggingface\.co\/([^/]+\/[^/]+)/.exec(base);
+  return m ? m[1]! : base;
 }
 
 // ----------------------------------------------------------------------------------- boot
@@ -220,8 +245,10 @@ mountRewind();
 mountDrift();
 params();
 
+const scoreboard = mountScoreboard();
 const pg = mountPlayground({
   onRate: (r) => { chatRate = r; pushRate(); },
+  onVerified: (run) => scoreboard.live(run),
   onBusy: (busy) => { stage.pause(busy); conState(busy ? 'busy' : 'ready', busy ? 'Generating' : 'Ready'); },
   theme,
 });
@@ -247,6 +274,7 @@ $('#clearCache').addEventListener('click', async () => {
 
 const pr = await probe();
 pg.hardware(pr);
+scoreboard.hardware(pr);
 const probeEl = $('#probe');
 $('.pl-t', probeEl).textContent = pr.ok ? `${pr.why} ${pr.adapter}.` : `${pr.why} The recorded race and receipts still work.`;
 probeEl.dataset.s = pr.ok ? 'ok' : 'warn';

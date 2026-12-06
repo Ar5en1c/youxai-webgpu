@@ -139,10 +139,13 @@ export function cachingFetch(onBytes: (n: number, fromDisk: boolean) => void, ca
 const markKey = (base: string) => `model:${base}`;
 
 /** Marks a model base URL as fully cached after a load that read everything from disk or stored it all. */
-export async function markModel(base: string, bytes: number): Promise<void> {
-  const d = await db(); if (!d) return;
-  try { await tx(d, 'meta', 'readwrite', (s) => s.put({ bytes, at: Date.now() } satisfies ModelMark, markKey(base))); } catch { /* best effort */ }
+export async function markModel(base: string, bytes: number): Promise<boolean> {
+  const d = await db(); if (!d) return false;
+  try { await tx(d, 'meta', 'readwrite', (s) => s.put({ bytes, at: Date.now() } satisfies ModelMark, markKey(base))); return true; } catch { return false; }
 }
+
+/** False when IndexedDB will not open at all (some private windows, blocked site data). */
+export async function cacheAvailable(): Promise<boolean> { return !!(await db()); }
 
 export async function modelMark(base: string): Promise<ModelMark | null> {
   const d = await db(); if (!d) return null;

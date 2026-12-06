@@ -4,6 +4,7 @@
 import type { DecoderEngine, DecoderMessage } from '../src/decoder';
 import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { downloadReceipt } from './card';
+import { issueUrl, shareUrl, rankOf, type LiveRun } from './scoreboard';
 
 export type Probe = { ok: boolean; why: string; webgpu: boolean; f16: boolean | null; adapter: string; vendor: string; arch: string };
 
@@ -11,7 +12,11 @@ const K = 2;
 // GPU-resident rounds: B draft/verify/accept rounds per submit, with D batches in flight (the recorded M1 setting).
 const GPU_RESIDENT = { gpuResident: 2, gpuResidentDepth: 2 } as const;
 const CHAT_MAX_NEW = 512;
-const HISTORY_CHARS = 9000; // keeps prompt + reply well inside the 4096 token context
+const MAX_CONTEXT = 4096; // matches loadDecoder({ maxContext }) in main.ts
+const DRAFT_SLACK = 16; // Turbo verifies a few positions past the last accepted token
+const PROMPT_BUDGET = MAX_CONTEXT - CHAT_MAX_NEW - DRAFT_SLACK;
+// Past this many characters a message can't fit even at the best case of ~4 characters per token, so it's refused before tokenizing.
+const HARD_CHARS = PROMPT_BUDGET * 6;
 
 // The shootout prompts, byte for byte, so a race on your GPU compares straight with the M1 receipt.
 export const PROMPTS = [
@@ -31,21 +36,23 @@ async function sha256Hex(data: BufferSource): Promise<string> {
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function browserName(): string {
+function agent(): { browser: string; os: string } {
   const ua = navigator.userAgent;
   const m = ua.match(/Edg\/(\d+)/) ?? ua.match(/Chrome\/(\d+)/) ?? ua.match(/Firefox\/(\d+)/) ?? ua.match(/Version\/(\d+).*Safari/);
   const name = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
-  const os = /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return `${name}${m ? ` ${m[1]}` : ''}${os ? ` · ${os}` : ''}`;
+  const os = /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iOS' : /Linux/.test(ua) ? 'Linux' : 'Unknown OS';
+  return { browser: `${name}${m ? ` ${m[1]}` : ''}`, os };
 }
+const browserName = () => { const a = agent(); return `${a.browser} · ${a.os}`; };
 
-type Opts = { onRate: (tokS: number) => void; onBusy: (busy: boolean) => void; theme: () => 'dark' | 'light' };
+type Opts = { onRate: (tokS: number) => void; onBusy: (busy: boolean) => void; onVerified: (run: LiveRun) => void; theme: () => 'dark' | 'light' };
 type Gen = { ids: number[]; text: string; texts: string[]; times: number[]; ttft: number; tps: number; net: number; stop: string; tau: number };
 
 export function mountPlayground(o: Opts) {
   let engine: DecoderEngine | null = null;
+  let meta = { modelId: '', drafterSha: '' };
   let hw: Probe | null = null;
-  let busy = false, stopFlag = false;
+  let busy = false, stopFlag = false, racing = false;
   const history: DecoderMessage[] = [];
   const thread = $('#thread'), msg = $<HTMLTextAreaElement>('#msg'), send = $<HTMLButtonElement>('#send');
   const turbo = $<HTMLInputElement>('#turbo'), gres = $<HTMLInputElement>('#gres');
@@ -94,7 +101,11 @@ export function mountPlayground(o: Opts) {
     send.innerHTML = b ? '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>'
       : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg>';
     send.disabled = !engine || (!b && !msg.value.trim());
-    $<HTMLButtonElement>('#race').disabled = !engine || b;
+    // During a race the race button turns into its Stop button.
+    const rb = $<HTMLButtonElement>('#race');
+    rb.disabled = !engine || (b && !racing);
+    rb.classList.toggle('stop', b && racing);
+    $('.bl-main', rb).textContent = b && racing ? 'Stop race' : 'Start race';
     $('#starters').querySelectorAll<HTMLButtonElement>('button').forEach((x) => { x.disabled = !engine || b; });
   }
 
@@ -124,16 +135,34 @@ export function mountPlayground(o: Opts) {
     return el;
   }
 
-  function trimmed(): DecoderMessage[] {
-    // Drop the oldest turns until the transcript fits the budget; the newest user turn always stays.
+  /** Token-aware trim: drop the oldest turns until the rendered prompt plus the reply fits the context. Null if the newest turn alone doesn't. */
+  function trimmed(): { msgs: DecoderMessage[] } | { tooLong: number } {
+    const newest = history[history.length - 1]!;
+    if (newest.content.length > HARD_CHARS) return { tooLong: NaN };
     const out = history.slice();
-    while (out.length > 1 && out.reduce((s, m) => s + m.content.length, 0) > HISTORY_CHARS) out.splice(0, out.length > 2 ? 2 : 1);
-    return out;
+    for (;;) {
+      const n = engine!.encodePrompt(out).length;
+      if (n <= PROMPT_BUDGET) return { msgs: out };
+      if (out.length === 1) return { tooLong: n };
+      out.splice(0, out.length > 2 ? 2 : 1);
+    }
   }
 
   async function ask(text: string): Promise<void> {
     if (!engine || busy || !text.trim()) return;
     history.push({ role: 'user', content: text });
+    const fit = trimmed();
+    if ('tooLong' in fit) {
+      // Leave the draft in the box so it can be cut down, and say how far over it is.
+      history.pop();
+      const over = Number.isFinite(fit.tooLong) ? `about ${fit.tooLong.toLocaleString()} tokens` : `${text.length.toLocaleString()} characters`;
+      const el = bubble('assistant', `That message is ${over}. The model in this tab holds ${MAX_CONTEXT.toLocaleString()} tokens, `
+        + `${CHAT_MAX_NEW} of them kept for the reply, so a message can be up to about ${PROMPT_BUDGET.toLocaleString()} tokens. `
+        + 'That\'s roughly 10,000 characters of English, and fewer for Chinese, Japanese or Korean text. Shorten it and send again.');
+      el.classList.add('note');
+      $('.meta', el).textContent = 'Nothing was sent to the GPU.';
+      return;
+    }
     bubble('user', text);
     msg.value = ''; grow();
     const el = bubble('assistant', ''), body = $('.body', el);
@@ -141,7 +170,7 @@ export function mountPlayground(o: Opts) {
     stopFlag = false; setBusy(true); hud(null, true);
     const useTurbo = turbo.checked;
     try {
-      const g = await generate(trimmed(), CHAT_MAX_NEW, useTurbo, (g) => {
+      const g = await generate(fit.msgs, CHAT_MAX_NEW, useTurbo, (g) => {
         body.textContent = g.text;
         hud(g, true); o.onRate(g.tps);
         const near = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
@@ -184,7 +213,7 @@ export function mountPlayground(o: Opts) {
 
   // ----------------------------------------------------------------------------- race
   let promptIdx = 1;
-  let last: { a: Gen; b: Gen; same: boolean; hash: string } | null = null;
+  let last: { a: Gen; b: Gen; same: boolean; hash: string; run: LiveRun } | null = null;
   const rp = $('#racePrompts');
   rp.innerHTML = PROMPTS.map((p, i) => `<button class="chip" type="button" role="radio" aria-checked="${i === promptIdx}" data-i="${i}">${p.label}</button>`).join('');
   rp.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
@@ -196,11 +225,13 @@ export function mountPlayground(o: Opts) {
   async function race(): Promise<void> {
     if (!engine || busy) return;
     const A = $('#laneA'), B = $('#laneB'), ex = $('#exact');
+    last = null;
     ex.textContent = ''; ex.className = 'exact'; $('#you').hidden = true;
     for (const l of [A, B]) { l.querySelectorAll('dd').forEach((d) => { d.textContent = '-'; }); $('.rl-out', l).textContent = ''; }
     const p = PROMPTS[promptIdx]!;
     const msgs: DecoderMessage[] = [{ role: 'user', content: p.text }];
-    stopFlag = false; setBusy(true);
+    stopFlag = false; racing = true; setBusy(true);
+    const resident = gres.checked;
     try {
       const run = (lane: HTMLElement, t: boolean) => generate(msgs, p.max, t, (g) => {
         $('.rl-out', lane).textContent = g.text;
@@ -210,7 +241,10 @@ export function mountPlayground(o: Opts) {
         o.onRate(g.tps);
       });
       const a = await run(A, false);
+      if (stopFlag) { stopped(); return; }
       const b = await run(B, true);
+      // A stopped stream is shorter than the full answer, so comparing hashes would cry wolf.
+      if (stopFlag) { stopped(); return; }
       setStat(B, 'speedup', a.tps ? `${fmt(b.tps / a.tps, 2)}x` : '-');
       setStat(B, 'tau', fmt(b.tau, 2));
       const [ha, hb] = await Promise.all([sha256Hex(new Uint32Array(a.ids)), sha256Hex(new Uint32Array(b.ids))]);
@@ -219,16 +253,33 @@ export function mountPlayground(o: Opts) {
       ex.innerHTML = same
         ? `<b>SHA-256 exact match.</b> Both runs produced the same ${a.ids.length} token ids. <code>${ha.slice(0, 16)}...</code>`
         : `<b>Mismatch.</b> The two runs differ (SHA-256 ${ha.slice(0, 12)} vs ${hb.slice(0, 12)}). Please report this with your GPU and browser.`;
-      last = { a, b, same, hash: ha };
+      const ag = agent();
+      const runInfo: LiveRun = {
+        gpu: gpuName(), vendor: hw?.vendor ?? '', arch: hw?.arch ?? '-', os: ag.os, browser: ag.browser,
+        promptId: p.id, promptLabel: p.label, plainToks: a.tps, turboToks: b.tps, speedup: a.tps ? b.tps / a.tps : NaN,
+        ttftMs: b.ttft, tau: b.tau, tokens: b.ids.length, gpuResident: resident,
+        modelId: meta.modelId, drafterSha256: meta.drafterSha, outputSha256: ha, exact: same, date: today(),
+      };
+      last = { a, b, same, hash: ha, run: runInfo };
+      if (same) o.onVerified(runInfo);
       showYou();
     } catch (e) {
       ex.className = 'exact bad';
       ex.textContent = `Run failed: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
+      racing = false;
       o.onRate(0); setBusy(false);
     }
+
+    function stopped(): void {
+      ex.className = 'exact stopped';
+      ex.innerHTML = '<b>Race stopped by user.</b> Nothing was compared. Start the race again to get a SHA-256 verdict.';
+    }
   }
-  $('#race').addEventListener('click', () => { void race(); });
+  $('#race').addEventListener('click', () => {
+    if (racing) { stopFlag = true; return; }
+    void race();
+  });
 
   const gpuName = () => {
     const raw = hw?.adapter && hw.adapter !== 'none' ? hw.adapter : 'Your GPU';
@@ -239,20 +290,28 @@ export function mountPlayground(o: Opts) {
 
   function showYou(): void {
     if (!last) return;
-    const { a, b, same } = last, p = PROMPTS[promptIdx]!, ref = m1(p.id);
+    const { a, b, same, run } = last, p = PROMPTS[promptIdx]!;
     const el = $('#you');
-    el.innerHTML = `<div class="you-c"><p class="you-k">Your GPU vs Apple M1 · ${esc(p.label)}</p>
+    const rk = same ? rankOf(run) : null;
+    el.innerHTML = `<div class="you-c"><p class="you-k">Your GPU · ${esc(p.label)}${rk ? ` · rank ${rk.rank} of ${rk.of} on the scoreboard` : ''}</p>
         <p class="you-v"><b>${fmt(b.tps, 1)}</b> tok/s Turbo on <span>${esc(gpuName())}</span></p>
-        <p class="you-s">${fmt(b.tps / ref.turbo.tokS, 2)}x the M1 Turbo run (${fmt(ref.turbo.tokS, 2)} tok/s) · plain ${fmt(a.tps, 1)} vs ${fmt(ref.plain.tokS, 2)} on M1 · ${same ? 'SHA-256 exact' : 'streams differ'}</p></div>
-      <button class="btn-launch sm" type="button" data-dl><span class="bl-main">Download PNG receipt</span><span class="bl-sub">1200x675</span></button>`;
+        <p class="you-s">plain ${fmt(a.tps, 1)} tok/s · ${a.tps ? `${fmt(b.tps / a.tps, 2)}x speedup` : '-'} · TTFT ${Math.round(b.ttft)} ms · tau ${fmt(b.tau, 2)} · ${same ? 'SHA-256 exact' : 'streams differ'}</p></div>
+      <div class="you-act">
+        <button class="btn-launch sm" type="button" data-dl><span class="bl-main">Download PNG receipt</span><span class="bl-sub">1200x675</span></button>
+        <a class="btn-ghost" data-submit target="_blank" rel="noopener"${same ? ` href="${esc(issueUrl(run))}"` : ' aria-disabled="true"'}>Submit to Scoreboard</a>
+        <a class="btn-ghost" data-share target="_blank" rel="noopener"${same ? ` href="${esc(shareUrl(run))}"` : ' aria-disabled="true"'}>Share on X</a>
+      </div>
+      ${same ? '<p class="you-tip">Attach the PNG receipt to your post or issue. The issue already carries the token hash that proves the run.</p>' : ''}`;
+    if (!same) el.querySelectorAll<HTMLAnchorElement>('[aria-disabled]').forEach((x) => { x.tabIndex = -1; x.title = 'Needs a SHA-256 exact match'; });
     el.hidden = false;
     $('[data-dl]', el).addEventListener('click', () => {
+      const rkLine = rk ? `rank ${rk.rank} of ${rk.of} on ${p.label}` : undefined;
       void downloadReceipt({
         kind: 'live', prompt: p.label, tokens: b.ids.length, plainTps: a.tps, specTps: b.tps, tau: b.tau,
         gpu: gpuName(), browser: browserName(), exact: same,
         exactLine: same ? `sha256 ${last!.hash.slice(0, 24)}... · ${a.ids.length} token ids identical` : 'the two token streams differ, please report it',
         date: `LIVE · ${today()}`,
-        vsM1: `${fmt(b.tps / ref.turbo.tokS, 2)}x the M1 Turbo run (${fmt(ref.turbo.tokS, 2)} tok/s)`,
+        board: rkLine,
       }, o.theme(), `youxai-webgpu-receipt-${slug(gpuName())}-${today()}.png`);
     });
   }
@@ -279,8 +338,8 @@ export function mountPlayground(o: Opts) {
         n.textContent = 'GPU-resident rounds start off on NVIDIA while a fix for that path is pending. Turn it on to compare.';
       }
     },
-    ready(eng: DecoderEngine): void {
-      engine = eng;
+    ready(eng: DecoderEngine, m: { modelId: string; drafterSha: string }): void {
+      engine = eng; meta = m;
       msg.disabled = false;
       setBusy(false);
       $('#boot').classList.add('done');

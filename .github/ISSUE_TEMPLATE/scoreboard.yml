@@ -1,0 +1,112 @@
+name: Hardware scoreboard submission
+description: Add your GPU to the demo scoreboard. Start from the demo's Submit to Scoreboard button so every field is filled in for you.
+title: "[Scoreboard] "
+labels: ["scoreboard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run the SHA-256 Exactness Race in the [demo](https://ar5en1c.github.io/youxai-webgpu/demo/#verify). When it ends with an exact match, press Submit to Scoreboard and the demo fills in this form.
+
+        A run only goes on the board if the plain greedy and Turbo token streams have the same SHA-256. The output hash below lets us check that by running the same prompt with the same model and drafter. Please don't edit the numbers.
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      description: The name the browser reported, e.g. NVIDIA GeForce RTX 5070 or Apple M1.
+    validations:
+      required: true
+  - type: input
+    id: vendor_arch
+    attributes:
+      label: Vendor / architecture
+      placeholder: nvidia / blackwell
+    validations:
+      required: true
+  - type: input
+    id: os_browser
+    attributes:
+      label: OS / browser
+      placeholder: Windows / Chrome 158
+    validations:
+      required: true
+  - type: input
+    id: prompt
+    attributes:
+      label: Prompt
+      placeholder: Math derivation
+    validations:
+      required: true
+  - type: input
+    id: plain_toks
+    attributes:
+      label: Plain greedy tok/s
+    validations:
+      required: true
+  - type: input
+    id: turbo_toks
+    attributes:
+      label: Turbo tok/s
+    validations:
+      required: true
+  - type: input
+    id: speedup
+    attributes:
+      label: Speedup (Turbo / plain)
+    validations:
+      required: true
+  - type: input
+    id: ttft_ms
+    attributes:
+      label: Turbo TTFT (ms)
+  - type: input
+    id: tau
+    attributes:
+      label: tau (tokens per verify pass)
+  - type: input
+    id: gpu_resident
+    attributes:
+      label: GPU-resident rounds
+      placeholder: on or off
+  - type: input
+    id: model_id
+    attributes:
+      label: Model ID
+      placeholder: Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e
+    validations:
+      required: true
+  - type: input
+    id: drafter_sha256
+    attributes:
+      label: Drafter SHA-256
+    validations:
+      required: true
+  - type: input
+    id: output_sha256
+    attributes:
+      label: Output token SHA-256
+      description: SHA-256 of the token id stream. Plain and Turbo matched on this value.
+    validations:
+      required: true
+  - type: textarea
+    id: payload
+    attributes:
+      label: Scoreboard JSON
+      description: Filled in by the demo. A maintainer copies this into demo/scoreboard.json on merge.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: receipt
+    attributes:
+      label: PNG receipt (optional)
+      description: Drag in the receipt card the demo downloaded.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Checks
+      options:
+        - label: The demo showed "SHA-256 exact match" for this run.
+          required: true
+        - label: I ran it on my own hardware and didn't edit the numbers.
+          required: true

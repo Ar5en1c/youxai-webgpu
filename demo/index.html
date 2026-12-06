@@ -230,6 +230,25 @@
   </div>
 </section>
 
+<!-- Hardware scoreboard: verified receipts, plus this tab's run once it passes the SHA-256 check. -->
+<section id="scoreboard" class="sec sb reveal" aria-labelledby="sbTitle">
+  <div class="wrap">
+    <div class="sec-head">
+      <p class="kicker">Hardware scoreboard</p>
+      <h2 id="sbTitle">Same model on every GPU we could verify</h2>
+      <p class="sec-lede">Qwen3.5-2B, 4-bit weights, EAGL1 drafter at K=2. Every row comes from a race whose plain and Turbo token streams hashed the same.</p>
+    </div>
+    <div class="sb-card">
+      <div class="sb-top">
+        <p class="sb-cap" id="sbCap"></p>
+        <div class="prompts" role="radiogroup" aria-label="Scoreboard prompt" id="sbViews"></div>
+      </div>
+      <ol class="sb-list" id="sbList"></ol>
+      <p class="sb-rule">Only races with a matching SHA-256 token hash qualify. <a href="#verify" data-go="race">Run a race above</a> to rank your GPU.</p>
+    </div>
+  </div>
+</section>
+
 <!-- Section 01: the shootout. -->
 <section id="shootout" class="sec reveal" aria-labelledby="shootTitle">
   <div class="wrap">

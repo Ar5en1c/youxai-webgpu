@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "updated": "2026-12-05",
+  "rule": "A row qualifies only when the plain greedy and Turbo token id streams have the same SHA-256.",
+  "submit": "https://github.com/Ar5en1c/youxai-webgpu/issues/new?template=scoreboard.yml",
+  "rows": [
+    {
+      "id": "nvidia-rtx-5070-chrome158-windows",
+      "gpu": "NVIDIA GeForce RTX 5070",
+      "vendor": "nvidia",
+      "arch": "blackwell",
+      "os": "Windows",
+      "browser": "Chrome 158",
+      "plainToks": 358.8,
+      "turboToks": 574.8,
+      "speedup": 1.6,
+      "ttftMs": null,
+      "prompt": "mean",
+      "modelId": "Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e",
+      "verifiedSha256": true,
+      "source": "Harness A/B, 4-prompt mean, Turbo EAGL1 K=2 vs plain greedy, SHA-256 exact on every pair",
+      "note": "Harness mean. The live demo measured 557.5 to 645.5 tok/s Turbo on a first click.",
+      "perPrompt": {
+        "json": { "plainToks": null, "turboToks": 593.3, "ttftMs": null },
+        "math": { "plainToks": null, "turboToks": 695.6, "ttftMs": null },
+        "code": { "plainToks": null, "turboToks": 595.4, "ttftMs": null },
+        "prose": { "plainToks": null, "turboToks": 422.4, "ttftMs": null }
+      }
+    },
+    {
+      "id": "apple-m1-chrome158-macos",
+      "gpu": "Apple M1",
+      "vendor": "apple",
+      "arch": "metal-3",
+      "os": "macOS",
+      "browser": "Chrome 158",
+      "plainToks": 48.89,
+      "turboToks": 83.84,
+      "speedup": 1.71,
+      "ttftMs": 223.1,
+      "prompt": "mean",
+      "modelId": "Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e",
+      "verifiedSha256": true,
+      "source": "Wave 14E engine shootout receipt, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact",
+      "note": "AC power, GPU-resident 2x2. receipts/wave14e-m1-engine-shootout.summary.json",
+      "perPrompt": {
+        "json": { "plainToks": 50.96, "turboToks": 89.64, "ttftMs": 290.7 },
+        "math": { "plainToks": 49.56, "turboToks": 99.54, "ttftMs": 154.4 },
+        "code": { "plainToks": 47.68, "turboToks": 85.38, "ttftMs": 291.8 },
+        "prose": { "plainToks": 47.35, "turboToks": 60.78, "ttftMs": 155.3 }
+      }
+    }
+  ]
+}

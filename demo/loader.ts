@@ -54,6 +54,19 @@ export async function checkDrafter(url: string): Promise<number> {
   return Number(res.headers.get('content-length') ?? NaN);
 }
 
+/**
+ * Wrap a fetch so the listed optional files under base answer 404 locally instead of going to the host.
+ * The tokenizer probes generation_config.json on every load, and a real 404 always lands in the console.
+ */
+export function skipAbsent(base: string, names: readonly string[], f: typeof fetch): typeof fetch {
+  const skip = new Set(names.map((n) => `${base}/${n}`));
+  if (!skip.size) return f;
+  return ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    return skip.has(url) ? Promise.resolve(new Response(null, { status: 404, statusText: 'Not Found' })) : f(input, init);
+  }) as typeof fetch;
+}
+
 /** Read a response body with byte progress, for the drafter download. */
 export async function readWithProgress(res: Response, onBytes: (loaded: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>> {
   const total = Number(res.headers.get('content-length') ?? NaN);

@@ -14,8 +14,8 @@ export type CardData = {
   exact: boolean;
   exactLine: string; // e.g. "720/720 live runs" or "sha256 3fa1c0..."
   date: string;
-  /** Live runs only: how this GPU compares with the recorded Apple M1 receipt. */
-  vsM1?: string;
+  /** Live runs only: where this run ranks on the hardware scoreboard. */
+  board?: string;
   /** Recorded runs: the small label inside the stamp. */
   stamp?: string;
 };
@@ -105,7 +105,7 @@ export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise
   const rows: [string, string][] = [
     ['GPU', d.gpu], ['BROWSER', d.browser],
     ['TAU (TOKENS/PASS)', Number.isFinite(d.tau) && d.tau > 0 ? d.tau.toFixed(3) : 'n/a'],
-    d.vsM1 ? ['VS APPLE M1 RECEIPT', d.vsM1] : ['DRAFTER', 'EAGL1 25.9 MiB, 4-bit target'],
+    d.board ? ['HARDWARE SCOREBOARD', d.board] : ['DRAFTER', 'EAGL1 25.9 MiB, 4-bit target'],
   ];
   const gy = 420;
   c.strokeStyle = p.line; c.beginPath(); c.moveTo(64, gy - 22); c.lineTo(W - 64, gy - 22); c.stroke();
