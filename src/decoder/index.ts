@@ -3,7 +3,7 @@
 // purrview-g32 weights (tools/export_g32.py). The model comes from the served config.json.
 import { Qwen3Engine, type EngineOptions } from './engine';
 export {
-  Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions,
+  Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions, isSubgroupSizeSupported,
   DecoderVramTracker, decoderKvBytes, decoderKvRowBytes, decoderPrefixLayout, decoderScratchBytes, decoderActivationBytes,
   resolvePrefixCacheOptions, resolveGemmOptions, createDecoderPrefixCopyBackend,
   type DecoderVramReport, type DecoderVramCategory, type DecoderLiveKv, type DecoderPrefixRequest, type DecoderGenerateOptions,

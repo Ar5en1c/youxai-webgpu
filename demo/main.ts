@@ -10,7 +10,7 @@ import { mountShootout } from './shootoutView';
 import { mountMatrix } from './multiModelView';
 import { mountRewind, mountDrift } from './viz';
 import { mountPlayground } from './playground';
-import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, validateRemoteUrl, isTrustedWeightHost, LoadError, SUBGROUP_HINT } from './loader';
+import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, validateRemoteUrl, isTrustedWeightUrl, isCustomWeightConfig, parseWeightParams, modelIdOf, formatReadyStatus, LoadError, SUBGROUP_HINT } from './loader';
 import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
 import { mountScoreboard, probeIssueUrl, probePayloadOf, type LiveProbe } from './scoreboard';
 import { mountHero } from './heroInstrument';
@@ -137,48 +137,18 @@ let loading: Promise<void> | null = null;
 let loadAbort: AbortController | null = null;
 let cached = false;
 let paramWarn = '';
+let customParamActive = false;
 const MB = 1e6;
 const mb = (b: number) => (b / MB >= 100 ? Math.round(b / MB).toLocaleString('en-US') : (b / MB).toFixed(1));
 
 function params(): void {
-  const q = new URLSearchParams(location.search);
-  const rawModel = q.get('model')?.trim() ?? '';
-  const rawDrafter = q.get('drafter')?.trim() ?? '';
-  const rawSha = q.get('sha')?.trim() ?? '';
-  const warns: string[] = [];
-  let model = DEFAULT_MODEL;
-  let drafter = DEFAULT_DRAFTER;
-  let sha: string = MODEL_CONFIG.drafterSha256;
-  let drafterRejected = false;
-
-  if (rawModel) {
-    try {
-      const u = validateRemoteUrl(rawModel, 'model');
-      if (isTrustedWeightHost(u)) model = rawModel;
-      else warns.push(`Ignored untrusted ?model= host (${u.host}). Only huggingface.co and localhost are accepted in page URLs; enter custom hosts under Developer options.`);
-    } catch {
-      warns.push('Ignored invalid ?model= URL parameter.');
-    }
-  }
-  if (rawDrafter) {
-    try {
-      const u = validateRemoteUrl(rawDrafter, 'drafter');
-      if (isTrustedWeightHost(u)) drafter = rawDrafter;
-      else { drafterRejected = true; warns.push(`Ignored untrusted ?drafter= host (${u.host}). Only huggingface.co and localhost are accepted in page URLs; enter custom hosts under Developer options.`); }
-    } catch {
-      drafterRejected = true;
-      warns.push('Ignored invalid ?drafter= URL parameter.');
-    }
-  }
-  if (rawSha && !drafterRejected) {
-    if (/^[0-9a-f]{64}$/i.test(rawSha)) sha = rawSha.toLowerCase();
-    else warns.push('Ignored invalid ?sha= parameter (expected 64 hex characters).');
-  }
-  if (rawModel || rawDrafter || rawSha) $<HTMLDetailsElement>('#modelPick').open = true;
-  $<HTMLInputElement>('#modelUrl').value = model;
-  $<HTMLInputElement>('#drafterUrl').value = drafter;
-  $<HTMLInputElement>('#drafterSha').value = sha;
-  paramWarn = warns.join(' ');
+  const p = parseWeightParams(location.search);
+  if (p.hasParam) $<HTMLDetailsElement>('#modelPick').open = true;
+  $<HTMLInputElement>('#modelUrl').value = p.model;
+  $<HTMLInputElement>('#drafterUrl').value = p.drafter;
+  $<HTMLInputElement>('#drafterSha').value = p.sha;
+  paramWarn = p.warns.join(' ');
+  customParamActive = p.custom;
 }
 
 async function sha256Hex(data: BufferSource): Promise<string> {
@@ -268,6 +238,8 @@ async function doLoad(): Promise<void> {
   status('info', 'Checking the weight host...');
   const base = $<HTMLInputElement>('#modelUrl').value.trim().replace(/\/+$/, '');
   const drafterUrl = $<HTMLInputElement>('#drafterUrl').value.trim();
+  const want = $<HTMLInputElement>('#drafterSha').value.trim().toLowerCase();
+  const custom = isCustomWeightConfig(base, drafterUrl, want);
   let weightsTotal = 0, drafterTotal = 0, stage: 'weights' | 'drafter' = 'weights';
   const meter = meterFor(() => (stage === 'weights' ? weightsTotal : drafterTotal));
   const [room, mark, idb] = await Promise.all([freeBytes(), modelMark(base), cacheAvailable()]);
@@ -285,18 +257,21 @@ async function doLoad(): Promise<void> {
     phase('check', 'run');
     const modelU = validateRemoteUrl(base, 'model');
     const drafterU = validateRemoteUrl(drafterUrl, 'drafter');
-    const customHosts = [modelU, drafterU].filter((u) => !isTrustedWeightHost(u)).map((u) => u.host);
+    const customHosts = [modelU, drafterU].filter((u) => !isTrustedWeightUrl(u)).map((u) => u.host);
     if (customHosts.length) {
       status('note', `<b>Loading from custom host (${esc([...new Set(customHosts)].join(', '))}).</b><span>Verify you trust this URL before continuing.</span>`);
+    } else if (custom) {
+      status('note', '<b>Loading custom weights configuration.</b><span>Non-default model, drafter or SHA-256 settings are active.</span>');
     }
     const [cfg, drafterLen] = await Promise.all([checkModel(base, get, ac.signal), checkDrafter(drafterUrl, ac.signal)]);
     phase('check', 'ok', cfg.arch);
 
     current = 'weights'; phase('weights', 'run'); meter.reset();
-    status('info', mark && useCache ? 'Reading the weights from IndexedDB into the GPU.'
-      : useCache ? 'Streaming weights to the GPU. A copy stays in IndexedDB for your next visit.'
-      : idb ? 'Streaming weights to the GPU. This browser doesn\'t have room to keep a copy, so the next visit downloads them again.'
-      : 'Streaming weights to the GPU. IndexedDB is off in this window (private browsing or blocked site data), so the next visit downloads them again.');
+    const prefix = custom ? 'Custom URL: ' : '';
+    status(custom ? 'note' : 'info', mark && useCache ? `${prefix}Reading the weights from IndexedDB into the GPU.`
+      : useCache ? `${prefix}Streaming weights to the GPU. A copy stays in IndexedDB for your next visit.`
+      : idb ? `${prefix}Streaming weights to the GPU. This browser doesn't have room to keep a copy, so the next visit downloads them again.`
+      : `${prefix}Streaming weights to the GPU. IndexedDB is off in this window (private browsing or blocked site data), so the next visit downloads them again.`);
     eng = await loadDecoder(base, {
       maxContext: 4096, prefillChunk: 512, fetch: get,
       onProgress: (p) => { if (p.total) weightsTotal = p.total; },
@@ -307,27 +282,26 @@ async function doLoad(): Promise<void> {
 
     current = 'drafter'; stage = 'drafter'; meter.reset(); drafterTotal = Number.isFinite(drafterLen) ? drafterLen : MODEL_CONFIG.drafterBytes;
     phase('drafter', 'run');
-    status('info', 'Fetching the drafter and checking its SHA-256...');
+    status(custom ? 'note' : 'info', custom ? 'Custom URL: fetching the drafter and checking its SHA-256...' : 'Fetching the drafter and checking its SHA-256...');
     const res = await abortable(drafterUrl);
     if (!res.ok) throw new LoadError(`The drafter host answered HTTP ${res.status}.`, 'Check the drafter URL under Developer options.');
     const bytes = await readWithProgress(res, (_l, t) => { if (Number.isFinite(t)) drafterTotal = t; }, ac.signal);
-    const want = $<HTMLInputElement>('#drafterSha').value.trim().toLowerCase();
     const got = await sha256Hex(bytes);
     if (got !== want) throw Error(`drafter SHA-256 mismatch: got ${got}, expected ${want}`);
     eng.attachEagle(decodeEagleModel(bytes), { initialK: K, minK: K, maxK: K, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
     await eng.eagleDrafter?.ready;
-    phase('drafter', 'ok', `${got.slice(0, 8)} verified`);
+    phase('drafter', 'ok', custom ? `${got.slice(0, 8)} matched` : `${got.slice(0, 8)} verified`);
 
     current = 'compile'; phase('compile', 'run'); meter.stop();
     btn.disabled = true;
-    status('info', 'Compiling WGSL kernels...');
+    status(custom ? 'note' : 'info', 'Compiling WGSL kernels...');
     await eng.warmup();
     if (ac.signal.aborted) throw new DOMException('Download cancelled', 'AbortError');
     phase('compile', 'ok');
     engine = eng;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    ready = `Ready in ${secs} s. Drafter SHA-256 verified (<code>${got.slice(0, 12)}</code>)${fromDisk ? ', weights read from this device.' : '.'}`;
-    status('ok', ready);
+    ready = formatReadyStatus(secs, got, fromDisk, custom);
+    status(custom ? 'note' : 'ok', ready);
     $('#bay').hidden = true;
     $('#console').hidden = false;
     conState('ready', 'Ready');
@@ -348,12 +322,6 @@ async function doLoad(): Promise<void> {
   const kept = !net.stats.writeFailed && await markModel(base, weightsTotal);
   if (kept) { await showCacheState(); return; }
   status('note', `${ready}<span>The copy for your next visit didn't fit in IndexedDB (storage full, or the browser refused it), so the next visit downloads the weights again.</span>`);
-}
-
-/** "owner/repo" for a Hugging Face base URL, otherwise the URL itself. */
-function modelIdOf(base: string): string {
-  const m = /huggingface\.co\/([^/]+\/[^/]+)/.exec(base);
-  return m ? m[1]! : base === DEFAULT_MODEL ? MODEL_CONFIG.repo : base.includes(MODEL_CONFIG.weightsName) ? MODEL_CONFIG.repo : base;
 }
 
 // ----------------------------------------------------------------------------------- keys
@@ -450,6 +418,7 @@ async function startProbe(): Promise<void> {
     lastProbePill(null);
   } else {
     hero.failed(r.message);
+    hero.status(hw);
   }
   keys();
 }
@@ -589,7 +558,13 @@ document.addEventListener('click', (e) => {
   if (r) { showProbeCard(r, probe ? 'tab' : 'saved'); $('#yourCard').scrollIntoView({ behavior: smooth(), block: 'start' }); }
 });
 if (hw.ok) {
-  if (paramWarn) status('note', `<b>URL parameter ignored.</b><span>${esc(paramWarn)}</span>`);
+  if (paramWarn && customParamActive) {
+    status('note', `<b>Custom weights URL active (some URL parameters ignored).</b><span>${esc(paramWarn)} Non-default model, drafter or SHA-256 settings are active under Developer options.</span>`);
+  } else if (paramWarn) {
+    status('note', `<b>URL parameter ignored.</b><span>${esc(paramWarn)}</span>`);
+  } else if (customParamActive) {
+    status('note', '<b>Custom weights override active.</b><span>Non-default model, drafter or SHA-256 settings were supplied via the page URL. Check Developer options before loading.</span>');
+  }
   $('#load').addEventListener('click', () => {
     if (loadAbort) { loadAbort.abort('cancelled'); return; }
     void load();

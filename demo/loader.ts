@@ -3,6 +3,8 @@
 // can act on. The engine parses config.json straight from the response, so a 401 page from the host
 // used to surface as "Unexpected token 'I', "Invalid us"... is not valid JSON".
 
+import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from './model';
+
 export class LoadError extends Error {
   constructor(message: string, readonly hint: string) { super(message); this.name = 'LoadError'; }
 }
@@ -28,11 +30,107 @@ function statusHint(status: number): string {
 const STATUS_TEXT: Record<number, string> = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 408: 'Timeout', 429: 'Too Many Requests', 500: 'Server Error', 502: 'Bad Gateway', 503: 'Unavailable', 504: 'Gateway Timeout' };
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-const TRUSTED_HOSTS = new Set(['huggingface.co', ...LOOPBACK_HOSTS]);
+export const TRUSTED_HF_PREFIX = '/Ar5en1c/';
 
-/** True for huggingface.co or loopback hosts used in local testing. */
-export function isTrustedWeightHost(url: URL): boolean {
-  return TRUSTED_HOSTS.has(url.hostname.toLowerCase());
+/** True for loopback hosts used in local testing. */
+export function isLoopbackHost(url: URL): boolean {
+  return LOOPBACK_HOSTS.has(url.hostname.toLowerCase());
+}
+
+/** True for loopback hosts or Hugging Face URLs strictly under /Ar5en1c/ (no encoded traversal). */
+export function isTrustedWeightUrl(url: URL): boolean {
+  if (isLoopbackHost(url)) return true;
+  if (url.hostname.toLowerCase() !== 'huggingface.co') return false;
+  const p = url.pathname;
+  if (!p.startsWith(TRUSTED_HF_PREFIX)) return false;
+  if (/(?:%2e|%2f|%5c|\\)/i.test(p)) return false;
+  const segs = p.split('/');
+  if (segs.includes('..') || segs.includes('.')) return false;
+  return segs.length >= 3 && segs[2]!.length > 0;
+}
+
+/** Alias kept for callers checking whether a weight URL is trusted for page-URL parameters. */
+export const isTrustedWeightHost = isTrustedWeightUrl;
+
+/** True when any model URL, drafter URL or drafter SHA-256 differs from the official shipped defaults. */
+export function isCustomWeightConfig(base: string, drafterUrl: string, sha: string): boolean {
+  return base.trim().replace(/\/+$/, '') !== DEFAULT_MODEL
+    || drafterUrl.trim() !== DEFAULT_DRAFTER
+    || sha.trim().toLowerCase() !== MODEL_CONFIG.drafterSha256;
+}
+
+export interface WeightParamState {
+  model: string;
+  drafter: string;
+  sha: string;
+  warns: string[];
+  hasParam: boolean;
+  custom: boolean;
+}
+
+/** Validate ?model=, ?drafter= and ?sha= query parameters against the trusted weight allowlist. */
+export function parseWeightParams(search: string): WeightParamState {
+  const q = new URLSearchParams(search);
+  const rawModel = q.get('model')?.trim() ?? '';
+  const rawDrafter = q.get('drafter')?.trim() ?? '';
+  const rawSha = q.get('sha')?.trim() ?? '';
+  const warns: string[] = [];
+  let model = DEFAULT_MODEL;
+  let drafter = DEFAULT_DRAFTER;
+  let sha: string = MODEL_CONFIG.drafterSha256;
+  let drafterRejected = false;
+
+  if (rawModel) {
+    try {
+      const u = validateRemoteUrl(rawModel, 'model');
+      if (isTrustedWeightUrl(u)) model = rawModel;
+      else warns.push(`Ignored untrusted ?model= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/ and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
+    } catch {
+      warns.push('Ignored invalid ?model= URL parameter.');
+    }
+  }
+  if (rawDrafter) {
+    try {
+      const u = validateRemoteUrl(rawDrafter, 'drafter');
+      if (isTrustedWeightUrl(u)) drafter = rawDrafter;
+      else {
+        drafterRejected = true;
+        warns.push(`Ignored untrusted ?drafter= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/ and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
+      }
+    } catch {
+      drafterRejected = true;
+      warns.push('Ignored invalid ?drafter= URL parameter.');
+    }
+  }
+  if (rawSha && !drafterRejected) {
+    if (/^[0-9a-f]{64}$/i.test(rawSha)) sha = rawSha.toLowerCase();
+    else warns.push('Ignored invalid ?sha= parameter (expected 64 hex characters).');
+  }
+  const hasParam = !!(rawModel || rawDrafter || rawSha);
+  return { model, drafter, sha, warns, hasParam, custom: isCustomWeightConfig(model, drafter, sha) };
+}
+
+/** "owner/repo" for a Hugging Face base URL, official repo for loopback copies of the shipped weights, otherwise the URL itself. */
+export function modelIdOf(base: string): string {
+  const clean = base.trim().replace(/\/+$/, '');
+  if (clean === DEFAULT_MODEL) return MODEL_CONFIG.repo;
+  try {
+    const u = new URL(clean);
+    if (u.hostname.toLowerCase() === 'huggingface.co') {
+      const segs = u.pathname.split('/').filter(Boolean);
+      if (segs.length >= 2) return `${segs[0]}/${segs[1]}`;
+    }
+    if (isLoopbackHost(u) && clean.includes(MODEL_CONFIG.weightsName)) return MODEL_CONFIG.repo;
+  } catch { /* fall through */ }
+  return clean;
+}
+
+/** Status line once the model and drafter finish loading; avoids official "SHA-256 verified" wording for custom overrides. */
+export function formatReadyStatus(secs: string, gotSha: string, fromDisk: boolean, custom: boolean): string {
+  const disk = fromDisk ? ', weights read from this device.' : '.';
+  return custom
+    ? `Custom URL loaded in ${secs} s. Custom URL digest matched (<code>${gotSha.slice(0, 12)}</code>)${disk}`
+    : `Ready in ${secs} s. Drafter SHA-256 verified (<code>${gotSha.slice(0, 12)}</code>)${disk}`;
 }
 
 /**

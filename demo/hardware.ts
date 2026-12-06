@@ -2,6 +2,7 @@
 // Adapter detection: the GPU's name as well as Chrome allows, its capability flags, and whether Qwen3.5-2B runs on
 // it. Free and instant: no device, no GPU work. The 10 second probe (gpuProbe.ts) needs only `webgpu`.
 import { SUBGROUP_HINT } from './loader';
+import { isSubgroupSizeSupported } from '../src/decoder/engine';
 
 export type HW = {
   webgpu: boolean; adapterOk: boolean;
@@ -57,7 +58,7 @@ export async function detect(): Promise<HW> {
     const subgroups = adapter.features.has('subgroups');
     const sgMin = Number(sg?.subgroupMinSize), sgMax = Number(sg?.subgroupMaxSize);
     const sgKnown = Number.isFinite(sgMin) && sgMin > 0 && Number.isFinite(sgMax) && sgMax > 0;
-    const sg32 = !subgroups ? false : sgKnown ? sgMin <= 32 && sgMax >= 32 : null;
+    const sg32 = !subgroups ? false : sgKnown ? isSubgroupSizeSupported(sgMin, sgMax) : null;
     const out: HW = {
       ...base, adapterOk: true, name: adapterName(info), vendor: stripCtrl(info?.vendor ?? ''), arch: stripCtrl(info?.architecture ?? ''),
       f16: adapter.features.has('shader-f16'), subgroups, sg32,
@@ -71,7 +72,12 @@ export async function detect(): Promise<HW> {
       return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
     }
     if (!subgroups) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
-    if (sg32 === false) return { ...out, why: `This GPU runs ${out.sgText.replace('sg', '')}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
+    if (sg32 === false) {
+      const lanes = sgKnown && sgMin !== sgMax
+        ? `variable ${sgMin} to ${sgMax} lane`
+        : `${out.sgText.replace('sg', '')}-lane`;
+      return { ...out, why: `This GPU runs ${lanes} subgroups, and the hybrid Qwen3.5 kernels need exactly 32.`, hint: SUBGROUP_HINT };
+    }
     return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
   } catch {
     return { ...base, name: 'No GPU adapter', why: 'Could not read WebGPU adapter capabilities.', hint: NO_WEBGPU_HINT };

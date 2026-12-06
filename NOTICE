@@ -13,3 +13,7 @@ inference engine.
 Model weights are not part of this repository. Gemma 4 weights are released
 by Google and Qwen3.5 weights by the Qwen team, each under its own licence
 (both Apache-2.0 at the time of writing).
+
+The demo bundles the Geist and Geist Mono typefaces (Copyright 2023 Vercel,
+in collaboration with basement.studio), licensed under the SIL Open Font
+License, Version 1.1 (see demo/public/fonts/OFL.txt).

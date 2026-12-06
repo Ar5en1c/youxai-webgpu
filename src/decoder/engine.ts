@@ -522,6 +522,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
+/** True when the adapter's subgroup range guarantees at least 32 lanes (or is unreported and left to the runtime self-test). */
+export function isSubgroupSizeSupported(sgMin: number | undefined, sgMax: number | undefined): boolean {
+  return sgMin === undefined || (sgMin === 32 && (sgMax ?? 0) >= 32);
+}
+
 export class Qwen3Engine {
   readonly cfg: ModelConfig;
   readonly tok: BpeTokenizer;
@@ -667,7 +672,7 @@ export class Qwen3Engine {
     // adapters without subgroups (Safari, iOS, 64-wide-only GPUs) take the portable workgroup-memory
     // kernels instead.
     const sgMin = (adapter.info as any)?.subgroupMinSize, sgMax = (adapter.info as any)?.subgroupMaxSize;
-    const sgSizeOk = sgMin === undefined || (sgMin === 32 && sgMax >= 32);
+    const sgSizeOk = isSubgroupSizeSupported(sgMin, sgMax);
     const wantSubgroups = opts.reduce !== 'workgroup' && adapter.features.has('subgroups') && sgSizeOk;
     const features: GPUFeatureName[] = ['shader-f16'];
     if (wantSubgroups) features.push('subgroups' as GPUFeatureName);
@@ -679,22 +684,27 @@ export class Qwen3Engine {
         maxStorageBuffersPerShaderStage: L.maxStorageBuffersPerShaderStage, maxComputeWorkgroupStorageSize: L.maxComputeWorkgroupStorageSize,
         maxComputeInvocationsPerWorkgroup: L.maxComputeInvocationsPerWorkgroup, maxComputeWorkgroupSizeX: L.maxComputeWorkgroupSizeX },
     });
-    let reduce: ReduceMode = 'workgroup', reduceWhy = opts.reduce === 'workgroup' ? 'forced' : !adapter.features.has('subgroups') ? 'no subgroups feature'
-      : !sgSizeOk ? `subgroup size ${sgMin}..${sgMax} excludes 32` : 'subgroups not granted';
-    if (wantSubgroups && device.features.has('subgroups' as GPUFeatureName)) {
-      if (await runSubgroupSelfTest(device)) { reduce = 'subgroup'; reduceWhy = 'self test passed'; } else reduceWhy = 'subgroup self test failed';
+    try {
+      let reduce: ReduceMode = 'workgroup', reduceWhy = opts.reduce === 'workgroup' ? 'forced' : !adapter.features.has('subgroups') ? 'no subgroups feature'
+        : !sgSizeOk ? `subgroup size ${sgMin}..${sgMax} excludes 32` : 'subgroups not granted';
+      if (wantSubgroups && device.features.has('subgroups' as GPUFeatureName)) {
+        if (await runSubgroupSelfTest(device)) { reduce = 'subgroup'; reduceWhy = 'self test passed'; } else reduceWhy = 'subgroup self test failed';
+      }
+      const get = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
+      const [cfgJson, tok] = await Promise.all([get(`${root}/config.json`).then(r => r.json()), BpeTokenizer.load(root, get)]);
+      const cfg = readConfig(cfgJson);
+      if (cfg.hybrid && reduce !== 'subgroup') throw Error(`decoder: ${cfg.family} needs the subgroups feature (the DeltaNet recurrence and the head_dim 256 attention use subgroup shuffles); reduce policy is '${reduce}' (${reduceWhy})`);
+      const e = new Qwen3Engine(device, cfg, tok, opts, reduce);
+      for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
+      e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
+      await e.loadWeights(`${root}/model.safetensors`);
+      e.allocate();
+      e.initPrefixCache();
+      return e;
+    } catch (err) {
+      try { device.destroy(); } catch { /* already destroyed or lost */ }
+      throw err;
     }
-    const get = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
-    const [cfgJson, tok] = await Promise.all([get(`${root}/config.json`).then(r => r.json()), BpeTokenizer.load(root, get)]);
-    const cfg = readConfig(cfgJson);
-    if (cfg.hybrid && reduce !== 'subgroup') throw Error(`decoder: ${cfg.family} needs the subgroups feature (the DeltaNet recurrence and the head_dim 256 attention use subgroup shuffles); reduce policy is '${reduce}' (${reduceWhy})`);
-    const e = new Qwen3Engine(device, cfg, tok, opts, reduce);
-    for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
-    e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
-    await e.loadWeights(`${root}/model.safetensors`);
-    e.allocate();
-    e.initPrefixCache();
-    return e;
   }
 
   /** createBuffer with the allocation recorded for vramReport(). */

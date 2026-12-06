@@ -148,14 +148,28 @@ Model files (on Hugging Face, not in git):
 
 ## Use it
 
-Qwen3.5-2B with the drafter:
+Install directly from GitHub (the package is not on npm yet):
+
+```bash
+npm install github:Ar5en1c/youxai-webgpu
+```
+
+Qwen3.5-2B with the drafter (same options as the shootout table above):
 
 ```ts
 import { loadDecoder, decodeEagleModel } from 'youxai-webgpu';
 
 const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
 const drafter = new Uint8Array(await (await fetch('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1/resolve/main/qwen35-2b-w19a-bal-v8k.eagl1')).arrayBuffer());
-engine.attachEagle(decodeEagleModel(drafter), { initialK: 2, minK: 2, maxK: 2 });
+engine.attachEagle(decodeEagleModel(drafter), {
+  initialK: 2,
+  minK: 2,
+  maxK: 2,
+  missCooldownThreshold: 1e9,
+  cooldownSteps: 0,
+  reuseHidden: true,
+});
+await engine.eagleDrafter?.ready;
 await engine.warmup();
 
 for await (const chunk of engine.generate(

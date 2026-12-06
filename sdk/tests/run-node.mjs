@@ -30,6 +30,7 @@ const AJV_FREE = new Set([
   'wave11a-eagle-q08',
   'wave14a-gpuresident-spec',
   'wave14a-compact-tokenizer',
+  'demo-security-hardware',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

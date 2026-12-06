@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+// Offline regression tests for demo hardware detection parity with the decoder engine,
+// Hugging Face URL override allowlist / custom-weights labeling, and GPUDevice cleanup on failed loads.
+import { isSubgroupSizeSupported, Qwen3Engine } from '../../src/decoder/engine';
+import { detect, statusLine } from '../../demo/hardware';
+import {
+  isTrustedWeightUrl,
+  isTrustedWeightHost,
+  isCustomWeightConfig,
+  parseWeightParams,
+  modelIdOf,
+  formatReadyStatus,
+} from '../../demo/loader';
+import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from '../../demo/model';
+
+let failed = 0, passed = 0;
+async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`PASS  ${name}`);
+  } catch (e) {
+    failed += 1;
+    console.error(`FAIL  ${name}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+function assert(c: unknown, m: string): asserts c { if (!c) throw new Error(m); }
+
+async function withNavigator<T>(nav: Record<string, unknown>, fn: () => Promise<T>): Promise<T> {
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true });
+  try {
+    return await fn();
+  } finally {
+    if (prev) Object.defineProperty(globalThis, 'navigator', prev);
+    else delete (globalThis as Record<string, unknown>).navigator;
+  }
+}
+
+function makeAdapter(opts: {
+  vendor: string;
+  architecture?: string;
+  description?: string;
+  features?: string[];
+  subgroupMinSize?: number;
+  subgroupMaxSize?: number;
+  device?: Record<string, unknown>;
+}) {
+  const feats = new Set(opts.features ?? ['shader-f16', 'subgroups']);
+  return {
+    features: { has: (f: string) => feats.has(f) },
+    info: {
+      vendor: opts.vendor,
+      architecture: opts.architecture ?? '',
+      device: '',
+      description: opts.description ?? '',
+      subgroupMinSize: opts.subgroupMinSize,
+      subgroupMaxSize: opts.subgroupMaxSize,
+    },
+    limits: {
+      maxBufferSize: 1024 * 1024 * 1024,
+      maxStorageBufferBindingSize: 1024 * 1024 * 1024,
+      maxStorageBuffersPerShaderStage: 10,
+      maxComputeWorkgroupStorageSize: 32768,
+      maxComputeInvocationsPerWorkgroup: 256,
+      maxComputeWorkgroupSizeX: 256,
+    },
+    requestDevice: async () => opts.device ?? {
+      features: { has: () => false },
+      addEventListener: () => {},
+      lost: new Promise(() => {}),
+      destroy: () => {},
+    },
+  };
+}
+
+const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
+
+export async function main(_args: string[] = []): Promise<number> {
+  await check('subgroups: Intel 8..32 is rejected by both engine rule and demo detect()', async () => {
+    assert(isSubgroupSizeSupported(8, 32) === false, 'engine should reject 8..32');
+    const adapter = makeAdapter({ vendor: 'intel', architecture: 'gen-12lp', subgroupMinSize: 8, subgroupMaxSize: 32 });
+    const hw = await withNavigator(
+      { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter } },
+      () => detect(),
+    );
+    assert(hw.adapterOk === true, 'adapterOk');
+    assert(hw.sg32 === false, `expected sg32=false, got ${hw.sg32}`);
+    assert(hw.ok === false, `expected ok=false for Intel, got ${hw.ok}`);
+    assert(hw.sgText === 'sg8-32', `expected sg8-32, got ${hw.sgText}`);
+    assert(hw.why.includes('variable 8 to 32 lane subgroups') && hw.why.includes('exactly 32'), `unexpected why: ${hw.why}`);
+    assert(statusLine(hw) === "Intel (Gen 12lp). The 10 s test works here. Qwen3.5-2B doesn't yet.", `unexpected statusLine: ${statusLine(hw)}`);
+  });
+
+  await check('subgroups: Apple/NVIDIA 32..32 is accepted and AMD 64..64 is rejected', async () => {
+    assert(isSubgroupSizeSupported(32, 32) === true, '32..32 should pass');
+    assert(isSubgroupSizeSupported(64, 64) === false, '64..64 should fail');
+    const nv = makeAdapter({ vendor: 'nvidia', architecture: 'blackwell', subgroupMinSize: 32, subgroupMaxSize: 32 });
+    const hwNv = await withNavigator(
+      { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => nv } },
+      () => detect(),
+    );
+    assert(hwNv.ok === true && hwNv.sg32 === true, 'NVIDIA 32..32 should be ok');
+    assert(statusLine(hwNv) === 'NVIDIA (Blackwell). Ready for Qwen3.5-2B.', `statusLine: ${statusLine(hwNv)}`);
+
+    const amd = makeAdapter({ vendor: 'amd', architecture: 'rdna-3', subgroupMinSize: 64, subgroupMaxSize: 64 });
+    const hwAmd = await withNavigator(
+      { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => amd } },
+      () => detect(),
+    );
+    assert(hwAmd.ok === false && hwAmd.sg32 === false, 'AMD 64..64 should be rejected');
+    assert(hwAmd.why.includes('64-lane subgroups'), `unexpected AMD why: ${hwAmd.why}`);
+  });
+
+  await check('subgroups: demo detect() agrees with engine isSubgroupSizeSupported() across ranges', async () => {
+    const cases: [number, number, boolean][] = [
+      [4, 4, false],
+      [8, 16, false],
+      [8, 32, false],
+      [16, 32, false],
+      [32, 32, true],
+      [32, 64, true],
+      [64, 64, false],
+    ];
+    for (const [min, max, expectOk] of cases) {
+      assert(isSubgroupSizeSupported(min, max) === expectOk, `engine rule mismatch for ${min}..${max}`);
+      const adapter = makeAdapter({ vendor: 'nvidia', subgroupMinSize: min, subgroupMaxSize: max });
+      const hw = await withNavigator(
+        { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter } },
+        () => detect(),
+      );
+      assert(hw.sg32 === expectOk && hw.ok === expectOk, `demo mismatch for ${min}..${max}: sg32=${hw.sg32} ok=${hw.ok}`);
+    }
+    // Unreported subgroup bounds stay null in demo (deferred to engine runtime self-test).
+    assert(isSubgroupSizeSupported(undefined, undefined) === true, 'unreported sgMin defers to self-test');
+    const unknownAdapter = makeAdapter({ vendor: 'apple', architecture: 'metal-3' });
+    const hwUnknown = await withNavigator(
+      { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => unknownAdapter } },
+      () => detect(),
+    );
+    assert(hwUnknown.sg32 === null && hwUnknown.ok === true, 'unreported bounds should defer to self-test');
+  });
+
+  await check('urls: allowlist accepts /Ar5en1c/ and loopback, rejects third-party HF repos and traversal', () => {
+    const allowed = [
+      DEFAULT_MODEL,
+      DEFAULT_DRAFTER,
+      'https://huggingface.co/Ar5en1c/other-repo/resolve/main',
+      'http://localhost:5310/weights',
+      'http://127.0.0.1:8080/qwen3.5-2b-g32-d8-v140k-broad',
+      'http://[::1]:8000/weights',
+    ];
+    for (const raw of allowed) {
+      const u = new URL(raw);
+      assert(isTrustedWeightUrl(u) && isTrustedWeightHost(u), `should allow ${raw}`);
+    }
+
+    const blocked = [
+      'https://huggingface.co/attacker/evil-qwen/resolve/main',
+      'https://huggingface.co/attacker/evil-qwen/resolve/main/d.eagl1',
+      'https://huggingface.co/Ar5en1c-evil/repo/resolve/main',
+      'https://huggingface.co/ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main',
+      'https://huggingface.co/Ar5en1c/',
+      'https://huggingface.co/Ar5en1c/../attacker/evil/resolve/main',
+      'https://huggingface.co/Ar5en1c/%2e%2e/attacker/evil/resolve/main',
+      'https://huggingface.co/Ar5en1c/repo%2f..%2f..%2fattacker/resolve/main',
+      'https://evil.example/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main',
+      'https://huggingface.co.evil.example/Ar5en1c/repo/resolve/main',
+    ];
+    for (const raw of blocked) {
+      const u = new URL(raw);
+      assert(!isTrustedWeightUrl(u) && !isTrustedWeightHost(u), `should block ${raw}`);
+    }
+  });
+
+  await check('urls: parseWeightParams rejects third-party HF repo + attacker sha, flags custom overrides', () => {
+    const clean = parseWeightParams('');
+    assert(!clean.hasParam && !clean.custom && clean.warns.length === 0, 'empty search should be official default');
+    assert(clean.model === DEFAULT_MODEL && clean.drafter === DEFAULT_DRAFTER && clean.sha === MODEL_CONFIG.drafterSha256, 'defaults');
+
+    const evilSha = 'ab'.repeat(32);
+    const attack = parseWeightParams(
+      `?model=${encodeURIComponent('https://huggingface.co/attacker/evil-qwen/resolve/main')}`
+      + `&drafter=${encodeURIComponent('https://huggingface.co/attacker/evil-qwen/resolve/main/d.eagl1')}`
+      + `&sha=${evilSha}`,
+    );
+    assert(attack.model === DEFAULT_MODEL, `evil model leaked: ${attack.model}`);
+    assert(attack.drafter === DEFAULT_DRAFTER, `evil drafter leaked: ${attack.drafter}`);
+    assert(attack.sha === MODEL_CONFIG.drafterSha256, `evil sha leaked: ${attack.sha}`);
+    assert(attack.warns.length === 2, `expected 2 warnings, got ${attack.warns.length}`);
+    assert(attack.warns[0]!.includes('huggingface.co/Ar5en1c/'), `warning text: ${attack.warns[0]}`);
+    assert(!attack.custom, 'all rejected params should keep default config');
+
+    const local = parseWeightParams(`?model=${encodeURIComponent('http://127.0.0.1:8080/weights')}`);
+    assert(local.model === 'http://127.0.0.1:8080/weights' && local.custom && local.warns.length === 0, 'loopback override');
+
+    const customShaOnly = parseWeightParams(`?sha=${evilSha}`);
+    assert(customShaOnly.sha === evilSha && customShaOnly.custom, 'custom sha override should set custom=true');
+
+    assert(!isCustomWeightConfig(DEFAULT_MODEL, DEFAULT_DRAFTER, MODEL_CONFIG.drafterSha256), 'official config is not custom');
+    assert(isCustomWeightConfig('https://huggingface.co/Ar5en1c/other/resolve/main', DEFAULT_DRAFTER, MODEL_CONFIG.drafterSha256), 'other repo is custom');
+  });
+
+  await check('urls: custom ready status drops official SHA-256 verified wording and modelIdOf resists spoofing', () => {
+    const official = formatReadyStatus('2.4', MODEL_CONFIG.drafterSha256, false, false);
+    assert(official.includes('Drafter SHA-256 verified'), `official status: ${official}`);
+
+    const custom = formatReadyStatus('2.4', 'ab'.repeat(32), false, true);
+    assert(custom.includes('Custom URL loaded') && custom.includes('Custom URL digest matched'), `custom status: ${custom}`);
+    assert(!custom.includes('SHA-256 verified'), `custom status must not say SHA-256 verified: ${custom}`);
+
+    assert(modelIdOf(DEFAULT_MODEL) === MODEL_CONFIG.repo, 'default modelId');
+    assert(modelIdOf(`http://127.0.0.1:8080/${MODEL_CONFIG.weightsName}`) === MODEL_CONFIG.repo, 'loopback official weights');
+    const spoof1 = `https://evil.example/${MODEL_CONFIG.weightsName}`;
+    assert(modelIdOf(spoof1) === spoof1, `spoofed weightsName host should not map to official repo: ${modelIdOf(spoof1)}`);
+    const spoof2 = `https://evil.example/huggingface.co/${MODEL_CONFIG.repo}/resolve/main`;
+    assert(modelIdOf(spoof2) === spoof2, `spoofed path should not map to official repo: ${modelIdOf(spoof2)}`);
+  });
+
+  await check('engine: Qwen3Engine.load destroys acquired GPUDevice when fetch aborts or hybrid check fails', async () => {
+    let destroyed = 0;
+    const mockDevice = {
+      features: { has: () => false },
+      addEventListener: () => {},
+      lost: new Promise(() => {}),
+      destroy: () => { destroyed += 1; },
+    };
+    const adapter = makeAdapter({ vendor: 'intel', subgroupMinSize: 8, subgroupMaxSize: 32, device: mockDevice });
+
+    let err1: unknown = null;
+    try {
+      await withNavigator(
+        { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter } },
+        () => Qwen3Engine.load('http://127.0.0.1:9999/model', {
+          fetch: async () => { throw new DOMException('Download cancelled', 'AbortError'); },
+        }),
+      );
+    } catch (e) {
+      err1 = e;
+    }
+    assert(err1 instanceof DOMException && err1.name === 'AbortError', `expected AbortError, got ${String(err1)}`);
+    assert(destroyed === 1, `expected device.destroy() once on abort, got ${destroyed}`);
+
+    // Case 2: hybrid config on Intel 8..32 adapter fails after config + tokenizer load and must destroy device.
+    let destroyed2 = 0;
+    const mockDevice2 = {
+      features: { has: () => false },
+      addEventListener: () => {},
+      lost: new Promise(() => {}),
+      destroy: () => { destroyed2 += 1; },
+    };
+    const adapter2 = makeAdapter({ vendor: 'intel', subgroupMinSize: 8, subgroupMaxSize: 32, device: mockDevice2 });
+    const hybridCfg = {
+      model_type: 'qwen3_5',
+      text_config: {
+        model_type: 'qwen3_5_text', hidden_size: 1024, intermediate_size: 3584, num_hidden_layers: 4,
+        num_attention_heads: 8, num_key_value_heads: 2, head_dim: 256, vocab_size: 16,
+        rms_norm_eps: 1e-6, tie_word_embeddings: true, attn_output_gate: true, hidden_act: 'silu',
+        linear_conv_kernel_dim: 4, linear_key_head_dim: 128, linear_value_head_dim: 128,
+        linear_num_key_heads: 16, linear_num_value_heads: 16,
+        rope_parameters: { rope_type: 'default', rope_theta: 10000000, partial_rotary_factor: 0.25 },
+        layer_types: ['linear_attention', 'linear_attention', 'linear_attention', 'full_attention'],
+      },
+    };
+    const minTok = {
+      model: { type: 'BPE', vocab: { a: 0, b: 1 }, merges: [] },
+      normalizer: null,
+      pre_tokenizer: { type: 'ByteLevel', use_regex: true },
+      added_tokens: [],
+    };
+    const minTokCfg = {
+      chat_template: '<|im_start|>enable_thinking render_content<|im_end|>',
+      eos_token: '<|im_end|>',
+    };
+    let err2: unknown = null;
+    try {
+      await withNavigator(
+        { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter2 } },
+        () => Qwen3Engine.load('http://127.0.0.1:9999/model', {
+          fetch: async (input) => {
+            const url = String(input);
+            if (url.endsWith('/config.json')) return new Response(JSON.stringify(hybridCfg), { status: 200 });
+            if (url.endsWith('/tokenizer.json')) return new Response(JSON.stringify(minTok), { status: 200 });
+            if (url.endsWith('/tokenizer_config.json')) return new Response(JSON.stringify(minTokCfg), { status: 200 });
+            return new Response(null, { status: 404 });
+          },
+        }),
+      );
+    } catch (e) {
+      err2 = e;
+    }
+    assert(err2 instanceof Error && /needs the subgroups feature/i.test(err2.message), `expected subgroups error, got ${String(err2)}`);
+    assert(destroyed2 === 1, `expected device.destroy() once on hybrid reject, got ${destroyed2}`);
+  });
+
+  console.log(`\ndemo-security-hardware: ${passed} passed, ${failed} failed`);
+  return failed ? 1 : 0;
+}
