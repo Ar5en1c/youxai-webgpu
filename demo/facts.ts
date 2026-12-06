@@ -54,7 +54,7 @@ const mxCount = (d: MxDevice) => MX.cells.filter((c) => c.device === d).length;
 const mxWins = (d: MxDevice, k: 'fastestDecode' | 'fastestTtft') => MX.cells.filter((c) => c.device === d && c[k] === 'ours').length;
 const mxRows = (engine: string, status: string) => MX.cells.reduce((n, c) => n + c.rows.filter((r) => r.engine === engine && r.status === status).length, 0);
 const mxRivalFails = MX.cells.reduce((n, c) => n + c.rows.filter((r) => r.engine !== 'ours' && r.status === 'fail').length, 0);
-const mx = { source: MATRIX_RECEIPT, machine: mxDevices.map((d) => MX.devices[d].label).join(' and '), date: MX.sweep.dates, runs: '3 sessions per rival, 6 YouxAI sessions per cell', exact: 'YouxAI token ids match the oracle in every cell' };
+const mx = { source: MATRIX_RECEIPT, machine: mxDevices.map((d) => MX.devices[d].label).join(' and '), date: MX.sweep.dates, runs: '3 sessions per rival, 6 YouxAI sessions per cell', exact: 'Identical token ids across all 6 YouxAI sessions in every cell' };
 
 export const FACTS: Record<string, Fact> = {
   // Hero rest state: the verified row above.

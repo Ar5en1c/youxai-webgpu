@@ -85,10 +85,19 @@ same('matrix.rtx.ttft', recount.rtx5070.ttft);
 same('matrix.ours.fail', ours.filter((r) => r.status !== 'ok').length);
 same('matrix.rival.fail', allRows.filter((r) => r.engine !== 'ours' && r.status === 'fail').length);
 same('matrix.rival.wins', mxCells.reduce((n, c) => n + (c.fastestTtft !== 'ours') + (c.fastestDecode !== 'ours'), 0));
+const expectedRivalWins = mxCells.flatMap((c) => {
+  const out = [];
+  const oursRow = c.rows.find((r) => r.engine === 'ours');
+  const of = (e) => c.rows.find((r) => r.engine === e);
+  if (c.fastestTtft !== 'ours') out.push({ model: c.model, device: c.device, length: c.length, metric: 'ttft', rival: c.fastestTtft, rivalValue: of(c.fastestTtft).ttftMs, youxaiValue: oursRow.ttftMs });
+  if (c.fastestDecode !== 'ours') out.push({ model: c.model, device: c.device, length: c.length, metric: 'decode', rival: c.fastestDecode, rivalValue: of(c.fastestDecode).decodeTps, youxaiValue: oursRow.decodeTps });
+  return out;
+});
+if (JSON.stringify(mx.rivalWins) !== JSON.stringify(expectedRivalWins)) fail.push('receipt rivalWins disagrees with its cell rows');
 if (FACTS['matrix.m1.decode'].display !== `${recount.m1.decode} of ${recount.m1.cells}`) fail.push('matrix.m1.decode display disagrees with the receipt');
 if (FACTS['matrix.rtx.decode'].display !== `${recount.rtx5070.decode} of ${recount.rtx5070.cells}`) fail.push('matrix.rtx.decode display disagrees with the receipt');
-// The fact metadata says 6 YouxAI sessions, 3 per rival and an exact oracle in every cell; hold the receipt to that.
-if (ours.some((r) => r.sessions !== 6 || r.oracleMismatches !== 0)) fail.push('receipt: a YouxAI row is not 6 sessions with 0 oracle mismatches');
+// The fact metadata says 6 YouxAI sessions, 3 per rival and 0 cross-session token mismatches in every cell; hold the receipt to that.
+if (ours.some((r) => r.sessions !== 6 || r.oracleMismatches !== 0)) fail.push('receipt: a YouxAI row is not 6 sessions with 0 cross-session mismatches');
 if (allRows.some((r) => r.engine !== 'ours' && r.status === 'ok' && r.sessions !== 3)) fail.push('receipt: a clean rival row is not 3 sessions');
 for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
   ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {

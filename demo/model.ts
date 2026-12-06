@@ -4,8 +4,9 @@
 //
 // Default weights: the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPTQ 4-bit g32 on a broad public
 // corpus, int8 down_proj, 140,189 of Qwen3.5's 248,320 vocabulary rows). The Hugging Face repo is uploaded right before
-// the public push; until then, point ?model= at a local copy of the folder. The drafter repo is the renamed
-// `Ar5en1c/qwen35-2b-eagle-w12a-v8k` (same file, same SHA-256); Hugging Face redirects the old name.
+// the public push; until then, point ?model= at a local copy of the folder. The drafter repo will be renamed from
+// `Ar5en1c/qwen35-2b-eagle-w12a-v8k` (same file, same SHA-256) right before the public push, so Hugging Face redirects
+// the old name.
 export const MODEL_CONFIG = {
   repo: 'Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU',
   weightsName: 'qwen3.5-2b-g32-d8-v140k-broad',

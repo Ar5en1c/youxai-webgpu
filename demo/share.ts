@@ -102,7 +102,8 @@ export function mountShareSheet(host: HTMLElement, build: (gpu: string) => Share
   const apply = (gpu: string) => {
     input = build(gpu);
     xa.href = xIntent(input.text);
-    if (input.issue) sub.href = input.issue;
+    sub.hidden = !input.issue;
+    sub.href = input.issue ?? '#';
     reset.hidden = gpu === reported;
     if (document.activeElement !== field && field.value !== gpu) field.value = gpu;
     blob = null;
