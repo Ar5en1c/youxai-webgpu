@@ -1,0 +1,85 @@
+name: GPU probe submission
+description: Add your GPU's 10 second WebGPU probe to the bandwidth map. Start from the demo's Submit probe to scoreboard button so every field is filled in for you.
+title: "[Probe] "
+labels: ["probe"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Run the 10 second GPU test in the [demo](https://ar5en1c.github.io/youxai-webgpu/demo/). It downloads nothing and works in any WebGPU browser, including Intel, AMD, Safari and phones. When it finishes, press Submit probe to scoreboard on your card and the demo fills in this form.
+
+        A probe is a kernel measurement (stream bandwidth and 4-bit dot product throughput with a known answer check), not a model run. Probes go on the Probes tab and never mix with verified SHA-256 runs. Please don't edit the numbers.
+  - type: input
+    id: gpu
+    attributes:
+      label: GPU
+      description: The chip, e.g. Apple M2 or NVIDIA GeForce RTX 4070. The demo lets you name it when the browser only says "Apple GPU".
+    validations:
+      required: true
+  - type: input
+    id: adapter
+    attributes:
+      label: Browser adapter name
+      description: What the browser itself reported, e.g. Apple GPU or NVIDIA (Blackwell).
+    validations:
+      required: true
+  - type: input
+    id: vendor_arch
+    attributes:
+      label: Vendor / architecture
+      placeholder: apple / metal-3
+    validations:
+      required: true
+  - type: input
+    id: os_browser
+    attributes:
+      label: OS / browser
+      placeholder: macOS / Chrome 158
+    validations:
+      required: true
+  - type: input
+    id: stream_gbs
+    attributes:
+      label: Stream bandwidth (GB/s)
+    validations:
+      required: true
+  - type: input
+    id: compute_gflops
+    attributes:
+      label: Compute (GFLOPS)
+    validations:
+      required: true
+  - type: input
+    id: known_answer
+    attributes:
+      label: Known answer check
+      placeholder: 16/16 rows
+    validations:
+      required: true
+  - type: input
+    id: features
+    attributes:
+      label: Features
+      placeholder: shader-f16 yes, subgroups sg32, Qwen3.5-2B runs
+  - type: textarea
+    id: payload
+    attributes:
+      label: Probe JSON
+      description: Filled in by the demo. A maintainer copies this into the row's probe field in demo/scoreboard.json on merge.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: receipt
+    attributes:
+      label: PNG card (optional)
+      description: Drag in the card the demo saved.
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Checks
+      options:
+        - label: The demo showed "known answer passed" for this test.
+          required: true
+        - label: I ran it on my own hardware and didn't edit the numbers.
+          required: true

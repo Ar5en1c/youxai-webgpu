@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The log rail: tokens per second on a log axis, 10 to 1,000 (extended a decade if a mark falls outside). Recorded
+// The log rail: tokens per second (or GB/s on the Probes tab) on a log axis, 10 to 1,000 (extended a decade if a mark falls outside). Recorded
 // machines are ink ticks with a bracket from their slowest prompt to their fastest; a measured run is solid
 // vermilion; a projection is a hollow vermilion bracket across its band. At most four labels.
 import { fitCanvas, redrawOn, token } from './matrix';
@@ -13,6 +13,7 @@ const PRIORITY = (m: RailMark) => (m.kind !== 'recorded' ? 0 : m.emphasis ? 1 : 
 
 export function mountRail(cv: HTMLCanvasElement, o: { unit?: string } = {}) {
   let marks: RailMark[] = [];
+  let unit = o.unit ?? 'tok/s';
   const draw = () => {
     const { w, h, c } = fitCanvas(cv);
     c.clearRect(0, 0, w, h);
@@ -38,7 +39,7 @@ export function mountRail(cv: HTMLCanvasElement, o: { unit?: string } = {}) {
       c.fillText(t.toLocaleString('en-US'), x, h - 4);
     }
     c.textAlign = 'right';
-    c.fillText(`${o.unit ?? 'tok/s'}, log`, w - R, 13);
+    c.fillText(`${unit}, log`, w - R, 13);
     // Marks: brackets under the axis, ticks through it.
     const labelled = [...marks].sort((a, b) => PRIORITY(a) - PRIORITY(b)).slice(0, 4).map((m) => m.id);
     let above = true;
@@ -59,9 +60,10 @@ export function mountRail(cv: HTMLCanvasElement, o: { unit?: string } = {}) {
       c.fillText(m.label, x, above ? axisY - 14 : axisY + 26);
       above = !above;
     }
-    cv.setAttribute('aria-label', marks.length ? `Log rail of tokens per second: ${marks.map((m) => `${m.label} ${m.value.toFixed(1)}${m.kind === 'projected' ? ' projected' : ''}`).join(', ')}` : 'Log rail of tokens per second');
+    const what = unit === 'tok/s' ? 'tokens per second' : unit;
+    cv.setAttribute('aria-label', marks.length ? `Log rail of ${what}: ${marks.map((m) => `${m.label} ${m.value.toFixed(1)}${m.kind === 'projected' ? ' projected' : ''}`).join(', ')}` : `Log rail of ${what}`);
   };
   cv.setAttribute('role', 'img');
   redrawOn(cv, draw);
-  return { set(m: RailMark[]): void { marks = m; draw(); } };
+  return { set(m: RailMark[], u?: string): void { marks = m; if (u) unit = u; draw(); } };
 }

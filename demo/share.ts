@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // The share sheet: the card preview on the left (the same canvas the PNG comes from), actions on the right. The PNG
 // is rendered as soon as the result exists and kept, so the clipboard and share calls run inside the click with
-// nothing awaited before them. Post on X is a real anchor (never preventDefault'ed) that also copies the card.
+// nothing awaited before them. Post on X is a real anchor (never preventDefault'ed) that also copies the card. A GPU
+// name field sits on top: renaming redraws the card and rewrites the post text and the prefilled issue.
 import { cardBlob, cardName, drawCard, type CardData } from './card';
 import { DEMO_URL } from './config';
+import { gpuLabel, gpuPresets, gpuReported, gpuVendor, isGeneric, onGpuLabel, setGpuLabel } from './gpuName';
 
-export type ShareInput = { card: CardData; text: string; json: unknown; issue?: string | null };
+export type ShareInput = { card: CardData; text: string; json: unknown; issue?: string | null; issueLabel?: string };
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
 const theme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
@@ -32,47 +34,91 @@ function save(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export function mountShareSheet(host: HTMLElement, input: ShareInput): { blob: () => Blob | null } {
+let sheetSeq = 0;
+const mounted = new WeakMap<HTMLElement, () => void>();
+
+/**
+ * Mount the sheet. `build` returns the card, post text, JSON and issue URL for a GPU name; the sheet calls it again
+ * whenever the visitor renames their GPU, so the card, the X post and the scoreboard issue always carry one name.
+ */
+export function mountShareSheet(host: HTMLElement, build: (gpu: string) => ShareInput): { blob: () => Blob | null; dispose: () => void } {
+  mounted.get(host)?.();
+  const life = new AbortController();
   let blob: Blob | null = null;
+  let input = build(gpuLabel());
+  let seq = 0;
+  const id = `gp${++sheetSeq}`;
   const canCopy = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
     && (typeof ClipboardItem.supports !== 'function' || ClipboardItem.supports('image/png'));
-  const name = cardName(input.card);
+  const reported = gpuReported() || gpuLabel();
+  const options = gpuPresets(gpuVendor()).map((g) => `<option value="${esc(g)}"></option>`).join('');
   host.innerHTML = `
     <div class="sheet">
       <figure class="sheet-card"><canvas aria-label="Share card preview"></canvas></figure>
       <div class="sheet-act">
+        <div class="gpu-pick">
+          <label for="${id}">GPU name on the card</label>
+          <div class="gpu-pick-row">
+            <input id="${id}" type="text" list="${id}l" value="${esc(gpuLabel())}" maxlength="48" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="${id}h">
+            <button class="linkish" type="button" data-a="gpu-reset"${gpuLabel() === reported ? ' hidden' : ''}>Reset</button>
+          </div>
+          <datalist id="${id}l">${options}</datalist>
+          <small id="${id}h">${isGeneric(reported) ? `Your browser says "${esc(reported)}". Pick your chip so the card names it.` : `Your browser says "${esc(reported)}".`}</small>
+        </div>
         ${canCopy ? '<button class="key" type="button" data-a="copy"><span class="key-l">Copy card</span><span class="key-s">PNG to the clipboard</span></button>' : ''}
         <button class="key ghost" type="button" data-a="share" hidden><span class="key-l">Share</span></button>
         <a class="key ghost" data-a="x" target="_blank" rel="noopener" href="${esc(xIntent(input.text))}"><span class="key-l">Post on X</span></a>
         <button class="key ghost" type="button" data-a="save"><span class="key-l">Save PNG</span></button>
-        ${input.issue ? `<a class="key ghost" data-a="submit" target="_blank" rel="noopener" href="${esc(input.issue)}"><span class="key-l">Submit to scoreboard</span><span class="key-s">prefilled GitHub issue</span></a>` : ''}
+        <a class="key ghost" data-a="submit" target="_blank" rel="noopener" href="${esc(input.issue ?? '#')}"${input.issue ? '' : ' hidden'}><span class="key-l">${esc(input.issueLabel ?? 'Submit to scoreboard')}</span><span class="key-s">prefilled GitHub issue</span></a>
         <button class="key ghost" type="button" data-a="json"><span class="key-l">Copy result JSON</span></button>
         <p class="sheet-note" role="status"></p>
       </div>
     </div>`;
   const cv = host.querySelector('canvas')!, note = host.querySelector<HTMLElement>('.sheet-note')!;
   const fig = host.querySelector<HTMLElement>('.sheet-card')!;
+  const field = host.querySelector<HTMLInputElement>(`#${id}`)!, reset = host.querySelector<HTMLButtonElement>('[data-a="gpu-reset"]')!;
+  const xa = host.querySelector<HTMLAnchorElement>('[data-a="x"]')!, sub = host.querySelector<HTMLAnchorElement>('[data-a="submit"]')!;
   const say = (t: string) => { note.textContent = t; };
   const flash = () => { fig.classList.add('copied'); setTimeout(() => fig.classList.remove('copied'), 400); };
+  const name = () => cardName(input.card);
 
   const render = async () => {
+    const mine = ++seq;
     const t = theme();
     const [preview, b] = await Promise.all([drawCard(input.card, t, 2), cardBlob(input.card, t)]);
+    if (mine !== seq) return; // a newer name or theme already started a render
     cv.width = preview.width; cv.height = preview.height;
     cv.getContext('2d')!.drawImage(preview, 0, 0);
     blob = b;
-    const file = new File([b], name, { type: 'image/png' });
+    const file = new File([b], name(), { type: 'image/png' });
     const sh = host.querySelector<HTMLButtonElement>('[data-a="share"]')!;
     sh.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
   };
   void render();
-  new MutationObserver(() => { void render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  const themeObs = new MutationObserver(() => { void render(); });
+  themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  // Renaming: rebuild everything from the new name, then redraw. Links update at once; the PNG follows a frame later.
+  const apply = (gpu: string) => {
+    input = build(gpu);
+    xa.href = xIntent(input.text);
+    if (input.issue) sub.href = input.issue;
+    reset.hidden = gpu === reported;
+    if (document.activeElement !== field && field.value !== gpu) field.value = gpu;
+    blob = null;
+    void render();
+  };
+  const off = onGpuLabel(apply);
+  let typing = 0;
+  field.addEventListener('input', () => { clearTimeout(typing); typing = window.setTimeout(() => setGpuLabel(field.value), 160); });
+  field.addEventListener('change', () => { clearTimeout(typing); setGpuLabel(field.value); field.value = gpuLabel(); });
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter') field.blur(); });
 
   const copyCard = (then: string): void => {
     if (!blob) { say('The card is still rendering. Try again in a moment.'); return; }
     const b = blob;
     navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(() => { flash(); say(then); }, () => {
-      save(b, name);
+      save(b, name());
       say('This page can\'t write images to the clipboard here, so the card was saved as a PNG instead.');
     });
   };
@@ -84,18 +130,22 @@ export function mountShareSheet(host: HTMLElement, input: ShareInput): { blob: (
     if (a === 'copy') {
       copyCard('Copied.');
       const l = el.querySelector('.key-l'); if (l) { l.textContent = 'Copied'; setTimeout(() => { l.textContent = 'Copy card'; }, 2000); }
+    } else if (a === 'gpu-reset') {
+      setGpuLabel(reported); field.value = gpuLabel();
     } else if (a === 'x') {
       if (canCopy) copyCard('Copied. Paste it into your post.');
-      else if (blob) { save(blob, name); say('Saved the card as a PNG. Attach it to your post.'); }
+      else if (blob) { save(blob, name()); say('Saved the card as a PNG. Attach it to your post.'); }
     } else if (a === 'save') {
-      if (blob) save(blob, name);
+      if (blob) save(blob, name());
     } else if (a === 'share') {
       if (!blob) return;
-      const file = new File([blob], name, { type: 'image/png' });
+      const file = new File([blob], name(), { type: 'image/png' });
       navigator.share({ files: [file], text: input.text }).catch(() => { /* dismissed */ });
     } else if (a === 'json') {
       navigator.clipboard?.writeText(JSON.stringify(input.json, null, 2)).then(() => say('Result JSON copied.'), () => say('The clipboard is blocked here.'));
     }
-  });
-  return { blob: () => blob };
+  }, { signal: life.signal });
+  const dispose = () => { off(); themeObs.disconnect(); life.abort(); seq++; mounted.delete(host); };
+  mounted.set(host, dispose);
+  return { blob: () => blob, dispose };
 }

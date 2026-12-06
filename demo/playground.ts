@@ -7,6 +7,7 @@ import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { cardName, drawCard, type CardData } from './card';
 import { issueUrl, payloadOf, type LiveRun } from './scoreboard';
 import { mountShareSheet, verifiedText } from './share';
+import { gpuLabel } from './gpuName';
 import { mountReadout, readoutText, fitCanvas, token, redrawOn } from './matrix';
 import { drawTape } from './tape';
 import { drawPlate, diffBits } from './plate';
@@ -311,9 +312,12 @@ export function mountPlayground(o: Opts) {
       };
       if (same) {
         o.onVerified(runInfo);
-        const card: CardData = { kind: 'verified', gpu: runInfo.gpu, browser: ag.browser, os: ag.os, prompt: `${p.chip} prompt`, tokens: b.ids.length,
-          plainTps: a.tps, turboTps: b.tps, plainTimes: a.times, turboTimes: b.times, sha256: ha, date: runInfo.date };
-        mountShareSheet(share, { card, text: verifiedText(b.tps, ag.browser, runInfo.gpu), json: payloadOf(runInfo), issue: issueUrl(runInfo) });
+        mountShareSheet(share, (gpu) => {
+          const named: LiveRun = { ...runInfo, gpu, adapter: hw?.adapterOk ? hw.name : undefined };
+          const card: CardData = { kind: 'verified', gpu, browser: ag.browser, os: ag.os, prompt: `${p.chip} prompt`, tokens: b.ids.length,
+            plainTps: a.tps, turboTps: b.tps, plainTimes: a.times, turboTimes: b.times, sha256: ha, date: runInfo.date };
+          return { card, text: verifiedText(b.tps, ag.browser, gpu), json: payloadOf(named), issue: issueUrl(named) };
+        });
       }
     } catch (e) {
       ex.className = 'exact bad';
@@ -333,7 +337,7 @@ export function mountPlayground(o: Opts) {
     void race();
   });
 
-  const gpuName = () => (hw?.adapterOk ? hw.name : 'Your GPU');
+  const gpuName = () => (hw?.adapterOk ? gpuLabel() : 'Your GPU');
 
   $('#dlRecorded').addEventListener('click', async () => {
     const p = PROMPTS[promptIdx]!;

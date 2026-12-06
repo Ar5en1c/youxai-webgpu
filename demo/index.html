@@ -70,6 +70,7 @@
       <button class="key" id="keyA" type="button"><span class="key-l">Test your GPU in 10 s</span><span class="key-s"><span data-fact-v="probe.download">{{probe.download}}</span> download. Works in any WebGPU browser.</span><i class="breath" aria-hidden="true"></i></button>
       <button class="key ghost" id="keyB" type="button"><span class="key-l">Launch Qwen3.5-2B</span><span class="key-s"><span data-fact-v="download.total">{{download.total}}</span> once, then it loads from this device.</span></button>
       <p class="key-note" id="keyNote" hidden></p>
+      <p class="last-probe" id="lastProbe" hidden><span id="lastProbeText"></span> <button class="linkish" type="button" id="lastProbeRun">Run again</button> <button class="linkish" type="button" id="lastProbeCard">Card</button></p>
     </div>
 
     <div class="inst" id="inst" data-state="rest">

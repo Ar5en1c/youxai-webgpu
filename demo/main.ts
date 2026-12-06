@@ -5,17 +5,18 @@
 import { loadDecoder, decodeEagleModel, type DecoderEngine } from '../src/decoder';
 import { BRAND, REPO_URL, repoPath, BUILD } from './config';
 import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from './model';
-import { FACTS, factText, COPY } from './facts';
+import { FACTS, factText, COPY, num } from './facts';
 import { mountShootout } from './shootoutView';
 import { mountRewind, mountDrift } from './viz';
 import { mountPlayground } from './playground';
 import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError, SUBGROUP_HINT } from './loader';
 import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
-import { mountScoreboard } from './scoreboard';
+import { mountScoreboard, probeIssueUrl, probePayloadOf, type LiveProbe } from './scoreboard';
 import { mountHero } from './heroInstrument';
 import { detect, type HW } from './hardware';
 import { runProbe, type ProbeResult } from './gpuProbe';
 import { mountShareSheet, probeText } from './share';
+import { initGpuName } from './gpuName';
 import type { CardData } from './card';
 
 const K = MODEL_CONFIG.K;
@@ -371,29 +372,80 @@ async function startProbe(): Promise<void> {
     probe = r;
     hero.tick(1e9);
     hero.probed(r, hw);
-    try { localStorage.setItem('yx-probe', JSON.stringify({ ...r, gpu: hw.name, at: Date.now() })); } catch { /* private mode */ }
-    showProbeCard(r);
+    saveProbe(r);
+    showProbeCard(r, 'tab');
+    lastProbePill(null);
   } else {
     hero.failed(r.message);
   }
   keys();
 }
 
-function showProbeCard(r: Extract<ProbeResult, { ok: true }>): void {
+// The latest probe stays on this device, so a returning visitor sees their last reading and can post or submit it
+// without testing again. Stored as the probe result plus the adapter string and a timestamp.
+type OkProbe = Extract<ProbeResult, { ok: true }>;
+type SavedProbe = OkProbe & { adapter: string; at: number };
+const PROBE_KEY = 'yx-probe';
+
+function saveProbe(r: OkProbe): void {
   if (!hw) return;
-  const card: CardData = {
-    kind: 'probe', gpu: hw.name, browser: hw.browser, os: hw.os, streamGBs: r.streamGBs, computeGFlops: r.computeGFlops,
-    projLo: r.proj?.lo ?? null, projHi: r.proj?.hi ?? null,
-    caps: { webgpu: true, f16: hw.f16, sg32: hw.sg32 === true, maxBufferMiB: hw.maxBufferMiB }, date: r.date,
+  try { localStorage.setItem(PROBE_KEY, JSON.stringify({ ...r, adapter: hw.name, at: Date.now() } satisfies SavedProbe)); } catch { /* private mode */ }
+}
+
+function loadProbe(): SavedProbe | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(PROBE_KEY) ?? 'null') as Partial<SavedProbe> | null;
+    if (!x || x.ok !== true || !Number.isFinite(x.streamGBs) || !Number.isFinite(x.computeGFlops) || !x.knownAnswer?.pass) return null;
+    if (typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null;
+    return { ...x, adapter: typeof x.adapter === 'string' ? x.adapter : '', at: Number(x.at) || 0, proj: x.proj ?? null } as SavedProbe;
+  } catch { return null; }
+}
+
+function agoText(at: number): string {
+  const d = Math.floor((Date.now() - at) / 864e5);
+  return !at ? '' : d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : 'a while ago';
+}
+
+/** The returning visitor pill under the hero keys. Hidden once this tab measures its own probe. */
+function lastProbePill(saved: SavedProbe | null): void {
+  const el = $('#lastProbe');
+  if (!saved || probe || probeAbort) { el.hidden = true; return; }
+  el.hidden = false;
+  const when = agoText(saved.at);
+  $('#lastProbeText', el).textContent = `Last test on this device${when ? `, ${when}` : ''}: ${num(saved.streamGBs)} GB/s, ${num(saved.computeGFlops, 0)} GFLOPS.`;
+  $('#lastProbeRun', el).onclick = () => { void startProbe(); };
+  $('#lastProbeCard', el).onclick = () => { showProbeCard(saved, 'saved'); $('#yourCard').scrollIntoView({ behavior: smooth(), block: 'start' }); };
+}
+
+function liveProbe(r: OkProbe, gpu: string, from: LiveProbe['from']): LiveProbe | null {
+  if (!hw) return null;
+  return {
+    gpu, adapter: hw.name, vendor: hw.vendor, arch: hw.arch, os: hw.os, browser: hw.browser,
+    streamGBs: r.streamGBs, computeGFlops: r.computeGFlops, bufferMiB: r.bufferMiB, knownAnswerRows: r.knownAnswer.rows,
+    f16: hw.f16, subgroups: hw.sgText, qwen35: hw.ok, projection: r.proj, date: r.date, from,
   };
-  const json = { kind: 'probe', gpu: hw.name, vendor: hw.vendor, arch: hw.arch, browser: hw.browser, os: hw.os,
-    streamGBs: Math.round(r.streamGBs * 100) / 100, computeGFlops: Math.round(r.computeGFlops), bufferMiB: r.bufferMiB,
-    knownAnswer: '16/16', f16: hw.f16, subgroups: hw.sgText || 'none', qwen35: hw.ok, projection: r.proj, date: r.date };
+}
+
+function showProbeCard(r: OkProbe, from: LiveProbe['from']): void {
+  if (!hw) return;
+  const h = hw;
+  const first = liveProbe(r, h.name, from);
+  if (first) scoreboard.probe(first);
   $('#yourCard').hidden = false;
-  $('#cardLede').textContent = r.proj
-    ? 'This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.'
-    : 'A 10 second kernel test with a known answer check. Launch the model to get a measured tok/s number with a SHA-256 check.';
-  probeSheet = mountShareSheet($('#probeShare'), { card, text: probeText(hw.name, r.streamGBs, r.proj?.mid ?? null), json });
+  $('#cardLede').textContent = from === 'saved'
+    ? `Your last 10 second test on this device, from ${r.date}. Run it again any time, or launch the model to get a measured tok/s number with a SHA-256 check.`
+    : r.proj
+      ? 'This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.'
+      : 'A 10 second kernel test with a known answer check. Launch the model to get a measured tok/s number with a SHA-256 check.';
+  probeSheet = mountShareSheet($('#probeShare'), (gpu) => {
+    const lp = liveProbe(r, gpu, from)!;
+    const card: CardData = {
+      kind: 'probe', gpu, browser: h.browser, os: h.os, streamGBs: r.streamGBs, computeGFlops: r.computeGFlops,
+      projLo: r.proj?.lo ?? null, projHi: r.proj?.hi ?? null,
+      caps: { webgpu: true, f16: h.f16, sg32: h.sg32 === true, maxBufferMiB: h.maxBufferMiB }, date: r.date,
+    };
+    return { card, text: probeText(gpu, r.streamGBs, r.proj?.mid ?? null), json: probePayloadOf(lp), issue: probeIssueUrl(lp), issueLabel: 'Submit probe to scoreboard' };
+  });
   void probeSheet;
 }
 
@@ -438,10 +490,25 @@ $('#clearCache').addEventListener('click', async () => {
 });
 
 hw = await detect();
+initGpuName(hw.adapterOk ? hw.name : '', hw.vendor);
 hero.status(hw);
 pg.hardware(hw);
 scoreboard.hardware(hw);
 keys();
+const stored = hw.webgpu && hw.adapterOk ? loadProbe() : null;
+// A probe saved on another adapter (an external GPU unplugged, say) isn't this GPU's reading.
+const savedProbe = stored && (!stored.adapter || stored.adapter === hw.name) ? stored : null;
+if (savedProbe) {
+  const lp = liveProbe(savedProbe, hw.name, 'saved');
+  if (lp) scoreboard.probe(lp);
+  lastProbePill(savedProbe);
+}
+document.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-probe-card]')) return;
+  e.preventDefault();
+  const r = probe ?? savedProbe;
+  if (r) { showProbeCard(r, probe ? 'tab' : 'saved'); $('#yourCard').scrollIntoView({ behavior: smooth(), block: 'start' }); }
+});
 if (hw.ok) {
   $('#load').addEventListener('click', () => { void load(); });
 } else {

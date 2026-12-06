@@ -13,7 +13,7 @@ body:
     id: gpu
     attributes:
       label: GPU
-      description: The name the browser reported, e.g. NVIDIA GeForce RTX 5070 or Apple M1.
+      description: The chip, e.g. NVIDIA GeForce RTX 5070 or Apple M1. If you named it in the demo, the browser's own string is in the JSON as adapter.
     validations:
       required: true
   - type: input
