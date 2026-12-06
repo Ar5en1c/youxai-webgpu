@@ -241,6 +241,24 @@
     <div class="panel tbl-wrap"><table class="tbl" id="shootTable"></table></div>
     <details class="per-prompt"><summary>Per prompt</summary><div class="tbl-wrap"><table class="tbl" id="ppTable"></table></div></details>
     <div class="leaves" id="shootNotes"></div>
+
+    <div class="mx" id="matrix">
+      <div class="mx-head">
+        <h3 id="mxTitle"><span class="rc" data-fact="matrix.models">{{matrix.models}}</span> models, <span class="rc" data-fact="matrix.cells">{{matrix.cells}}</span> cells, {{matrix.ctx.min}} to {{matrix.ctx.max}} context</h3>
+        <p class="lede" id="mxLede"></p>
+      </div>
+      <div class="mx-ctl">
+        <div class="mx-g"><span class="mx-k" id="mxGpuK">GPU</span><div class="seg" role="radiogroup" aria-labelledby="mxGpuK" id="mxGpu"></div></div>
+        <div class="mx-g"><span class="mx-k" id="mxLenK">context</span><div class="seg" role="radiogroup" aria-labelledby="mxLenK" id="mxLen"></div></div>
+        <div class="mx-g"><span class="mx-k" id="mxMetricK">metric</span><div class="seg" role="radiogroup" aria-labelledby="mxMetricK" id="mxMetric"></div></div>
+      </div>
+      <div class="panel tbl-wrap mx-panel">
+        <p class="mx-unit" id="mxUnit" aria-hidden="true"></p>
+        <table class="tbl stack mx-tbl" id="mxTable" aria-labelledby="mxTitle"></table>
+      </div>
+      <div class="mx-call" id="mxCall"></div>
+      <p class="mx-src"><span id="mxDev"></span> <a href="./receipts/nov18-multi-model-72cell.summary.json" target="_blank" rel="noopener">Raw receipt JSON</a></p>
+    </div>
   </div>
 </section>
 
@@ -273,10 +291,10 @@
         <p class="links-row"><a data-repo-path="bench" href="#" target="_blank" rel="noopener">Gemma bench page</a><a data-repo-path="src" href="#" target="_blank" rel="noopener">Engine source</a></p>
       </article>
       <article class="plate-card outline">
-        <p class="pill">Not published</p>
+        <p class="pill">Weights not hosted yet</p>
         <h3>Other decoders</h3>
-        <p>The decoder also targets Qwen3, Llama 3.2, Phi-4-mini and SmolLM3 exports. There are no public weights or numbers for those yet.</p>
-        <p class="links-row"><a data-repo-issues href="#" target="_blank" rel="noopener">Open an issue</a></p>
+        <p>The same engine runs Qwen3, Llama 3.2, Phi-4-mini and SmolLM3. Weights not hosted yet; benchmarked on <span class="rc" data-fact="matrix.gpus">{{matrix.gpus}}</span> GPUs up to <span class="rc" data-fact="matrix.ctx.max">{{matrix.ctx.max}}</span> context against WebLLM, Transformers.js and wllama.</p>
+        <p class="links-row"><a href="#matrix">See the matrix</a><a href="./receipts/nov18-multi-model-72cell.summary.json" target="_blank" rel="noopener">Receipt</a><a data-repo-issues href="#" target="_blank" rel="noopener">Open an issue</a></p>
       </article>
     </div>
 

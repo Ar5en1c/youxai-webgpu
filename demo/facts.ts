@@ -6,6 +6,7 @@
 import board from './scoreboard.json';
 import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { MODEL_CONFIG, downloadBytes, bytes } from './model';
+import { MATRIX } from './multimodel';
 
 export type Fact = {
   value: number | string;
@@ -41,6 +42,19 @@ const medLoad = [...B.loadMs].sort((a, b) => a - b)[1]!;
 const kb = (b: number) => String(Math.floor(b / 1e3));
 
 const f = (value: number | string, display: string, unit: string | undefined, meta: Omit<Fact, 'value' | 'display' | 'unit'>): Fact => ({ value, display, unit, ...meta });
+
+// Multi-model matrix counts, all from the generated subset of the public receipt.
+export { MATRIX };
+export const MATRIX_RECEIPT = 'receipts/nov18-multi-model-72cell.summary.json';
+const MX = MATRIX;
+type MxDevice = keyof typeof MX.devices;
+const mxDevices = Object.keys(MX.devices) as MxDevice[];
+const mxFamilies = new Set(MX.models.map((m) => m.family)).size;
+const mxCount = (d: MxDevice) => MX.cells.filter((c) => c.device === d).length;
+const mxWins = (d: MxDevice, k: 'fastestDecode' | 'fastestTtft') => MX.cells.filter((c) => c.device === d && c[k] === 'ours').length;
+const mxRows = (engine: string, status: string) => MX.cells.reduce((n, c) => n + c.rows.filter((r) => r.engine === engine && r.status === status).length, 0);
+const mxRivalFails = MX.cells.reduce((n, c) => n + c.rows.filter((r) => r.engine !== 'ours' && r.status === 'fail').length, 0);
+const mx = { source: MATRIX_RECEIPT, machine: mxDevices.map((d) => MX.devices[d].label).join(' and '), date: MX.sweep.dates, runs: '3 sessions per rival, 6 YouxAI sessions per cell', exact: 'YouxAI token ids match the oracle in every cell' };
 
 export const FACTS: Record<string, Fact> = {
   // Hero rest state: the verified row above.
@@ -89,6 +103,21 @@ export const FACTS: Record<string, Fact> = {
   'stage.replay': f('1.01 to 1.41', '1.01 to 1.41', 'ms', { source: 'README.md', machine: 'Apple M1', runs: 'partial accept' }),
   'stage.side': f(18.9, '18.9', 'MB', { source: 'README.md', runs: 'S+1, S+2 candidate states' }),
   'stage.proj': f(4.7, '4.7', 'MB', { source: 'README.md', runs: 'q, k, v, gates per column' }),
+
+  // Nov 15 to 18 multi-model matrix, plain decode, both GPUs. Every count is computed from the receipt's cells.
+  'matrix.models': f(MX.models.length, String(MX.models.length), undefined, mx),
+  'matrix.families': f(mxFamilies, String(mxFamilies), undefined, mx),
+  'matrix.cells': f(MX.cells.length, String(MX.cells.length), undefined, mx),
+  'matrix.gpus': f(mxDevices.length, String(mxDevices.length), undefined, mx),
+  'matrix.ctx.min': f(MX.lengths[0]!, MX.lengths[0]!, undefined, mx),
+  'matrix.ctx.max': f(MX.lengths[MX.lengths.length - 1]!, MX.lengths[MX.lengths.length - 1]!, undefined, mx),
+  'matrix.m1.decode': f(mxWins('m1', 'fastestDecode'), `${mxWins('m1', 'fastestDecode')} of ${mxCount('m1')}`, undefined, { ...mx, machine: MX.devices.m1.label, runs: 'cells where YouxAI has the fastest decode' }),
+  'matrix.m1.ttft': f(mxWins('m1', 'fastestTtft'), `${mxWins('m1', 'fastestTtft')} of ${mxCount('m1')}`, undefined, { ...mx, machine: MX.devices.m1.label, runs: 'cells where YouxAI has the fastest first token' }),
+  'matrix.rtx.decode': f(mxWins('rtx5070', 'fastestDecode'), `${mxWins('rtx5070', 'fastestDecode')} of ${mxCount('rtx5070')}`, undefined, { ...mx, machine: MX.devices.rtx5070.label, runs: 'cells where YouxAI has the fastest decode' }),
+  'matrix.rtx.ttft': f(mxWins('rtx5070', 'fastestTtft'), `${mxWins('rtx5070', 'fastestTtft')} of ${mxCount('rtx5070')}`, undefined, { ...mx, machine: MX.devices.rtx5070.label, runs: 'cells where YouxAI has the fastest first token' }),
+  'matrix.ours.fail': f(mxRows('ours', 'fail'), String(mxRows('ours', 'fail')), undefined, { ...mx, runs: 'YouxAI cells with no number' }),
+  'matrix.rival.fail': f(mxRivalFails, String(mxRivalFails), undefined, { ...mx, runs: 'rival rows with no number' }),
+  'matrix.rival.wins': f(MX.rivalWins.length, String(MX.rivalWins.length), undefined, { ...mx, runs: 'cell and metric pairs where a rival is fastest' }),
 };
 
 /** Printed text for a fact: value and unit, the way a sentence wants it ("76.1 tok/s", "2.03x", "12 of 12"). */
@@ -97,6 +126,46 @@ export function factText(key: string): string {
   if (!x) throw new Error(`unknown fact ${key}`);
   if (!x.unit) return x.display;
   return x.unit === 'x' ? `${x.display}x` : `${x.display} ${x.unit}`;
+}
+
+/** A fact as a receipt chip, for HTML built in TypeScript. */
+export const chip = (key: string): string => `<span class="rc" data-fact="${key}">${factText(key)}</span>`;
+
+const mxModel = (id: string) => MX.models.find((m) => m.id === id)?.name ?? id;
+const mxEngine = (id: string) => MX.engines.find((e) => e.id === id)?.short ?? id;
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * The two-line honest summary under the matrix, built from the counts above and the receipt's rivalWins list:
+ * where YouxAI is fastest, how often each side failed, and every cell where a rival leads.
+ */
+export function matrixSummary(): { wins: string; leads: string } {
+  const failBy = new Map<string, number>();
+  for (const c of MX.cells) for (const r of c.rows) if (r.engine !== 'ours' && r.status === 'fail') failBy.set(r.engine, (failBy.get(r.engine) ?? 0) + 1);
+  const fails = [...failBy].sort((a, b) => b[1] - a[1]).map(([e, n]) => `${mxEngine(e)} ${n}`);
+  const wins = `On the ${MX.devices.m1.label}, YouxAI has the fastest decode in ${chip('matrix.m1.decode')} cells and the fastest first token in ${chip('matrix.m1.ttft')}. `
+    + `On the ${MX.devices.rtx5070.label} it's ${chip('matrix.rtx.decode')} for decode and ${chip('matrix.rtx.ttft')} for first token. `
+    + `YouxAI ran all ${chip('matrix.cells')} cells with ${chip('matrix.ours.fail')} failures. Rivals returned no number ${chip('matrix.rival.fail')} times: ${fails.join(', ')}.`;
+  const groups = new Map<string, (typeof MX.rivalWins)[number][]>();
+  for (const w of MX.rivalWins) groups.set(`${w.rival}|${w.device}`, [...(groups.get(`${w.rival}|${w.device}`) ?? []), w]);
+  const parts = [...groups].map(([key, ws]) => {
+    const [rival, device] = key.split('|') as [string, MxDevice];
+    const said: string[] = [];
+    for (const metric of ['ttft', 'decode'] as const) {
+      const mw = ws.filter((w) => w.metric === metric);
+      const byModel = new Map<string, typeof mw>();
+      for (const w of mw) byModel.set(w.model, [...(byModel.get(w.model) ?? []), w]);
+      const every = [...byModel].filter(([, xs]) => xs.length === MX.lengths.length).map(([m]) => mxModel(m));
+      const word = metric === 'ttft' ? 'first token' : 'decode';
+      if (every.length) said.push(`the faster ${word} on ${andList(every)} at every length`);
+      for (const [m, xs] of byModel) if (xs.length < MX.lengths.length) for (const w of xs) {
+        const v = (x: number) => (metric === 'ttft' ? `${Math.round(x)}` : num(x));
+        said.push(`the faster ${word} on ${mxModel(m)} at ${w.length} (${v(w.rivalValue)} vs ${v(w.youxaiValue)} ${metric === 'ttft' ? 'ms' : 'tok/s'})`);
+      }
+    }
+    return `On the ${MX.devices[device].label}, ${mxEngine(rival)} has ${andList(said)}.`;
+  });
+  return { wins, leads: `A rival is faster in ${chip('matrix.rival.wins')} places. ${parts.join(' ')}` };
 }
 
 /** The {placeholder} values the copy deck uses, bound to facts. */

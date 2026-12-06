@@ -1,0 +1,7669 @@
+{
+ "schema": "youxai.multimodel-matrix.v1",
+ "title": "Multi-model browser engine matrix: 9 models, 2 GPUs, 256 to 8K prompt tokens",
+ "sweep": {
+  "dates": "2026-11-15 to 2026-11-18",
+  "builtAt": "2026-11-29T05:07:12.576Z",
+  "sourceSha256": "4d95ab9e7cbdc4d499d333a174e40c6b0c013e812afeec6dead866269ff5dd74",
+  "sourceCellsSha256": "c7affffff6a3dbb52e64e509499dec16fa616439498c3ff8db2619a65c3d74da",
+  "youxai": "Consolidated engine, plain decode with no speculative drafter: src/decoder for the decoder models and the Gemma engine in src/ for Gemma 4, one loadModel entry point. Prefill chunk 256.",
+  "protocol": [
+   "Greedy decoding, thinking off, 3 public prompts per length, 32 new tokens.",
+   "Each rival session sits between YouxAI sessions (A, X, A brackets), so YouxAI has 6 sessions per cell and each rival 3. Odd repetitions run in reverse order, with a fresh Chrome profile per session.",
+   "Values are medians over the sessions that finished.",
+   "YouxAI token ids are checked against a reference oracle: 0 mismatches in all 72 cells.",
+   "TTFT is the first generated token minus the start of the call. Decode tok/s is pooled over the generated tokens after the first.",
+   "Weights are served from the same machine with caches off, so no number includes network time.",
+   "Each engine runs its own 4-bit build of the model, and prompt token counts differ slightly by tokenizer."
+  ],
+  "honesty": [
+   "Where a rival is faster, the cell is kept and marked. See rivalWins.",
+   "A rival marked fail produced no number at that length. A rival marked partial lost some runs and its median comes from the runs that finished.",
+   "Phi-4-mini is exact only up to 4,096 positions (LongRoPE), so its 8K cell is not exact.",
+   "Chrome Prompt API runs Gemini Nano, a different closed model, with default sampling. It is listed for reference only and was not run at 8K."
+  ]
+ },
+ "devices": {
+  "m1": {
+   "label": "Apple M1",
+   "detail": "MacBook, 16 GB unified memory, Chrome on macOS, Metal backend"
+  },
+  "rtx5070": {
+   "label": "RTX 5070",
+   "detail": "NVIDIA RTX 5070 on Windows, Chrome, D3D12 backend"
+  }
+ },
+ "lengths": [
+  "256",
+  "1K",
+  "4K",
+  "8K"
+ ],
+ "engines": [
+  {
+   "id": "ours",
+   "name": "YouxAI WebGPU",
+   "short": "YouxAI"
+  },
+  {
+   "id": "WebLLM",
+   "name": "WebLLM",
+   "short": "WebLLM"
+  },
+  {
+   "id": "transformers.js",
+   "name": "Transformers.js",
+   "short": "Transformers.js"
+  },
+  {
+   "id": "wllama",
+   "name": "wllama",
+   "short": "wllama"
+  },
+  {
+   "id": "LiteRT-LM",
+   "name": "LiteRT-LM",
+   "short": "LiteRT-LM"
+  },
+  {
+   "id": "Chrome Prompt API",
+   "name": "Chrome Prompt API (Gemini Nano)",
+   "short": "Chrome Nano",
+   "note": "A different, closed on-device model with default sampling, listed for reference. Its text varied between sessions, so it has no exactness check."
+  }
+ ],
+ "models": [
+  {
+   "id": "gemma-4-e2b",
+   "name": "Gemma 4 E2B",
+   "family": "Gemma 4",
+   "weights": "Google QAT mobile checkpoint (gemma-4-E2B-it-qat-mobile-transformers)"
+  },
+  {
+   "id": "gemma-4-e4b",
+   "name": "Gemma 4 E4B",
+   "family": "Gemma 4",
+   "weights": "Google QAT checkpoint, 4-bit MLPs on all 42 layers"
+  },
+  {
+   "id": "qwen3-0.6b",
+   "name": "Qwen3 0.6B",
+   "family": "Qwen3",
+   "weights": "4-bit g32 RTN"
+  },
+  {
+   "id": "qwen3-1.7b",
+   "name": "Qwen3 1.7B",
+   "family": "Qwen3",
+   "weights": "4-bit g32 RTN"
+  },
+  {
+   "id": "qwen3-4b",
+   "name": "Qwen3 4B",
+   "family": "Qwen3",
+   "weights": "4-bit g32 RTN"
+  },
+  {
+   "id": "llama-3.2-1b",
+   "name": "Llama 3.2 1B",
+   "family": "Llama 3.2",
+   "weights": "4-bit g32 RTN"
+  },
+  {
+   "id": "llama-3.2-3b",
+   "name": "Llama 3.2 3B",
+   "family": "Llama 3.2",
+   "weights": "4-bit g32 RTN"
+  },
+  {
+   "id": "phi-4-mini",
+   "name": "Phi-4-mini",
+   "family": "Phi-4",
+   "weights": "4-bit g32 RTN",
+   "exactMaxTokens": 4096,
+   "note": "Exact only up to 4,096 positions. Past that, transformers moves every position to the LongRoPE long factors and this engine does not, so the 8K cell is not exact."
+  },
+  {
+   "id": "smollm3-3b",
+   "name": "SmolLM3-3B",
+   "family": "SmolLM3",
+   "weights": "4-bit g32 RTN"
+  }
+ ],
+ "tally": {
+  "m1": {
+   "cells": 36,
+   "youxaiFastestDecode": 36,
+   "youxaiFastestTtft": 36,
+   "youxaiFailures": 0,
+   "rivalFailedCells": 12,
+   "rivalPartialCells": 5
+  },
+  "rtx5070": {
+   "cells": 36,
+   "youxaiFastestDecode": 35,
+   "youxaiFastestTtft": 27,
+   "youxaiFailures": 0,
+   "rivalFailedCells": 14,
+   "rivalPartialCells": 7
+  }
+ },
+ "rivalWins": [
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "256",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 57.3,
+   "youxaiValue": 176.2
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "1K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 121.2,
+   "youxaiValue": 687.8
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "4K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 460,
+   "youxaiValue": 3066.3
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "8K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 967.7,
+   "youxaiValue": 6986.6
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "8K",
+   "metric": "decode",
+   "rival": "LiteRT-LM",
+   "rivalValue": 119.43,
+   "youxaiValue": 115.51
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "256",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 159.8,
+   "youxaiValue": 500.7
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "1K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 416.3,
+   "youxaiValue": 1952.6
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "4K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 1630.8,
+   "youxaiValue": 8268.1
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "8K",
+   "metric": "ttft",
+   "rival": "LiteRT-LM",
+   "rivalValue": 3330.4,
+   "youxaiValue": 17526.2
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "rtx5070",
+   "length": "256",
+   "metric": "ttft",
+   "rival": "transformers.js",
+   "rivalValue": 193.4,
+   "youxaiValue": 195.8
+  }
+ ],
+ "cells": [
+  {
+   "model": "gemma-4-e2b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 371.9,
+     "ttftRangeMs": [
+      367.1,
+      380.2
+     ],
+     "decodeTps": 50.08,
+     "decodeRangeTps": [
+      47.66,
+      50.34
+     ],
+     "loadMs": 2783,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 1606.8,
+     "ttftRangeMs": [
+      1602,
+      1687.2
+     ],
+     "decodeTps": 9.09,
+     "decodeRangeTps": [
+      9.09,
+      9.09
+     ],
+     "loadMs": 9964,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev.20260914 (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 1200.5,
+     "ttftRangeMs": [
+      1191.5,
+      1228.6
+     ],
+     "decodeTps": 18.17,
+     "decodeRangeTps": [
+      17.04,
+      18.42
+     ],
+     "loadMs": 9733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 2903.1,
+     "ttftRangeMs": [
+      2898.3,
+      2959.1
+     ],
+     "decodeTps": 15.07,
+     "decodeRangeTps": [
+      14.85,
+      15.13
+     ],
+     "loadMs": 11447,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 464.6,
+     "ttftRangeMs": [
+      460.5,
+      472.6
+     ],
+     "decodeTps": 33.64,
+     "decodeRangeTps": [
+      33.49,
+      34.33
+     ],
+     "loadMs": 3223,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "Chrome Prompt API",
+     "version": "Gemini Nano, Chrome on-device model, default sampling",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.78"
+     ],
+     "promptTokens": 246,
+     "ttftMs": 1146.1,
+     "ttftRangeMs": [
+      1145.5,
+      1165.3
+     ],
+     "decodeTps": 18.88,
+     "decodeRangeTps": [
+      18.8,
+      18.91
+     ],
+     "loadMs": 7728,
+     "oracleMismatches": null
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 1253.2,
+     "ttftRangeMs": [
+      1249.8,
+      1293.6
+     ],
+     "decodeTps": 48.2,
+     "decodeRangeTps": [
+      46.42,
+      48.32
+     ],
+     "loadMs": 2783,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 10306,
+     "ttftRangeMs": [
+      10305.7,
+      10951.4
+     ],
+     "decodeTps": 7.62,
+     "decodeRangeTps": [
+      7.59,
+      7.62
+     ],
+     "loadMs": 9964,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev.20260914 (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 5311.9,
+     "ttftRangeMs": [
+      5310.5,
+      5527
+     ],
+     "decodeTps": 15.31,
+     "decodeRangeTps": [
+      14.47,
+      15.37
+     ],
+     "loadMs": 9733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 12620.8,
+     "ttftRangeMs": [
+      12597.9,
+      13242.3
+     ],
+     "decodeTps": 14.83,
+     "decodeRangeTps": [
+      13.33,
+      14.86
+     ],
+     "loadMs": 11447,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 1492,
+     "ttftRangeMs": [
+      1488.5,
+      1536.5
+     ],
+     "decodeTps": 33.55,
+     "decodeRangeTps": [
+      33.54,
+      35
+     ],
+     "loadMs": 3223,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "Chrome Prompt API",
+     "version": "Gemini Nano, Chrome on-device model, default sampling",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.78"
+     ],
+     "promptTokens": 992,
+     "ttftMs": 3079.8,
+     "ttftRangeMs": [
+      3077.8,
+      3090.2
+     ],
+     "decodeTps": 18.93,
+     "decodeRangeTps": [
+      18.86,
+      18.97
+     ],
+     "loadMs": 7728,
+     "oracleMismatches": null
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 5473.9,
+     "ttftRangeMs": [
+      5462.5,
+      5733.9
+     ],
+     "decodeTps": 42.5,
+     "decodeRangeTps": [
+      41.6,
+      42.82
+     ],
+     "loadMs": 2783,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 58600.5,
+     "ttftRangeMs": [
+      58542.6,
+      61593
+     ],
+     "decodeTps": 6.01,
+     "decodeRangeTps": [
+      5.99,
+      6.01
+     ],
+     "loadMs": 9964,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev.20260914 (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 35511,
+     "ttftRangeMs": [
+      35381,
+      36791.7
+     ],
+     "decodeTps": 2.65,
+     "decodeRangeTps": [
+      2.5,
+      2.84
+     ],
+     "loadMs": 9733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 71795.3,
+     "ttftRangeMs": [
+      71783.8,
+      74804.4
+     ],
+     "decodeTps": 13.29,
+     "decodeRangeTps": [
+      12.6,
+      13.31
+     ],
+     "loadMs": 11447,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 6408.4,
+     "ttftRangeMs": [
+      6369.5,
+      6431.3
+     ],
+     "decodeTps": 33.08,
+     "decodeRangeTps": [
+      32.32,
+      34.23
+     ],
+     "loadMs": 3223,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "Chrome Prompt API",
+     "version": "Gemini Nano, Chrome on-device model, default sampling",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.78"
+     ],
+     "promptTokens": 4064,
+     "ttftMs": 11865.9,
+     "ttftRangeMs": [
+      11849.8,
+      11867.5
+     ],
+     "decodeTps": 18.81,
+     "decodeRangeTps": [
+      18.78,
+      18.84
+     ],
+     "loadMs": 7728,
+     "oracleMismatches": null
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 12488.5,
+     "ttftRangeMs": [
+      12474.4,
+      13393.9
+     ],
+     "decodeTps": 36.93,
+     "decodeRangeTps": [
+      35.13,
+      37.09
+     ],
+     "loadMs": 2783,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "partial",
+     "failure": "Device lost",
+     "failedRuns": 1,
+     "sessions": 2,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 144020,
+     "ttftRangeMs": [
+      143975.7,
+      144064.2
+     ],
+     "decodeTps": 4.74,
+     "decodeRangeTps": [
+      4.73,
+      4.76
+     ],
+     "loadMs": 9964,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev.20260914 (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 110615,
+     "ttftRangeMs": [
+      110559,
+      136340
+     ],
+     "decodeTps": 1.84,
+     "decodeRangeTps": [
+      1.73,
+      1.94
+     ],
+     "loadMs": 9733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 173616.6,
+     "ttftRangeMs": [
+      173541.8,
+      180864.1
+     ],
+     "decodeTps": 11.78,
+     "decodeRangeTps": [
+      11.14,
+      11.82
+     ],
+     "loadMs": 11447,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 14007,
+     "ttftRangeMs": [
+      13939.2,
+      14022.7
+     ],
+     "decodeTps": 32.31,
+     "decodeRangeTps": [
+      31.85,
+      33.4
+     ],
+     "loadMs": 3223,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e2b-orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 176.2,
+     "ttftRangeMs": [
+      169.2,
+      186.1
+     ],
+     "decodeTps": 263.32,
+     "decodeRangeTps": [
+      259.63,
+      266.93
+     ],
+     "loadMs": 3233,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 295.4,
+     "ttftRangeMs": [
+      294.7,
+      296.3
+     ],
+     "decodeTps": 41.45,
+     "decodeRangeTps": [
+      41.37,
+      41.48
+     ],
+     "loadMs": 13462,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 295.7,
+     "ttftRangeMs": [
+      295.3,
+      296.9
+     ],
+     "decodeTps": 40.88,
+     "decodeRangeTps": [
+      40.61,
+      42.78
+     ],
+     "loadMs": 5754,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 492.3,
+     "ttftRangeMs": [
+      490.2,
+      498.6
+     ],
+     "decodeTps": 41.51,
+     "decodeRangeTps": [
+      41.16,
+      41.96
+     ],
+     "loadMs": 8309,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 57.3,
+     "ttftRangeMs": [
+      56.7,
+      57.4
+     ],
+     "decodeTps": 123.79,
+     "decodeRangeTps": [
+      123.66,
+      125.34
+     ],
+     "loadMs": 12553,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e2b-orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 687.8,
+     "ttftRangeMs": [
+      674.6,
+      695.1
+     ],
+     "decodeTps": 232.3,
+     "decodeRangeTps": [
+      223.4,
+      237.97
+     ],
+     "loadMs": 3233,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "fail",
+     "failure": "Sampling error",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 954.6,
+     "ttftRangeMs": [
+      944.5,
+      979.3
+     ],
+     "decodeTps": 44.4,
+     "decodeRangeTps": [
+      41.98,
+      44.43
+     ],
+     "loadMs": 5754,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 2203.6,
+     "ttftRangeMs": [
+      2188.4,
+      2208.9
+     ],
+     "decodeTps": 42.07,
+     "decodeRangeTps": [
+      41.59,
+      42.43
+     ],
+     "loadMs": 8309,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 121.2,
+     "ttftRangeMs": [
+      121.1,
+      121.4
+     ],
+     "decodeTps": 121.43,
+     "decodeRangeTps": [
+      120.88,
+      122.12
+     ],
+     "loadMs": 12553,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e2b-orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 3066.3,
+     "ttftRangeMs": [
+      3027.4,
+      3127.2
+     ],
+     "decodeTps": 162.9,
+     "decodeRangeTps": [
+      159.82,
+      166.61
+     ],
+     "loadMs": 3233,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "fail",
+     "failure": "not run, failed at 1K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 5548.6,
+     "ttftRangeMs": [
+      5547.1,
+      5660.7
+     ],
+     "decodeTps": 29.74,
+     "decodeRangeTps": [
+      28.64,
+      29.93
+     ],
+     "loadMs": 5754,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 12889,
+     "ttftRangeMs": [
+      12874.4,
+      12901.9
+     ],
+     "decodeTps": 40.5,
+     "decodeRangeTps": [
+      39.97,
+      41.17
+     ],
+     "loadMs": 8309,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 460,
+     "ttftRangeMs": [
+      459.1,
+      460.1
+     ],
+     "decodeTps": 120.83,
+     "decodeRangeTps": [
+      120.15,
+      120.85
+     ],
+     "loadMs": 12553,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e2b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "LiteRT-LM",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e2b-orig",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 6986.6,
+     "ttftRangeMs": [
+      6872.2,
+      7039.3
+     ],
+     "decodeTps": 115.51,
+     "decodeRangeTps": [
+      111.6,
+      116.85
+     ],
+     "loadMs": 3233,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai gemma-4-E2B-it-q4f16_1-MLC",
+     "status": "fail",
+     "failure": "not run, failed at 1K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E2B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 18941.8,
+     "ttftRangeMs": [
+      17429.6,
+      19822.7
+     ],
+     "decodeTps": 15.66,
+     "decodeRangeTps": [
+      15.48,
+      16.03
+     ],
+     "loadMs": 5754,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 31364.3,
+     "ttftRangeMs": [
+      31328.5,
+      31380.3
+     ],
+     "decodeTps": 40.92,
+     "decodeRangeTps": [
+      40.34,
+      42.98
+     ],
+     "loadMs": 8309,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, gemma-4-E2B-it-web.litertlm",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 967.7,
+     "ttftRangeMs": [
+      966.7,
+      969.8
+     ],
+     "decodeTps": 119.43,
+     "decodeRangeTps": [
+      118.99,
+      120.98
+     ],
+     "loadMs": 12553,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 1063.1,
+     "ttftRangeMs": [
+      1059.4,
+      1068.4
+     ],
+     "decodeTps": 21.54,
+     "decodeRangeTps": [
+      21.5,
+      21.58
+     ],
+     "loadMs": 3655,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 2370.6,
+     "ttftRangeMs": [
+      2369.4,
+      2397
+     ],
+     "decodeTps": 10.92,
+     "decodeRangeTps": [
+      10.91,
+      10.98
+     ],
+     "loadMs": 19254,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 5765,
+     "ttftRangeMs": [
+      5744.5,
+      5769.7
+     ],
+     "decodeTps": 9.59,
+     "decodeRangeTps": [
+      9.56,
+      9.59
+     ],
+     "loadMs": 19063,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 1606,
+     "ttftRangeMs": [
+      1602,
+      1608.3
+     ],
+     "decodeTps": 17.3,
+     "decodeRangeTps": [
+      17.19,
+      17.43
+     ],
+     "loadMs": 4320,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 3994,
+     "ttftRangeMs": [
+      3991.1,
+      3997.4
+     ],
+     "decodeTps": 21.05,
+     "decodeRangeTps": [
+      20.97,
+      21.06
+     ],
+     "loadMs": 3655,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 10309,
+     "ttftRangeMs": [
+      10294.6,
+      10312.6
+     ],
+     "decodeTps": 8.43,
+     "decodeRangeTps": [
+      8.43,
+      8.45
+     ],
+     "loadMs": 19254,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 23860.3,
+     "ttftRangeMs": [
+      23758.4,
+      23890.4
+     ],
+     "decodeTps": 9.4,
+     "decodeRangeTps": [
+      9.39,
+      9.42
+     ],
+     "loadMs": 19063,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 5022.2,
+     "ttftRangeMs": [
+      5022.1,
+      5036.5
+     ],
+     "decodeTps": 17.34,
+     "decodeRangeTps": [
+      17.23,
+      17.44
+     ],
+     "loadMs": 4320,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 16659.5,
+     "ttftRangeMs": [
+      16637.3,
+      16686.9
+     ],
+     "decodeTps": 19.62,
+     "decodeRangeTps": [
+      19.57,
+      19.64
+     ],
+     "loadMs": 3655,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 60910.1,
+     "ttftRangeMs": [
+      60658.4,
+      61316.6
+     ],
+     "decodeTps": 1.5,
+     "decodeRangeTps": [
+      1.36,
+      1.53
+     ],
+     "loadMs": 19254,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 118883.5,
+     "ttftRangeMs": [
+      118879.8,
+      118884.9
+     ],
+     "decodeTps": 8.72,
+     "decodeRangeTps": [
+      8.67,
+      8.74
+     ],
+     "loadMs": 19063,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 20312,
+     "ttftRangeMs": [
+      20303,
+      20494.5
+     ],
+     "decodeTps": 16.95,
+     "decodeRangeTps": [
+      16.87,
+      17.25
+     ],
+     "loadMs": 4320,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 35161.8,
+     "ttftRangeMs": [
+      35147.4,
+      35338.3
+     ],
+     "decodeTps": 18.04,
+     "decodeRangeTps": [
+      18,
+      18.08
+     ],
+     "loadMs": 3655,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 175749.3,
+     "ttftRangeMs": [
+      174268.9,
+      177908
+     ],
+     "decodeTps": 1.02,
+     "decodeRangeTps": [
+      1.01,
+      1.07
+     ],
+     "loadMs": 19254,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 267751.2,
+     "ttftRangeMs": [
+      267507.4,
+      268516.5
+     ],
+     "decodeTps": 7.99,
+     "decodeRangeTps": [
+      7.94,
+      8
+     ],
+     "loadMs": 19063,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 41787.7,
+     "ttftRangeMs": [
+      41786.5,
+      42619.1
+     ],
+     "decodeTps": 16.67,
+     "decodeRangeTps": [
+      16.54,
+      16.88
+     ],
+     "loadMs": 4320,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 500.7,
+     "ttftRangeMs": [
+      497,
+      503.6
+     ],
+     "decodeTps": 139.27,
+     "decodeRangeTps": [
+      138.87,
+      139.81
+     ],
+     "loadMs": 3301,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 584.4,
+     "ttftRangeMs": [
+      583.6,
+      588.2
+     ],
+     "decodeTps": 41.44,
+     "decodeRangeTps": [
+      40.46,
+      42.24
+     ],
+     "loadMs": 7680,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 966.7,
+     "ttftRangeMs": [
+      961.1,
+      980.6
+     ],
+     "decodeTps": 38.96,
+     "decodeRangeTps": [
+      37.66,
+      39.89
+     ],
+     "loadMs": 11661,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 250,
+     "ttftMs": 159.8,
+     "ttftRangeMs": [
+      159.3,
+      160.5
+     ],
+     "decodeTps": 82.08,
+     "decodeRangeTps": [
+      81.86,
+      82.52
+     ],
+     "loadMs": 11045,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 1952.6,
+     "ttftRangeMs": [
+      1927.1,
+      1960
+     ],
+     "decodeTps": 131.8,
+     "decodeRangeTps": [
+      131.45,
+      132.99
+     ],
+     "loadMs": 3301,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 1994.3,
+     "ttftRangeMs": [
+      1979.9,
+      1994.7
+     ],
+     "decodeTps": 39.98,
+     "decodeRangeTps": [
+      38.84,
+      40.98
+     ],
+     "loadMs": 7680,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 4013.9,
+     "ttftRangeMs": [
+      4006.2,
+      4023.3
+     ],
+     "decodeTps": 39.24,
+     "decodeRangeTps": [
+      38.95,
+      40.86
+     ],
+     "loadMs": 11661,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 996,
+     "ttftMs": 416.3,
+     "ttftRangeMs": [
+      415.6,
+      416.3
+     ],
+     "decodeTps": 81.81,
+     "decodeRangeTps": [
+      79.38,
+      82.34
+     ],
+     "loadMs": 11045,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 8268.1,
+     "ttftRangeMs": [
+      8251.9,
+      8318.8
+     ],
+     "decodeTps": 105.75,
+     "decodeRangeTps": [
+      105.28,
+      106.75
+     ],
+     "loadMs": 3301,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "partial",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": 1,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 11438.2,
+     "ttftRangeMs": [
+      11287,
+      12517.4
+     ],
+     "decodeTps": 17.79,
+     "decodeRangeTps": [
+      11.63,
+      18.32
+     ],
+     "loadMs": 7680,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 20988.9,
+     "ttftRangeMs": [
+      20939.8,
+      21024.9
+     ],
+     "decodeTps": 38.06,
+     "decodeRangeTps": [
+      37.67,
+      38.95
+     ],
+     "loadMs": 11661,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4068,
+     "ttftMs": 1630.8,
+     "ttftRangeMs": [
+      1628.6,
+      1631.1
+     ],
+     "decodeTps": 80.96,
+     "decodeRangeTps": [
+      80.96,
+      81.63
+     ],
+     "loadMs": 11045,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "gemma-4-e4b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "LiteRT-LM",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights gemma-e4b-qat",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 17526.2,
+     "ttftRangeMs": [
+      17509.9,
+      17638.1
+     ],
+     "decodeTps": 83.96,
+     "decodeRangeTps": [
+      83.17,
+      84.64
+     ],
+     "loadMs": 3301,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev (asyncify), onnx-community gemma-4-E4B-it-ONNX q4f16",
+     "status": "partial",
+     "failure": "GPU readback failed (OrtRun); not run, failed at 4K",
+     "failedRuns": 2,
+     "sessions": 1,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 32916.9,
+     "ttftRangeMs": [
+      32916.9,
+      32916.9
+     ],
+     "decodeTps": 9.56,
+     "decodeRangeTps": [
+      9.56,
+      9.56
+     ],
+     "loadMs": 7680,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org gemma-4-E4B-it-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 47925.4,
+     "ttftRangeMs": [
+      47793.6,
+      47931.8
+     ],
+     "decodeTps": 35.04,
+     "decodeRangeTps": [
+      34.88,
+      36.76
+     ],
+     "loadMs": 11661,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "LiteRT-LM",
+     "version": "0.19.0, litert-community gemma-4-E4B-it-web.litertlm@f254b5ba",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 8037,
+     "ttftMs": 3330.4,
+     "ttftRangeMs": [
+      3328.7,
+      3330.9
+     ],
+     "decodeTps": 80.25,
+     "decodeRangeTps": [
+      80.05,
+      80.93
+     ],
+     "loadMs": 11045,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 232.2,
+     "ttftRangeMs": [
+      230.1,
+      238.4
+     ],
+     "decodeTps": 138.66,
+     "decodeRangeTps": [
+      136.42,
+      139.37
+     ],
+     "loadMs": 704,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 413.3,
+     "ttftRangeMs": [
+      405.9,
+      414.5
+     ],
+     "decodeTps": 49.48,
+     "decodeRangeTps": [
+      48.21,
+      50.47
+     ],
+     "loadMs": 1960,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 566.5,
+     "ttftRangeMs": [
+      555.6,
+      605.4
+     ],
+     "decodeTps": 32.99,
+     "decodeRangeTps": [
+      32.61,
+      33.06
+     ],
+     "loadMs": 2319,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 896.5,
+     "ttftRangeMs": [
+      894.9,
+      900.2
+     ],
+     "decodeTps": 36.91,
+     "decodeRangeTps": [
+      36.52,
+      37
+     ],
+     "loadMs": 2263,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 934.3,
+     "ttftRangeMs": [
+      933,
+      934.8
+     ],
+     "decodeTps": 114.17,
+     "decodeRangeTps": [
+      113.47,
+      114.35
+     ],
+     "loadMs": 704,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 2092.1,
+     "ttftRangeMs": [
+      2087.3,
+      2096.1
+     ],
+     "decodeTps": 35.62,
+     "decodeRangeTps": [
+      35.4,
+      36.25
+     ],
+     "loadMs": 1960,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 2389.5,
+     "ttftRangeMs": [
+      2378.3,
+      2389.6
+     ],
+     "decodeTps": 24.49,
+     "decodeRangeTps": [
+      24.14,
+      24.72
+     ],
+     "loadMs": 2319,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 4440.9,
+     "ttftRangeMs": [
+      4439.8,
+      4456.8
+     ],
+     "decodeTps": 34.69,
+     "decodeRangeTps": [
+      34.64,
+      34.73
+     ],
+     "loadMs": 2263,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 5155.8,
+     "ttftRangeMs": [
+      5146.6,
+      5157.5
+     ],
+     "decodeTps": 64.77,
+     "decodeRangeTps": [
+      64.23,
+      65
+     ],
+     "loadMs": 704,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 15101.7,
+     "ttftRangeMs": [
+      15099,
+      15119
+     ],
+     "decodeTps": 16.62,
+     "decodeRangeTps": [
+      16.48,
+      16.68
+     ],
+     "loadMs": 1960,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 32125.7,
+     "ttftRangeMs": [
+      32116.9,
+      32127.3
+     ],
+     "decodeTps": 26.15,
+     "decodeRangeTps": [
+      26.14,
+      26.28
+     ],
+     "loadMs": 2263,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 14096,
+     "ttftRangeMs": [
+      14091,
+      14100.6
+     ],
+     "decodeTps": 41.48,
+     "decodeRangeTps": [
+      41.36,
+      41.67
+     ],
+     "loadMs": 704,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 51970.5,
+     "ttftRangeMs": [
+      51916,
+      52176.8
+     ],
+     "decodeTps": 10.23,
+     "decodeRangeTps": [
+      10.23,
+      10.29
+     ],
+     "loadMs": 1960,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7959.5,
+     "ttftMs": 103733.8,
+     "ttftRangeMs": [
+      102995.1,
+      103781.1
+     ],
+     "decodeTps": 19.04,
+     "decodeRangeTps": [
+      18.89,
+      19.34
+     ],
+     "loadMs": 2263,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 31.1,
+     "ttftRangeMs": [
+      30.4,
+      32.3
+     ],
+     "decodeTps": 529.22,
+     "decodeRangeTps": [
+      506.26,
+      550.95
+     ],
+     "loadMs": 988,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 61,
+     "ttftRangeMs": [
+      60.1,
+      61.2
+     ],
+     "decodeTps": 117.84,
+     "decodeRangeTps": [
+      117.48,
+      118.68
+     ],
+     "loadMs": 1780,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 182.9,
+     "ttftRangeMs": [
+      165.2,
+      195.5
+     ],
+     "decodeTps": 127.09,
+     "decodeRangeTps": [
+      121.94,
+      133.11
+     ],
+     "loadMs": 2836,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 194.5,
+     "ttftRangeMs": [
+      193.1,
+      197
+     ],
+     "decodeTps": 60.78,
+     "decodeRangeTps": [
+      59.29,
+      62.03
+     ],
+     "loadMs": 2444,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 129.4,
+     "ttftRangeMs": [
+      126.9,
+      132.1
+     ],
+     "decodeTps": 462.25,
+     "decodeRangeTps": [
+      432.76,
+      494.16
+     ],
+     "loadMs": 988,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 210.4,
+     "ttftRangeMs": [
+      203.4,
+      214.2
+     ],
+     "decodeTps": 89.63,
+     "decodeRangeTps": [
+      87.81,
+      90.75
+     ],
+     "loadMs": 1780,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 700.4,
+     "ttftRangeMs": [
+      632.4,
+      706.1
+     ],
+     "decodeTps": 96.44,
+     "decodeRangeTps": [
+      93.99,
+      109.17
+     ],
+     "loadMs": 2836,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 876.9,
+     "ttftRangeMs": [
+      864.8,
+      878.6
+     ],
+     "decodeTps": 58.97,
+     "decodeRangeTps": [
+      58.39,
+      60.29
+     ],
+     "loadMs": 2444,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 704.7,
+     "ttftRangeMs": [
+      693,
+      707.7
+     ],
+     "decodeTps": 373.02,
+     "decodeRangeTps": [
+      351.34,
+      381.3
+     ],
+     "loadMs": 988,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 1175.3,
+     "ttftRangeMs": [
+      1174.4,
+      1179.8
+     ],
+     "decodeTps": 42.62,
+     "decodeRangeTps": [
+      42.27,
+      42.68
+     ],
+     "loadMs": 1780,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 6338.1,
+     "ttftRangeMs": [
+      6330.3,
+      6340.7
+     ],
+     "decodeTps": 61.67,
+     "decodeRangeTps": [
+      61,
+      61.67
+     ],
+     "loadMs": 2444,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-0.6b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-0.6b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 1891.8,
+     "ttftRangeMs": [
+      1874.8,
+      1921.2
+     ],
+     "decodeTps": 260.73,
+     "decodeRangeTps": [
+      255.21,
+      263.46
+     ],
+     "loadMs": 988,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-0.6B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 3294.5,
+     "ttftRangeMs": [
+      3289,
+      3307.8
+     ],
+     "decodeTps": 25.66,
+     "decodeRangeTps": [
+      25.59,
+      26.05
+     ],
+     "loadMs": 1780,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-0.6B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, ggml-org Qwen3-0.6B-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7959.5,
+     "ttftMs": 20759.2,
+     "ttftRangeMs": [
+      20734.8,
+      20842
+     ],
+     "decodeTps": 60.01,
+     "decodeRangeTps": [
+      59.8,
+      61
+     ],
+     "loadMs": 2444,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 594,
+     "ttftRangeMs": [
+      586.3,
+      597.1
+     ],
+     "decodeTps": 56.81,
+     "decodeRangeTps": [
+      56.59,
+      57.08
+     ],
+     "loadMs": 1543,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 959.6,
+     "ttftRangeMs": [
+      954.9,
+      963.3
+     ],
+     "decodeTps": 30.79,
+     "decodeRangeTps": [
+      30.26,
+      31.3
+     ],
+     "loadMs": 3113,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 1308.8,
+     "ttftRangeMs": [
+      1308.6,
+      1379.2
+     ],
+     "decodeTps": 6.5,
+     "decodeRangeTps": [
+      6.5,
+      6.84
+     ],
+     "loadMs": 6107,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 2113,
+     "ttftRangeMs": [
+      2111.9,
+      2133.4
+     ],
+     "decodeTps": 22.13,
+     "decodeRangeTps": [
+      21.94,
+      22.16
+     ],
+     "loadMs": 4278,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 2327.3,
+     "ttftRangeMs": [
+      2323.5,
+      2335.1
+     ],
+     "decodeTps": 51.93,
+     "decodeRangeTps": [
+      49.43,
+      52.42
+     ],
+     "loadMs": 1543,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 4059.6,
+     "ttftRangeMs": [
+      4055.6,
+      4060
+     ],
+     "decodeTps": 24.65,
+     "decodeRangeTps": [
+      24.1,
+      24.8
+     ],
+     "loadMs": 3113,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 4935.9,
+     "ttftRangeMs": [
+      4927.9,
+      4972.6
+     ],
+     "decodeTps": 6.71,
+     "decodeRangeTps": [
+      6.66,
+      6.71
+     ],
+     "loadMs": 6107,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 8996.2,
+     "ttftRangeMs": [
+      8993.2,
+      9040.3
+     ],
+     "decodeTps": 21.24,
+     "decodeRangeTps": [
+      20.68,
+      21.24
+     ],
+     "loadMs": 4278,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 10629.2,
+     "ttftRangeMs": [
+      10625.6,
+      10632.1
+     ],
+     "decodeTps": 38.6,
+     "decodeRangeTps": [
+      38.47,
+      38.76
+     ],
+     "loadMs": 1543,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 22998.7,
+     "ttftRangeMs": [
+      22989.4,
+      23020.4
+     ],
+     "decodeTps": 14.29,
+     "decodeRangeTps": [
+      14.14,
+      14.35
+     ],
+     "loadMs": 3113,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "fail",
+     "failure": "OOM (OrtRun bad_alloc)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 50521.1,
+     "ttftRangeMs": [
+      50507.7,
+      50587.5
+     ],
+     "decodeTps": 17.44,
+     "decodeRangeTps": [
+      17.43,
+      17.48
+     ],
+     "loadMs": 4278,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 24886.4,
+     "ttftRangeMs": [
+      24847.3,
+      24891
+     ],
+     "decodeTps": 28.97,
+     "decodeRangeTps": [
+      28.27,
+      29.07
+     ],
+     "loadMs": 1543,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 67613.2,
+     "ttftRangeMs": [
+      67102.7,
+      68219.4
+     ],
+     "decodeTps": 9.17,
+     "decodeRangeTps": [
+      9.13,
+      9.17
+     ],
+     "loadMs": 3113,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7959.5,
+     "ttftMs": 140435.5,
+     "ttftRangeMs": [
+      139879.5,
+      140532.4
+     ],
+     "decodeTps": 14.08,
+     "decodeRangeTps": [
+      13.98,
+      14.1
+     ],
+     "loadMs": 4278,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 70.3,
+     "ttftRangeMs": [
+      69.7,
+      71.9
+     ],
+     "decodeTps": 365.95,
+     "decodeRangeTps": [
+      360.74,
+      371.41
+     ],
+     "loadMs": 2050,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 137.7,
+     "ttftRangeMs": [
+      135,
+      139.1
+     ],
+     "decodeTps": 100.34,
+     "decodeRangeTps": [
+      100.26,
+      102.86
+     ],
+     "loadMs": 4598,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 316.9,
+     "ttftRangeMs": [
+      314.2,
+      575.6
+     ],
+     "decodeTps": 46.3,
+     "decodeRangeTps": [
+      42.82,
+      49.4
+     ],
+     "loadMs": 4995,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 403.8,
+     "ttftRangeMs": [
+      390.3,
+      409.4
+     ],
+     "decodeTps": 58.98,
+     "decodeRangeTps": [
+      58.45,
+      60.1
+     ],
+     "loadMs": 4684,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 292,
+     "ttftRangeMs": [
+      285.9,
+      298.2
+     ],
+     "decodeTps": 350.55,
+     "decodeRangeTps": [
+      345.85,
+      356.73
+     ],
+     "loadMs": 2050,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 499.6,
+     "ttftRangeMs": [
+      498.5,
+      503.3
+     ],
+     "decodeTps": 78.89,
+     "decodeRangeTps": [
+      76.83,
+      80.75
+     ],
+     "loadMs": 4598,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 1059.7,
+     "ttftRangeMs": [
+      1043.9,
+      1298
+     ],
+     "decodeTps": 42.59,
+     "decodeRangeTps": [
+      39.55,
+      43.84
+     ],
+     "loadMs": 4995,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 1675.8,
+     "ttftRangeMs": [
+      1641.2,
+      1682.3
+     ],
+     "decodeTps": 61.11,
+     "decodeRangeTps": [
+      53.26,
+      61.13
+     ],
+     "loadMs": 4684,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 1356.6,
+     "ttftRangeMs": [
+      1317.6,
+      1363.3
+     ],
+     "decodeTps": 281.48,
+     "decodeRangeTps": [
+      277.36,
+      283.8
+     ],
+     "loadMs": 2050,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 2322.7,
+     "ttftRangeMs": [
+      2279.2,
+      2324.2
+     ],
+     "decodeTps": 40.39,
+     "decodeRangeTps": [
+      39.09,
+      41.8
+     ],
+     "loadMs": 4598,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "fail",
+     "failure": "OOM (OrtRun bad_alloc)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 9695.8,
+     "ttftRangeMs": [
+      9484.8,
+      9718.3
+     ],
+     "decodeTps": 60.9,
+     "decodeRangeTps": [
+      60.16,
+      61.51
+     ],
+     "loadMs": 4684,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-1.7b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-1.7b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 3183,
+     "ttftRangeMs": [
+      3107.7,
+      3209.1
+     ],
+     "decodeTps": 199.87,
+     "decodeRangeTps": [
+      193.35,
+      205.12
+     ],
+     "loadMs": 2050,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-1.7B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 5557.6,
+     "ttftRangeMs": [
+      5447.9,
+      5559.5
+     ],
+     "decodeTps": 25.09,
+     "decodeRangeTps": [
+      25.06,
+      25.42
+     ],
+     "loadMs": 4598,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-1.7B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-1.7B-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7959.5,
+     "ttftMs": 27120.7,
+     "ttftRangeMs": [
+      27063.2,
+      27145.4
+     ],
+     "decodeTps": 59.29,
+     "decodeRangeTps": [
+      56.7,
+      60.41
+     ],
+     "loadMs": 4684,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 1462.9,
+     "ttftRangeMs": [
+      1457.3,
+      1482.5
+     ],
+     "decodeTps": 25.06,
+     "decodeRangeTps": [
+      24.86,
+      25.08
+     ],
+     "loadMs": 3340,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 2379.4,
+     "ttftRangeMs": [
+      2365.2,
+      2384.8
+     ],
+     "decodeTps": 15.87,
+     "decodeRangeTps": [
+      15.74,
+      16.06
+     ],
+     "loadMs": 7638,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 2584,
+     "ttftRangeMs": [
+      2567.2,
+      2598.7
+     ],
+     "decodeTps": 9.3,
+     "decodeRangeTps": [
+      8.44,
+      9.57
+     ],
+     "loadMs": 13902,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 5289.1,
+     "ttftRangeMs": [
+      5288.4,
+      5299.5
+     ],
+     "decodeTps": 11.86,
+     "decodeRangeTps": [
+      11.86,
+      11.86
+     ],
+     "loadMs": 9549,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 5892.1,
+     "ttftRangeMs": [
+      5885.7,
+      5898.3
+     ],
+     "decodeTps": 23.99,
+     "decodeRangeTps": [
+      23.81,
+      24.12
+     ],
+     "loadMs": 3340,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 10516.6,
+     "ttftRangeMs": [
+      10515.2,
+      10546.9
+     ],
+     "decodeTps": 12.67,
+     "decodeRangeTps": [
+      12.67,
+      12.7
+     ],
+     "loadMs": 7638,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 10479,
+     "ttftRangeMs": [
+      10450,
+      10626.2
+     ],
+     "decodeTps": 7.19,
+     "decodeRangeTps": [
+      7.18,
+      8.4
+     ],
+     "loadMs": 13902,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 22818.5,
+     "ttftRangeMs": [
+      22814,
+      22849.3
+     ],
+     "decodeTps": 11.36,
+     "decodeRangeTps": [
+      11.36,
+      11.37
+     ],
+     "loadMs": 9549,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 27008.4,
+     "ttftRangeMs": [
+      27005,
+      27030.5
+     ],
+     "decodeTps": 19.62,
+     "decodeRangeTps": [
+      18.73,
+      19.69
+     ],
+     "loadMs": 3340,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 61122.8,
+     "ttftRangeMs": [
+      61091.2,
+      61168.4
+     ],
+     "decodeTps": 7.18,
+     "decodeRangeTps": [
+      7.17,
+      7.21
+     ],
+     "loadMs": 7638,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 129885.9,
+     "ttftRangeMs": [
+      129839.3,
+      130218.3
+     ],
+     "decodeTps": 9.49,
+     "decodeRangeTps": [
+      9.29,
+      9.52
+     ],
+     "loadMs": 9549,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 63983.3,
+     "ttftRangeMs": [
+      63543.1,
+      64395.9
+     ],
+     "decodeTps": 15.99,
+     "decodeRangeTps": [
+      15.79,
+      16.02
+     ],
+     "loadMs": 3340,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 177269.1,
+     "ttftRangeMs": [
+      177171,
+      177392.3
+     ],
+     "decodeTps": 4.62,
+     "decodeRangeTps": [
+      4.61,
+      4.62
+     ],
+     "loadMs": 7638,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0",
+     "status": "fail",
+     "failure": "GPU queue abort",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 159,
+     "ttftRangeMs": [
+      157.3,
+      160.2
+     ],
+     "decodeTps": 177.77,
+     "decodeRangeTps": [
+      177.01,
+      178.98
+     ],
+     "loadMs": 4162,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 258,
+     "ttftMs": 331.8,
+     "ttftRangeMs": [
+      330.4,
+      333
+     ],
+     "decodeTps": 66.27,
+     "decodeRangeTps": [
+      65.93,
+      66.77
+     ],
+     "loadMs": 9020,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 567.1,
+     "ttftRangeMs": [
+      564.6,
+      570.5
+     ],
+     "decodeTps": 80.71,
+     "decodeRangeTps": [
+      75.24,
+      81.72
+     ],
+     "loadMs": 6775,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 247,
+     "ttftMs": 911,
+     "ttftRangeMs": [
+      910,
+      924
+     ],
+     "decodeTps": 54.01,
+     "decodeRangeTps": [
+      52.24,
+      54.02
+     ],
+     "loadMs": 5832,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 654.3,
+     "ttftRangeMs": [
+      652.7,
+      655.9
+     ],
+     "decodeTps": 172,
+     "decodeRangeTps": [
+      169.31,
+      173.41
+     ],
+     "loadMs": 4162,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 993,
+     "ttftMs": 1263.2,
+     "ttftRangeMs": [
+      1260.8,
+      1266.4
+     ],
+     "decodeTps": 49.23,
+     "decodeRangeTps": [
+      49.2,
+      49.64
+     ],
+     "loadMs": 9020,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 2001.7,
+     "ttftRangeMs": [
+      1994.7,
+      2011.5
+     ],
+     "decodeTps": 72.04,
+     "decodeRangeTps": [
+      68.95,
+      73.6
+     ],
+     "loadMs": 6775,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 982,
+     "ttftMs": 4036,
+     "ttftRangeMs": [
+      4023.4,
+      4040
+     ],
+     "decodeTps": 53.23,
+     "decodeRangeTps": [
+      53.13,
+      54.18
+     ],
+     "loadMs": 5832,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 3023.3,
+     "ttftRangeMs": [
+      3022.1,
+      3025.1
+     ],
+     "decodeTps": 151.64,
+     "decodeRangeTps": [
+      150.07,
+      152.09
+     ],
+     "loadMs": 4162,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 4002,
+     "ttftMs": 5685,
+     "ttftRangeMs": [
+      5679.3,
+      5696.4
+     ],
+     "decodeTps": 22.85,
+     "decodeRangeTps": [
+      22.44,
+      23.29
+     ],
+     "loadMs": 9020,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3991,
+     "ttftMs": 23754.7,
+     "ttftRangeMs": [
+      23723.8,
+      23763.7
+     ],
+     "decodeTps": 48.76,
+     "decodeRangeTps": [
+      47.33,
+      49.45
+     ],
+     "loadMs": 5832,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "qwen3-4b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights qwen3-4b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7923,
+     "ttftMs": 7084.2,
+     "ttftRangeMs": [
+      7074.1,
+      7091.8
+     ],
+     "decodeTps": 122.07,
+     "decodeRangeTps": [
+      120.78,
+      122.85
+     ],
+     "loadMs": 4162,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Qwen3-4B-q4f16_1-MLC (enable_thinking false)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7934,
+     "ttftMs": 13629.4,
+     "ttftRangeMs": [
+      13617,
+      13637.1
+     ],
+     "decodeTps": 13.92,
+     "decodeRangeTps": [
+      13.84,
+      14.21
+     ],
+     "loadMs": 9020,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Qwen3-4B-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Qwen3-4B-GGUF Q4_0 (split)",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7996,
+     "ttftMs": 67751.4,
+     "ttftRangeMs": [
+      67735.3,
+      67882.6
+     ],
+     "decodeTps": 42.51,
+     "decodeRangeTps": [
+      39.35,
+      43.31
+     ],
+     "loadMs": 5832,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 404.2,
+     "ttftRangeMs": [
+      401.1,
+      405.1
+     ],
+     "decodeTps": 79.97,
+     "decodeRangeTps": [
+      79.3,
+      80.57
+     ],
+     "loadMs": 1266,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 248,
+     "ttftMs": 605.8,
+     "ttftRangeMs": [
+      605.2,
+      606.1
+     ],
+     "decodeTps": 45.16,
+     "decodeRangeTps": [
+      44.96,
+      45.19
+     ],
+     "loadMs": 2829,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 947.3,
+     "ttftRangeMs": [
+      934.5,
+      977.3
+     ],
+     "decodeTps": 22.97,
+     "decodeRangeTps": [
+      22.89,
+      23.15
+     ],
+     "loadMs": 4338,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 225,
+     "ttftMs": 1365.7,
+     "ttftRangeMs": [
+      1364.9,
+      1369.4
+     ],
+     "decodeTps": 31,
+     "decodeRangeTps": [
+      30.98,
+      31.03
+     ],
+     "loadMs": 3169,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 1444.1,
+     "ttftRangeMs": [
+      1441.4,
+      1447.4
+     ],
+     "decodeTps": 78.23,
+     "decodeRangeTps": [
+      77.59,
+      78.81
+     ],
+     "loadMs": 1266,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 910,
+     "ttftMs": 2418.5,
+     "ttftRangeMs": [
+      2418.2,
+      2418.8
+     ],
+     "decodeTps": 41.36,
+     "decodeRangeTps": [
+      41.18,
+      41.41
+     ],
+     "loadMs": 2829,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 3029,
+     "ttftRangeMs": [
+      2983.1,
+      3061.6
+     ],
+     "decodeTps": 19.8,
+     "decodeRangeTps": [
+      19.68,
+      19.85
+     ],
+     "loadMs": 4338,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 915,
+     "ttftMs": 5023,
+     "ttftRangeMs": [
+      5021.7,
+      5028.5
+     ],
+     "decodeTps": 30.19,
+     "decodeRangeTps": [
+      30.16,
+      30.39
+     ],
+     "loadMs": 3169,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 6233.2,
+     "ttftRangeMs": [
+      6231.4,
+      6235.6
+     ],
+     "decodeTps": 67.39,
+     "decodeRangeTps": [
+      66.87,
+      67.81
+     ],
+     "loadMs": 1266,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3654,
+     "ttftMs": 13041.6,
+     "ttftRangeMs": [
+      13026,
+      13043.2
+     ],
+     "decodeTps": 28.22,
+     "decodeRangeTps": [
+      28.09,
+      28.31
+     ],
+     "loadMs": 2829,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 26383.3,
+     "ttftRangeMs": [
+      21523.4,
+      28023.8
+     ],
+     "decodeTps": 8.91,
+     "decodeRangeTps": [
+      8.49,
+      9.26
+     ],
+     "loadMs": 4338,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 24282,
+     "ttftRangeMs": [
+      24277.6,
+      24292.7
+     ],
+     "decodeTps": 27.72,
+     "decodeRangeTps": [
+      27.57,
+      27.75
+     ],
+     "loadMs": 3169,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 13970.6,
+     "ttftRangeMs": [
+      13960.4,
+      13973.3
+     ],
+     "decodeTps": 57.51,
+     "decodeRangeTps": [
+      56.89,
+      57.62
+     ],
+     "loadMs": 1266,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7207,
+     "ttftMs": 34800.7,
+     "ttftRangeMs": [
+      34770.7,
+      34805.7
+     ],
+     "decodeTps": 20.45,
+     "decodeRangeTps": [
+      20.37,
+      20.57
+     ],
+     "loadMs": 2829,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 59886.4,
+     "ttftRangeMs": [
+      59876.5,
+      59896.4
+     ],
+     "decodeTps": 24.27,
+     "decodeRangeTps": [
+      24.23,
+      24.29
+     ],
+     "loadMs": 3169,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 58.6,
+     "ttftRangeMs": [
+      55.4,
+      72.5
+     ],
+     "decodeTps": 424.76,
+     "decodeRangeTps": [
+      386.27,
+      461.54
+     ],
+     "loadMs": 1702,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 248,
+     "ttftMs": 84.9,
+     "ttftRangeMs": [
+      83.7,
+      89.5
+     ],
+     "decodeTps": 180,
+     "decodeRangeTps": [
+      174.31,
+      184.42
+     ],
+     "loadMs": 2966,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 126.6,
+     "ttftRangeMs": [
+      126.1,
+      140.8
+     ],
+     "decodeTps": 148.58,
+     "decodeRangeTps": [
+      128.78,
+      149.99
+     ],
+     "loadMs": 4823,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 225,
+     "ttftMs": 272.1,
+     "ttftRangeMs": [
+      269.3,
+      276.3
+     ],
+     "decodeTps": 75.22,
+     "decodeRangeTps": [
+      69.37,
+      80.96
+     ],
+     "loadMs": 4314,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 175.7,
+     "ttftRangeMs": [
+      175.2,
+      176.8
+     ],
+     "decodeTps": 439.65,
+     "decodeRangeTps": [
+      417.74,
+      470.33
+     ],
+     "loadMs": 1702,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 910,
+     "ttftMs": 308.3,
+     "ttftRangeMs": [
+      307.6,
+      310.4
+     ],
+     "decodeTps": 161.07,
+     "decodeRangeTps": [
+      155.21,
+      169.04
+     ],
+     "loadMs": 2966,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 444.8,
+     "ttftRangeMs": [
+      433.4,
+      472.9
+     ],
+     "decodeTps": 147.63,
+     "decodeRangeTps": [
+      142.36,
+      152.05
+     ],
+     "loadMs": 4823,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 915,
+     "ttftMs": 993.1,
+     "ttftRangeMs": [
+      985.4,
+      997.4
+     ],
+     "decodeTps": 75.58,
+     "decodeRangeTps": [
+      56.64,
+      83.15
+     ],
+     "loadMs": 4314,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 756.3,
+     "ttftRangeMs": [
+      752.5,
+      766.6
+     ],
+     "decodeTps": 416.32,
+     "decodeRangeTps": [
+      395.91,
+      436.41
+     ],
+     "loadMs": 1702,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3654,
+     "ttftMs": 1423.8,
+     "ttftRangeMs": [
+      1420.4,
+      1424.2
+     ],
+     "decodeTps": 90.06,
+     "decodeRangeTps": [
+      84.86,
+      92.91
+     ],
+     "loadMs": 2966,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 1909.1,
+     "ttftRangeMs": [
+      1775.8,
+      7189.1
+     ],
+     "decodeTps": 75.49,
+     "decodeRangeTps": [
+      27.21,
+      82.29
+     ],
+     "loadMs": 4823,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 5238.2,
+     "ttftRangeMs": [
+      5234.6,
+      5245.7
+     ],
+     "decodeTps": 73.19,
+     "decodeRangeTps": [
+      68.94,
+      81.21
+     ],
+     "loadMs": 4314,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-1b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-1b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 1688.9,
+     "ttftRangeMs": [
+      1685.2,
+      1695
+     ],
+     "decodeTps": 341.89,
+     "decodeRangeTps": [
+      304.53,
+      357.14
+     ],
+     "loadMs": 1702,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-1B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7207,
+     "ttftMs": 3392.8,
+     "ttftRangeMs": [
+      3391.2,
+      3394.1
+     ],
+     "decodeTps": 56.37,
+     "decodeRangeTps": [
+      55.78,
+      56.63
+     ],
+     "loadMs": 2966,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-1B-Instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-1B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 14277.8,
+     "ttftRangeMs": [
+      14261.4,
+      14291.9
+     ],
+     "decodeTps": 73.52,
+     "decodeRangeTps": [
+      71.87,
+      77.9
+     ],
+     "loadMs": 4314,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 1130.2,
+     "ttftRangeMs": [
+      1124.8,
+      1131.4
+     ],
+     "decodeTps": 31.18,
+     "decodeRangeTps": [
+      31.11,
+      31.27
+     ],
+     "loadMs": 2845,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 248,
+     "ttftMs": 1638.9,
+     "ttftRangeMs": [
+      1637.2,
+      1657.5
+     ],
+     "decodeTps": 20.72,
+     "decodeRangeTps": [
+      20.71,
+      20.87
+     ],
+     "loadMs": 5430,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 2316,
+     "ttftRangeMs": [
+      2314.1,
+      2445
+     ],
+     "decodeTps": 11.44,
+     "decodeRangeTps": [
+      11.18,
+      11.76
+     ],
+     "loadMs": 10060,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 225,
+     "ttftMs": 4023,
+     "ttftRangeMs": [
+      4021.7,
+      4023.9
+     ],
+     "decodeTps": 15.61,
+     "decodeRangeTps": [
+      15.61,
+      15.67
+     ],
+     "loadMs": 6973,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 4191.9,
+     "ttftRangeMs": [
+      4187.7,
+      4199.9
+     ],
+     "decodeTps": 29.91,
+     "decodeRangeTps": [
+      29.87,
+      30.16
+     ],
+     "loadMs": 2845,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 910,
+     "ttftMs": 6707,
+     "ttftRangeMs": [
+      6685.8,
+      6720.7
+     ],
+     "decodeTps": 16.72,
+     "decodeRangeTps": [
+      16.67,
+      16.86
+     ],
+     "loadMs": 5430,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 7622.8,
+     "ttftRangeMs": [
+      7498,
+      7646.5
+     ],
+     "decodeTps": 9.47,
+     "decodeRangeTps": [
+      9.36,
+      9.52
+     ],
+     "loadMs": 10060,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 915,
+     "ttftMs": 15672.8,
+     "ttftRangeMs": [
+      15664.6,
+      15678.2
+     ],
+     "decodeTps": 15.06,
+     "decodeRangeTps": [
+      15.04,
+      15.06
+     ],
+     "loadMs": 6973,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 18057.6,
+     "ttftRangeMs": [
+      18031.4,
+      18066.5
+     ],
+     "decodeTps": 25.11,
+     "decodeRangeTps": [
+      25,
+      25.42
+     ],
+     "loadMs": 2845,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3654,
+     "ttftMs": 35859.8,
+     "ttftRangeMs": [
+      35388.6,
+      36239.1
+     ],
+     "decodeTps": 9.51,
+     "decodeRangeTps": [
+      9.45,
+      9.56
+     ],
+     "loadMs": 5430,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 73667.4,
+     "ttftRangeMs": [
+      66650.7,
+      74543.2
+     ],
+     "decodeTps": 1.49,
+     "decodeRangeTps": [
+      1.37,
+      1.56
+     ],
+     "loadMs": 10060,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 78146,
+     "ttftRangeMs": [
+      78050.5,
+      78551.6
+     ],
+     "decodeTps": 13.21,
+     "decodeRangeTps": [
+      13.2,
+      13.33
+     ],
+     "loadMs": 6973,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 40544.4,
+     "ttftRangeMs": [
+      40446.3,
+      40552.8
+     ],
+     "decodeTps": 20.94,
+     "decodeRangeTps": [
+      20.8,
+      21.12
+     ],
+     "loadMs": 2845,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7207,
+     "ttftMs": 97795.5,
+     "ttftRangeMs": [
+      95564.3,
+      97855.3
+     ],
+     "decodeTps": 6.13,
+     "decodeRangeTps": [
+      6.1,
+      6.16
+     ],
+     "loadMs": 5430,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7215.5,
+     "ttftMs": 201774.2,
+     "ttftRangeMs": [
+      201527.2,
+      201905.3
+     ],
+     "decodeTps": 10.9,
+     "decodeRangeTps": [
+      10.87,
+      10.98
+     ],
+     "loadMs": 6973,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 132,
+     "ttftRangeMs": [
+      131.4,
+      133.6
+     ],
+     "decodeTps": 236.46,
+     "decodeRangeTps": [
+      231.75,
+      237.61
+     ],
+     "loadMs": 3493,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 248,
+     "ttftMs": 227.3,
+     "ttftRangeMs": [
+      221.9,
+      227.5
+     ],
+     "decodeTps": 94.62,
+     "decodeRangeTps": [
+      93.75,
+      95.59
+     ],
+     "loadMs": 7213,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 259,
+     "ttftMs": 184.1,
+     "ttftRangeMs": [
+      182.4,
+      184.1
+     ],
+     "decodeTps": 120.05,
+     "decodeRangeTps": [
+      119.69,
+      121.55
+     ],
+     "loadMs": 6716,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 225,
+     "ttftMs": 702.1,
+     "ttftRangeMs": [
+      697.7,
+      717.7
+     ],
+     "decodeTps": 61.53,
+     "decodeRangeTps": [
+      60.43,
+      63.13
+     ],
+     "loadMs": 7313,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 466.5,
+     "ttftRangeMs": [
+      464.8,
+      466.8
+     ],
+     "decodeTps": 229.32,
+     "decodeRangeTps": [
+      226.55,
+      230.77
+     ],
+     "loadMs": 3493,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 910,
+     "ttftMs": 852.9,
+     "ttftRangeMs": [
+      852.1,
+      856.2
+     ],
+     "decodeTps": 69.56,
+     "decodeRangeTps": [
+      68.35,
+      69.99
+     ],
+     "loadMs": 7213,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 921,
+     "ttftMs": 567.5,
+     "ttftRangeMs": [
+      559.6,
+      574.4
+     ],
+     "decodeTps": 92.43,
+     "decodeRangeTps": [
+      91.77,
+      92.65
+     ],
+     "loadMs": 6716,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 915,
+     "ttftMs": 2734.1,
+     "ttftRangeMs": [
+      2731.9,
+      2741.2
+     ],
+     "decodeTps": 62.39,
+     "decodeRangeTps": [
+      61.39,
+      65.04
+     ],
+     "loadMs": 7313,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 2036.5,
+     "ttftRangeMs": [
+      2034.2,
+      2036.7
+     ],
+     "decodeTps": 201.69,
+     "decodeRangeTps": [
+      196.78,
+      203.59
+     ],
+     "loadMs": 3493,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3654,
+     "ttftMs": 3690.8,
+     "ttftRangeMs": [
+      3681.7,
+      3700.1
+     ],
+     "decodeTps": 32.01,
+     "decodeRangeTps": [
+      32,
+      32.03
+     ],
+     "loadMs": 7213,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 2585.1,
+     "ttftRangeMs": [
+      2563.4,
+      2594.9
+     ],
+     "decodeTps": 33.84,
+     "decodeRangeTps": [
+      33.42,
+      33.88
+     ],
+     "loadMs": 6716,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3665,
+     "ttftMs": 14184.4,
+     "ttftRangeMs": [
+      14172.8,
+      14187.7
+     ],
+     "decodeTps": 61.03,
+     "decodeRangeTps": [
+      58.98,
+      61.81
+     ],
+     "loadMs": 7313,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "llama-3.2-3b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights llama32-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7218,
+     "ttftMs": 4653,
+     "ttftRangeMs": [
+      4647.4,
+      4659.8
+     ],
+     "decodeTps": 163.95,
+     "decodeRangeTps": [
+      161.32,
+      165.07
+     ],
+     "loadMs": 3493,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Llama-3.2-3B-Instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7207,
+     "ttftMs": 8526.1,
+     "ttftRangeMs": [
+      8516.1,
+      8530.2
+     ],
+     "decodeTps": 19.79,
+     "decodeRangeTps": [
+      19.69,
+      20.03
+     ],
+     "loadMs": 7213,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Llama-3.2-3B-Instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth Llama-3.2-3B-Instruct-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7215.5,
+     "ttftMs": 37432.5,
+     "ttftRangeMs": [
+      37424.3,
+      37466.4
+     ],
+     "decodeTps": 55.46,
+     "decodeRangeTps": [
+      53.92,
+      56.03
+     ],
+     "loadMs": 7313,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 1280.9,
+     "ttftRangeMs": [
+      1271.8,
+      1287.7
+     ],
+     "decodeTps": 26.21,
+     "decodeRangeTps": [
+      25.62,
+      26.4
+     ],
+     "loadMs": 3379,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 246,
+     "ttftMs": 1883.1,
+     "ttftRangeMs": [
+      1882.9,
+      1886.4
+     ],
+     "decodeTps": 17.61,
+     "decodeRangeTps": [
+      17.54,
+      17.66
+     ],
+     "loadMs": 7507,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 2266.2,
+     "ttftRangeMs": [
+      2263.9,
+      2272.1
+     ],
+     "decodeTps": 16.79,
+     "decodeRangeTps": [
+      16.78,
+      16.8
+     ],
+     "loadMs": 6280,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 4336.2,
+     "ttftRangeMs": [
+      4334.6,
+      4337.2
+     ],
+     "decodeTps": 13.17,
+     "decodeRangeTps": [
+      13.16,
+      13.17
+     ],
+     "loadMs": 9203,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 4510.1,
+     "ttftRangeMs": [
+      4500,
+      4514.1
+     ],
+     "decodeTps": 25.22,
+     "decodeRangeTps": [
+      24.76,
+      25.28
+     ],
+     "loadMs": 3379,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 904,
+     "ttftMs": 7633.9,
+     "ttftRangeMs": [
+      7631.1,
+      7639.4
+     ],
+     "decodeTps": 14.31,
+     "decodeRangeTps": [
+      14.24,
+      14.42
+     ],
+     "loadMs": 7507,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 8431.7,
+     "ttftRangeMs": [
+      8364.6,
+      8524.4
+     ],
+     "decodeTps": 12.48,
+     "decodeRangeTps": [
+      12.44,
+      13.25
+     ],
+     "loadMs": 6280,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 16796.7,
+     "ttftRangeMs": [
+      16776.1,
+      16809.1
+     ],
+     "decodeTps": 12.71,
+     "decodeRangeTps": [
+      12.7,
+      12.72
+     ],
+     "loadMs": 9203,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3609,
+     "ttftMs": 20380.4,
+     "ttftRangeMs": [
+      20360.9,
+      20392.5
+     ],
+     "decodeTps": 21.38,
+     "decodeRangeTps": [
+      21.31,
+      21.48
+     ],
+     "loadMs": 3379,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3629,
+     "ttftMs": 40930.6,
+     "ttftRangeMs": [
+      40141,
+      41025
+     ],
+     "decodeTps": 8.26,
+     "decodeRangeTps": [
+      8.21,
+      8.3
+     ],
+     "loadMs": 7507,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3609,
+     "ttftMs": 87949.9,
+     "ttftRangeMs": [
+      87720.9,
+      88007.3
+     ],
+     "decodeTps": 11.22,
+     "decodeRangeTps": [
+      11.21,
+      11.24
+     ],
+     "loadMs": 9203,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7139,
+     "ttftMs": 45737.9,
+     "ttftRangeMs": [
+      45720.9,
+      45806.2
+     ],
+     "decodeTps": 17.88,
+     "decodeRangeTps": [
+      17.67,
+      17.93
+     ],
+     "loadMs": 3379,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7159,
+     "ttftMs": 109378.1,
+     "ttftRangeMs": [
+      107202,
+      109650.6
+     ],
+     "decodeTps": 5.35,
+     "decodeRangeTps": [
+      5.3,
+      5.36
+     ],
+     "loadMs": 7507,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7121,
+     "ttftMs": 225694,
+     "ttftRangeMs": [
+      225376,
+      225752
+     ],
+     "decodeTps": 9.38,
+     "decodeRangeTps": [
+      9.2,
+      9.39
+     ],
+     "loadMs": 9203,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 136.8,
+     "ttftRangeMs": [
+      135.6,
+      137.1
+     ],
+     "decodeTps": 201.63,
+     "decodeRangeTps": [
+      198.38,
+      202.61
+     ],
+     "loadMs": 4219,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 246,
+     "ttftMs": 256.5,
+     "ttftRangeMs": [
+      254.1,
+      257.4
+     ],
+     "decodeTps": 82.24,
+     "decodeRangeTps": [
+      80.73,
+      82.88
+     ],
+     "loadMs": 8252,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 550.6,
+     "ttftRangeMs": [
+      543,
+      553
+     ],
+     "decodeTps": 108.8,
+     "decodeRangeTps": [
+      107.37,
+      112.01
+     ],
+     "loadMs": 4794,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 226,
+     "ttftMs": 745.4,
+     "ttftRangeMs": [
+      744.4,
+      746.4
+     ],
+     "decodeTps": 59.51,
+     "decodeRangeTps": [
+      56.64,
+      59.76
+     ],
+     "loadMs": 5787,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 501.6,
+     "ttftRangeMs": [
+      500.2,
+      502.8
+     ],
+     "decodeTps": 195.75,
+     "decodeRangeTps": [
+      192.75,
+      197.2
+     ],
+     "loadMs": 4219,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 904,
+     "ttftMs": 970.2,
+     "ttftRangeMs": [
+      962.4,
+      971.4
+     ],
+     "decodeTps": 59.72,
+     "decodeRangeTps": [
+      57.48,
+      60.43
+     ],
+     "loadMs": 8252,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 1919.5,
+     "ttftRangeMs": [
+      1912.8,
+      1924.9
+     ],
+     "decodeTps": 83.35,
+     "decodeRangeTps": [
+      83.2,
+      84.24
+     ],
+     "loadMs": 4794,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 884,
+     "ttftMs": 2939.2,
+     "ttftRangeMs": [
+      2927.9,
+      2946.2
+     ],
+     "decodeTps": 58.68,
+     "decodeRangeTps": [
+      57.44,
+      60.87
+     ],
+     "loadMs": 5787,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3609,
+     "ttftMs": 2307.9,
+     "ttftRangeMs": [
+      2305.7,
+      2315.6
+     ],
+     "decodeTps": 174.06,
+     "decodeRangeTps": [
+      172.7,
+      175.01
+     ],
+     "loadMs": 4219,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3629,
+     "ttftMs": 4212.3,
+     "ttftRangeMs": [
+      4207.5,
+      4224
+     ],
+     "decodeTps": 28.02,
+     "decodeRangeTps": [
+      27.69,
+      28.41
+     ],
+     "loadMs": 8252,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0 (split)",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3609,
+     "ttftMs": 15824,
+     "ttftRangeMs": [
+      15810.8,
+      15828.9
+     ],
+     "decodeTps": 54.94,
+     "decodeRangeTps": [
+      54.17,
+      55.24
+     ],
+     "loadMs": 5787,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "phi-4-mini",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights phi4-mini-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7139,
+     "ttftMs": 5170.4,
+     "ttftRangeMs": [
+      5169.8,
+      5172.1
+     ],
+     "decodeTps": 140.7,
+     "decodeRangeTps": [
+      139.7,
+      141.66
+     ],
+     "loadMs": 4219,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "WebLLM",
+     "version": "0.2.88, mlc-ai Phi-4-mini-instruct-q4f16_1-MLC",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7159,
+     "ttftMs": 9533.9,
+     "ttftRangeMs": [
+      9533,
+      9543.8
+     ],
+     "decodeTps": 17.44,
+     "decodeRangeTps": [
+      17.35,
+      17.49
+     ],
+     "loadMs": 8252,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, onnx-community Phi-4-mini-instruct-ONNX q4f16",
+     "status": "fail",
+     "failure": "not run, failed at 4K",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, bartowski microsoft_Phi-4-mini-instruct-GGUF Q4_0 (split)",
+     "status": "partial",
+     "failure": "WASM OOB",
+     "failedRuns": 3,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7121,
+     "ttftMs": 41538.4,
+     "ttftRangeMs": [
+      41533.8,
+      41585.5
+     ],
+     "decodeTps": 50.13,
+     "decodeRangeTps": [
+      48.02,
+      50.57
+     ],
+     "loadMs": 5787,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "m1",
+   "length": "256",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 292,
+     "ttftMs": 1438.5,
+     "ttftRangeMs": [
+      1435.2,
+      1443.2
+     ],
+     "decodeTps": 32.34,
+     "decodeRangeTps": [
+      32.16,
+      32.58
+     ],
+     "loadMs": 2733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 292,
+     "ttftMs": 2359.6,
+     "ttftRangeMs": [
+      2328.5,
+      2361.5
+     ],
+     "decodeTps": 13.6,
+     "decodeRangeTps": [
+      13.31,
+      14.16
+     ],
+     "loadMs": 7740,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 229,
+     "ttftMs": 4021.4,
+     "ttftRangeMs": [
+      4006,
+      4021.9
+     ],
+     "decodeTps": 14.31,
+     "decodeRangeTps": [
+      14.24,
+      14.31
+     ],
+     "loadMs": 6991,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "m1",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 954,
+     "ttftMs": 4217.3,
+     "ttftRangeMs": [
+      4211.9,
+      4227.5
+     ],
+     "decodeTps": 31.9,
+     "decodeRangeTps": [
+      31.63,
+      32.04
+     ],
+     "loadMs": 2733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 954,
+     "ttftMs": 7297.3,
+     "ttftRangeMs": [
+      7293,
+      7313.3
+     ],
+     "decodeTps": 12.47,
+     "decodeRangeTps": [
+      12.41,
+      12.54
+     ],
+     "loadMs": 7740,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 944,
+     "ttftMs": 15474.1,
+     "ttftRangeMs": [
+      15472.7,
+      15488.5
+     ],
+     "decodeTps": 13.98,
+     "decodeRangeTps": [
+      13.98,
+      14.01
+     ],
+     "loadMs": 6991,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "m1",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 17867.8,
+     "ttftRangeMs": [
+      17849.4,
+      17881.2
+     ],
+     "decodeTps": 27.78,
+     "decodeRangeTps": [
+      27.65,
+      27.93
+     ],
+     "loadMs": 2733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 71440.7,
+     "ttftRangeMs": [
+      46781.2,
+      73815.2
+     ],
+     "decodeTps": 1.81,
+     "decodeRangeTps": [
+      1.56,
+      1.92
+     ],
+     "loadMs": 7740,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 75073.4,
+     "ttftRangeMs": [
+      75046.3,
+      75076.6
+     ],
+     "decodeTps": 12.46,
+     "decodeRangeTps": [
+      12.31,
+      12.46
+     ],
+     "loadMs": 6991,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "m1",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7251,
+     "ttftMs": 39446.5,
+     "ttftRangeMs": [
+      39319.7,
+      39508
+     ],
+     "decodeTps": 23.77,
+     "decodeRangeTps": [
+      23.58,
+      24.03
+     ],
+     "loadMs": 2733,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "157.0.8103.79"
+     ],
+     "promptTokens": 7251,
+     "ttftMs": 188536.8,
+     "ttftRangeMs": [
+      187831.8,
+      189319.2
+     ],
+     "decodeTps": 10.7,
+     "decodeRangeTps": [
+      10.69,
+      10.72
+     ],
+     "loadMs": 6991,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "rtx5070",
+   "length": "256",
+   "fastestTtft": "transformers.js",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 292,
+     "ttftMs": 195.8,
+     "ttftRangeMs": [
+      194.8,
+      197.3
+     ],
+     "decodeTps": 216.76,
+     "decodeRangeTps": [
+      216.18,
+      217.44
+     ],
+     "loadMs": 3299,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 292,
+     "ttftMs": 193.4,
+     "ttftRangeMs": [
+      192.3,
+      194.9
+     ],
+     "decodeTps": 122.21,
+     "decodeRangeTps": [
+      120.81,
+      122.95
+     ],
+     "loadMs": 6125,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 229,
+     "ttftMs": 713.7,
+     "ttftRangeMs": [
+      712.9,
+      717.2
+     ],
+     "decodeTps": 56.76,
+     "decodeRangeTps": [
+      55.51,
+      57.28
+     ],
+     "loadMs": 6903,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "rtx5070",
+   "length": "1K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 954,
+     "ttftMs": 509.8,
+     "ttftRangeMs": [
+      508.3,
+      511.5
+     ],
+     "decodeTps": 205.93,
+     "decodeRangeTps": [
+      203.23,
+      208.66
+     ],
+     "loadMs": 3299,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 954,
+     "ttftMs": 549.3,
+     "ttftRangeMs": [
+      548.7,
+      558.5
+     ],
+     "decodeTps": 100.05,
+     "decodeRangeTps": [
+      98.98,
+      100.33
+     ],
+     "loadMs": 6125,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 944,
+     "ttftMs": 2750.5,
+     "ttftRangeMs": [
+      2739.7,
+      2750.9
+     ],
+     "decodeTps": 56.95,
+     "decodeRangeTps": [
+      55.83,
+      57.17
+     ],
+     "loadMs": 6903,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "rtx5070",
+   "length": "4K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 2218.3,
+     "ttftRangeMs": [
+      2217.2,
+      2221.4
+     ],
+     "decodeTps": 186.24,
+     "decodeRangeTps": [
+      185.52,
+      188.22
+     ],
+     "loadMs": 3299,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 2442.3,
+     "ttftRangeMs": [
+      2419.9,
+      2446.1
+     ],
+     "decodeTps": 61.79,
+     "decodeRangeTps": [
+      61.22,
+      61.9
+     ],
+     "loadMs": 6125,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 3698,
+     "ttftMs": 13639.5,
+     "ttftRangeMs": [
+      13616.5,
+      13646.4
+     ],
+     "decodeTps": 56.69,
+     "decodeRangeTps": [
+      56.53,
+      57.29
+     ],
+     "loadMs": 6903,
+     "oracleMismatches": 0
+    }
+   ]
+  },
+  {
+   "model": "smollm3-3b",
+   "device": "rtx5070",
+   "length": "8K",
+   "fastestTtft": "ours",
+   "fastestDecode": "ours",
+   "rows": [
+    {
+     "engine": "ours",
+     "version": "consolidated engine, plain decode, weights smollm3-3b-g32-rtn",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 6,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7251,
+     "ttftMs": 4910.6,
+     "ttftRangeMs": [
+      4907.7,
+      4917
+     ],
+     "decodeTps": 161.23,
+     "decodeRangeTps": [
+      158.35,
+      163.59
+     ],
+     "loadMs": 3299,
+     "oracleMismatches": 0
+    },
+    {
+     "engine": "transformers.js",
+     "version": "4.3.2 + onnxruntime-web 1.31.0-dev JSPI, HuggingFaceTB SmolLM3-3B-ONNX q4f16",
+     "status": "fail",
+     "failure": "GPU readback failed (OrtRun)",
+     "failedRuns": null,
+     "sessions": 0,
+     "chrome": [],
+     "promptTokens": null,
+     "ttftMs": null,
+     "ttftRangeMs": null,
+     "decodeTps": null,
+     "decodeRangeTps": null,
+     "loadMs": null,
+     "oracleMismatches": null
+    },
+    {
+     "engine": "wllama",
+     "version": "3.13.0 on WebGPU, unsloth SmolLM3-3B-GGUF Q4_0",
+     "status": "ok",
+     "failure": null,
+     "failedRuns": 0,
+     "sessions": 3,
+     "chrome": [
+      "156.0.8078.82"
+     ],
+     "promptTokens": 7251,
+     "ttftMs": 35132.2,
+     "ttftRangeMs": [
+      35117.3,
+      35134.3
+     ],
+     "decodeTps": 52.22,
+     "decodeRangeTps": [
+      51.1,
+      52.71
+     ],
+     "loadMs": 6903,
+     "oracleMismatches": 0
+    }
+   ]
+  }
+ ]
+}

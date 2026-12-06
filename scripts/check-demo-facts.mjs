@@ -13,7 +13,8 @@ import { loadFacts } from './demo-facts-lib.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const demo = join(root, 'demo');
 const fail = [];
-const { FACTS, REST_ROW } = await loadFacts();
+const FACTS_MODULE = await loadFacts();
+const { FACTS, REST_ROW } = FACTS_MODULE;
 
 // ------------------------------------------------------------------ 1. facts against receipts
 const shoot = JSON.parse(readFileSync(join(demo, 'public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json'), 'utf8')).summary;
@@ -43,6 +44,57 @@ const current = board.rows.filter((r) => r.modelId === REST_ROW.modelId).sort((a
 same('rest.turbo', current.turboToks);
 if (current.id === 'apple-m1-chrome158-macos') same('rest.turbo', E['youxai/eagle2g2d2'].meanTokPerSec);
 
+// ------------------------------------------------------------------ 1b. multi-model matrix against its receipt
+// Counts are recomputed here from the raw rows (not from the receipt's own tally or fastest fields), then the receipt's
+// tally, the page facts and the page's bundled subset (demo/multimodel.ts) all have to agree with them.
+const mx = JSON.parse(readFileSync(join(demo, 'public/receipts/nov18-multi-model-72cell.summary.json'), 'utf8'));
+const mxRaw = readFileSync(join(demo, 'public/receipts/nov18-multi-model-72cell.summary.json'), 'utf8');
+const subset = (a, b, path = 'MATRIX') => {
+  if (a === null || typeof a !== 'object') { if (a !== b) fail.push(`${path}: page has ${a}, receipt has ${b}`); return; }
+  if (b === null || typeof b !== 'object') { fail.push(`${path}: missing in receipt`); return; }
+  if (Array.isArray(a) && (!Array.isArray(b) || a.length !== b.length)) { fail.push(`${path}: array length differs`); return; }
+  for (const k of Object.keys(a)) subset(a[k], b[k], `${path}.${k}`);
+};
+subset(FACTS_MODULE.MATRIX, mx);
+const mxCells = mx.cells;
+const best = (c, k, better) => c.rows.filter((r) => r.status !== 'fail').reduce((x, y) => (better(y[k], x[k]) ? y : x)).engine;
+const recount = {};
+for (const dev of Object.keys(mx.devices)) {
+  const cs = mxCells.filter((c) => c.device === dev);
+  recount[dev] = {
+    cells: cs.length,
+    decode: cs.filter((c) => best(c, 'decodeTps', (a, b) => a > b) === 'ours').length,
+    ttft: cs.filter((c) => best(c, 'ttftMs', (a, b) => a < b) === 'ours').length,
+  };
+  for (const c of cs) {
+    if (best(c, 'decodeTps', (a, b) => a > b) !== c.fastestDecode) fail.push(`receipt ${c.model} ${dev} ${c.length}: fastestDecode disagrees with its rows`);
+    if (best(c, 'ttftMs', (a, b) => a < b) !== c.fastestTtft) fail.push(`receipt ${c.model} ${dev} ${c.length}: fastestTtft disagrees with its rows`);
+  }
+  if (mx.tally[dev].youxaiFastestDecode !== recount[dev].decode || mx.tally[dev].youxaiFastestTtft !== recount[dev].ttft) fail.push(`receipt tally for ${dev} disagrees with its rows`);
+}
+const allRows = mxCells.flatMap((c) => c.rows);
+const ours = allRows.filter((r) => r.engine === 'ours');
+same('matrix.models', mx.models.length);
+same('matrix.families', new Set(mx.models.map((m) => m.family)).size);
+same('matrix.cells', mxCells.length);
+same('matrix.gpus', Object.keys(mx.devices).length);
+same('matrix.m1.decode', recount.m1.decode);
+same('matrix.m1.ttft', recount.m1.ttft);
+same('matrix.rtx.decode', recount.rtx5070.decode);
+same('matrix.rtx.ttft', recount.rtx5070.ttft);
+same('matrix.ours.fail', ours.filter((r) => r.status !== 'ok').length);
+same('matrix.rival.fail', allRows.filter((r) => r.engine !== 'ours' && r.status === 'fail').length);
+same('matrix.rival.wins', mxCells.reduce((n, c) => n + (c.fastestTtft !== 'ours') + (c.fastestDecode !== 'ours'), 0));
+if (FACTS['matrix.m1.decode'].display !== `${recount.m1.decode} of ${recount.m1.cells}`) fail.push('matrix.m1.decode display disagrees with the receipt');
+if (FACTS['matrix.rtx.decode'].display !== `${recount.rtx5070.decode} of ${recount.rtx5070.cells}`) fail.push('matrix.rtx.decode display disagrees with the receipt');
+// The fact metadata says 6 YouxAI sessions, 3 per rival and an exact oracle in every cell; hold the receipt to that.
+if (ours.some((r) => r.sessions !== 6 || r.oracleMismatches !== 0)) fail.push('receipt: a YouxAI row is not 6 sessions with 0 oracle mismatches');
+if (allRows.some((r) => r.engine !== 'ours' && r.status === 'ok' && r.sessions !== 3)) fail.push('receipt: a clean rival row is not 3 sessions');
+for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
+  ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {
+  if (re.test(mxRaw)) fail.push(`multi-model receipt leaks ${name}`);
+}
+
 // ------------------------------------------------------------------ 2. typed numbers
 const NUM = /(?<![\w#.\-/])\d[\d,]*(?:\.\d+)?(?:\s?(?:tok\/s|GB|MB|KB|ms)\b|x(?![\w]))/g;
 function scan(file, text) {
@@ -64,7 +116,7 @@ const htmlText = html
   .replace(/\s(?:d|viewBox|href|width|height|points|rx|cx|cy|r|x|y|x1|x2|y1|y2|stroke-width)="[^"]*"/g, (s) => s.replace(/[^\n]/g, ' '));
 scan('demo/index.html', htmlText);
 
-const GENERATED = new Set(['facts.ts', 'model.ts', 'shootout.ts', 'receipts.ts']);
+const GENERATED = new Set(['facts.ts', 'model.ts', 'shootout.ts', 'receipts.ts', 'multimodel.ts']);
 for (const name of readdirSync(demo).filter((n) => n.endsWith('.ts') && !GENERATED.has(n))) {
   const src = readFileSync(join(demo, name), 'utf8');
   // Comments out, then keep only string literal bodies with their ${} expressions removed, line positions intact.
