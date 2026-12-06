@@ -3,7 +3,7 @@
 // GPU name and the brand must still read. No text under 22 logical px, no stroke under 2. Three variants that can't
 // be confused: verified (solid vermilion cells and a hash plate), probe (hollow ink cells, or measured GB/s with no
 // plate) and recorded (solid ink cells, from a receipt).
-import { drawMatrix, readoutText, rect } from './matrix';
+import { drawMatrix, readoutText, rect, textCols } from './matrix';
 import { drawPlate } from './plate';
 import { drawTape, pacedTimes } from './tape';
 import { CARD_URL } from './config';
@@ -84,9 +84,14 @@ export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 
     c.fillText(proj !== null ? 'projected tokens per second, plain decode' : 'measured, GB/s streamed', 56, 148);
     if (proj !== null) readout(c, p, readoutText(proj, '~'), p.ink, 'hollow', 56, 168, 27, 30);
     else readout(c, p, readoutText(d.streamGBs), p.signal, 'fill', 56, 168, 27, 30);
+    const useTflops = proj === null && d.computeGFlops >= 1000;
+    const secLabel = proj !== null ? 'measured, GB/s' : useTflops ? 'measured, TFLOPS' : 'measured, GFLOPS';
+    const secText = proj !== null ? readoutText(d.streamGBs) : useTflops ? readoutText(d.computeGFlops / 1000) : String(Math.round(d.computeGFlops));
+    const secCols = Math.max(19, textCols(secText));
+    const secPitch = secCols > 19 ? Math.max(8, Math.floor(209 / secCols)) : 11;
     c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3; c.textAlign = 'right';
-    c.fillText(proj !== null ? 'measured, GB/s' : 'measured, GFLOPS', 1144, 148);
-    readout(c, p, proj !== null ? readoutText(d.streamGBs) : String(Math.round(d.computeGFlops)).slice(0, 4), p.signal, 'fill', 935, 168, 19, 11);
+    c.fillText(secLabel, 1144, 148);
+    readout(c, p, secText, p.signal, 'fill', 1144 - secCols * secPitch, 168, secCols, secPitch);
     c.font = `500 24px ${SANS}`; c.fillStyle = p.ok; c.fillText('known answer passed', 1144, 290); c.textAlign = 'left';
     gpuLine(c, p, d.gpu, 456);
     if (!og) { c.font = `400 26px ${SANS}`; c.fillStyle = p.ink2; c.fillText(`${d.browser} on ${d.os}. 10 second test, ${factText('probe.download')}.`, 56, 504); }

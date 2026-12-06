@@ -82,10 +82,11 @@
         }
       },
       "probe": {
-        "streamGBs": 51.4,
+        "streamGBs": 51.3,
         "computeGFlops": 353,
         "date": "2026-12-06",
-        "source": "Lane 17B live run of the demo's 10 second GPU test, Chrome 158, 256 MiB buffer, known answer 16 of 16 rows"
+        "receipt": "receipts/lane17b-m1-gpu-probe.json",
+        "source": "Apple M1 live run of the 10 second GPU test, Chrome 158, 256 MiB buffer, known answer 16 of 16 rows"
       }
     }
   ],

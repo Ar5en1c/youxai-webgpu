@@ -16,7 +16,7 @@ YouxAI runs the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPT
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | YouxAI WebGPU Turbo (EAGL1) | 86.21 | 84.80 | 78.65 | 54.52 | **76.05** | 3.24x | 5.26x | 226 ms | 2.45 GB | 253 KB |
 | YouxAI WebGPU plain | 47.28 | 47.91 | 47.83 | 47.82 | **47.71** | 2.03x | 3.30x | 228 ms | 2.45 GB | 253 KB |
-| Transformers.js 4.3.2 (q4f16) | 23.48 | 23.16 | 23.51 | 23.67 | **23.46** | 1.00x | 1.62x | 352 ms | 5.53 GB | 27.4 MB |
+| Transformers.js 4.3.2 (q4f16) | 23.48 | 23.16 | 23.51 | 23.67 | **23.46** | 1.00x | 1.62x | 352 ms | 5.53 GB | 27.6 MB |
 | WebLLM 0.2.89 (q4f16_1) | 14.44 | 14.31 | 14.70 | 14.42 | **14.47** | 0.62x | 1.00x | 451 ms | 3.62 GB | 13.5 MB |
 
 Read the two YouxAI rows separately:
@@ -45,7 +45,7 @@ Gemma 4 E2B has subgroup and workgroup versions of every reduction kernel, so it
 
 ## Demo
 
-The [YouxAI Labs playground](https://ar5en1c.github.io/youxai-webgpu/demo/) replays the recorded shootout, runs a local chat, and races plain greedy decode against Turbo on your own GPU, checking token-for-token parity with SHA-256. Without a supported GPU it still shows the recorded Apple M1 race and receipts.
+The [YouxAI Labs playground](https://ar5en1c.github.io/youxai-webgpu/demo/) opens with a 10 second, 0 MB GPU test that works in any WebGPU browser (no subgroups or `shader-f16` required). On supported GPUs it also runs a local Qwen3.5-2B chat and races plain greedy decode against Turbo, checking token-for-token parity with SHA-256 and generating a 2x shareable receipt card. Without a 32-lane subgroup GPU it still runs the 10 second probe and shows the recorded Apple M1 shootout and receipts.
 
 First load is about 1.13 GB, cached in IndexedDB afterwards:
 

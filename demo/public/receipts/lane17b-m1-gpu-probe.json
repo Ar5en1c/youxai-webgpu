@@ -1,0 +1,18 @@
+{
+  "schema": "youxai-webgpu-probe-receipt-v1",
+  "date": "2026-12-06",
+  "machine": "Apple M1",
+  "os": "macOS 27.0.1",
+  "browser": "Google Chrome 158.0.8127.108",
+  "adapterLabel": "Apple GPU",
+  "bufferMiB": 256,
+  "streamGBs": 51.31,
+  "computeGFlops": 352.56,
+  "wallSec": 7.71,
+  "kernelSec": 7.64,
+  "knownAnswer": {
+    "rows": 16,
+    "pass": true
+  },
+  "projection": null
+}
