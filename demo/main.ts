@@ -9,13 +9,31 @@ import { mountVelocity } from './velocity';
 import { mountShootout } from './shootoutView';
 import { mountRewind, mountDrift } from './viz';
 import { mountPlayground, type Probe } from './playground';
-import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError } from './loader';
+import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError, SUBGROUP_HINT } from './loader';
 import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
 import { mountScoreboard } from './scoreboard';
 
-const DEFAULT_MODEL = 'https://huggingface.co/Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e/resolve/main';
-const DEFAULT_DRAFTER = 'https://huggingface.co/Ar5en1c/qwen35-2b-eagle-w12a-v8k/resolve/main/qwen35-2b-eagle-w12a-v8k.eagl1';
-const DRAFTER_SHA256 = '81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3';
+// Default weights: the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPTQ 4-bit g32 on a broad public corpus,
+// int8 down_proj, 140,189 of Qwen3.5's 248,320 vocabulary rows). This Hugging Face repo is uploaded right before the
+// public push; until then, point ?model= at a local copy of the folder.
+//   model.safetensors  1,086,869,400 B (1.09 GB)  SHA-256 b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535
+//   tokenizer.json        12,807,982 B (12.8 MB, full; the compacted 140K tokenizer is 3,948,245 B, 3.95 MB)
+//   drafter               27,190,992 B (27.2 MB)  qwen35-2b-eagle-w12a-v8k.eagl1
+export const MODEL_CONFIG = {
+  repo: 'Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU',
+  weightsSha256: 'b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535',
+  weightsBytes: 1_086_869_400,
+  drafterRepo: 'Ar5en1c/qwen35-2b-eagle-w12a-v8k',
+  drafterFile: 'qwen35-2b-eagle-w12a-v8k.eagl1',
+  drafterSha256: '81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3',
+  drafterBytes: 27_190_992,
+  vocabKept: 140_189,
+  vocabFull: 248_320,
+} as const;
+const DEFAULT_MODEL_REPO = MODEL_CONFIG.repo;
+const DEFAULT_MODEL = `https://huggingface.co/${DEFAULT_MODEL_REPO}/resolve/main`;
+const DEFAULT_DRAFTER = `https://huggingface.co/${MODEL_CONFIG.drafterRepo}/resolve/main/${MODEL_CONFIG.drafterFile}`;
+const DRAFTER_SHA256 = MODEL_CONFIG.drafterSha256;
 const K = 2;
 // Optional files the tokenizer probes that the default weight repo doesn't publish. Answering them here keeps a
 // 404 out of the console on every load; any other base URL is probed as usual.
@@ -62,7 +80,19 @@ async function probe(): Promise<Probe> {
   const name = (d ? (v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d) : [v, info?.architecture].filter(Boolean).join(' ')) || 'GPU (name hidden)';
   const out = { ...base, adapter: name, vendor: info?.vendor ?? '', arch: info?.architecture || '-', f16: adapter.features.has('shader-f16') };
   if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.' };
-  return { ...out, ok: true, why: 'WebGPU with shader-f16 is ready.' };
+  // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet, so say so before any download.
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
+    return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
+  }
+  // Hybrid Qwen3.5 needs 32-lane subgroups. Catch the clear misses here, before a 1 GB download; the engine still runs
+  // its known answer subgroup test at load for adapters that pass this check.
+  if (!adapter.features.has('subgroups')) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
+  const sg = info as (GPUAdapterInfo & { subgroupMinSize?: number; subgroupMaxSize?: number }) | undefined;
+  if (sg?.subgroupMinSize && sg.subgroupMaxSize && (sg.subgroupMinSize > 32 || sg.subgroupMaxSize < 32)) {
+    return { ...out, why: `This GPU runs ${sg.subgroupMinSize === sg.subgroupMaxSize ? sg.subgroupMinSize : `${sg.subgroupMinSize} to ${sg.subgroupMaxSize}`}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
+  }
+  return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
 }
 
 // ----------------------------------------------------------------------------------- load
@@ -124,9 +154,9 @@ async function showCacheState(): Promise<void> {
   chip.hidden = !mark;
   if (mark) chip.textContent = `Cached in IndexedDB · ${mb(mark.bytes)} MB`;
   if (engine) return;
-  setLaunch(mark ? 'Launch Instant' : 'Launch Playground', mark ? 'Cached' : '1.04 GB');
+  setLaunch(mark ? 'Launch Instant' : 'Launch Playground', mark ? 'Cached' : '1.13 GB');
   $('#load .bl-main').textContent = mark ? 'Load from cache' : 'Load model';
-  $('#load .bl-sub').textContent = mark ? 'Cached' : '1.04 GB';
+  $('#load .bl-sub').textContent = mark ? 'Cached' : '1.13 GB';
 }
 
 function setLaunch(main: string, sub: string): void {
@@ -217,7 +247,7 @@ async function doLoad(): Promise<void> {
     status('bad', `<b>${esc(msg)}</b><span>${esc(hint)}</span>`);
     conState('fail', 'Load failed');
     btn.disabled = false; $('#load .bl-main').textContent = 'Retry';
-    $<HTMLButtonElement>('#launch').disabled = false; setLaunch('Retry Launch', '1.04 GB');
+    $<HTMLButtonElement>('#launch').disabled = false; setLaunch('Retry Launch', '1.13 GB');
     return;
   }
   // The engine is live. Now find out whether the IndexedDB copy actually landed, and say so if it didn't.
@@ -286,7 +316,7 @@ if (pr.ok) {
   });
   $('#load').addEventListener('click', () => { void load(); });
 } else {
-  status('bad', `<b>${esc(pr.why)}</b><span>The playground needs desktop Chrome or Edge 121+ (or another browser with WebGPU and shader-f16). The recorded Apple M1 race above uses the receipt numbers.</span>`);
+  status('bad', `<b>${esc(pr.why)}</b><span>${esc(pr.hint ?? 'The playground needs desktop Chrome or Edge 121+ with WebGPU, shader-f16 and 32-lane subgroups (Apple Silicon or NVIDIA today). The recorded Apple M1 race above uses the receipt numbers.')}</span>`);
   conState('fail', 'Unavailable');
   $<HTMLButtonElement>('#load').disabled = true;
   setLaunch('Needs WebGPU', 'See below');

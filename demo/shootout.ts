@@ -1,21 +1,41 @@
 // SPDX-License-Identifier: Apache-2.0
-// Generated from the Wave 14E same-day engine shootout receipt (Apple M1, Chrome 158, Qwen3.5-2B, 4 prompts x 3 rounds per
-// engine, alternated sessions, greedy). Do not edit by hand. The sanitized summary ships at public/receipts/.
+// Generated from the Lane 17A same-session engine shootout receipt (Apple M1, Chrome 158, Qwen3.5-2B, 4 prompts x 3 rounds per
+// engine, alternated sessions, greedy; YouxAI on the zero-LoRA v140k-broad weights). Do not edit by hand. The sanitized summary ships at public/receipts/.
 export const SHOOTOUT_META = {
- "lane": "Wave 14E",
- "date": "2026-12-05",
+ "lane": "Lane 17A",
+ "date": "2026-12-06",
  "hw": "Apple M1",
  "chrome": "Google Chrome 158.0.8127.108",
  "os": "macOS 27.0.1 (26A434)",
  "rounds": 3,
  "exactPairs": 12,
  "exactMatches": 12,
- "vocabKept": 64000,
+ "weights": "qwen3.5-2b-g32-d8-v140k-broad",
+ "weightsSha256": "b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535",
+ "vocabKept": 140189,
  "vocabFull": 248320,
- "speedupTurboVsTjs": 3.661,
- "speedupTurboVsWebllm": 5.541,
- "speedupBaseVsTjs": 2.135,
- "speedupBaseVsWebllm": 3.231
+ "speedupTurboVsTjs": 3.242,
+ "speedupTurboVsWebllm": 5.256,
+ "speedupTurboVsBase": 1.594,
+ "speedupBaseVsTjs": 2.034,
+ "speedupBaseVsWebllm": 3.297,
+ "quality": {
+  "youxai": {
+   "json": "4/4",
+   "jsonPass": true,
+   "code": "7/7"
+  },
+  "tjs": {
+   "json": "4/4",
+   "jsonPass": true,
+   "code": "7/7"
+  },
+  "webllm": {
+   "json": "4/4",
+   "jsonPass": true,
+   "code": "3/7"
+  }
+ }
 } as const;
 
 export const SHOOTOUT_PROMPTS = [
@@ -50,44 +70,44 @@ export const ENGINES = {
   "name": "WebLLM",
   "version": "0.2.89",
   "build": "Qwen3.5-2B-q4f16_1-MLC",
-  "meanTokS": 15.13,
-  "meanTtftMs": 453.6,
-  "ramPeakMB": 3669.6,
+  "meanTokS": 14.47,
+  "meanTtftMs": 451.2,
+  "ramPeakMB": 3623.4,
   "ramPeakRangeMB": [
-   3557.9,
-   3669.6
+   3574.9,
+   3623.4
   ],
   "jsBytes": 6134922,
   "wasmBytes": 7376211,
   "otherRuntimeBytes": 0,
   "weightBytes": 1072298012,
   "loadMs": [
-   6126,
-   5410,
-   5511
+   5505,
+   4006,
+   5128
   ],
   "perPrompt": {
    "json": {
-    "tokS": 15.45,
-    "ttftMs": 614.6,
+    "tokS": 14.44,
+    "ttftMs": 613.8,
     "tokens": 96,
     "stop": "stop"
    },
    "math": {
-    "tokS": 15.02,
-    "ttftMs": 306.1,
+    "tokS": 14.31,
+    "ttftMs": 308.1,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 14.97,
-    "ttftMs": 680.8,
+    "tokS": 14.7,
+    "ttftMs": 675.4,
     "tokens": 42,
     "stop": "stop"
    },
    "prose": {
-    "tokS": 15.07,
-    "ttftMs": 212.8,
+    "tokS": 14.42,
+    "ttftMs": 207.6,
     "tokens": 188,
     "stop": "stop"
    }
@@ -96,45 +116,45 @@ export const ENGINES = {
  "tjs": {
   "name": "Transformers.js",
   "version": "4.3.2",
-  "build": "Qwen3.5-2B-ONNX-OPT q4f16, ORT Web 1.31 WebGPU",
-  "meanTokS": 22.9,
-  "meanTtftMs": 349.8,
-  "ramPeakMB": 5555.9,
+  "build": "Qwen3.5-2B-ONNX-OPT q4f16, ORT Web 1.31.0-dev.20260914-8d85527a0 WebGPU",
+  "meanTokS": 23.46,
+  "meanTtftMs": 352.3,
+  "ramPeakMB": 5528.7,
   "ramPeakRangeMB": [
-   5290.9,
-   5555.9
+   5152.7,
+   5528.7
   ],
   "jsBytes": 549808,
   "wasmBytes": 26861777,
   "otherRuntimeBytes": 212228,
   "weightBytes": 1402851671,
   "loadMs": [
-   10065,
-   7015,
-   3580
+   5545,
+   4420,
+   3614
   ],
   "perPrompt": {
    "json": {
-    "tokS": 22.81,
-    "ttftMs": 486.7,
+    "tokS": 23.48,
+    "ttftMs": 479.4,
     "tokens": 145,
     "stop": "eos"
    },
    "math": {
-    "tokS": 22.78,
-    "ttftMs": 257.5,
+    "tokS": 23.16,
+    "ttftMs": 260.8,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 23,
-    "ttftMs": 487.8,
+    "tokS": 23.51,
+    "ttftMs": 500.8,
     "tokens": 84,
     "stop": "eos"
    },
    "prose": {
-    "tokS": 23.01,
-    "ttftMs": 167.2,
+    "tokS": 23.67,
+    "ttftMs": 168.2,
     "tokens": 127,
     "stop": "eos"
    }
@@ -143,46 +163,46 @@ export const ENGINES = {
  "base": {
   "name": "YouxAI WebGPU",
   "version": "base",
-  "build": "plain greedy, g32 4-bit, 64K vocab",
-  "meanTokS": 48.89,
-  "meanTtftMs": 222.4,
-  "ramPeakMB": 1821.3,
+  "build": "plain greedy, g32 4-bit, 140K vocab, v140k-broad",
+  "meanTokS": 47.71,
+  "meanTtftMs": 227.6,
+  "ramPeakMB": 2452.3,
   "ramPeakRangeMB": [
-   1808.8,
-   1821.3
+   2445.8,
+   2452.3
   ],
   "jsBytes": 253509,
   "wasmBytes": 0,
   "otherRuntimeBytes": 0,
-  "weightBytes": 1012305735,
+  "weightBytes": 1100574312,
   "loadMs": [
-   2536,
-   2681,
-   2433
+   2726,
+   2646,
+   2690
   ],
   "perPrompt": {
    "json": {
-    "tokS": 50.96,
-    "ttftMs": 288.6,
-    "tokens": 126,
+    "tokS": 47.28,
+    "ttftMs": 298.5,
+    "tokens": 96,
     "stop": "eos"
    },
    "math": {
-    "tokS": 49.56,
-    "ttftMs": 155.2,
+    "tokS": 47.91,
+    "ttftMs": 158.7,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 47.68,
-    "ttftMs": 291.9,
-    "tokens": 69,
+    "tokS": 47.83,
+    "ttftMs": 297.8,
+    "tokens": 76,
     "stop": "eos"
    },
    "prose": {
-    "tokS": 47.35,
-    "ttftMs": 153.7,
-    "tokens": 106,
+    "tokS": 47.82,
+    "ttftMs": 155.2,
+    "tokens": 156,
     "stop": "eos"
    }
   }
@@ -190,51 +210,51 @@ export const ENGINES = {
  "turbo": {
   "name": "YouxAI WebGPU Turbo",
   "version": "turbo",
-  "build": "EAGL1 K=2, GPU-resident 2x2",
-  "meanTokS": 83.84,
-  "meanTtftMs": 223.1,
-  "ramPeakMB": 1821.3,
+  "build": "EAGL1 K=2, GPU-resident 2x2, v140k-broad",
+  "meanTokS": 76.05,
+  "meanTtftMs": 226.3,
+  "ramPeakMB": 2452.3,
   "ramPeakRangeMB": [
-   1808.8,
-   1821.3
+   2445.8,
+   2452.3
   ],
   "jsBytes": 253509,
   "wasmBytes": 0,
   "otherRuntimeBytes": 0,
-  "weightBytes": 1039496727,
+  "weightBytes": 1127765304,
   "loadMs": [
-   2536,
-   2681,
-   2433
+   2726,
+   2646,
+   2690
   ],
   "perPrompt": {
    "json": {
-    "tokS": 89.64,
-    "ttftMs": 290.7,
-    "tokens": 126,
+    "tokS": 86.21,
+    "ttftMs": 294.9,
+    "tokens": 96,
     "stop": "eos",
-    "tau": 2.1
+    "tau": 2.1818
    },
    "math": {
-    "tokS": 99.54,
-    "ttftMs": 154.4,
+    "tokS": 84.8,
+    "ttftMs": 156.9,
     "tokens": 200,
     "stop": "length",
-    "tau": 2.439
+    "tau": 2.1053
    },
    "code": {
-    "tokS": 85.38,
-    "ttftMs": 291.8,
-    "tokens": 69,
+    "tokS": 78.65,
+    "ttftMs": 298.7,
+    "tokens": 76,
     "stop": "eos",
-    "tau": 2.2258
+    "tau": 2.0541
    },
    "prose": {
-    "tokS": 60.78,
-    "ttftMs": 155.3,
-    "tokens": 106,
+    "tokS": 54.52,
+    "ttftMs": 154.6,
+    "tokens": 156,
     "stop": "eos",
-    "tau": 1.5362
+    "tau": 1.3684
    }
   }
  }
@@ -255,9 +275,9 @@ export const OUTPUTS: Record<'webllm' | 'tjs' | 'youxai', Record<string, string>
   "prose": "A write-ahead log (WAL) ensures data durability by recording every write operation to the database before it is actually flushed to the main storage. This process creates a chronological sequence of changes that is independent of the main database files, allowing the system to safely replay these operations in order even if the main storage fails.\n\nWhen a crash occurs, the database manager can replay the write-ahead log to reconstruct the state of the database. By reading the log sequentially, the system can apply all pending changes to the main storage, ensuring that the database is in a consistent and complete state after the crash, effectively recovering all uncommitted work."
  },
  "youxai": {
-  "json": "[\"Lena Ortiz\", {\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, \"Sam Whitaker\", {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, \"Priya Nair\", {\"name\": \"Priya Nair\", \"role\": \"counctl treasurer\", \"city\": \"Kochi\"}, \"Tomas Berg\", {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
-  "math": "### 1. Derive the formula for the sum of the first $n$ odd numbers\n\nThe $k$-th odd number is given by the formula:\n$$a_k = 2k - 1$$\n\nWe want to find the sum of the first $n$ odd numbers:\n$$S_n = \\sum_{k=1}^{n} a_k = \\sum_{k=1}^{n} (2k - 1)$$\n\nWe can split this sum into two parts:\n$$S_n = 2 \\sum_{k=1}^{n} k - \\sum_{k=1}^{n} 1$$\n\nUsing the standard summation formula:\n$$\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$$\n$$\\sum_{k=1}^{n} 1 = n$$\n\nSubstituting these into the expression for $",
-  "code": "function getRole(u: any) {\n  if (u) {\n    if (u.active) {\n      if (u.roles && u.roles.length > 0) {\n        return u.roles[0];\n      }\n      return \"guest\";\n    }\n  }\n  return null;\n}",
-  "prose": "A write-ahead log (WAL) records every write operation before it is committed, ensuring that the database remains consistent even if the system crashes. When a crash occurs, the database manager can replay the logged transactions from the beginning, restoring the database to a consistent state.\n\nThe log also provides a recovery point: if the system recovers before the transaction is committed, the manager can skip the uncommitted part and continue from the last committed point, avoiding partial updates. This dual mechanism guarantees both full recovery and efficient recovery."
+  "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+  "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet $S_n$ represent the sum of the first $n$ odd numbers. The sequence of the first $n$ odd numbers is:\n$$1, 3, 5, 7, \\dots, (2n-1)$$\n\n**Method 1: Using the Arithmetic Series Formula**\nThis is an arithmetic sequence where:\n*   The first term ($a_1$) is $1$.\n*   The last term ($a_n$) is $2n - 1$.\n*   The number of terms is $n$.\n\nThe sum of an arithmetic series is given by the formula:\n$$S_n = \\frac{n}{2} \\times (\\text{first term} + \\text{last term})$$\n\nSubstituting the values:\n$$S_n = \\frac{n}{2} \\times (",
+  "code": "```ts\nfunction getRole(u: any): string | null {\n  if (!u) return null;\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    }\n    return \"guest\";\n  }\n\n  return null;\n}\n```",
+  "prose": "A write-ahead log allows a database to recover after a crash by recording every write operation before it is actually flushed to the main data files. This ensures that the log contains a consistent, up-to-date snapshot of the database state even if the system fails partway through a transaction. When the database restarts, it first reads the log to replay all committed transactions, restoring the data to the correct state before attempting to apply any new writes.\n\nFurthermore, the log enables the database to handle partial failures gracefully by allowing it to discard uncommitted changes (aborts) without losing the integrity of the data that was already written. This mechanism guarantees that the database can always recover to a consistent point in time, ensuring that no partial or inconsistent data remains on disk after a crash."
  }
 };

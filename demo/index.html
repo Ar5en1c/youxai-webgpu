@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YouxAI WebGPU Playground</title>
-<meta name="description" content="YouxAI Labs WebGPU runtime: Qwen3.5-2B in your browser at 83.8 tok/s on an Apple M1, 3.66x Transformers.js and 5.54x WebLLM on the same prompts. 253 KB of TypeScript and WGSL, no WASM.">
+<meta name="description" content="YouxAI Labs WebGPU runtime: Qwen3.5-2B in your browser on an Apple M1. Plain decode at 47.7 tok/s is 2.03x Transformers.js and 3.30x WebLLM on the same prompts; Turbo with an exact EAGL1 drafter reaches 76.05 tok/s. 253 KB of TypeScript and WGSL, no WASM.">
 <meta name="theme-color" content="#090a0d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23090a0d%22/%3E%3Cpath d=%22M9 9l7 8 7-8M16 17v7%22 fill=%22none%22 stroke=%22%23ff5b24%22 stroke-width=%222.4%22 stroke-linecap=%22square%22/%3E%3C/svg%3E">
 <script>
@@ -51,19 +51,19 @@
   <div class="fold-in">
     <div class="pitch">
       <p class="eyebrow"><span class="led" aria-hidden="true"></span>YouxAI Labs · Open WebGPU runtime</p>
-      <h1 id="heroTitle">Local AI in your browser, <span class="hot">3.66x</span> faster.</h1>
-      <p class="punch">253 KB of TypeScript and WGSL. No WASM, no server. Qwen3.5-2B runs in 1.82 GB of RAM at 83.8 tok/s on an Apple M1,
-        3.66x Transformers.js and 5.54x WebLLM on the same prompts. An earlier M1 run hit 103 tok/s on a JSON prompt.</p>
+      <h1 id="heroTitle">Local AI in your browser, <span class="hot">2.03x</span> faster on plain decode.</h1>
+      <p class="punch">253 KB of TypeScript and WGSL. No WASM, no server. On an Apple M1, Qwen3.5-2B decodes at 47.7 tok/s plain, 2.03x Transformers.js
+        and 3.30x WebLLM. Turbo adds an EAGL1 drafter for 76.05 tok/s (3.24x and 5.26x) with the same output, token for token.</p>
 
       <div class="launch">
         <details class="model" id="modelPick">
           <summary>
             <span class="model-k">Model</span>
-            <span class="model-v">Qwen3.5-2B <span class="model-s">· <span data-size>1.04 GB</span></span></span>
+            <span class="model-v">Qwen3.5-2B <span class="model-s">· <span data-size>1.13 GB</span></span></span>
             <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
           </summary>
           <div class="model-pop">
-            <label class="opt"><input type="radio" name="model" checked> <span><b>Qwen3.5-2B</b> · hybrid Gated DeltaNet · 64K vocab · EAGL1 drafter 27.2 MB</span></label>
+            <label class="opt"><input type="radio" name="model" checked> <span><b>Qwen3.5-2B</b> · hybrid Gated DeltaNet · 140K of 248K vocab (English, code, Latin) · EAGL1 drafter 27.2 MB</span></label>
             <label>Model base URL <input id="modelUrl" spellcheck="false"></label>
             <label>Drafter URL <input id="drafterUrl" spellcheck="false"></label>
             <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
@@ -72,7 +72,7 @@
           </div>
         </details>
         <button id="launch" class="btn-launch" type="button">
-          <span class="bl-main">Launch Playground</span><span class="bl-sub" data-size>1.04 GB</span>
+          <span class="bl-main">Launch Playground</span><span class="bl-sub" data-size>1.13 GB</span>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4"/></svg>
         </button>
       </div>
@@ -82,8 +82,8 @@
       <dl class="specs">
         <div><dt>Runtime</dt><dd>253<small>KB JS</small></dd></div>
         <div><dt>WASM</dt><dd>0<small>bytes</small></dd></div>
-        <div><dt>Chrome RAM</dt><dd>1.82<small>GB peak</small></dd></div>
-        <div><dt>TTFT</dt><dd>222<small>ms</small></dd></div>
+        <div><dt>Chrome RAM</dt><dd>2.45<small>GB peak</small></dd></div>
+        <div><dt>TTFT</dt><dd>228<small>ms</small></dd></div>
       </dl>
     </div>
 
@@ -151,10 +151,10 @@
       <div class="boot" id="boot">
         <div class="boot-l">
           <p class="boot-t">Load the model into this tab</p>
-          <p class="boot-p">About 1.04 GB the first time: 999 MB of 4-bit weights, a 12.8 MB tokenizer and a 27.2 MB drafter. A copy stays
+          <p class="boot-p">About 1.13 GB the first time: 1.09 GB of 4-bit weights, a 12.8 MB tokenizer and a 27.2 MB drafter. A copy stays
             in IndexedDB, so the next visit loads from disk. Skip it on a metered connection.</p>
           <div class="boot-row">
-            <button id="load" class="btn-launch sm" type="button"><span class="bl-main">Load model</span><span class="bl-sub" data-size>1.04 GB</span></button>
+            <button id="load" class="btn-launch sm" type="button"><span class="bl-main">Load model</span><span class="bl-sub" data-size>1.13 GB</span></button>
             <span id="cacheChip" class="chip-cache" hidden></span>
           </div>
           <div id="loadStatus" class="status" role="status"></div>
@@ -236,7 +236,7 @@
     <div class="sec-head">
       <p class="kicker">Hardware scoreboard</p>
       <h2 id="sbTitle">Same model on every GPU we could verify</h2>
-      <p class="sec-lede">Qwen3.5-2B, 4-bit weights, EAGL1 drafter at K=2. Every row comes from a race whose plain and Turbo token streams hashed the same.</p>
+      <p class="sec-lede">Qwen3.5-2B, 4-bit weights, EAGL1 drafter at K=2. Every row comes from a race whose plain and Turbo token streams hashed the same. Qwen3.5 needs 32-lane WebGPU subgroups, so Apple Silicon and NVIDIA in Chrome or Edge for now.</p>
     </div>
     <div class="sb-card">
       <div class="sb-top">
@@ -256,7 +256,7 @@
       <p class="kicker"><span class="idx">01</span> Engine shootout</p>
       <h2 id="shootTitle">Same model, same prompts, same Mac</h2>
       <p class="sec-lede">Qwen3.5-2B on three browser engines, each with its own 4-bit build. Four prompts, three alternated rounds per engine, greedy decode,
-        on one Apple M1 in Chrome 158 within six minutes.</p>
+        all in one session on one Apple M1 in Chrome 158, under six minutes. YouxAI runs the zero-LoRA <code>v140k-broad</code> weights.</p>
     </div>
     <div class="metrics" id="metrics"></div>
     <div class="scroll"><table class="tbl" id="shootTable"></table></div>
@@ -331,7 +331,7 @@
   <div class="wrap foot-in">
     <p><span class="mark sm" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 4.5 10 11l5.5-6.5M10 11v5"/></svg></span> <b data-brand>YouxAI Labs</b> · YouxAI WebGPU</p>
     <p>A zero-dependency WGSL engine by Kuldeep Singh. Apache-2.0.
-      <a data-repo href="#" rel="noopener">Source</a> · <a href="./receipts/wave14e-m1-engine-shootout.summary.json" rel="noopener">Shootout receipt</a> · <a data-repo-path="research/quant-drift" href="#" rel="noopener">Research receipts</a></p>
+      <a data-repo href="#" rel="noopener">Source</a> · <a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" rel="noopener">Shootout receipt</a> · <a data-repo-path="research/quant-drift" href="#" rel="noopener">Research receipts</a></p>
   </div>
 </footer>
 <script type="module" src="./main.ts"></script>

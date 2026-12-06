@@ -45,9 +45,12 @@ if (!fs.existsSync(path.join(dir, compactFile)) || !fs.existsSync(path.join(dir,
   const shipped = await BpeTokenizer.load('http://x/w', diskFetch('tokenizer.json'));
   const compact = await BpeTokenizer.load('http://x/w', diskFetch(compactFile));
 
-  await check('both load trimmed to the same 64,000 ids, with the same end ids and chat style', () => {
+  // The kept id count comes from the folder's own vocab_keep.json (64,000 for v64k, 140,189 for v140k).
+  const kept = (JSON.parse(fs.readFileSync(path.join(dir, 'vocab_keep.json'), 'utf8')) as { keep?: number[] } | number[]);
+  const keptN = Array.isArray(kept) ? kept.length : (kept.keep ?? []).length;
+  await check(`both load trimmed to the same ${keptN.toLocaleString('en-US')} ids, with the same end ids and chat style`, () => {
     assert(shipped.trimmed && compact.trimmed, 'vocab_keep.json not applied');
-    assert(shipped.vocabSize === 64000 && compact.vocabSize === 64000, `vocab ${shipped.vocabSize} / ${compact.vocabSize}`);
+    assert(shipped.vocabSize === keptN && compact.vocabSize === keptN, `vocab ${shipped.vocabSize} / ${compact.vocabSize}, keep list ${keptN}`);
     assert(eq(shipped.eosIds, compact.eosIds), 'end ids differ');
     assert(JSON.stringify(shipped.style) === JSON.stringify(compact.style), 'chat style differs');
   });

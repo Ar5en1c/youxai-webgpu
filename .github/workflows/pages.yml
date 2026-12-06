@@ -1,8 +1,8 @@
-name: Deploy bench page to Pages
+name: Test and deploy to Pages
 
 on:
   push:
-    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,8 +22,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npx tsc --noEmit
+      # Offline suites: no GPU and no weights needed.
+      - run: npm test
       # Pages serves this repo from /<repo>/, so the asset base has to match.
       - run: npx vite build
         env:
@@ -45,6 +47,8 @@ jobs:
           path: dist
 
   deploy:
+    # Tests run on every push and pull request; only main deploys.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

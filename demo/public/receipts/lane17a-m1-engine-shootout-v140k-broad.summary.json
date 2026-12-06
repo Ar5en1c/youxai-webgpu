@@ -1,0 +1,912 @@
+{
+ "about": "Sanitized summary of the Lane 17A same-session WebGPU engine shootout: Apple M1, macOS 27.0.1 (26A434), Google Chrome 158.0.8127.108, Qwen3.5-2B, the same 4 prompts, 3 alternated rounds per engine, greedy decode. YouxAI WebGPU runs the zero-LoRA v140k-broad export (GPTQ 4-bit g32, int8 down_proj, 140,189 of 248,320 vocab rows) with the qwen35-2b-eagle-w12a-v8k.eagl1 drafter. Code behaviour is scored by stripping TypeScript with esbuild and running 7 inputs against the original function; the Wave 14E verbatim scorer result is kept next to it.",
+ "lane": "17A same-session Apple M1 Chrome WebGPU engine shootout, Qwen3.5-2B, YouxAI on v140k-broad clean base",
+ "startedAt": "2026-12-06T02:59:39.471Z",
+ "finishedAt": "2026-12-06T03:05:24.774Z",
+ "chrome": "Google Chrome 158.0.8127.108",
+ "os": "macOS 27.0.1 (26A434)",
+ "hw": "Apple M1",
+ "prompts": [
+  {
+   "id": "json",
+   "label": "JSON extraction",
+   "max": 160,
+   "promptTokens": 102,
+   "promptIdsSha256": "cdd81103e365546e8e1a6ada98cc6545134a6b18d9903f47a8e25faebcee3527"
+  },
+  {
+   "id": "math",
+   "label": "Math derivation",
+   "max": 200,
+   "promptTokens": 46,
+   "promptIdsSha256": "405ba14c2618f632cdb38fecea2d1d3b51f44d92631c77ba35a759b59d573427"
+  },
+  {
+   "id": "code",
+   "label": "Code refactor",
+   "max": 220,
+   "promptTokens": 121,
+   "promptIdsSha256": "a75536d435a0e9e9c2d2cb008524f97469a853367c3ebac5782b15f5c55a04b7"
+  },
+  {
+   "id": "prose",
+   "label": "Technical prose",
+   "max": 200,
+   "promptTokens": 31,
+   "promptIdsSha256": "a39c657cabad9c8ab4ed662e2e58ac583378d7085443e50564f66753329b9a0c"
+  }
+ ],
+ "config": {
+  "rounds": 3,
+  "engines": [
+   "tjs",
+   "youxai",
+   "webllm"
+  ],
+  "tjsDtype": "q4f16",
+  "tjsRepo": "onnx-community/Qwen3.5-2B-ONNX-OPT",
+  "tjsRevision": "ed446636739bf426e73c5a00714fd8e010d36c21",
+  "mlcRevision": "dd74e9c8a20c4546df85c844103bff87b6dcacad",
+  "youxaiWeights": "qwen3.5-2b-g32-d8-v140k-broad",
+  "youxaiWeightsSha256": "b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535",
+  "youxaiWeightsBytes": 1086869400,
+  "youxaiEagle": "qwen35-2b-eagle-w12a-v8k.eagl1",
+  "youxaiEagleSha256": "81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3"
+ },
+ "bundleSizes": {
+  "youxai": {
+   "minifiedBytes": 253333,
+   "gzipBytes": 72098,
+   "brotliBytes": 62664,
+   "inputs": 35
+  },
+  "tjs": {
+   "minifiedBytes": 549641,
+   "gzipBytes": 161158,
+   "brotliBytes": 133944,
+   "inputs": 23
+  },
+  "webllm": {
+   "minifiedBytes": 6134746,
+   "gzipBytes": 2179072,
+   "brotliBytes": 1461414,
+   "inputs": 3
+  }
+ },
+ "summary": {
+  "engines": {
+   "tjs": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 23.48,
+      "tokPerSecSd": 0.33,
+      "ttftMs": 479.4,
+      "nTokens": [
+       145,
+       145,
+       145
+      ],
+      "stop": [
+       "eos"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 23.16,
+      "tokPerSecSd": 0.16,
+      "ttftMs": 260.8,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "stop": [
+       "length"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 23.51,
+      "tokPerSecSd": 0.1,
+      "ttftMs": 500.8,
+      "nTokens": [
+       84,
+       84,
+       84
+      ],
+      "stop": [
+       "eos"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 23.67,
+      "tokPerSecSd": 0.04,
+      "ttftMs": 168.2,
+      "nTokens": [
+       127,
+       127,
+       127
+      ],
+      "stop": [
+       "eos"
+      ]
+     }
+    },
+    "meanTokPerSec": 23.46,
+    "meanTtftMs": 352.3,
+    "tokenWeightedTokPerSec": 23.45,
+    "speedupVsTjsMean": 1,
+    "speedupVsTjsPerPrompt": {
+     "json": 1,
+     "math": 1,
+     "code": 1,
+     "prose": 1
+    },
+    "ttftVsTjs": 1
+   },
+   "youxai/d0": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 47.28,
+      "tokPerSecSd": 0.2,
+      "ttftMs": 298.5,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "stop": [
+       "eos"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 47.91,
+      "tokPerSecSd": 0.11,
+      "ttftMs": 158.7,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "stop": [
+       "length"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 47.83,
+      "tokPerSecSd": 0.24,
+      "ttftMs": 297.8,
+      "nTokens": [
+       76,
+       76,
+       76
+      ],
+      "stop": [
+       "eos"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 47.82,
+      "tokPerSecSd": 0.1,
+      "ttftMs": 155.2,
+      "nTokens": [
+       156,
+       156,
+       156
+      ],
+      "stop": [
+       "eos"
+      ]
+     }
+    },
+    "meanTokPerSec": 47.71,
+    "meanTtftMs": 227.6,
+    "tokenWeightedTokPerSec": 47.71,
+    "speedupVsTjsMean": 2.034,
+    "speedupVsTjsPerPrompt": {
+     "json": 2.014,
+     "math": 2.069,
+     "code": 2.034,
+     "prose": 2.02
+    },
+    "ttftVsTjs": 0.646
+   },
+   "youxai/eagle2g2d2": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 86.21,
+      "tokPerSecSd": 0.47,
+      "ttftMs": 294.9,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "tau": 2.1818,
+      "stop": [
+       "eos"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 84.8,
+      "tokPerSecSd": 0.09,
+      "ttftMs": 156.9,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "tau": 2.1053,
+      "stop": [
+       "length"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 78.65,
+      "tokPerSecSd": 0.34,
+      "ttftMs": 298.7,
+      "nTokens": [
+       76,
+       76,
+       76
+      ],
+      "tau": 2.0541,
+      "stop": [
+       "eos"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 54.52,
+      "tokPerSecSd": 0.02,
+      "ttftMs": 154.6,
+      "nTokens": [
+       156,
+       156,
+       156
+      ],
+      "tau": 1.3684,
+      "stop": [
+       "eos"
+      ]
+     }
+    },
+    "meanTokPerSec": 76.05,
+    "meanTtftMs": 226.3,
+    "tokenWeightedTokPerSec": 76.05,
+    "speedupVsTjsMean": 3.242,
+    "speedupVsTjsPerPrompt": {
+     "json": 3.672,
+     "math": 3.661,
+     "code": 3.345,
+     "prose": 2.303
+    },
+    "ttftVsTjs": 0.642
+   },
+   "webllm": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 14.44,
+      "tokPerSecSd": 0.08,
+      "ttftMs": 613.8,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "stop": [
+       "stop"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 14.31,
+      "tokPerSecSd": 0.04,
+      "ttftMs": 308.1,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "stop": [
+       "length"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 14.7,
+      "tokPerSecSd": 0.11,
+      "ttftMs": 675.4,
+      "nTokens": [
+       42,
+       42,
+       42
+      ],
+      "stop": [
+       "stop"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 14.42,
+      "tokPerSecSd": 0.15,
+      "ttftMs": 207.6,
+      "nTokens": [
+       188,
+       188,
+       188
+      ],
+      "stop": [
+       "stop"
+      ]
+     }
+    },
+    "meanTokPerSec": 14.47,
+    "meanTtftMs": 451.2,
+    "tokenWeightedTokPerSec": 14.47,
+    "speedupVsTjsMean": 0.617,
+    "speedupVsTjsPerPrompt": {
+     "json": 0.615,
+     "math": 0.618,
+     "code": 0.625,
+     "prose": 0.609
+    },
+    "ttftVsTjs": 1.281
+   }
+  },
+  "ratios": {
+   "plainVsPlain": {
+    "youxaiD0_vs_tjs": 2.034,
+    "youxaiD0_vs_webllm": 3.297,
+    "webllm_vs_tjs": 0.617
+   },
+   "turboVsPlain": {
+    "youxaiEagle_vs_tjs": 3.242,
+    "youxaiEagle_vs_webllm": 5.256,
+    "youxaiEagle_vs_youxaiD0": 1.594
+   },
+   "perPrompt": {
+    "json": {
+     "d0_vs_tjs": 2.014,
+     "d0_vs_webllm": 3.274,
+     "eagle_vs_tjs": 3.672,
+     "eagle_vs_webllm": 5.97,
+     "eagle_vs_d0": 1.823
+    },
+    "math": {
+     "d0_vs_tjs": 2.069,
+     "d0_vs_webllm": 3.348,
+     "eagle_vs_tjs": 3.661,
+     "eagle_vs_webllm": 5.926,
+     "eagle_vs_d0": 1.77
+    },
+    "code": {
+     "d0_vs_tjs": 2.034,
+     "d0_vs_webllm": 3.254,
+     "eagle_vs_tjs": 3.345,
+     "eagle_vs_webllm": 5.35,
+     "eagle_vs_d0": 1.644
+    },
+    "prose": {
+     "d0_vs_tjs": 2.02,
+     "d0_vs_webllm": 3.316,
+     "eagle_vs_tjs": 2.303,
+     "eagle_vs_webllm": 3.781,
+     "eagle_vs_d0": 1.14
+    }
+   }
+  },
+  "table": {
+   "tjs": {
+    "meanTokPerSec": 23.46,
+    "perPrompt": {
+     "json": 23.48,
+     "math": 23.16,
+     "code": 23.51,
+     "prose": 23.67
+    },
+    "meanTtftMs": 352.3,
+    "chromePhysFootprintPeakMBMax": 5528.7,
+    "chromePhysFootprintEndMBMax": 3322.5,
+    "runtimeJsMinBytes": 549641,
+    "runtimeJsGzipBytes": 161158,
+    "runtimeWasmBytes": 26861777,
+    "runtimeTotalBytes": 27411418,
+    "weightsServedBytes": 1402851671,
+    "loadMs": [
+     5545,
+     4420,
+     3614
+    ]
+   },
+   "webllm": {
+    "meanTokPerSec": 14.47,
+    "perPrompt": {
+     "json": 14.44,
+     "math": 14.31,
+     "code": 14.7,
+     "prose": 14.42
+    },
+    "meanTtftMs": 451.2,
+    "chromePhysFootprintPeakMBMax": 3623.4,
+    "chromePhysFootprintEndMBMax": 3199,
+    "runtimeJsMinBytes": 6134746,
+    "runtimeJsGzipBytes": 2179072,
+    "runtimeWasmBytes": 7376211,
+    "runtimeTotalBytes": 13510957,
+    "weightsServedBytes": 1072298012,
+    "loadMs": [
+     5505,
+     4006,
+     5128
+    ]
+   },
+   "youxai/d0": {
+    "meanTokPerSec": 47.71,
+    "perPrompt": {
+     "json": 47.28,
+     "math": 47.91,
+     "code": 47.83,
+     "prose": 47.82
+    },
+    "meanTtftMs": 227.6,
+    "chromePhysFootprintPeakMBMax": 2452.3,
+    "chromePhysFootprintEndMBMax": 1888.7,
+    "runtimeJsMinBytes": 253333,
+    "runtimeJsGzipBytes": 72098,
+    "runtimeWasmBytes": 0,
+    "runtimeTotalBytes": 253333,
+    "weightsServedBytes": 1127765304,
+    "loadMs": [
+     2726,
+     2646,
+     2690
+    ]
+   },
+   "youxai/eagle2g2d2": {
+    "meanTokPerSec": 76.05,
+    "perPrompt": {
+     "json": 86.21,
+     "math": 84.8,
+     "code": 78.65,
+     "prose": 54.52
+    },
+    "meanTtftMs": 226.3,
+    "chromePhysFootprintPeakMBMax": 2452.3,
+    "chromePhysFootprintEndMBMax": 1888.7,
+    "runtimeJsMinBytes": 253333,
+    "runtimeJsGzipBytes": 72098,
+    "runtimeWasmBytes": 0,
+    "runtimeTotalBytes": 253333,
+    "weightsServedBytes": 1127765304,
+    "loadMs": [
+     2726,
+     2646,
+     2690
+    ]
+   }
+  },
+  "exactness": {
+   "youxaiEagleVsD0": {
+    "pairs": 12,
+    "sha256Matches": 12,
+    "mismatches": []
+   }
+  },
+  "determinism": {
+   "tjs": {
+    "json": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "math": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "code": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "prose": {
+     "distinctOutputs": 1,
+     "runs": 3
+    }
+   },
+   "youxai/d0": {
+    "json": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "math": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "code": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "prose": {
+     "distinctOutputs": 1,
+     "runs": 3
+    }
+   },
+   "youxai/eagle2g2d2": {
+    "json": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "math": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "code": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "prose": {
+     "distinctOutputs": 1,
+     "runs": 3
+    }
+   },
+   "webllm": {
+    "json": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "math": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "code": {
+     "distinctOutputs": 1,
+     "runs": 3
+    },
+    "prose": {
+     "distinctOutputs": 1,
+     "runs": 3
+    }
+   }
+  },
+  "network": {
+   "youxai": {
+    "pageJs": 253509,
+    "weights": 1127765304
+   },
+   "tjs": {
+    "pageJs": 549808,
+    "weights": 1402851671,
+    "otherRuntime": 212228,
+    "wasm": 26861777
+   },
+   "webllm": {
+    "pageJs": 6134922,
+    "weights": 1072298012,
+    "wasm": 7376211
+   }
+  },
+  "memory": {
+   "youxai": [
+    {
+     "processCount": 7,
+     "physFootprintMB": 1888.7,
+     "physFootprintPeakMB": 2445.8
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 1853.1,
+     "physFootprintPeakMB": 2450
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 1848.4,
+     "physFootprintPeakMB": 2452.3
+    }
+   ],
+   "tjs": [
+    {
+     "processCount": 7,
+     "physFootprintMB": 2944.3,
+     "physFootprintPeakMB": 5351
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 3322.5,
+     "physFootprintPeakMB": 5528.7
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 2882,
+     "physFootprintPeakMB": 5152.7
+    }
+   ],
+   "webllm": [
+    {
+     "processCount": 7,
+     "physFootprintMB": 3193.7,
+     "physFootprintPeakMB": 3594.8
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 3193.6,
+     "physFootprintPeakMB": 3623.4
+    },
+    {
+     "processCount": 7,
+     "physFootprintMB": 3199,
+     "physFootprintPeakMB": 3574.9
+    }
+   ]
+  },
+  "load": {
+   "youxai": [
+    2726,
+    2646,
+    2690
+   ],
+   "tjs": [
+    5545,
+    4420,
+    3614
+   ],
+   "webllm": [
+    5505,
+    4006,
+    5128
+   ]
+  },
+  "quality": {
+   "tjs": {
+    "runsScored": {
+     "json": 3,
+     "code": 3
+    },
+    "json": {
+     "first": {
+      "parses": true,
+      "arrayLength": 4,
+      "exactPeople": "4/4",
+      "pass": true
+     },
+     "passRuns": "3/3"
+    },
+    "codeTsStripped": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "7/7",
+      "diffs": []
+     },
+     "sevenOfSevenRuns": "3/3"
+    },
+    "codeVerbatim14E": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "7/7",
+      "stillNestedIfs": true,
+      "strictPass": false
+     },
+     "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+    },
+    "math": {
+     "statesNSquared": false,
+     "reaches625": false
+    },
+    "prose": {
+     "paragraphs": 2,
+     "mentions": [
+      "log",
+      "replay",
+      "crash"
+     ]
+    }
+   },
+   "youxai/d0": {
+    "runsScored": {
+     "json": 3,
+     "code": 3
+    },
+    "json": {
+     "first": {
+      "parses": true,
+      "arrayLength": 4,
+      "exactPeople": "4/4",
+      "pass": true
+     },
+     "passRuns": "3/3"
+    },
+    "codeTsStripped": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "7/7",
+      "diffs": []
+     },
+     "sevenOfSevenRuns": "3/3"
+    },
+    "codeVerbatim14E": {
+     "first": {
+      "runs": false,
+      "error": "SyntaxError: Unexpected token ':'",
+      "behaviourMatches": "0/7",
+      "stillNestedIfs": true,
+      "strictPass": false
+     },
+     "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+    },
+    "math": {
+     "statesNSquared": false,
+     "reaches625": false
+    },
+    "prose": {
+     "paragraphs": 2,
+     "mentions": [
+      "log",
+      "replay",
+      "crash"
+     ]
+    }
+   },
+   "youxai/eagle2g2d2": {
+    "runsScored": {
+     "json": 3,
+     "code": 3
+    },
+    "json": {
+     "first": {
+      "parses": true,
+      "arrayLength": 4,
+      "exactPeople": "4/4",
+      "pass": true
+     },
+     "passRuns": "3/3"
+    },
+    "codeTsStripped": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "7/7",
+      "diffs": []
+     },
+     "sevenOfSevenRuns": "3/3"
+    },
+    "codeVerbatim14E": {
+     "first": {
+      "runs": false,
+      "error": "SyntaxError: Unexpected token ':'",
+      "behaviourMatches": "0/7",
+      "stillNestedIfs": true,
+      "strictPass": false
+     },
+     "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+    },
+    "math": {
+     "statesNSquared": false,
+     "reaches625": false
+    },
+    "prose": {
+     "paragraphs": 2,
+     "mentions": [
+      "log",
+      "replay",
+      "crash"
+     ]
+    }
+   },
+   "webllm": {
+    "runsScored": {
+     "json": 3,
+     "code": 3
+    },
+    "json": {
+     "first": {
+      "parses": true,
+      "arrayLength": 4,
+      "exactPeople": "4/4",
+      "pass": true
+     },
+     "passRuns": "3/3"
+    },
+    "codeTsStripped": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "3/7",
+      "diffs": [
+       {
+        "input": {},
+        "got": "guest",
+        "want": null
+       },
+       {
+        "input": {
+         "active": false,
+         "roles": [
+          "a"
+         ]
+        },
+        "got": "guest",
+        "want": null
+       },
+       {
+        "input": {
+         "active": true
+        },
+        "got": "throws Cannot read properties of undefined (reading '0')",
+        "want": "guest"
+       },
+       {
+        "input": {
+         "active": true,
+         "roles": []
+        },
+        "got": "undefined",
+        "want": "guest"
+       }
+      ]
+     },
+     "sevenOfSevenRuns": "0/3"
+    },
+    "codeVerbatim14E": {
+     "first": {
+      "runs": true,
+      "error": null,
+      "behaviourMatches": "3/7",
+      "stillNestedIfs": false,
+      "strictPass": false
+     },
+     "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+    },
+    "math": {
+     "statesNSquared": false,
+     "reaches625": false
+    },
+    "prose": {
+     "paragraphs": 2,
+     "mentions": [
+      "log",
+      "replay",
+      "crash"
+     ]
+    }
+   }
+  },
+  "sampleOutputs": {
+   "tjs": {
+    "json": "[\n  {\n    \"name\": \"Lena Ortiz\",\n    \"role\": \"harbour master\",\n    \"city\": \"Porto\"\n  },\n  {\n    \"name\": \"Sam Whitaker\",\n    \"role\": \"ferry engineer\",\n    \"city\": \"Bristol\"\n  },\n  {\n    \"name\": \"Priya Nair\",\n    \"role\": \"council treasurer\",\n    \"city\": \"Kochi\"\n  },\n  {\n    \"name\": \"Tomas Berg\",\n    \"role\": \"marine biologist\",\n    \"city\": \"Bergen\"\n  }\n]",
+    "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet us define the sequence of the first $n$ odd numbers as:\n$$1, 3, 5, 7, \\dots, (2n - 1)$$\n\nThe sum of this sequence, denoted as $S_n$, is:\n$$S_n = 1 + 3 + 5 + \\dots + (2n - 1)$$\n\n**Method: Pairing Terms**\n\nLet's try to pair the first term with the last term, the second term with the second-to-last term, and so on.\n\n1.  **First term ($a_1$):** $1$\n2.  **Last term ($a_n$):** $2n - 1$\n3.  **Sum of a pair:** $1 + (2n - 1) = 2n$\n\nNow,",
+    "code": "```ts\nfunction getRole(u: any) {\n  if (!u) {\n    return null;\n  }\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    } else {\n      return \"guest\";\n    }\n  }\n\n  return null;\n}\n```",
+    "prose": "A write-ahead log (WAL) ensures data durability by recording every write operation to the database before it is actually flushed to the main storage. This process creates a chronological sequence of changes that is independent of the main database files, allowing the system to safely replay these operations in order even if the main storage fails.\n\nWhen a crash occurs, the database manager can replay the write-ahead log to reconstruct the state of the database. By reading the log sequentially, the system can apply all pending changes to the main storage, ensuring that the database is in a consistent and complete state after the crash, effectively recovering all uncommitted work."
+   },
+   "youxai/d0": {
+    "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+    "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet $S_n$ represent the sum of the first $n$ odd numbers. The sequence of the first $n$ odd numbers is:\n$$1, 3, 5, 7, \\dots, (2n-1)$$\n\n**Method 1: Using the Arithmetic Series Formula**\nThis is an arithmetic sequence where:\n*   The first term ($a_1$) is $1$.\n*   The last term ($a_n$) is $2n - 1$.\n*   The number of terms is $n$.\n\nThe sum of an arithmetic series is given by the formula:\n$$S_n = \\frac{n}{2} \\times (\\text{first term} + \\text{last term})$$\n\nSubstituting the values:\n$$S_n = \\frac{n}{2} \\times (",
+    "code": "```ts\nfunction getRole(u: any): string | null {\n  if (!u) return null;\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    }\n    return \"guest\";\n  }\n\n  return null;\n}\n```",
+    "prose": "A write-ahead log allows a database to recover after a crash by recording every write operation before it is actually flushed to the main data files. This ensures that the log contains a consistent, up-to-date snapshot of the database state even if the system fails partway through a transaction. When the database restarts, it first reads the log to replay all committed transactions, restoring the data to the correct state before attempting to apply any new writes.\n\nFurthermore, the log enables the database to handle partial failures gracefully by allowing it to discard uncommitted changes (aborts) without losing the integrity of the data that was already written. This mechanism guarantees that the database can always recover to a consistent point in time, ensuring that no partial or inconsistent data remains on disk after a crash."
+   },
+   "youxai/eagle2g2d2": {
+    "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+    "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet $S_n$ represent the sum of the first $n$ odd numbers. The sequence of the first $n$ odd numbers is:\n$$1, 3, 5, 7, \\dots, (2n-1)$$\n\n**Method 1: Using the Arithmetic Series Formula**\nThis is an arithmetic sequence where:\n*   The first term ($a_1$) is $1$.\n*   The last term ($a_n$) is $2n - 1$.\n*   The number of terms is $n$.\n\nThe sum of an arithmetic series is given by the formula:\n$$S_n = \\frac{n}{2} \\times (\\text{first term} + \\text{last term})$$\n\nSubstituting the values:\n$$S_n = \\frac{n}{2} \\times (",
+    "code": "```ts\nfunction getRole(u: any): string | null {\n  if (!u) return null;\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    }\n    return \"guest\";\n  }\n\n  return null;\n}\n```",
+    "prose": "A write-ahead log allows a database to recover after a crash by recording every write operation before it is actually flushed to the main data files. This ensures that the log contains a consistent, up-to-date snapshot of the database state even if the system fails partway through a transaction. When the database restarts, it first reads the log to replay all committed transactions, restoring the data to the correct state before attempting to apply any new writes.\n\nFurthermore, the log enables the database to handle partial failures gracefully by allowing it to discard uncommitted changes (aborts) without losing the integrity of the data that was already written. This mechanism guarantees that the database can always recover to a consistent point in time, ensuring that no partial or inconsistent data remains on disk after a crash."
+   },
+   "webllm": {
+    "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+    "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet us define the sequence of the first $n$ odd numbers.\nThe first few odd numbers are: $1, 3, 5, 7, \\dots$\n\nThe $k$-th odd number can be expressed in terms of its position $k$ using the formula:\n$$a_k = 2k - 1$$\n\nWe want to find the sum of the first $n$ odd numbers, denoted as $S_n$:\n$$S_n = \\sum_{k=1}^{n} a_k = \\sum_{k=1}^{n} (2k - 1)$$\n\nWe can split this summation into two parts:\n$$S_n = 2\\sum_{k=1}^{n} k - \\sum_{k=1}^{n} 1$$\n\n1. ",
+    "code": "```ts\nfunction f(u: any) {\n  const r = u ? u.active ? u.roles[0] : \"guest\" : null;\n  return r;\n}\n```",
+    "prose": "A write-ahead log allows a database to recover after a crash by recording every change to the database before the transaction is actually committed to the main data files. This ensures that even if the system crashes, the log file remains intact and contains a complete, chronological record of all modifications. When the system restarts, it can read this log file to replay all pending changes, effectively restoring the database to the exact state it was in before the crash.\n\nFurthermore, this process guarantees data consistency and prevents corruption by ensuring that no uncommitted changes are lost. If a crash occurs, the database manager can compare the log file against the current state of the main database to identify any uncommitted transactions. It then either rolls back any changes that were not successfully written to the main files or commits them, ensuring that the final state of the database is logically correct and consistent, even if the system fails to write to the main files during the crash."
+   }
+  },
+  "failedSessions": []
+ }
+}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Engine Velocity Stage: replays the Wave 14E shootout for one prompt. Each lane streams that engine's real
+// Engine Velocity Stage: replays the Lane 17A same-session shootout for one prompt. Each lane streams that engine's real
 // recorded output, starting at its measured TTFT and paced at its measured decode rate for that prompt.
 // The text is revealed in proportion to the token count (the receipt keeps the final text, not per-token
 // text). A canvas trace draws tokens against wall-clock time for all three engines.
@@ -16,7 +16,7 @@ const SHORT: Record<string, string> = { json: 'JSON', math: 'Math', code: 'Code'
 const NAMES: Record<Key, string> = { youxai: 'YouxAI WebGPU', tjs: 'Transformers.js', webllm: 'WebLLM' };
 
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-const fmt = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
+const fmt = (x: number, d = 1) => (Number.isFinite(x) ? (x + Math.sign(x) * 1e-9).toFixed(d) : '-');
 
 export function mountVelocity(host: HTMLElement, onRate: (tokS: number) => void): { pause: (p: boolean) => void } {
   const tabs = $('.vs-tabs', host), cv = $<HTMLCanvasElement>('.vs-trace canvas', host), clock = $('.vs-clock', host);
@@ -39,7 +39,8 @@ export function mountVelocity(host: HTMLElement, onRate: (tokS: number) => void)
   ];
   $('.vs-means', host).innerHTML = rows.map((r) => `<div class="vm ${r.c}"><span class="vm-k">${r.k}</span>`
     + `<span class="vm-t"><i style="--w:${(r.v / ENGINES.turbo.meanTokS).toFixed(4)}"></i></span><b>${fmt(r.v, 1)}</b></div>`).join('');
-  $('.vs-x', host).innerHTML = `<span><b>${fmt(M.speedupTurboVsTjs, 2)}x</b> Transformers.js</span><span><b>${fmt(M.speedupTurboVsWebllm, 2)}x</b> WebLLM</span>`;
+  $('.vs-x', host).innerHTML = `<span>Plain vs plain <b>${fmt(M.speedupBaseVsTjs, 2)}x</b> Transformers.js, <b>${fmt(M.speedupBaseVsWebllm, 2)}x</b> WebLLM</span>`
+    + `<span>Turbo vs plain <b>${fmt(M.speedupTurboVsTjs, 2)}x</b> Transformers.js, <b>${fmt(M.speedupTurboVsWebllm, 2)}x</b> WebLLM</span>`;
 
   const readPal = () => {
     const cs = getComputedStyle(document.documentElement), g = (v: string) => cs.getPropertyValue(v).trim();

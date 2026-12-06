@@ -27,7 +27,8 @@ const VIEW_NAME: Record<View, string> = { mean: '4-prompt mean', json: 'JSON ext
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const num = (x: number | null | undefined, d = 1) => (x !== null && x !== undefined && Number.isFinite(x) ? x.toFixed(d) : '-');
+// The 1e-9 nudge rounds a half like 76.05 up, as written in the receipts, instead of down from its binary value.
+const num = (x: number | null | undefined, d = 1) => (x !== null && x !== undefined && Number.isFinite(x) ? (x + Math.sign(x) * 1e-9).toFixed(d) : '-');
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 type Line = { key: string; gpu: string; meta: string; turbo: number; plain: number | null; speedup: number | null; ttft: number | null; live: boolean; note: string };

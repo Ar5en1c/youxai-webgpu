@@ -7,6 +7,14 @@ export class LoadError extends Error {
   constructor(message: string, readonly hint: string) { super(message); this.name = 'LoadError'; }
 }
 
+/**
+ * The hybrid Qwen3.5 kernels (DeltaNet recurrence, head_dim 256 attention) need WebGPU subgroups that are exactly
+ * 32 lanes wide, and the engine checks that with a known answer test at load. A newer driver doesn't change the
+ * subgroup width, so the message says which hardware works today instead of suggesting an update.
+ */
+export const SUBGROUP_HINT = 'Qwen3.5 needs 32-lane WebGPU subgroups. Today that means Apple Silicon or an NVIDIA GPU in desktop Chrome or Edge. '
+  + 'Intel GPUs, 64-wide AMD GPUs, Safari and iOS aren\'t supported yet. The recorded race and receipts on this page still work.';
+
 const URL_HINT = 'Check the ?model= and ?drafter= values in the page URL, or the fields under Weights location.';
 
 function statusHint(status: number): string {
@@ -95,7 +103,7 @@ export function explain(e: unknown): { msg: string; hint: string } {
   }
   const http = /fetch failed (\d{3})|HTTP (\d{3})/.exec(raw);
   if (http) { const s = Number(http[1] ?? http[2]); return { msg: `The weight host answered HTTP ${s}.`, hint: statusHint(s) }; }
-  if (/subgroups/i.test(raw)) return { msg: 'This GPU adapter doesn\'t expose the subgroups feature the hybrid model needs.', hint: 'Try desktop Chrome or Edge 121+ with an up to date GPU driver.' };
+  if (/subgroup/i.test(raw)) return { msg: 'This GPU can\'t run the hybrid Qwen3.5 kernels yet.', hint: SUBGROUP_HINT };
   if (/out of memory|OutOfMemory|allocation/i.test(raw)) return { msg: 'The GPU ran out of memory while loading.', hint: 'The model needs about 1.2 GB of GPU memory. Close other GPU heavy tabs and try again.' };
   if (/SHA-256 mismatch/i.test(raw)) return { msg: 'The drafter file did not match its SHA-256.', hint: 'The download was altered or is a different version. Check the drafter URL and hash under Weights location.' };
   return { msg: raw, hint: 'If this keeps happening, open an issue on GitHub with your GPU and browser.' };

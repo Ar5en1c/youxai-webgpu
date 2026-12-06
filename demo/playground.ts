@@ -6,7 +6,7 @@ import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { downloadReceipt } from './card';
 import { issueUrl, shareUrl, rankOf, type LiveRun } from './scoreboard';
 
-export type Probe = { ok: boolean; why: string; webgpu: boolean; f16: boolean | null; adapter: string; vendor: string; arch: string };
+export type Probe = { ok: boolean; why: string; hint?: string; webgpu: boolean; f16: boolean | null; adapter: string; vendor: string; arch: string };
 
 const K = 2;
 // GPU-resident rounds: B draft/verify/accept rounds per submit, with D batches in flight (the recorded M1 setting).
@@ -322,7 +322,7 @@ export function mountPlayground(o: Opts) {
       kind: 'recorded', prompt: p.label, tokens: ref.turbo.tokens, plainTps: ref.plain.tokS, specTps: ref.turbo.tokS, tau: ref.turbo.tau ?? NaN,
       gpu: 'Apple M1 (AC power)', browser: 'Chrome 158 · macOS', exact: true,
       exactLine: `${M.exactMatches}/${M.exactPairs} same-session M1 runs matched plain greedy by SHA-256`,
-      date: `WAVE 14E · ${M.date}`, stamp: 'M1 · W14E',
+      date: `LANE 17A · ${M.date}`, stamp: 'M1 · L17A',
     }, o.theme(), `youxai-webgpu-receipt-m1-${p.id}.png`);
   });
 

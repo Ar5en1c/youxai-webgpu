@@ -30,7 +30,7 @@ export function attnPrefillWgsl(D: number, G: number, BQ: number, BK: number, _q
   const RPS = ROWS / 4, D4 = D / 4, DV = D / 32;
   const F = DV === 4 ? 'vec4<f32>' : 'vec2<f32>';
   const rs = Array.from({ length: RPS }, (_, i) => i);
-  // V for lane l: dims DV*l.. — one vec4 for D = 128, half of vec4 l/2 for D = 64.
+  // V for lane l: dims DV*l.., so one vec4 for D = 128, half of vec4 l/2 for D = 64.
   const vRead = q8g ? (pos: string) => q8LaneRead('vc', pos, D, q8g)
     : DV === 4 ? (pos: string) => `vec4<f32>(vc[(${pos}) * ${D4}u + lane])`
     : (pos: string) => `select(vec4<f32>(vc[(${pos}) * ${D4}u + lane / 2u]).xy, vec4<f32>(vc[(${pos}) * ${D4}u + lane / 2u]).zw, (lane & 1u) == 1u)`;

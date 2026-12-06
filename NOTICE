@@ -1,11 +1,15 @@
-Purrview Gemma 4 WebGPU engine
-Copyright 2026 Kuldeep Singh
+YouxAI WebGPU
+Copyright 2026 Kuldeep Singh (YouxAI Labs)
 
-This directory is licensed under the Apache License, Version 2.0, inside a
-repository otherwise under the MIT License. See the LICENSE file beside this
-notice.
+This product is licensed under the Apache License, Version 2.0. See the
+LICENSE file at the root of this repository.
 
-Written as an independent implementation from Google's published Gemma 4
-architecture and configuration files, the safetensors format, the Hugging Face
-transformers reference implementation (Apache-2.0), and this project's own
-measurement record. It contains no code from any third-party inference engine.
+Written as an independent implementation from the published Gemma 4 and
+Qwen3.5 architectures and configuration files, the safetensors format, the
+Hugging Face transformers reference implementation (Apache-2.0), and this
+project's own measurement record. It contains no code from any third-party
+inference engine.
+
+Model weights are not part of this repository. Gemma 4 weights are released
+by Google and Qwen3.5 weights by the Qwen team, each under its own licence
+(both Apache-2.0 at the time of writing).

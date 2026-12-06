@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-12-05",
+  "updated": "2026-12-06",
   "rule": "A row qualifies only when the plain greedy and Turbo token id streams have the same SHA-256.",
   "submit": "https://github.com/Ar5en1c/youxai-webgpu/issues/new?template=scoreboard.yml",
   "rows": [
@@ -19,12 +19,28 @@
       "modelId": "Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e",
       "verifiedSha256": true,
       "source": "Harness A/B, 4-prompt mean, Turbo EAGL1 K=2 vs plain greedy, SHA-256 exact on every pair",
-      "note": "Harness mean. The live demo measured 557.5 to 645.5 tok/s Turbo on a first click.",
+      "note": "Harness mean. The live demo measured 557.5 to 645.5 tok/s Turbo on a first click. Measured on the earlier 64K vocabulary weights (modelId above), before the v140k-broad export.",
       "perPrompt": {
-        "json": { "plainToks": null, "turboToks": 593.3, "ttftMs": null },
-        "math": { "plainToks": null, "turboToks": 695.6, "ttftMs": null },
-        "code": { "plainToks": null, "turboToks": 595.4, "ttftMs": null },
-        "prose": { "plainToks": null, "turboToks": 422.4, "ttftMs": null }
+        "json": {
+          "plainToks": null,
+          "turboToks": 593.3,
+          "ttftMs": null
+        },
+        "math": {
+          "plainToks": null,
+          "turboToks": 695.6,
+          "ttftMs": null
+        },
+        "code": {
+          "plainToks": null,
+          "turboToks": 595.4,
+          "ttftMs": null
+        },
+        "prose": {
+          "plainToks": null,
+          "turboToks": 422.4,
+          "ttftMs": null
+        }
       }
     },
     {
@@ -34,20 +50,36 @@
       "arch": "metal-3",
       "os": "macOS",
       "browser": "Chrome 158",
-      "plainToks": 48.89,
-      "turboToks": 83.84,
-      "speedup": 1.71,
-      "ttftMs": 223.1,
+      "plainToks": 47.71,
+      "turboToks": 76.05,
+      "speedup": 1.59,
+      "ttftMs": 226.3,
       "prompt": "mean",
-      "modelId": "Ar5en1c/qwen3.5-2b-g32-d8-v64k-w8e",
+      "modelId": "Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU",
       "verifiedSha256": true,
-      "source": "Wave 14E engine shootout receipt, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact",
-      "note": "AC power, GPU-resident 2x2. receipts/wave14e-m1-engine-shootout.summary.json",
+      "source": "Lane 17A same-session engine shootout receipt, v140k-broad weights (zero LoRA), 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, JSON 4/4, code 7/7",
+      "note": "AC power, GPU-resident 2x2. receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json",
       "perPrompt": {
-        "json": { "plainToks": 50.96, "turboToks": 89.64, "ttftMs": 290.7 },
-        "math": { "plainToks": 49.56, "turboToks": 99.54, "ttftMs": 154.4 },
-        "code": { "plainToks": 47.68, "turboToks": 85.38, "ttftMs": 291.8 },
-        "prose": { "plainToks": 47.35, "turboToks": 60.78, "ttftMs": 155.3 }
+        "json": {
+          "plainToks": 47.28,
+          "turboToks": 86.21,
+          "ttftMs": 294.9
+        },
+        "math": {
+          "plainToks": 47.91,
+          "turboToks": 84.8,
+          "ttftMs": 156.9
+        },
+        "code": {
+          "plainToks": 47.83,
+          "turboToks": 78.65,
+          "ttftMs": 298.7
+        },
+        "prose": {
+          "plainToks": 47.82,
+          "turboToks": 54.52,
+          "ttftMs": 154.6
+        }
       }
     }
   ]
