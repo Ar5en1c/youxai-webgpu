@@ -1,0 +1,128 @@
+{
+  "schema": "youxai-webgpu-probe-receipt-v1",
+  "date": "2026-12-06",
+  "machine": "NVIDIA GeForce RTX 5070",
+  "os": "Microsoft Windows 11 Pro (10.0.26300)",
+  "browser": "Google Chrome 158.0.8127.108",
+  "driverVersion": "610.88",
+  "adapterLabel": "NVIDIA (Blackwell)",
+  "adapterInfo": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "subgroupMinSize": 32,
+    "subgroupMaxSize": 32,
+    "features": [
+      "atomic-vec2u-min-max",
+      "bgra8unorm-storage",
+      "clip-distances",
+      "core-features-and-limits",
+      "depth-clip-control",
+      "depth32float-stencil8",
+      "dual-source-blending",
+      "float32-blendable",
+      "float32-filterable",
+      "indirect-first-instance",
+      "primitive-index",
+      "rg11b10ufloat-renderable",
+      "shader-f16",
+      "subgroup-size-control",
+      "subgroups",
+      "texture-component-swizzle",
+      "texture-compression-bc",
+      "texture-compression-bc-sliced-3d",
+      "texture-compression-unaligned",
+      "texture-formats-tier1",
+      "texture-formats-tier2",
+      "timestamp-query"
+    ],
+    "maxBufferSize": 2147483648,
+    "maxStorageBufferBindingSize": 2147483644
+  },
+  "bufferMiB": 256,
+  "streamGBs": 217.25,
+  "streamGBsMean": 216.95,
+  "streamGBsSd": 0.54,
+  "computeGFlops": 2462,
+  "computeGFlopsMean": 2461.98,
+  "computeGFlopsSd": 5.53,
+  "wallSec": 7.71,
+  "kernelSec": 7.64,
+  "knownAnswer": {
+    "rows": 16,
+    "pass": true,
+    "passedReps": "3/3"
+  },
+  "projection": null,
+  "reps": [
+    {
+      "rep": 1,
+      "streamGBs": 217.2534,
+      "computeGFlops": 2467.49,
+      "bufferMiB": 256,
+      "wallSec": 7.71,
+      "kernelSec": 7.655,
+      "knownAnswer": {
+        "rows": 16,
+        "pass": true
+      },
+      "date": "2026-12-06",
+      "adapter": "NVIDIA (Blackwell)",
+      "gpuTempBeforeC": 34,
+      "gpuTempAfterC": 51
+    },
+    {
+      "rep": 2,
+      "streamGBs": 217.2688,
+      "computeGFlops": 2456.44,
+      "bufferMiB": 256,
+      "wallSec": 7.716,
+      "kernelSec": 7.643,
+      "knownAnswer": {
+        "rows": 16,
+        "pass": true
+      },
+      "date": "2026-12-06",
+      "adapter": "NVIDIA (Blackwell)",
+      "gpuTempBeforeC": 37,
+      "gpuTempAfterC": 47
+    },
+    {
+      "rep": 3,
+      "streamGBs": 216.33,
+      "computeGFlops": 2462,
+      "bufferMiB": 256,
+      "wallSec": 7.691,
+      "kernelSec": 7.641,
+      "knownAnswer": {
+        "rows": 16,
+        "pass": true
+      },
+      "date": "2026-12-06",
+      "adapter": "NVIDIA (Blackwell)",
+      "gpuTempBeforeC": 38,
+      "gpuTempAfterC": 54
+    }
+  ],
+  "gpuIdleBefore": {
+    "name": "NVIDIA GeForce RTX 5070",
+    "driverVersion": "610.88",
+    "memUsedMiB": 854,
+    "memTotalMiB": 12227,
+    "utilPct": 0,
+    "tempC": 33,
+    "smClockMHz": 180,
+    "memClockMHz": 405
+  },
+  "gpuIdleAfter": {
+    "name": "NVIDIA GeForce RTX 5070",
+    "driverVersion": "610.88",
+    "memUsedMiB": 854,
+    "memTotalMiB": 12227,
+    "utilPct": 0,
+    "tempC": 42,
+    "smClockMHz": 2902,
+    "memClockMHz": 14001
+  }
+}

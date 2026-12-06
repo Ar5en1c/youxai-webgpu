@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
 // Anti-drift check for the demo. Fails when:
-//   1. any fact in demo/facts.ts disagrees with its committed receipt, config or geometry source (52/52 coverage, 0 fallbacks),
+//   1. any fact in demo/facts.ts disagrees with its committed receipt, config or geometry source (100% coverage, 0 fallbacks),
 //   2. any drift dot or recovery metric disagrees with its receipt (or an extra/stale dot like 0.8667 slips in),
 //   3. demo/index.html or a demo .ts template carries a typed number next to tok/s, GB, MB, KB, ms or x,
 //   4. index.html names a fact that doesn't exist.
@@ -18,12 +18,20 @@ const demo = join(root, 'demo');
 export async function loadReceipts() {
   const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
   const shootPath = join(demo, 'public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json');
+  const rtxShootPath = join(demo, 'public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json');
+  const rtxProbePath = join(demo, 'public/receipts/rtx5070_probe_receipt.json');
   const mxPath = join(demo, 'public/receipts/nov18-multi-model-72cell.summary.json');
   const driftDir = join(root, 'research/quant-drift/receipts');
   const { MODEL_CONFIG } = await loadModelConfig();
   const mxRaw = readFileSync(mxPath, 'utf8');
+  const rtxShootRaw = readFileSync(rtxShootPath, 'utf8');
+  const rtxProbeRaw = readFileSync(rtxProbePath, 'utf8');
   return {
     shootFull: readJson(shootPath),
+    rtxShootFull: JSON.parse(rtxShootRaw),
+    rtxShootRaw,
+    rtxProbe: JSON.parse(rtxProbeRaw),
+    rtxProbeRaw,
     board: readJson(join(demo, 'scoreboard.json')),
     mx: JSON.parse(mxRaw),
     mxRaw,
@@ -46,13 +54,16 @@ export function checkFacts(factsModule, receipts) {
   const fail = [];
   const { FACTS, REST_ROW, DRIFT, RECOVERY, MATRIX } = factsModule;
   const {
-    shootFull, board, mx, mxRaw, pkg, modelConfig, stageProfile, compactTok,
+    shootFull, rtxShootFull, rtxShootRaw, rtxProbe, rtxProbeRaw, board, mx, mxRaw, pkg, modelConfig, stageProfile, compactTok,
     qwenShipDrift, qwenOldDrift, gemmaDrift, gemmaTrain, gemmaLive, readmeText, gpuProbeSrc,
   } = receipts;
 
   const shoot = shootFull.summary;
   const shootCfg = shootFull.config;
   const E = shoot.engines;
+  const rtxShoot = rtxShootFull.summary;
+  const rtxCfg = rtxShootFull.config;
+  const rtxE = rtxShoot.engines;
   const checked = new Set();
 
   const same = (key, want, tol = 1e-9) => {
@@ -75,11 +86,77 @@ export function checkFacts(factsModule, receipts) {
     const restPromptVals = Object.values(current.perPrompt).map((p) => p.turboToks).filter((v) => typeof v === 'number');
     same('rest.turbo', current.turboToks);
     if (current.id === 'apple-m1-chrome158-macos') same('rest.turbo', E['youxai/eagle2g2d2'].meanTokPerSec);
+    if (current.id === 'nvidia-rtx-5070-chrome158-windows') same('rest.turbo', rtxE['youxai/eagle2g2d2'].meanTokPerSec);
     same('rest.lo', Math.min(...restPromptVals));
     same('rest.hi', Math.max(...restPromptVals));
     same('rest.machine', current.gpu);
   }
   same('rest.date', shootFull.finishedAt?.slice(0, 10));
+
+  // ------------------------------------------------------------------ 1b. RTX 5070 clean-base calibration & 2-point probe (7 facts)
+  same('rtx.turbo.mean', rtxE['youxai/eagle2g2d2'].meanTokPerSec);
+  same('rtx.plain.mean', rtxE['youxai/d0'].meanTokPerSec);
+  same('rtx.speedup', Math.round(rtxShoot.ratios.turboVsPlain.youxaiEagle_vs_youxaiD0 * 100) / 100);
+  same('rtx.ttft', rtxE['youxai/eagle2g2d2'].meanTtftMs);
+  same('rtx.math.turbo', rtxE['youxai/eagle2g2d2'].perPrompt.math.tokPerSec);
+  same('rtx.probe.gbs', rtxProbe.streamGBs);
+  same('rtx.probe.gflops', rtxProbe.computeGFlops);
+
+  if (rtxCfg.youxaiWeightsSha256 !== modelConfig.weightsSha256) {
+    fail.push(`RTX receipt weights ${rtxCfg.youxaiWeightsSha256} != model.ts ${modelConfig.weightsSha256}`);
+  }
+  if (rtxCfg.youxaiEagleSha256 !== modelConfig.drafterSha256) {
+    fail.push(`RTX receipt drafter ${rtxCfg.youxaiEagleSha256} != model.ts ${modelConfig.drafterSha256}`);
+  }
+  if (rtxShoot.exactness.youxaiEagleVsD0.sha256Matches !== rtxShoot.exactness.youxaiEagleVsD0.pairs || rtxShoot.exactness.youxaiEagleVsD0.pairs !== 12) {
+    fail.push(`RTX receipt exactness expected 12/12, got ${rtxShoot.exactness.youxaiEagleVsD0.sha256Matches}/${rtxShoot.exactness.youxaiEagleVsD0.pairs}`);
+  }
+  for (const pid of ['json', 'math', 'code', 'prose']) {
+    if (rtxShoot.sampleOutputs['youxai/d0'][pid] !== shoot.sampleOutputs['youxai/d0'][pid]
+      || rtxShoot.sampleOutputs['youxai/eagle2g2d2'][pid] !== shoot.sampleOutputs['youxai/eagle2g2d2'][pid]) {
+      fail.push(`RTX and M1 sampleOutputs differ on prompt ${pid}`);
+    }
+  }
+  if (!rtxProbe.knownAnswer?.pass || rtxProbe.knownAnswer?.rows !== 16) {
+    fail.push(`RTX probe knownAnswer expected 16 pass, got ${JSON.stringify(rtxProbe.knownAnswer)}`);
+  }
+  const rtxRow = board.rows.find((r) => r.id === 'nvidia-rtx-5070-chrome158-windows');
+  if (!rtxRow || rtxRow.modelId !== modelConfig.repo) {
+    fail.push(`scoreboard.json missing current-weights RTX 5070 row for ${modelConfig.repo}`);
+  } else {
+    if (rtxRow.plainToks !== rtxE['youxai/d0'].meanTokPerSec) fail.push(`scoreboard RTX plainToks ${rtxRow.plainToks} != receipt ${rtxE['youxai/d0'].meanTokPerSec}`);
+    if (rtxRow.turboToks !== rtxE['youxai/eagle2g2d2'].meanTokPerSec) fail.push(`scoreboard RTX turboToks ${rtxRow.turboToks} != receipt ${rtxE['youxai/eagle2g2d2'].meanTokPerSec}`);
+    if (rtxRow.ttftMs !== rtxE['youxai/eagle2g2d2'].meanTtftMs) fail.push(`scoreboard RTX ttftMs ${rtxRow.ttftMs} != receipt ${rtxE['youxai/eagle2g2d2'].meanTtftMs}`);
+    for (const pid of ['json', 'math', 'code', 'prose']) {
+      const pp = rtxRow.perPrompt?.[pid];
+      if (pp?.plainToks !== rtxE['youxai/d0'].perPrompt[pid].tokPerSec
+        || pp?.turboToks !== rtxE['youxai/eagle2g2d2'].perPrompt[pid].tokPerSec
+        || pp?.ttftMs !== rtxE['youxai/eagle2g2d2'].perPrompt[pid].ttftMs) {
+        fail.push(`scoreboard RTX perPrompt.${pid} disagrees with receipt`);
+      }
+    }
+    if (rtxRow.probe?.streamGBs !== rtxProbe.streamGBs || rtxRow.probe?.computeGFlops !== rtxProbe.computeGFlops) {
+      fail.push(`scoreboard RTX probe disagrees with rtx5070_probe_receipt.json`);
+    }
+  }
+  const calibrated = board.rows.filter((r) => r.modelId === modelConfig.repo && typeof r.plainToks === 'number' && Number.isFinite(r.probe?.streamGBs) && r.probe.streamGBs > 0);
+  if (calibrated.length < 2) {
+    fail.push(`scoreboard.json has ${calibrated.length} calibrated machine(s), expected at least 2`);
+  }
+  for (const [label, raw] of [['RTX shootout receipt', rtxShootRaw], ['RTX probe receipt', rtxProbeRaw]]) {
+    for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
+      ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {
+      if (re.test(raw)) fail.push(`${label} leaks ${name}`);
+    }
+  }
+  for (const needle of [
+    String(rtxE['youxai/d0'].meanTokPerSec),
+    String(rtxE['youxai/eagle2g2d2'].meanTokPerSec),
+    String(rtxE['youxai/eagle2g2d2'].perPrompt.math.tokPerSec),
+    `${rtxProbe.streamGBs} GB/s`,
+  ]) {
+    if (!readmeText.includes(needle)) fail.push(`README.md missing RTX 5070 receipt value "${needle}"`);
+  }
 
   // ------------------------------------------------------------------ 2. Wave 0 shootout (20 facts)
   same('m1.turbo.mean', E['youxai/eagle2g2d2'].meanTokPerSec);

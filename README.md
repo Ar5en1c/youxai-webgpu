@@ -54,6 +54,19 @@ The estimates are arithmetic, not a measurement.
 
 Receipt: [`demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json). The earlier run with the `w12a_v8k` drafter (76.05 tok/s Turbo, 47.71 plain, AC power) stays at [`demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json`](demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json).
 
+### RTX 5070 clean-base calibration (Windows 11, Chrome 158)
+
+The same shipped `v140k-broad` weights (zero LoRA) and `qwen35-2b-w19a-bal-v8k.eagl1` drafter (K=2, GPU-resident 2x2) were also measured on an NVIDIA GeForce RTX 5070 (Windows 11 Pro 10.0.26300, Chrome 158.0.8127.108, NVIDIA driver 610.88), same 4 prompts, 3 rounds in fresh Chrome profiles, greedy decode:
+
+| mode | JSON | Math | Code | Prose | mean tok/s | vs plain | mean TTFT |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| YouxAI WebGPU Turbo (EAGL1) | 514.57 | 569.89 | 497.24 | 338.90 | **480.15** | 1.32x | 36 ms |
+| YouxAI WebGPU plain | 365.45 | 363.06 | 366.64 | 363.46 | **364.65** | 1.00x | 37 ms |
+
+All 12 of 12 same-session pairs matched by SHA-256, JSON scored 4/4, Code scored 7/7, and all 4 greedy outputs matched the Apple M1 Wave 0 run character for character across Apple Metal and NVIDIA D3D12. On the demo's 10 second GPU probe, the RTX 5070 streamed **217.25 GB/s** (2,462 GFLOPS, 256 MiB buffer, 16 of 16 known-answer rows across 3/3 reps), giving the demo a two-machine calibration curve together with Apple M1 (51.3 GB/s).
+
+Receipts: [`demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json) and [`demo/public/receipts/rtx5070_probe_receipt.json`](demo/public/receipts/rtx5070_probe_receipt.json).
+
 ## Multi-model matrix (Nov 15 to 18, plain decode)
 
 The engine also ran 9 models from 5 families on two GPUs: Gemma 4 E2B and E4B, Qwen3 0.6B, 1.7B and 4B, Llama 3.2 1B and 3B, Phi-4-mini and SmolLM3-3B, on an Apple M1 and an RTX 5070, at 256, 1K, 4K and 8K prompt tokens. That's 72 cells. It's plain decode on every side with no drafter, against WebLLM, Transformers.js, wllama, LiteRT-LM and Chrome's Prompt API (Gemini Nano, a different closed model, listed for reference).

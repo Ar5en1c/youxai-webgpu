@@ -24,6 +24,8 @@ export const num = (x: number | null | undefined, d = 1): string =>
 const int = (x: number) => Math.round(x).toLocaleString('en-US');
 
 export const SHOOT_RECEIPT = 'receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json';
+export const RTX_SHOOT_RECEIPT = 'receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json';
+export const RTX_PROBE_RECEIPT = 'receipts/rtx5070_probe_receipt.json';
 const SCOREBOARD = 'scoreboard.json';
 const MODEL = 'model.ts';
 const DRIFT_DIR = 'research/quant-drift/receipts';
@@ -34,6 +36,9 @@ type Row = (typeof board.rows)[number];
 export const isCurrent = (r: Row) => r.modelId === MODEL_CONFIG.repo;
 export const REST_ROW: Row = [...board.rows].filter(isCurrent).sort((a, b) => b.turboToks - a.turboToks)[0]!;
 const restPrompts = Object.values(REST_ROW.perPrompt).map((p) => p.turboToks).filter((v): v is number => typeof v === 'number');
+const RTX_ROW: Row = board.rows.find((r) => r.id === 'nvidia-rtx-5070-chrome158-windows' && isCurrent(r))!;
+const rtxMeta = { source: RTX_SHOOT_RECEIPT, machine: RTX_ROW.gpu, browser: RTX_ROW.browser, date: RTX_ROW.probe.date, runs: '4 prompts, 3 rounds', exact: '12 of 12' };
+const rtxProbeMeta = { source: RTX_PROBE_RECEIPT, machine: RTX_ROW.gpu, browser: RTX_ROW.browser, date: RTX_ROW.probe.date, runs: '3 reps, 256 MiB buffer', exact: '16 of 16 known-answer rows (3/3 reps)' };
 
 const shoot = { source: SHOOT_RECEIPT, machine: M.hw, browser: M.chrome.replace('Google ', ''), date: M.date, runs: `4 prompts, ${M.rounds} rounds`, exact: `${M.exactMatches} of ${M.exactPairs}` };
 const T = ENGINES.turbo, B = ENGINES.base, J = ENGINES.tjs, W = ENGINES.webllm;
@@ -62,7 +67,16 @@ export const FACTS: Record<string, Fact> = {
   'rest.lo': f(Math.min(...restPrompts), num(Math.min(...restPrompts)), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, runs: 'slowest prompt' }),
   'rest.hi': f(Math.max(...restPrompts), num(Math.max(...restPrompts)), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, runs: 'fastest prompt' }),
   'rest.machine': f(REST_ROW.gpu, REST_ROW.gpu, undefined, { source: SCOREBOARD, browser: REST_ROW.browser }),
-  'rest.date': f(M.date, M.date, undefined, shoot),
+  'rest.date': f(M.date, M.date, undefined, { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser }),
+
+  // Wave 0 clean-base calibration, NVIDIA GeForce RTX 5070 (w19a-bal drafter).
+  'rtx.turbo.mean': f(RTX_ROW.turboToks, num(RTX_ROW.turboToks, 2), 'tok/s', rtxMeta),
+  'rtx.plain.mean': f(RTX_ROW.plainToks, num(RTX_ROW.plainToks, 2), 'tok/s', rtxMeta),
+  'rtx.speedup': f(RTX_ROW.speedup, num(RTX_ROW.speedup, 2), 'x', rtxMeta),
+  'rtx.ttft': f(RTX_ROW.ttftMs, int(RTX_ROW.ttftMs), 'ms', { ...rtxMeta, runs: 'Turbo, 4-prompt mean' }),
+  'rtx.math.turbo': f(RTX_ROW.perPrompt.math.turboToks, num(RTX_ROW.perPrompt.math.turboToks, 2), 'tok/s', { ...rtxMeta, runs: 'Math derivation, 3 rounds' }),
+  'rtx.probe.gbs': f(RTX_ROW.probe.streamGBs, num(RTX_ROW.probe.streamGBs, 2), 'GB/s', rtxProbeMeta),
+  'rtx.probe.gflops': f(RTX_ROW.probe.computeGFlops, int(RTX_ROW.probe.computeGFlops), 'GFLOPS', rtxProbeMeta),
 
   // Wave 0 same-session shootout, Apple M1 (w19a-bal drafter).
   'm1.turbo.mean': f(T.meanTokS, num(T.meanTokS), 'tok/s', shoot),

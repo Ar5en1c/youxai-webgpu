@@ -37,16 +37,17 @@ export function isLoopbackHost(url: URL): boolean {
   return LOOPBACK_HOSTS.has(url.hostname.toLowerCase());
 }
 
-/** True for loopback hosts or Hugging Face URLs strictly under /Ar5en1c/ (no encoded traversal). */
+/** True for loopback hosts or official Hugging Face main-branch paths strictly under /Ar5en1c/<repo>/resolve/main (no query, hash, or encoded traversal). */
 export function isTrustedWeightUrl(url: URL): boolean {
   if (isLoopbackHost(url)) return true;
-  if (url.hostname.toLowerCase() !== 'huggingface.co') return false;
+  if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'huggingface.co') return false;
+  if (url.search || url.hash) return false;
   const p = url.pathname;
   if (!p.startsWith(TRUSTED_HF_PREFIX)) return false;
   if (/(?:%2e|%2f|%5c|\\)/i.test(p)) return false;
   const segs = p.split('/');
   if (segs.includes('..') || segs.includes('.')) return false;
-  return segs.length >= 3 && segs[2]!.length > 0;
+  return segs.length >= 5 && segs[1] === 'Ar5en1c' && segs[2]!.length > 0 && segs[3] === 'resolve' && segs[4] === 'main';
 }
 
 /** Alias kept for callers checking whether a weight URL is trusted for page-URL parameters. */
@@ -84,7 +85,7 @@ export function parseWeightParams(search: string): WeightParamState {
     try {
       const u = validateRemoteUrl(rawModel, 'model');
       if (isTrustedWeightUrl(u)) model = rawModel;
-      else warns.push(`Ignored untrusted ?model= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/ and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
+      else warns.push(`Ignored untrusted ?model= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/<repo>/resolve/main and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
     } catch {
       warns.push('Ignored invalid ?model= URL parameter.');
     }
@@ -95,7 +96,7 @@ export function parseWeightParams(search: string): WeightParamState {
       if (isTrustedWeightUrl(u)) drafter = rawDrafter;
       else {
         drafterRejected = true;
-        warns.push(`Ignored untrusted ?drafter= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/ and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
+        warns.push(`Ignored untrusted ?drafter= URL (${u.host}${u.pathname}). Only huggingface.co/Ar5en1c/<repo>/resolve/main and localhost are accepted in page URLs; enter custom URLs under Developer options.`);
       }
     } catch {
       drafterRejected = true;
@@ -110,7 +111,7 @@ export function parseWeightParams(search: string): WeightParamState {
   return { model, drafter, sha, warns, hasParam, custom: isCustomWeightConfig(model, drafter, sha) };
 }
 
-/** "owner/repo" for a Hugging Face base URL, official repo for loopback copies of the shipped weights, otherwise the URL itself. */
+/** "owner/repo" (with "@rev" when non-main) for a Hugging Face base URL, official repo for loopback copies of the shipped weights, otherwise the URL itself. */
 export function modelIdOf(base: string): string {
   const clean = base.trim().replace(/\/+$/, '');
   if (clean === DEFAULT_MODEL) return MODEL_CONFIG.repo;
@@ -118,7 +119,14 @@ export function modelIdOf(base: string): string {
     const u = new URL(clean);
     if (u.hostname.toLowerCase() === 'huggingface.co') {
       const segs = u.pathname.split('/').filter(Boolean);
-      if (segs.length >= 2) return `${segs[0]}/${segs[1]}`;
+      if (segs.length >= 2) {
+        const repo = `${segs[0]}/${segs[1]}`;
+        if (segs.length >= 4 && (segs[2] === 'resolve' || segs[2] === 'raw' || segs[2] === 'tree' || segs[2] === 'blob')) {
+          const rev = segs[3] === 'refs' && segs.length >= 6 ? segs.slice(3, 6).join('/') : segs[3]!;
+          if (rev !== 'main') return `${repo}@${rev}`;
+        }
+        return repo;
+      }
     }
     if (isLoopbackHost(u) && clean.includes(MODEL_CONFIG.weightsName)) return MODEL_CONFIG.repo;
   } catch { /* fall through */ }

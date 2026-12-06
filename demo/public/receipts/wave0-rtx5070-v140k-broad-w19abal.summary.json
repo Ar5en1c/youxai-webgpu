@@ -1,0 +1,1648 @@
+{
+  "about": "Wave 0 same-session WebGPU shootout on NVIDIA GeForce RTX 5070 (Microsoft Windows 11 Pro 10.0.26300, Google Chrome 158.0.8127.108, NVIDIA driver 610.88): Qwen3.5-2B zero-LoRA clean-base v140k-broad export (GPTQ 4-bit g32, int8 down_proj, 140,189 of 248,320 vocab rows) with qwen35-2b-w19a-bal-v8k.eagl1 drafter (K=2, gpuResident=2, gpuResidentDepth=2), same 4 prompts, 3 rounds in fresh Chrome profiles, greedy decode.",
+  "lane": "Wave 0 RTX 5070 Chrome WebGPU clean-base shootout, Qwen3.5-2B v140k-broad + w19a-bal (GPU-resident 2x2)",
+  "startedAt": "2026-12-06T18:31:57.062Z",
+  "finishedAt": "2026-12-06T18:32:36.303Z",
+  "chrome": "Google Chrome 158.0.8127.108",
+  "os": "Microsoft Windows 11 Pro (10.0.26300)",
+  "hw": "NVIDIA GeForce RTX 5070",
+  "driverVersion": "610.88",
+  "adapterMeta": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "hidden": false,
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "subgroupMinSize": 32,
+    "subgroupMaxSize": 32,
+    "features": [
+      "atomic-vec2u-min-max",
+      "bgra8unorm-storage",
+      "clip-distances",
+      "core-features-and-limits",
+      "depth-clip-control",
+      "depth32float-stencil8",
+      "dual-source-blending",
+      "float32-blendable",
+      "float32-filterable",
+      "indirect-first-instance",
+      "primitive-index",
+      "rg11b10ufloat-renderable",
+      "shader-f16",
+      "subgroup-size-control",
+      "subgroups",
+      "texture-component-swizzle",
+      "texture-compression-bc",
+      "texture-compression-bc-sliced-3d",
+      "texture-compression-unaligned",
+      "texture-formats-tier1",
+      "texture-formats-tier2",
+      "timestamp-query"
+    ],
+    "maxBufferSize": 2147483648,
+    "maxStorageBufferBindingSize": 2147483644
+  },
+  "engineAdapterInfo": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "reduce": "subgroup",
+    "reduceReason": "self test passed"
+  },
+  "prompts": [
+    {
+      "id": "json",
+      "label": "JSON extraction",
+      "max": 160,
+      "promptTokens": 102,
+      "promptIdsSha256": "26aef3a1eab8b1ce3760d20474f1d7464a9da8ef644b46b1f27cad2560721bc3",
+      "matchesM1PromptTokens": true,
+      "matchesM1PromptIdsSha256": false,
+      "hashEncodingMatch": "different"
+    },
+    {
+      "id": "math",
+      "label": "Math derivation",
+      "max": 200,
+      "promptTokens": 46,
+      "promptIdsSha256": "effb1791515e2452e8baa6b62ba02e579042ee46d7449f486d140092810c3359",
+      "matchesM1PromptTokens": true,
+      "matchesM1PromptIdsSha256": false,
+      "hashEncodingMatch": "different"
+    },
+    {
+      "id": "code",
+      "label": "Code refactor",
+      "max": 220,
+      "promptTokens": 121,
+      "promptIdsSha256": "da8e55c02625fdf16f204910105b9c449516c42285dcf6f7c808f3eb6b77a7e2",
+      "matchesM1PromptTokens": true,
+      "matchesM1PromptIdsSha256": false,
+      "hashEncodingMatch": "different"
+    },
+    {
+      "id": "prose",
+      "label": "Technical prose",
+      "max": 200,
+      "promptTokens": 31,
+      "promptIdsSha256": "6710fe66da6c94e3a26ab639fa3645be20dea4d59183a7333e3a11a777c76746",
+      "matchesM1PromptTokens": true,
+      "matchesM1PromptIdsSha256": false,
+      "hashEncodingMatch": "different"
+    }
+  ],
+  "config": {
+    "rounds": 3,
+    "modes": [
+      "youxai/d0",
+      "youxai/eagle2g2d2"
+    ],
+    "youxaiWeights": "qwen3.5-2b-g32-d8-v140k-broad",
+    "youxaiWeightsSha256": "b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535",
+    "youxaiWeightsBytes": 1086869400,
+    "youxaiEagle": "qwen35-2b-w19a-bal-v8k.eagl1",
+    "youxaiEagleSha256": "a06293c2b03649ee64e758351d952243117b16e9a10f31195751877a33aec624",
+    "eagleAttachOpts": {
+      "initialK": 2,
+      "minK": 2,
+      "maxK": 2,
+      "missCooldownThreshold": 1000000000,
+      "cooldownSteps": 0,
+      "reuseHidden": true
+    },
+    "turboGenOpts": {
+      "drafter": "eagle",
+      "draft": 2,
+      "gpuResident": 2,
+      "gpuResidentDepth": 2
+    },
+    "engineBundleBytes": 255073,
+    "engineBundleSha256": "6ecd9dec3dd85ef7f72d0a827e9195e3d9572bbd1a5349b49942a36e17932323"
+  },
+  "summary": {
+    "engines": {
+      "youxai/d0": {
+        "perPrompt": {
+          "json": {
+            "runs": 3,
+            "tokPerSec": 365.45,
+            "tokPerSecSd": 5.83,
+            "ttftMs": 42.2,
+            "nTokens": [
+              96,
+              96,
+              96
+            ],
+            "stop": [
+              "eos"
+            ]
+          },
+          "math": {
+            "runs": 3,
+            "tokPerSec": 363.06,
+            "tokPerSecSd": 2.52,
+            "ttftMs": 32,
+            "nTokens": [
+              200,
+              200,
+              200
+            ],
+            "stop": [
+              "length"
+            ]
+          },
+          "code": {
+            "runs": 3,
+            "tokPerSec": 366.64,
+            "tokPerSecSd": 2.07,
+            "ttftMs": 42.3,
+            "nTokens": [
+              76,
+              76,
+              76
+            ],
+            "stop": [
+              "eos"
+            ]
+          },
+          "prose": {
+            "runs": 3,
+            "tokPerSec": 363.46,
+            "tokPerSecSd": 4.16,
+            "ttftMs": 29.9,
+            "nTokens": [
+              156,
+              156,
+              156
+            ],
+            "stop": [
+              "eos"
+            ]
+          }
+        },
+        "meanTokPerSec": 364.65,
+        "meanTtftMs": 36.6,
+        "tokenWeightedTokPerSec": 364.09
+      },
+      "youxai/eagle2g2d2": {
+        "perPrompt": {
+          "json": {
+            "runs": 3,
+            "tokPerSec": 514.57,
+            "tokPerSecSd": 4.97,
+            "ttftMs": 40.9,
+            "nTokens": [
+              96,
+              96,
+              96
+            ],
+            "stop": [
+              "eos"
+            ],
+            "tau": 2.1818
+          },
+          "math": {
+            "runs": 3,
+            "tokPerSec": 569.89,
+            "tokPerSecSd": 3.14,
+            "ttftMs": 31.4,
+            "nTokens": [
+              200,
+              200,
+              200
+            ],
+            "stop": [
+              "length"
+            ],
+            "tau": 2.381
+          },
+          "code": {
+            "runs": 3,
+            "tokPerSec": 497.24,
+            "tokPerSecSd": 1.99,
+            "ttftMs": 41.3,
+            "nTokens": [
+              76,
+              76,
+              76
+            ],
+            "stop": [
+              "eos"
+            ],
+            "tau": 2.1111
+          },
+          "prose": {
+            "runs": 3,
+            "tokPerSec": 338.9,
+            "tokPerSecSd": 1.37,
+            "ttftMs": 30.4,
+            "nTokens": [
+              156,
+              156,
+              156
+            ],
+            "stop": [
+              "eos"
+            ],
+            "tau": 1.4312
+          }
+        },
+        "meanTokPerSec": 480.15,
+        "meanTtftMs": 36,
+        "tokenWeightedTokPerSec": 458.83,
+        "meanTau": 2.0263
+      }
+    },
+    "ratios": {
+      "turboVsPlain": {
+        "youxaiEagle_vs_youxaiD0": 1.317,
+        "tokenWeighted_eagle_vs_d0": 1.26
+      },
+      "perPrompt": {
+        "json": {
+          "eagle_vs_d0": 1.408
+        },
+        "math": {
+          "eagle_vs_d0": 1.57
+        },
+        "code": {
+          "eagle_vs_d0": 1.356
+        },
+        "prose": {
+          "eagle_vs_d0": 0.932
+        }
+      }
+    },
+    "exactness": {
+      "youxaiEagleVsD0": {
+        "pairs": 12,
+        "sha256Matches": 12,
+        "mismatches": []
+      }
+    },
+    "determinism": {
+      "youxai/d0": {
+        "json": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "math": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "code": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "prose": {
+          "distinctOutputs": 1,
+          "runs": 3
+        }
+      },
+      "youxai/eagle2g2d2": {
+        "json": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "math": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "code": {
+          "distinctOutputs": 1,
+          "runs": 3
+        },
+        "prose": {
+          "distinctOutputs": 1,
+          "runs": 3
+        }
+      }
+    },
+    "network": {
+      "youxai": {
+        "pageJs": 255073,
+        "weights": 1127765304
+      }
+    },
+    "memory": {
+      "chromeRamPeakMBMax": 1775.7,
+      "chromeRamEndMBMax": 1454.9,
+      "nvidiaVramPeakMiBMax": 2287,
+      "nvidiaVramDeltaPeakMiBMax": 1430,
+      "engineVramReport": {
+        "weightBytes": 1086877568,
+        "kvBytes": 71860224,
+        "activationBytes": 92415160,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 1251152952,
+        "peakLiveBytes": 1251152952
+      },
+      "perRound": [
+        {
+          "round": 1,
+          "order": [
+            "d0",
+            "eagle2g2d2"
+          ],
+          "chromeMemory": {
+            "processCount": 13,
+            "workingSetMB": 1450.7,
+            "peakWorkingSetMB": 1756.9,
+            "privateMB": 2058.6
+          },
+          "gpuPeak": {
+            "vramUsedMiB": 2280,
+            "vramDeltaMiB": 1423,
+            "tempC": 52,
+            "utilPct": 100
+          },
+          "smiBefore": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 857,
+            "memTotalMiB": 12227,
+            "utilPct": 0,
+            "tempC": 35,
+            "smClockMHz": 180,
+            "memClockMHz": 405
+          },
+          "smiEndBeforeClose": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 2279,
+            "memTotalMiB": 12227,
+            "utilPct": 100,
+            "tempC": 52,
+            "smClockMHz": 2865,
+            "memClockMHz": 14001
+          }
+        },
+        {
+          "round": 2,
+          "order": [
+            "eagle2g2d2",
+            "d0"
+          ],
+          "chromeMemory": {
+            "processCount": 13,
+            "workingSetMB": 1402.7,
+            "peakWorkingSetMB": 1705.5,
+            "privateMB": 2033
+          },
+          "gpuPeak": {
+            "vramUsedMiB": 2281,
+            "vramDeltaMiB": 1424,
+            "tempC": 53,
+            "utilPct": 94
+          },
+          "smiBefore": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 857,
+            "memTotalMiB": 12227,
+            "utilPct": 0,
+            "tempC": 37,
+            "smClockMHz": 270,
+            "memClockMHz": 14001
+          },
+          "smiEndBeforeClose": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 2279,
+            "memTotalMiB": 12227,
+            "utilPct": 0,
+            "tempC": 43,
+            "smClockMHz": 2857,
+            "memClockMHz": 14001
+          }
+        },
+        {
+          "round": 3,
+          "order": [
+            "d0",
+            "eagle2g2d2"
+          ],
+          "chromeMemory": {
+            "processCount": 13,
+            "workingSetMB": 1454.9,
+            "peakWorkingSetMB": 1775.7,
+            "privateMB": 2056.9
+          },
+          "gpuPeak": {
+            "vramUsedMiB": 2287,
+            "vramDeltaMiB": 1430,
+            "tempC": 54,
+            "utilPct": 100
+          },
+          "smiBefore": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 857,
+            "memTotalMiB": 12227,
+            "utilPct": 0,
+            "tempC": 38,
+            "smClockMHz": 412,
+            "memClockMHz": 14001
+          },
+          "smiEndBeforeClose": {
+            "name": "NVIDIA GeForce RTX 5070",
+            "driverVersion": "610.88",
+            "memUsedMiB": 2279,
+            "memTotalMiB": 12227,
+            "utilPct": 0,
+            "tempC": 43,
+            "smClockMHz": 2872,
+            "memClockMHz": 14001
+          }
+        }
+      ]
+    },
+    "load": {
+      "youxai": [
+        5816,
+        5623,
+        5546
+      ]
+    },
+    "quality": {
+      "youxai/d0": {
+        "runsScored": {
+          "json": 3,
+          "code": 3
+        },
+        "json": {
+          "first": {
+            "parses": true,
+            "arrayLength": 4,
+            "exactPeople": "4/4",
+            "pass": true
+          },
+          "passRuns": "3/3"
+        },
+        "codeTsStripped": {
+          "first": {
+            "runs": true,
+            "error": null,
+            "behaviourMatches": "7/7",
+            "diffs": []
+          },
+          "sevenOfSevenRuns": "3/3"
+        },
+        "codeVerbatim14E": {
+          "first": {
+            "runs": false,
+            "error": "SyntaxError: Unexpected token ':'",
+            "behaviourMatches": "0/7",
+            "stillNestedIfs": true,
+            "strictPass": false
+          },
+          "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+        },
+        "math": {
+          "statesNSquared": false,
+          "reaches625": false
+        },
+        "prose": {
+          "paragraphs": 2,
+          "mentions": [
+            "log",
+            "replay",
+            "crash"
+          ]
+        }
+      },
+      "youxai/eagle2g2d2": {
+        "runsScored": {
+          "json": 3,
+          "code": 3
+        },
+        "json": {
+          "first": {
+            "parses": true,
+            "arrayLength": 4,
+            "exactPeople": "4/4",
+            "pass": true
+          },
+          "passRuns": "3/3"
+        },
+        "codeTsStripped": {
+          "first": {
+            "runs": true,
+            "error": null,
+            "behaviourMatches": "7/7",
+            "diffs": []
+          },
+          "sevenOfSevenRuns": "3/3"
+        },
+        "codeVerbatim14E": {
+          "first": {
+            "runs": false,
+            "error": "SyntaxError: Unexpected token ':'",
+            "behaviourMatches": "0/7",
+            "stillNestedIfs": true,
+            "strictPass": false
+          },
+          "note": "Wave 14E scorer strips only `: any`; any other TypeScript annotation fails to parse and scores 0/7."
+        },
+        "math": {
+          "statesNSquared": false,
+          "reaches625": false
+        },
+        "prose": {
+          "paragraphs": 2,
+          "mentions": [
+            "log",
+            "replay",
+            "crash"
+          ]
+        }
+      }
+    },
+    "sampleOutputs": {
+      "youxai/d0": {
+        "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+        "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet $S_n$ represent the sum of the first $n$ odd numbers. The sequence of the first $n$ odd numbers is:\n$$1, 3, 5, 7, \\dots, (2n-1)$$\n\n**Method 1: Using the Arithmetic Series Formula**\nThis is an arithmetic sequence where:\n*   The first term ($a_1$) is $1$.\n*   The last term ($a_n$) is $2n - 1$.\n*   The number of terms is $n$.\n\nThe sum of an arithmetic series is given by the formula:\n$$S_n = \\frac{n}{2} \\times (\\text{first term} + \\text{last term})$$\n\nSubstituting the values:\n$$S_n = \\frac{n}{2} \\times (",
+        "code": "```ts\nfunction getRole(u: any): string | null {\n  if (!u) return null;\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    }\n    return \"guest\";\n  }\n\n  return null;\n}\n```",
+        "prose": "A write-ahead log allows a database to recover after a crash by recording every write operation before it is actually flushed to the main data files. This ensures that the log contains a consistent, up-to-date snapshot of the database state even if the system fails partway through a transaction. When the database restarts, it first reads the log to replay all committed transactions, restoring the data to the correct state before attempting to apply any new writes.\n\nFurthermore, the log enables the database to handle partial failures gracefully by allowing it to discard uncommitted changes (aborts) without losing the integrity of the data that was already written. This mechanism guarantees that the database can always recover to a consistent point in time, ensuring that no partial or inconsistent data remains on disk after a crash."
+      },
+      "youxai/eagle2g2d2": {
+        "json": "[{\"name\": \"Lena Ortiz\", \"role\": \"harbour master\", \"city\": \"Porto\"}, {\"name\": \"Sam Whitaker\", \"role\": \"ferry engineer\", \"city\": \"Bristol\"}, {\"name\": \"Priya Nair\", \"role\": \"council treasurer\", \"city\": \"Kochi\"}, {\"name\": \"Tomas Berg\", \"role\": \"marine biologist\", \"city\": \"Bergen\"}]",
+        "math": "### Step 1: Derive the Formula for the Sum of the First $n$ Odd Numbers\n\nLet $S_n$ represent the sum of the first $n$ odd numbers. The sequence of the first $n$ odd numbers is:\n$$1, 3, 5, 7, \\dots, (2n-1)$$\n\n**Method 1: Using the Arithmetic Series Formula**\nThis is an arithmetic sequence where:\n*   The first term ($a_1$) is $1$.\n*   The last term ($a_n$) is $2n - 1$.\n*   The number of terms is $n$.\n\nThe sum of an arithmetic series is given by the formula:\n$$S_n = \\frac{n}{2} \\times (\\text{first term} + \\text{last term})$$\n\nSubstituting the values:\n$$S_n = \\frac{n}{2} \\times (",
+        "code": "```ts\nfunction getRole(u: any): string | null {\n  if (!u) return null;\n\n  if (u.active) {\n    if (u.roles && u.roles.length > 0) {\n      return u.roles[0];\n    }\n    return \"guest\";\n  }\n\n  return null;\n}\n```",
+        "prose": "A write-ahead log allows a database to recover after a crash by recording every write operation before it is actually flushed to the main data files. This ensures that the log contains a consistent, up-to-date snapshot of the database state even if the system fails partway through a transaction. When the database restarts, it first reads the log to replay all committed transactions, restoring the data to the correct state before attempting to apply any new writes.\n\nFurthermore, the log enables the database to handle partial failures gracefully by allowing it to discard uncommitted changes (aborts) without losing the integrity of the data that was already written. This mechanism guarantees that the database can always recover to a consistent point in time, ensuring that no partial or inconsistent data remains on disk after a crash."
+      }
+    },
+    "outputSha256PerPrompt": {
+      "json": {
+        "d0": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+        "turbo": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+        "match": true
+      },
+      "math": {
+        "d0": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+        "turbo": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+        "match": true
+      },
+      "code": {
+        "d0": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+        "turbo": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+        "match": true
+      },
+      "prose": {
+        "d0": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+        "turbo": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+        "match": true
+      }
+    },
+    "deviceErrorsPerRound": [
+      {
+        "round": 1,
+        "finalDeviceErrors": {
+          "lostReason": null,
+          "errors": []
+        }
+      },
+      {
+        "round": 2,
+        "finalDeviceErrors": {
+          "lostReason": null,
+          "errors": []
+        }
+      },
+      {
+        "round": 3,
+        "finalDeviceErrors": {
+          "lostReason": null,
+          "errors": []
+        }
+      }
+    ],
+    "failedSessions": []
+  },
+  "gpuIdleBefore": {
+    "name": "NVIDIA GeForce RTX 5070",
+    "driverVersion": "610.88",
+    "memUsedMiB": 857,
+    "memTotalMiB": 12227,
+    "utilPct": 0,
+    "tempC": 35,
+    "smClockMHz": 180,
+    "memClockMHz": 405
+  },
+  "gpuIdleAfter": {
+    "name": "NVIDIA GeForce RTX 5070",
+    "driverVersion": "610.88",
+    "memUsedMiB": 857,
+    "memTotalMiB": 12227,
+    "utilPct": 0,
+    "tempC": 39,
+    "smClockMHz": 360,
+    "memClockMHz": 14001
+  },
+  "perRoundRaw": [
+    {
+      "round": 1,
+      "order": [
+        "d0",
+        "eagle2g2d2"
+      ],
+      "loadMs": 5816,
+      "runs": [
+        {
+          "promptId": "json",
+          "mode": "d0",
+          "nTokens": 96,
+          "ttftMs": 41.8,
+          "decodeMs": 255.9,
+          "totalMs": 304.6,
+          "tokPerSec": 371.24,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "json",
+          "mode": "eagle2g2d2",
+          "nTokens": 96,
+          "ttftMs": 41.4,
+          "decodeMs": 183.5,
+          "totalMs": 232.8,
+          "tokPerSec": 517.71,
+          "tau": 2.1818,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": {
+            "eaglePasses": 44,
+            "lookupPasses": 0,
+            "eagleDrafted": 88,
+            "eagleAccepted": 52,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 44,
+            "tokens": 96,
+            "byC": [
+              0,
+              0,
+              0,
+              44,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              52,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 23,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              8,
+              22
+            ],
+            "encodeMs": 3.199999690055847,
+            "waitMs": 186.2000002861023,
+            "drainMs": 7.899999976158142
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "d0",
+          "nTokens": 200,
+          "ttftMs": 33.8,
+          "decodeMs": 549.3,
+          "totalMs": 583.1,
+          "tokPerSec": 362.28,
+          "tau": null,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "eagle2g2d2",
+          "nTokens": 200,
+          "ttftMs": 32.2,
+          "decodeMs": 351.4,
+          "totalMs": 383.6,
+          "tokPerSec": 566.31,
+          "tau": 2.381,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": {
+            "eaglePasses": 84,
+            "lookupPasses": 0,
+            "eagleDrafted": 168,
+            "eagleAccepted": 119,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 84,
+            "tokens": 200,
+            "byC": [
+              0,
+              0,
+              0,
+              84,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              119,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 42,
+            "noopRounds": 0,
+            "overshootTokens": 4,
+            "kHist": [
+              0,
+              12,
+              25,
+              47
+            ],
+            "encodeMs": 6.799999833106995,
+            "waitMs": 339.5999994277954,
+            "drainMs": 0
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "d0",
+          "nTokens": 76,
+          "ttftMs": 41.9,
+          "decodeMs": 205.9,
+          "totalMs": 251.8,
+          "tokPerSec": 364.25,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "eagle2g2d2",
+          "nTokens": 76,
+          "ttftMs": 40.8,
+          "decodeMs": 150.9,
+          "totalMs": 198.8,
+          "tokPerSec": 497.02,
+          "tau": 2.1111,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": {
+            "eaglePasses": 36,
+            "lookupPasses": 0,
+            "eagleDrafted": 72,
+            "eagleAccepted": 39,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 36,
+            "tokens": 76,
+            "byC": [
+              0,
+              0,
+              0,
+              36,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              39,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 19,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              5,
+              17
+            ],
+            "encodeMs": 2.3000004291534424,
+            "waitMs": 154.99999952316284,
+            "drainMs": 7.100000023841858
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "d0",
+          "nTokens": 156,
+          "ttftMs": 30.6,
+          "decodeMs": 422.9,
+          "totalMs": 460,
+          "tokPerSec": 366.52,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "eagle2g2d2",
+          "nTokens": 156,
+          "ttftMs": 31.2,
+          "decodeMs": 456.4,
+          "totalMs": 496.4,
+          "tokPerSec": 339.61,
+          "tau": 1.4312,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": {
+            "eaglePasses": 109,
+            "lookupPasses": 0,
+            "eagleDrafted": 218,
+            "eagleAccepted": 47,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 109,
+            "tokens": 156,
+            "byC": [
+              0,
+              0,
+              0,
+              109,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              47,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 56,
+            "noopRounds": 3,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              72,
+              27,
+              10
+            ],
+            "encodeMs": 8.399999618530273,
+            "waitMs": 451.10000026226044,
+            "drainMs": 8.799999952316284
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "order": [
+        "eagle2g2d2",
+        "d0"
+      ],
+      "loadMs": 5623,
+      "runs": [
+        {
+          "promptId": "json",
+          "mode": "eagle2g2d2",
+          "nTokens": 96,
+          "ttftMs": 39.8,
+          "decodeMs": 183.7,
+          "totalMs": 231.3,
+          "tokPerSec": 517.15,
+          "tau": 2.1818,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": {
+            "eaglePasses": 44,
+            "lookupPasses": 0,
+            "eagleDrafted": 88,
+            "eagleAccepted": 52,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 44,
+            "tokens": 96,
+            "byC": [
+              0,
+              0,
+              0,
+              44,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              52,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 23,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              8,
+              22
+            ],
+            "encodeMs": 2.8000001907348633,
+            "waitMs": 186.5999995470047,
+            "drainMs": 7.799999952316284
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "json",
+          "mode": "d0",
+          "nTokens": 96,
+          "ttftMs": 41.1,
+          "decodeMs": 264.2,
+          "totalMs": 309.2,
+          "tokPerSec": 359.58,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "eagle2g2d2",
+          "nTokens": 200,
+          "ttftMs": 31.1,
+          "decodeMs": 347.8,
+          "totalMs": 378.9,
+          "tokPerSec": 572.17,
+          "tau": 2.381,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": {
+            "eaglePasses": 84,
+            "lookupPasses": 0,
+            "eagleDrafted": 168,
+            "eagleAccepted": 119,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 84,
+            "tokens": 200,
+            "byC": [
+              0,
+              0,
+              0,
+              84,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              119,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 42,
+            "noopRounds": 0,
+            "overshootTokens": 4,
+            "kHist": [
+              0,
+              12,
+              25,
+              47
+            ],
+            "encodeMs": 4.8999998569488525,
+            "waitMs": 338.30000019073486,
+            "drainMs": 0
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "d0",
+          "nTokens": 200,
+          "ttftMs": 31.5,
+          "decodeMs": 543.9,
+          "totalMs": 575.4,
+          "tokPerSec": 365.88,
+          "tau": null,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "eagle2g2d2",
+          "nTokens": 76,
+          "ttftMs": 41.7,
+          "decodeMs": 151.4,
+          "totalMs": 200.6,
+          "tokPerSec": 495.38,
+          "tau": 2.1111,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": {
+            "eaglePasses": 36,
+            "lookupPasses": 0,
+            "eagleDrafted": 72,
+            "eagleAccepted": 39,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 36,
+            "tokens": 76,
+            "byC": [
+              0,
+              0,
+              0,
+              36,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              39,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 19,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              5,
+              17
+            ],
+            "encodeMs": 2.2999993562698364,
+            "waitMs": 154.9000004529953,
+            "drainMs": 7.5
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "d0",
+          "nTokens": 76,
+          "ttftMs": 43.9,
+          "decodeMs": 203.8,
+          "totalMs": 253.8,
+          "tokPerSec": 368.01,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "eagle2g2d2",
+          "nTokens": 156,
+          "ttftMs": 29.9,
+          "decodeMs": 456.2,
+          "totalMs": 494.1,
+          "tokPerSec": 339.76,
+          "tau": 1.4312,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": {
+            "eaglePasses": 109,
+            "lookupPasses": 0,
+            "eagleDrafted": 218,
+            "eagleAccepted": 47,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 109,
+            "tokens": 156,
+            "byC": [
+              0,
+              0,
+              0,
+              109,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              47,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 56,
+            "noopRounds": 3,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              72,
+              27,
+              10
+            ],
+            "encodeMs": 4.899999737739563,
+            "waitMs": 455.099999666214,
+            "drainMs": 8
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "d0",
+          "nTokens": 156,
+          "ttftMs": 30.5,
+          "decodeMs": 432.1,
+          "totalMs": 469,
+          "tokPerSec": 358.71,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "order": [
+        "d0",
+        "eagle2g2d2"
+      ],
+      "loadMs": 5546,
+      "runs": [
+        {
+          "promptId": "json",
+          "mode": "d0",
+          "nTokens": 96,
+          "ttftMs": 43.7,
+          "decodeMs": 259.9,
+          "totalMs": 308.5,
+          "tokPerSec": 365.53,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "json",
+          "mode": "eagle2g2d2",
+          "nTokens": 96,
+          "ttftMs": 41.4,
+          "decodeMs": 186.7,
+          "totalMs": 237,
+          "tokPerSec": 508.84,
+          "tau": 2.1818,
+          "stop": "eos",
+          "idsSha256": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+          "eagleStats": {
+            "eaglePasses": 44,
+            "lookupPasses": 0,
+            "eagleDrafted": 88,
+            "eagleAccepted": 52,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 44,
+            "tokens": 96,
+            "byC": [
+              0,
+              0,
+              0,
+              44,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              52,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 23,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              8,
+              22
+            ],
+            "encodeMs": 3.899999737739563,
+            "waitMs": 189.80000042915344,
+            "drainMs": 8.899999976158142
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "d0",
+          "nTokens": 200,
+          "ttftMs": 30.6,
+          "decodeMs": 551.2,
+          "totalMs": 581.8,
+          "tokPerSec": 361.03,
+          "tau": null,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "math",
+          "mode": "eagle2g2d2",
+          "nTokens": 200,
+          "ttftMs": 31,
+          "decodeMs": 348.4,
+          "totalMs": 379.4,
+          "tokPerSec": 571.18,
+          "tau": 2.381,
+          "stop": "length",
+          "idsSha256": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+          "eagleStats": {
+            "eaglePasses": 84,
+            "lookupPasses": 0,
+            "eagleDrafted": 168,
+            "eagleAccepted": 119,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 84,
+            "tokens": 200,
+            "byC": [
+              0,
+              0,
+              0,
+              84,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              119,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 42,
+            "noopRounds": 0,
+            "overshootTokens": 4,
+            "kHist": [
+              0,
+              12,
+              25,
+              47
+            ],
+            "encodeMs": 4.199999570846558,
+            "waitMs": 339.100000500679,
+            "drainMs": 0
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "d0",
+          "nTokens": 76,
+          "ttftMs": 41.2,
+          "decodeMs": 204,
+          "totalMs": 250.2,
+          "tokPerSec": 367.65,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "code",
+          "mode": "eagle2g2d2",
+          "nTokens": 76,
+          "ttftMs": 41.3,
+          "decodeMs": 150.2,
+          "totalMs": 199.5,
+          "tokPerSec": 499.33,
+          "tau": 2.1111,
+          "stop": "eos",
+          "idsSha256": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+          "eagleStats": {
+            "eaglePasses": 36,
+            "lookupPasses": 0,
+            "eagleDrafted": 72,
+            "eagleAccepted": 39,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 36,
+            "tokens": 76,
+            "byC": [
+              0,
+              0,
+              0,
+              36,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              39,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 19,
+            "noopRounds": 2,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              14,
+              5,
+              17
+            ],
+            "encodeMs": 2.299999952316284,
+            "waitMs": 154.90000009536743,
+            "drainMs": 8
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "d0",
+          "nTokens": 156,
+          "ttftMs": 28.6,
+          "decodeMs": 424.5,
+          "totalMs": 459,
+          "tokPerSec": 365.14,
+          "tau": null,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": null,
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        },
+        {
+          "promptId": "prose",
+          "mode": "eagle2g2d2",
+          "nTokens": 156,
+          "ttftMs": 30.1,
+          "decodeMs": 459.5,
+          "totalMs": 496.6,
+          "tokPerSec": 337.32,
+          "tau": 1.4312,
+          "stop": "eos",
+          "idsSha256": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+          "eagleStats": {
+            "eaglePasses": 109,
+            "lookupPasses": 0,
+            "eagleDrafted": 218,
+            "eagleAccepted": 47,
+            "lookupDrafted": 0,
+            "lookupAccepted": 0,
+            "draftMs": 0,
+            "verifyMs": 0,
+            "passes": 109,
+            "tokens": 156,
+            "byC": [
+              0,
+              0,
+              0,
+              109,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "accByC": [
+              0,
+              0,
+              0,
+              47,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "gpuResident": 2,
+            "gpuResidentDepth": 2,
+            "batches": 56,
+            "noopRounds": 3,
+            "overshootTokens": 0,
+            "kHist": [
+              0,
+              72,
+              27,
+              10
+            ],
+            "encodeMs": 8.299999237060547,
+            "waitMs": 453.400000333786,
+            "drainMs": 6.899999976158142
+          },
+          "deviceErrors": {
+            "lostReason": null,
+            "errors": []
+          }
+        }
+      ]
+    }
+  ]
+}

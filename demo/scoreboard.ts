@@ -221,7 +221,7 @@ export function mountScoreboard() {
     }).join('') + board.wanted.map((g) => `<li class="sb-row wanted">No verified run on ${esc(g)} yet. Have one? <a href="#playground" data-go="race">Run the race.</a></li>`).join('');
     const earlier = lines.filter((l) => !l.current && !l.live).map((l) => l.gpu);
     const yours = run && run.exact && run.promptId !== view ? ` Your run is on ${esc(run.promptLabel)}.` : !run && hw?.ok ? ` Your ${esc(gpuLabel())} isn't on the board yet.` : '';
-    cap.innerHTML = `Turbo tok/s on <b>${VIEW_NAME[view]}</b>, log axis.${earlier.length ? ` ${esc(earlier.join(', '))} ran the earlier 64K vocabulary weights; its clean base receipt isn't committed yet.` : ''}${yours}`;
+    cap.innerHTML = `Turbo tok/s on <b>${VIEW_NAME[view]}</b>, log axis.${earlier.length ? ` ${esc(earlier.join(', '))} ran earlier weights.` : ''}${yours}`;
   }
 
   render();
