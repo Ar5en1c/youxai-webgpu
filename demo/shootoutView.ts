@@ -107,7 +107,7 @@ function mountNotes(): void {
   $('#shootNotes').innerHTML = `
     <h3 class="leaves-title">What this comparison leaves out</h3>
     <div><h3>How it was run</h3><p>The same four prompts this page uses, rendered to the same chat template string for every engine and checked byte for byte.
-      Greedy decode everywhere. All three engines ran in one session: ${M.rounds} rounds each, a fresh Chrome profile per round, alternating order, on ${M.hw} with ${M.chrome.replace('Google ', '')} on ${M.os.replace(/ \(.*\)/, '')}.
+      Greedy decode everywhere. All three engines ran in one session: ${M.rounds} rounds each, a fresh Chrome profile per round, alternating order, on ${M.hw} on battery power with ${M.chrome.replace('Google ', '')} on ${M.os.replace(/ \(.*\)/, '')}.
       Weights were served from the same machine, so no number includes network time. YouxAI Turbo matched YouxAI plain greedy on ${M.exactMatches} of ${M.exactPairs} runs by SHA-256 of the token ids.</p></div>
     <div><h3>Plain vs plain, and Turbo vs plain</h3><p>The fair engine comparison is plain decode against plain decode: YouxAI base is ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM.
       Turbo adds the EAGL1 drafter, which the other two engines don't have here, for ${num(M.speedupTurboVsBase, 2)}x over YouxAI base and ${num(M.speedupTurboVsTjs, 2)}x over Transformers.js. Turbo output is token for token the same as plain greedy.</p></div>
