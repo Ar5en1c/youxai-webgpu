@@ -10,7 +10,7 @@ import { mountShootout } from './shootoutView';
 import { mountMatrix } from './multiModelView';
 import { mountRewind, mountDrift } from './viz';
 import { mountPlayground } from './playground';
-import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError, SUBGROUP_HINT } from './loader';
+import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, validateRemoteUrl, isTrustedWeightHost, LoadError, SUBGROUP_HINT } from './loader';
 import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
 import { mountScoreboard, probeIssueUrl, probePayloadOf, type LiveProbe } from './scoreboard';
 import { mountHero } from './heroInstrument';
@@ -26,7 +26,7 @@ const K = MODEL_CONFIG.K;
 const ABSENT: Record<string, readonly string[]> = { [DEFAULT_MODEL]: ['generation_config.json'] };
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth') as ScrollBehavior;
 const go = (sel: string) => $(sel).scrollIntoView({ behavior: smooth(), block: 'start' });
 
@@ -97,9 +97,11 @@ function receipts(): void {
 const SNIPPET_PLAIN = `import { loadDecoder } from 'youxai-webgpu/decoder';
 
 const engine = await loadDecoder('${DEFAULT_MODEL}');
-const messages = [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }];
 
-for await (const chunk of engine.generate(messages, { maxNewTokens: 128 })) {
+for await (const chunk of engine.generate(
+  [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }],
+  { maxNewTokens: 128 },
+)) {
   output.textContent = chunk.text;
 }`;
 const SNIPPET_TURBO = `import { loadDecoder, decodeEagleModel } from 'youxai-webgpu/decoder';
@@ -108,9 +110,11 @@ const engine = await loadDecoder('${DEFAULT_MODEL}');
 const bytes = new Uint8Array(await (await fetch('${DEFAULT_DRAFTER}')).arrayBuffer());
 engine.attachEagle(decodeEagleModel(bytes), { initialK: ${K}, minK: ${K}, maxK: ${K}, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
 await engine.eagleDrafter?.ready;
-const messages = [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }];
 
-for await (const chunk of engine.generate(messages, { maxNewTokens: 128, drafter: 'eagle', draft: ${K} })) {
+for await (const chunk of engine.generate(
+  [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }],
+  { maxNewTokens: 128, drafter: 'eagle', draft: ${K} },
+)) {
   output.textContent = chunk.text;
 }`;
 function mountSdk(): void {
@@ -130,15 +134,51 @@ function mountSdk(): void {
 // ----------------------------------------------------------------------------------- load
 let engine: DecoderEngine | null = null;
 let loading: Promise<void> | null = null;
+let loadAbort: AbortController | null = null;
 let cached = false;
+let paramWarn = '';
 const MB = 1e6;
 const mb = (b: number) => (b / MB >= 100 ? Math.round(b / MB).toLocaleString('en-US') : (b / MB).toFixed(1));
 
 function params(): void {
   const q = new URLSearchParams(location.search);
-  $<HTMLInputElement>('#modelUrl').value = q.get('model') ?? DEFAULT_MODEL;
-  $<HTMLInputElement>('#drafterUrl').value = q.get('drafter') ?? DEFAULT_DRAFTER;
-  $<HTMLInputElement>('#drafterSha').value = q.get('sha') ?? MODEL_CONFIG.drafterSha256;
+  const rawModel = q.get('model')?.trim() ?? '';
+  const rawDrafter = q.get('drafter')?.trim() ?? '';
+  const rawSha = q.get('sha')?.trim() ?? '';
+  const warns: string[] = [];
+  let model = DEFAULT_MODEL;
+  let drafter = DEFAULT_DRAFTER;
+  let sha: string = MODEL_CONFIG.drafterSha256;
+  let drafterRejected = false;
+
+  if (rawModel) {
+    try {
+      const u = validateRemoteUrl(rawModel, 'model');
+      if (isTrustedWeightHost(u)) model = rawModel;
+      else warns.push(`Ignored untrusted ?model= host (${u.host}). Only huggingface.co and localhost are accepted in page URLs; enter custom hosts under Developer options.`);
+    } catch {
+      warns.push('Ignored invalid ?model= URL parameter.');
+    }
+  }
+  if (rawDrafter) {
+    try {
+      const u = validateRemoteUrl(rawDrafter, 'drafter');
+      if (isTrustedWeightHost(u)) drafter = rawDrafter;
+      else { drafterRejected = true; warns.push(`Ignored untrusted ?drafter= host (${u.host}). Only huggingface.co and localhost are accepted in page URLs; enter custom hosts under Developer options.`); }
+    } catch {
+      drafterRejected = true;
+      warns.push('Ignored invalid ?drafter= URL parameter.');
+    }
+  }
+  if (rawSha && !drafterRejected) {
+    if (/^[0-9a-f]{64}$/i.test(rawSha)) sha = rawSha.toLowerCase();
+    else warns.push('Ignored invalid ?sha= parameter (expected 64 hex characters).');
+  }
+  if (rawModel || rawDrafter || rawSha) $<HTMLDetailsElement>('#modelPick').open = true;
+  $<HTMLInputElement>('#modelUrl').value = model;
+  $<HTMLInputElement>('#drafterUrl').value = drafter;
+  $<HTMLInputElement>('#drafterSha').value = sha;
+  paramWarn = warns.join(' ');
 }
 
 async function sha256Hex(data: BufferSource): Promise<string> {
@@ -201,14 +241,29 @@ async function showCacheState(): Promise<void> {
 async function load(): Promise<void> {
   if (engine) return;
   if (loading) return loading;
-  loading = doLoad().finally(() => { loading = null; keys(); });
+  loading = doLoad().finally(() => { loading = null; loadAbort = null; keys(); });
   keys();
   return loading;
 }
 
+function handleDeviceLost(reason: string): void {
+  if (engine) { try { engine.dispose(); } catch { /* already gone */ } engine = null; }
+  pg.reset();
+  $('#console').hidden = true;
+  $('#bay').hidden = false;
+  const btn = $<HTMLButtonElement>('#load');
+  btn.disabled = false;
+  $('#load .key-l').textContent = 'Reload model';
+  status('bad', `<b>The GPU device was lost${reason ? ` (${esc(reason)})` : ''}.</b><span>Press Reload model to start again${cached ? ' from this device' : ''}.</span>`);
+  keys();
+}
+
 async function doLoad(): Promise<void> {
   const btn = $<HTMLButtonElement>('#load');
-  btn.disabled = true;
+  const ac = new AbortController();
+  loadAbort = ac;
+  btn.disabled = false;
+  $('#load .key-l').textContent = 'Cancel';
   (['check', 'weights', 'drafter', 'compile'] as Phase[]).forEach((p) => phase(p, ''));
   status('info', 'Checking the weight host...');
   const base = $<HTMLInputElement>('#modelUrl').value.trim().replace(/\/+$/, '');
@@ -220,14 +275,21 @@ async function doLoad(): Promise<void> {
   const useCache = idb && (!!mark || room > 1.3e9);
   try { if (useCache && !mark) await navigator.storage?.persist?.(); } catch { /* optional */ }
   const net = cachingFetch((n, fromDisk) => meter.add(n, fromDisk), useCache);
-  const get = skipAbsent(base, ABSENT[base] ?? [], net.fetch);
+  const abortable: typeof fetch = (input, init) => net.fetch(input, { ...init, signal: init?.signal ?? ac.signal });
+  const get = skipAbsent(base, ABSENT[base] ?? [], abortable);
   let current: Phase = 'check';
   let eng: DecoderEngine | null = null;
   let ready = '';
   const t0 = performance.now();
   try {
     phase('check', 'run');
-    const [cfg, drafterLen] = await Promise.all([checkModel(base, get), checkDrafter(drafterUrl)]);
+    const modelU = validateRemoteUrl(base, 'model');
+    const drafterU = validateRemoteUrl(drafterUrl, 'drafter');
+    const customHosts = [modelU, drafterU].filter((u) => !isTrustedWeightHost(u)).map((u) => u.host);
+    if (customHosts.length) {
+      status('note', `<b>Loading from custom host (${esc([...new Set(customHosts)].join(', '))}).</b><span>Verify you trust this URL before continuing.</span>`);
+    }
+    const [cfg, drafterLen] = await Promise.all([checkModel(base, get, ac.signal), checkDrafter(drafterUrl, ac.signal)]);
     phase('check', 'ok', cfg.arch);
 
     current = 'weights'; phase('weights', 'run'); meter.reset();
@@ -239,15 +301,16 @@ async function doLoad(): Promise<void> {
       maxContext: 4096, prefillChunk: 512, fetch: get,
       onProgress: (p) => { if (p.total) weightsTotal = p.total; },
     });
+    if (ac.signal.aborted) throw new DOMException('Download cancelled', 'AbortError');
     const fromDisk = net.stats.fromDisk > net.stats.fromNet;
     phase('weights', 'ok', `${mb(weightsTotal)} MB${fromDisk ? ', from this device' : ''}`);
 
     current = 'drafter'; stage = 'drafter'; meter.reset(); drafterTotal = Number.isFinite(drafterLen) ? drafterLen : MODEL_CONFIG.drafterBytes;
     phase('drafter', 'run');
     status('info', 'Fetching the drafter and checking its SHA-256...');
-    const res = await net.fetch(drafterUrl);
+    const res = await abortable(drafterUrl);
     if (!res.ok) throw new LoadError(`The drafter host answered HTTP ${res.status}.`, 'Check the drafter URL under Developer options.');
-    const bytes = await readWithProgress(res, (_l, t) => { if (Number.isFinite(t)) drafterTotal = t; });
+    const bytes = await readWithProgress(res, (_l, t) => { if (Number.isFinite(t)) drafterTotal = t; }, ac.signal);
     const want = $<HTMLInputElement>('#drafterSha').value.trim().toLowerCase();
     const got = await sha256Hex(bytes);
     if (got !== want) throw Error(`drafter SHA-256 mismatch: got ${got}, expected ${want}`);
@@ -256,8 +319,10 @@ async function doLoad(): Promise<void> {
     phase('drafter', 'ok', `${got.slice(0, 8)} verified`);
 
     current = 'compile'; phase('compile', 'run'); meter.stop();
+    btn.disabled = true;
     status('info', 'Compiling WGSL kernels...');
     await eng.warmup();
+    if (ac.signal.aborted) throw new DOMException('Download cancelled', 'AbortError');
     phase('compile', 'ok');
     engine = eng;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
@@ -271,10 +336,11 @@ async function doLoad(): Promise<void> {
   } catch (e) {
     if (eng && eng !== engine) { try { eng.dispose(); } catch { /* device already lost */ } }
     meter.stop();
-    phase(current, 'fail');
+    const cancelled = ac.signal.aborted || (e instanceof DOMException && e.name === 'AbortError');
+    phase(current, cancelled ? '' : 'fail');
     const { msg, hint } = explain(e);
-    status('bad', `<b>${esc(msg)}</b><span>${esc(hint)}</span>`);
-    btn.disabled = false; $('#load .key-l').textContent = 'Retry';
+    status(cancelled ? 'info' : 'bad', `<b>${esc(msg)}</b><span>${esc(hint)}</span>`);
+    btn.disabled = false; $('#load .key-l').textContent = cancelled ? (cached ? 'Load from this device' : 'Load model') : 'Retry';
     return;
   }
   if (!useCache) return;
@@ -344,7 +410,7 @@ function keys(): void {
   } else {
     A = { ...TEST! };
     B = hw.ok ? { label: 'Launch Qwen3.5-2B', legend: `${COPY.download} once, then it loads from this device.`, act: () => go('#playground') }
-      : { label: 'Copy link', legend: 'Open this page on a laptop', act: () => { void navigator.clipboard?.writeText(location.href.split('#')[0]!).then(() => { $('#keyB .key-l').textContent = 'Link copied'; }); } };
+      : { label: 'Copy link', legend: 'Open this page on a laptop', act: () => { void navigator.clipboard?.writeText(location.href.split('#')[0]!).then(() => { $('#keyB .key-l').textContent = 'Link copied'; }, () => {}); } };
     if (!hw.ok) { note.hidden = false; note.textContent = 'Qwen3.5-2B needs 32-lane WebGPU subgroups, and this GPU doesn\'t have them. Apple Silicon and NVIDIA work today in desktop Chrome or Edge.'; }
   }
   setKey(a, A); setKey(b, B);
@@ -365,10 +431,16 @@ async function startProbe(): Promise<void> {
   const t0 = performance.now();
   hero.probing('adapter', 'Checking the adapter');
   const timer = setInterval(() => hero.tick(performance.now() - t0), 200);
-  const r = await runProbe((s, text) => hero.probing(s, text), (g) => hero.value(g), ac.signal, { phone: hw.phone });
-  clearInterval(timer);
-  document.removeEventListener('visibilitychange', onVis);
-  probeAbort = null;
+  let r: ProbeResult;
+  try {
+    r = await runProbe((s, text) => hero.probing(s, text), (g) => hero.value(g), ac.signal, { phone: hw.phone });
+  } catch (e) {
+    r = { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) };
+  } finally {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVis);
+    probeAbort = null;
+  }
   if (r.ok) {
     probe = r;
     hero.tick(1e9);
@@ -466,6 +538,7 @@ const scoreboard = mountScoreboard();
 const pg = mountPlayground({
   onVerified: (run) => { scoreboard.live(run); hero.verified(run); },
   onBusy: (busy) => conState(busy ? 'busy' : 'ready', busy ? 'Generating' : 'Ready'),
+  onDeviceLost: handleDeviceLost,
   theme,
 });
 
@@ -487,8 +560,12 @@ new IntersectionObserver(([e]) => {
 void showCacheState();
 $<HTMLInputElement>('#modelUrl').addEventListener('change', () => { void showCacheState(); });
 $('#clearCache').addEventListener('click', async () => {
-  await clearCache(); await showCacheState();
-  status('info', 'Cached weights cleared. The next load downloads them again.');
+  try {
+    await clearCache(); await showCacheState();
+    status('info', 'Cached weights cleared. The next load downloads them again.');
+  } catch {
+    status('bad', '<b>Could not clear cached weights.</b><span>Browser storage may be blocked in this window.</span>');
+  }
 });
 
 hw = await detect();
@@ -512,7 +589,11 @@ document.addEventListener('click', (e) => {
   if (r) { showProbeCard(r, probe ? 'tab' : 'saved'); $('#yourCard').scrollIntoView({ behavior: smooth(), block: 'start' }); }
 });
 if (hw.ok) {
-  $('#load').addEventListener('click', () => { void load(); });
+  if (paramWarn) status('note', `<b>URL parameter ignored.</b><span>${esc(paramWarn)}</span>`);
+  $('#load').addEventListener('click', () => {
+    if (loadAbort) { loadAbort.abort('cancelled'); return; }
+    void load();
+  });
 } else {
   status('bad', `<b>${esc(hw.why)}</b><span>${esc(hw.hint ?? SUBGROUP_HINT)}</span>`);
   $<HTMLButtonElement>('#load').disabled = true;

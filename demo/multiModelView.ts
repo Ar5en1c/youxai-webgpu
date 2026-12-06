@@ -11,7 +11,7 @@ type Cell = (typeof MX.cells)[number];
 type Row = Cell['rows'][number];
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 const tokensOf = (label: string) => (label.endsWith('K') ? Number(label.slice(0, -1)) * 1024 : Number(label));
 const METRICS: { id: Metric; label: string; head: string }[] = [
   { id: 'decode', label: 'Decode tok/s', head: 'decode tok/s, higher is better' },

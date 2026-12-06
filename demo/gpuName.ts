@@ -28,9 +28,9 @@ export function gpuPresets(vendor: string): string[] {
 /** A name the browser gave without the chip: "Apple GPU", "NVIDIA (Blackwell)", "GPU (name hidden)". */
 export const isGeneric = (name: string): boolean => /^apple gpu$|\(|name hidden|^your gpu$|^gpu$/i.test(name.trim());
 
-/** Trim, drop control and markup characters, collapse spaces, cap the length. */
+/** Trim, drop control, bidi override and markup characters, collapse spaces, cap the length. */
 export function cleanLabel(s: string): string {
-  return s.replace(/[\u0000-\u001f\u007f<>"`]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX);
+  return s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069<>'"`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, MAX);
 }
 
 let reported = '';

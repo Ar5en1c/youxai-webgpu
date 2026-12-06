@@ -646,7 +646,7 @@ export class Qwen3Engine {
     this.maxChunks = Math.ceil(this.maxContext / this.attnChunk);
     this.maxCols = Math.max(PREFILL_GEMV_COLS, opts.prefillChunk ?? 0);
     device.addEventListener('uncapturederror', (e: any) => { this.errors.push(String(e.error?.message ?? e)); });
-    device.lost.then(i => { this.lost = i.message || i.reason || 'lost'; });
+    device.lost.then(i => { this.lost = i.message || i.reason || 'lost'; }).catch(() => { this.lost = 'lost'; });
   }
 
   static async load(root: string, opts: EngineOptions = {}): Promise<Qwen3Engine> {
@@ -2165,6 +2165,8 @@ export class Qwen3Engine {
   async *generateIds(ids: number[], o: DecoderGenerateOptions = {}): AsyncGenerator<{ token: number; text: string }> {
     // Without a prefix cache every request starts from position 0, as it always did. With one, the live cache
     // and the saved snapshots compete: the longest reusable prefix of `ids` wins and only the rest is prefilled.
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    if (this.lost) throw Error(`decoder: GPU device was lost (${this.lost})`);
     if (this.generating) throw Error('decoder: generate() is already running on this engine');
     if (!this.prefixCache) this.reset();
     const n = o.maxNewTokens ?? 256;
@@ -2622,6 +2624,8 @@ export class Qwen3Engine {
    */
   async prefillHidden(ids: number[], o: DecoderPrefixRequest & { taps: number[]; stopAtLayer?: number; prefillPrune?: DecoderGenerateOptions['prefillPrune'] }): Promise<Float32Array[]> {
     if (!this.hy) throw Error('decoder: prefillHidden is wired into the hybrid (Qwen3.5) prefill only');
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    if (this.lost) throw Error(`decoder: GPU device was lost (${this.lost})`);
     if (this.generating) throw Error('decoder: generate() is already running on this engine');
     const NL = this.hl.length, hid = this.cfg.hidden, MAX_TAPS = 8;
     const taps = o.taps.map((t) => Math.floor(t));

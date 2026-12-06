@@ -26,14 +26,19 @@ export function agent(): { browser: string; os: string; phone: boolean } {
   return { browser: `${name}${m ? ` ${m[1]}` : ''}`, os, phone };
 }
 
+const NO_WEBGPU_HINT = 'Try desktop Chrome or Edge on Apple Silicon or an NVIDIA GPU. The recorded race and receipts on this page still work.';
+const stripCtrl = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
+
 /** Name an adapter from its info. Chrome often reports only "nvidia" and "blackwell"; that prints as "NVIDIA (Blackwell)". */
 export function adapterName(info: GPUAdapterInfo | undefined): string {
-  const v = info?.vendor ? (VENDOR[info.vendor.toLowerCase()] ?? cap(info.vendor)) : '';
-  const d = info?.description || info?.device || '';
+  const vendorRaw = info?.vendor ? stripCtrl(info.vendor) : '';
+  const archRaw = info?.architecture ? stripCtrl(info.architecture) : '';
+  const v = vendorRaw ? (VENDOR[vendorRaw.toLowerCase()] ?? cap(vendorRaw)) : '';
+  const d = stripCtrl(info?.description || info?.device || '');
   if (d) return v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d;
-  if (v && info?.architecture) {
+  if (v && archRaw) {
     // Apple reports the family as the architecture ("metal-3"); the chip name isn't exposed.
-    return v === 'Apple' ? 'Apple GPU' : `${v} (${cap(info.architecture)})`;
+    return v === 'Apple' ? 'Apple GPU' : `${v} (${cap(archRaw)})`;
   }
   return v || 'GPU (name hidden)';
 }
@@ -42,30 +47,35 @@ export async function detect(): Promise<HW> {
   const a = agent();
   const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
   const base: HW = { webgpu: !!gpu, adapterOk: false, name: 'No WebGPU', vendor: '', arch: '', f16: false, subgroups: false, sg32: null, sgText: '', maxBufferMiB: 0, ok: false, why: '', ...a };
-  if (!gpu) return { ...base, why: 'This browser has no WebGPU.' };
+  if (!gpu) return { ...base, why: 'This browser has no WebGPU.', hint: NO_WEBGPU_HINT };
   let adapter: GPUAdapter | null = null;
   try { adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }); } catch { adapter = null; }
-  if (!adapter) return { ...base, name: 'No GPU adapter', why: 'WebGPU is present but no GPU adapter was granted.' };
-  const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
-  const sg = info as (GPUAdapterInfo & { subgroupMinSize?: number; subgroupMaxSize?: number }) | undefined;
-  const subgroups = adapter.features.has('subgroups');
-  const sgKnown = !!(sg?.subgroupMinSize && sg.subgroupMaxSize);
-  const sg32 = !subgroups ? false : sgKnown ? sg!.subgroupMinSize! <= 32 && sg!.subgroupMaxSize! >= 32 : null;
-  const out: HW = {
-    ...base, adapterOk: true, name: adapterName(info), vendor: info?.vendor ?? '', arch: info?.architecture ?? '',
-    f16: adapter.features.has('shader-f16'), subgroups, sg32,
-    sgText: sgKnown ? (sg!.subgroupMinSize === sg!.subgroupMaxSize ? `sg${sg!.subgroupMinSize}` : `sg${sg!.subgroupMinSize}-${sg!.subgroupMaxSize}`) : subgroups ? 'sg' : '',
-    maxBufferMiB: Math.floor(Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize) / 2 ** 20),
-  };
-  if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.', hint: SUBGROUP_HINT };
-  // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet.
-  const ua = navigator.userAgent;
-  if (a.os === 'iOS' || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
-    return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
+  if (!adapter) return { ...base, name: 'No GPU adapter', why: 'WebGPU is present but no GPU adapter was granted.', hint: NO_WEBGPU_HINT };
+  try {
+    const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
+    const sg = info as (GPUAdapterInfo & { subgroupMinSize?: number; subgroupMaxSize?: number }) | undefined;
+    const subgroups = adapter.features.has('subgroups');
+    const sgMin = Number(sg?.subgroupMinSize), sgMax = Number(sg?.subgroupMaxSize);
+    const sgKnown = Number.isFinite(sgMin) && sgMin > 0 && Number.isFinite(sgMax) && sgMax > 0;
+    const sg32 = !subgroups ? false : sgKnown ? sgMin <= 32 && sgMax >= 32 : null;
+    const out: HW = {
+      ...base, adapterOk: true, name: adapterName(info), vendor: stripCtrl(info?.vendor ?? ''), arch: stripCtrl(info?.architecture ?? ''),
+      f16: adapter.features.has('shader-f16'), subgroups, sg32,
+      sgText: sgKnown ? (sgMin === sgMax ? `sg${sgMin}` : `sg${sgMin}-${sgMax}`) : subgroups ? 'sg' : '',
+      maxBufferMiB: Math.floor(Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize) / 2 ** 20),
+    };
+    if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.', hint: SUBGROUP_HINT };
+    // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet.
+    const ua = navigator.userAgent;
+    if (a.os === 'iOS' || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
+      return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
+    }
+    if (!subgroups) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
+    if (sg32 === false) return { ...out, why: `This GPU runs ${out.sgText.replace('sg', '')}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
+    return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
+  } catch {
+    return { ...base, name: 'No GPU adapter', why: 'Could not read WebGPU adapter capabilities.', hint: NO_WEBGPU_HINT };
   }
-  if (!subgroups) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
-  if (sg32 === false) return { ...out, why: `This GPU runs ${out.sgText.replace('sg', '')}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
-  return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
 }
 
 /** The status row sentence from the copy deck. */

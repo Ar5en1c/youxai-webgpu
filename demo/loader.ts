@@ -27,20 +27,51 @@ function statusHint(status: number): string {
 
 const STATUS_TEXT: Record<number, string> = { 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 408: 'Timeout', 429: 'Too Many Requests', 500: 'Server Error', 502: 'Bad Gateway', 503: 'Unavailable', 504: 'Gateway Timeout' };
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+const TRUSTED_HOSTS = new Set(['huggingface.co', ...LOOPBACK_HOSTS]);
+
+/** True for huggingface.co or loopback hosts used in local testing. */
+export function isTrustedWeightHost(url: URL): boolean {
+  return TRUSTED_HOSTS.has(url.hostname.toLowerCase());
+}
+
+/**
+ * Validate a weight or drafter URL before fetching. Allows HTTPS everywhere and plain HTTP only for
+ * loopback or same-host local testing; rejects embedded credentials and non-HTTP(S) schemes.
+ */
+export function validateRemoteUrl(raw: string, what: string): URL {
+  let u: URL;
+  try { u = new URL(raw); } catch {
+    throw new LoadError(`Invalid ${what} URL.`, URL_HINT);
+  }
+  if (u.username || u.password) {
+    throw new LoadError(`The ${what} URL cannot include credentials.`, URL_HINT);
+  }
+  const host = u.hostname.toLowerCase();
+  const pageHost = typeof location !== 'undefined' ? location.hostname.toLowerCase() : '';
+  const httpOk = LOOPBACK_HOSTS.has(host) || (!!pageHost && host === pageHost && location.protocol === 'http:');
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && httpOk)) {
+    throw new LoadError(`The ${what} URL must use https:// (http:// is only allowed for localhost).`, URL_HINT);
+  }
+  return u;
+}
+
 function hostOf(url: string): string {
   try { return new URL(url).host; } catch { return url; }
 }
 
 async function reach(url: string, what: string, init?: RequestInit, get: typeof fetch = fetch): Promise<Response> {
-  try { return await get(url, init); } catch {
+  try { return await get(url, init); } catch (e) {
+    if (init?.signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) throw e;
     throw new LoadError(`Could not reach ${hostOf(url)} for the ${what}.`,
       'The browser blocked the request or the network dropped. Check your connection, any content blocker, and the URL.');
   }
 }
 
 /** Fetch and parse config.json, failing with the HTTP status and a hint instead of a JSON parse error. */
-export async function checkModel(base: string, get: typeof fetch = fetch): Promise<{ arch: string }> {
-  const res = await reach(`${base}/config.json`, 'model config', undefined, get);
+export async function checkModel(base: string, get: typeof fetch = fetch, signal?: AbortSignal): Promise<{ arch: string }> {
+  validateRemoteUrl(base, 'model');
+  const res = await reach(`${base}/config.json`, 'model config', signal ? { signal } : undefined, get);
   if (!res.ok) {
     throw new LoadError(`The weight host answered HTTP ${res.status}${STATUS_TEXT[res.status] ? ` ${STATUS_TEXT[res.status]}` : ''} for config.json.`, statusHint(res.status));
   }
@@ -55,8 +86,9 @@ export async function checkModel(base: string, get: typeof fetch = fetch): Promi
 }
 
 /** HEAD the drafter so a missing file fails before a 1 GB download, not after. */
-export async function checkDrafter(url: string): Promise<number> {
-  const res = await reach(url, 'drafter', { method: 'HEAD' });
+export async function checkDrafter(url: string, signal?: AbortSignal): Promise<number> {
+  validateRemoteUrl(url, 'drafter');
+  const res = await reach(url, 'drafter', signal ? { method: 'HEAD', signal } : { method: 'HEAD' });
   if (res.status === 405 || res.status === 501) return NaN; // host does not do HEAD; the real fetch will tell
   if (!res.ok) throw new LoadError(`The drafter host answered HTTP ${res.status}${STATUS_TEXT[res.status] ? ` ${STATUS_TEXT[res.status]}` : ''}.`, statusHint(res.status));
   return Number(res.headers.get('content-length') ?? NaN);
@@ -76,15 +108,22 @@ export function skipAbsent(base: string, names: readonly string[], f: typeof fet
 }
 
 /** Read a response body with byte progress, for the drafter download. */
-export async function readWithProgress(res: Response, onBytes: (loaded: number, total: number) => void): Promise<Uint8Array<ArrayBuffer>> {
+export async function readWithProgress(res: Response, onBytes: (loaded: number, total: number) => void, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   const total = Number(res.headers.get('content-length') ?? NaN);
   if (!res.body) return new Uint8Array(await res.arrayBuffer());
   const reader = res.body.getReader();
+  const onAbort = () => { void reader.cancel().catch(() => {}); };
+  signal?.addEventListener('abort', onAbort, { once: true });
   const parts: Uint8Array[] = []; let loaded = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value); loaded += value.byteLength; onBytes(loaded, total);
+  try {
+    for (;;) {
+      if (signal?.aborted) throw new DOMException('Download cancelled', 'AbortError');
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value); loaded += value.byteLength; onBytes(loaded, total);
+    }
+  } finally {
+    signal?.removeEventListener('abort', onAbort);
   }
   const out = new Uint8Array(loaded); let o = 0;
   for (const p of parts) { out.set(p, o); o += p.byteLength; }
@@ -94,7 +133,13 @@ export async function readWithProgress(res: Response, onBytes: (loaded: number, 
 /** Any error from the load path, as a headline and a hint. */
 export function explain(e: unknown): { msg: string; hint: string } {
   if (e instanceof LoadError) return { msg: e.message, hint: e.hint };
+  if (e instanceof DOMException && e.name === 'AbortError') {
+    return { msg: 'Download cancelled.', hint: 'Press Load model to start again.' };
+  }
   const raw = e instanceof Error ? e.message : String(e);
+  if (/aborted|cancelled/i.test(raw)) {
+    return { msg: 'Download cancelled.', hint: 'Press Load model to start again.' };
+  }
   if (/not valid JSON|Unexpected token|JSON\.parse/i.test(raw)) {
     return { msg: 'A model file came back as something other than JSON.', hint: `The host probably sent a login or error page. ${URL_HINT}` };
   }

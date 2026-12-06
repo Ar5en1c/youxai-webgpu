@@ -41,7 +41,7 @@ async function sha256Hex(data: BufferSource): Promise<string> {
   return Array.from(h, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-type Opts = { onBusy: (busy: boolean) => void; onVerified: (run: LiveRun) => void; theme: () => 'dark' | 'light' };
+type Opts = { onBusy: (busy: boolean) => void; onVerified: (run: LiveRun) => void; onDeviceLost?: (reason: string) => void; theme: () => 'dark' | 'light' };
 type Gen = { ids: number[]; text: string; times: number[]; ttft: number; tps: number; net: number; stop: string; tau: number };
 
 export function mountPlayground(o: Opts) {
@@ -195,13 +195,15 @@ export function mountPlayground(o: Opts) {
       if (replies === 1) $('#nudge').hidden = false;
     } catch (e) {
       history.pop();
+      const lostReason = engine?.deviceErrors().lostReason;
+      if (lostReason) { o.onDeviceLost?.(lostReason); return; }
       el.classList.add('err');
       body.textContent = `Generation failed: ${e instanceof Error ? e.message : String(e)}`;
       hud(null);
     } finally {
       el.classList.remove('streaming');
       setBusy(false);
-      msg.focus({ preventScroll: true });
+      if (engine) msg.focus({ preventScroll: true });
     }
   }
 
@@ -283,11 +285,13 @@ export function mountPlayground(o: Opts) {
         if (now - lastDraw > 125) { lastDraw = now; setLane(lane, g.ids.length > 1 ? `${num(g.tps)} tok/s` : '', `${g.ids.length} tokens`); redrawLanes(); }
       });
       const a = await run(A, false, 'a');
-      setLane(A, `${num(a.tps)} tok/s`, `${a.ids.length} tokens, ${num(a.times[a.times.length - 1]! / 1000, 1)} s`);
       if (stopFlag) { stopped(); return; }
+      const aEnd = a.times.length ? a.times[a.times.length - 1]! : 0;
+      setLane(A, `${num(a.tps)} tok/s`, `${a.ids.length} tokens, ${num(aEnd / 1000, 1)} s`);
       const b = await run(B, true, 'b');
       if (stopFlag) { stopped(); return; }
-      setLane(B, `${num(b.tps)} tok/s`, `${num(b.tps / a.tps, 2)}x, ${num(b.times[b.times.length - 1]! / 1000, 1)} s`);
+      const bEnd = b.times.length ? b.times[b.times.length - 1]! : 0;
+      setLane(B, `${num(b.tps)} tok/s`, `${num(b.tps / a.tps, 2)}x, ${num(bEnd / 1000, 1)} s`);
       $('#raceOutB').textContent = b.text; $('#bothOut').hidden = false;
       redrawLanes();
       const [ha, hb] = await Promise.all([sha256Hex(new Uint32Array(a.ids)), sha256Hex(new Uint32Array(b.ids))]);
@@ -320,6 +324,8 @@ export function mountPlayground(o: Opts) {
         });
       }
     } catch (e) {
+      const lostReason = engine?.deviceErrors().lostReason;
+      if (lostReason) { o.onDeviceLost?.(lostReason); return; }
       ex.className = 'exact bad';
       ex.textContent = `Run failed: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
@@ -340,17 +346,19 @@ export function mountPlayground(o: Opts) {
   const gpuName = () => (hw?.adapterOk ? gpuLabel() : 'Your GPU');
 
   $('#dlRecorded').addEventListener('click', async () => {
-    const p = PROMPTS[promptIdx]!;
-    const plain = ENGINES.base.perPrompt[p.id], tb = ENGINES.turbo.perPrompt[p.id];
-    const card: CardData = { kind: 'recorded', gpu: M.hw, browser: 'Chrome 158', os: 'macOS', prompt: `${p.chip} prompt`, tokens: tb.tokens,
-      plainTps: plain.tokS, turboTps: tb.tokS, plainTtftMs: plain.ttftMs, turboTtftMs: tb.ttftMs, date: M.date, receipt: 'wave0' };
-    const cv = await drawCard(card, o.theme(), 2);
-    cv.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob), a = document.createElement('a');
-      a.href = url; a.download = cardName(card); document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    }, 'image/png');
+    try {
+      const p = PROMPTS[promptIdx]!;
+      const plain = ENGINES.base.perPrompt[p.id], tb = ENGINES.turbo.perPrompt[p.id];
+      const card: CardData = { kind: 'recorded', gpu: M.hw, browser: 'Chrome 158', os: 'macOS', prompt: `${p.chip} prompt`, tokens: tb.tokens,
+        plainTps: plain.tokS, turboTps: tb.tokS, plainTtftMs: plain.ttftMs, turboTtftMs: tb.ttftMs, date: M.date, receipt: 'wave0' };
+      const cv = await drawCard(card, o.theme(), 2);
+      cv.toBlob((blob) => {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = cardName(card); document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }, 'image/png');
+    } catch { /* canvas export failed */ }
   });
 
   return {
@@ -371,6 +379,10 @@ export function mountPlayground(o: Opts) {
       setBusy(false);
       readout.set('', 'signal', 'fill');
       drawConTape();
+    },
+    reset(): void {
+      engine = null; stopFlag = true; racing = false;
+      setBusy(false);
     },
   };
 }

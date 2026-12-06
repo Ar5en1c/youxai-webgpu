@@ -42,7 +42,8 @@ const VIEWS: { id: View; label: string }[] = [
 const VIEW_NAME: Record<View, string> = { mean: '4-prompt mean', json: 'JSON extraction', math: 'Math derivation', code: 'Code refactor', prose: 'Technical prose' };
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const safeFence = (s: string) => s.replace(/```/g, '\\`\\`\\`');
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
 type Line = { key: string; gpu: string; meta: string; turbo: number; plain: number | null; speedup: number | null; ttft: number | null; live: boolean; current: boolean; note: string; lo?: number; hi?: number };
@@ -83,7 +84,7 @@ export function payloadOf(run: LiveRun) {
     gpu: run.gpu, ...(run.adapter && run.adapter !== run.gpu ? { adapter: run.adapter } : {}), vendor: run.vendor, arch: run.arch, os: run.os, browser: run.browser,
     prompt: run.promptId, plainToks: r2(run.plainToks), turboToks: r2(run.turboToks), speedup: r2(run.speedup),
     ttftMs: Math.round(run.ttftMs), tau: Number.isFinite(run.tau) ? Math.round(run.tau * 1000) / 1000 : null, tokens: run.tokens,
-    gpuResident: run.gpuResident, modelId: run.modelId, drafterSha256: run.drafterSha256, outputSha256: run.outputSha256,
+    gpuResident: run.gpuResident, modelId: run.modelId.slice(0, 200), drafterSha256: run.drafterSha256, outputSha256: run.outputSha256,
     verifiedSha256: run.exact, date: run.date, demo: DEMO_URL,
   };
 }
@@ -105,12 +106,12 @@ export function issueUrl(run: LiveRun): string {
     ttft_ms: String(Math.round(run.ttftMs)),
     tau: num(run.tau, 3),
     gpu_resident: run.gpuResident ? 'on' : 'off',
-    model_id: run.modelId,
+    model_id: p.modelId,
     drafter_sha256: run.drafterSha256,
     output_sha256: run.outputSha256,
     payload: json,
     // Used only if the form template can't be found (a fork without it, say).
-    body: `Scoreboard submission from the YouxAI WebGPU demo.\n\n\`\`\`json\n${json}\n\`\`\`\n`,
+    body: `Scoreboard submission from the YouxAI WebGPU demo.\n\n\`\`\`json\n${safeFence(json)}\n\`\`\`\n`,
   });
   return `${REPO_URL}/issues/new?${q.toString()}`;
 }
@@ -140,7 +141,7 @@ export function probeIssueUrl(p: LiveProbe): string {
     known_answer: `${p.knownAnswerRows}/${p.knownAnswerRows} rows`,
     features: `shader-f16 ${p.f16 ? 'yes' : 'no'}, subgroups ${p.subgroups || 'none'}, Qwen3.5-2B ${p.qwen35 ? 'runs' : 'not yet'}`,
     payload: json,
-    body: `Probe submission from the YouxAI WebGPU demo.\n\n\`\`\`json\n${json}\n\`\`\`\n`,
+    body: `Probe submission from the YouxAI WebGPU demo.\n\n\`\`\`json\n${safeFence(json)}\n\`\`\`\n`,
   });
   return `${REPO_URL}/issues/new?${q.toString()}`;
 }

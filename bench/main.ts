@@ -537,7 +537,7 @@ $('hostmem').addEventListener('click', () => {
   })();
 });
 $('copy').addEventListener('click', () => {
-  if (result) void navigator.clipboard.writeText(JSON.stringify(result, null, 2));
+  if (result) void navigator.clipboard?.writeText(JSON.stringify(result, null, 2)).catch(() => {});
 });
 
 // The stamp, visible so a screenshot carries it as well as the JSON.
@@ -656,13 +656,12 @@ function recoverPreviousRun(): void {
     button.textContent = 'Copy crash trail';
     button.style.cssText = 'margin-top:.6rem';
     button.addEventListener('click', () => {
-      void navigator.clipboard.writeText(JSON.stringify({
+      void navigator.clipboard?.writeText(JSON.stringify({
         build: { id: __BUILD_ID__, at: __BUILD_AT__, engineSource: engineSource.revision },
         userAgent: navigator.userAgent,
         note: 'the previous run on this device did not finish',
         trail: previous,
-      }, null, 2));
-      button.textContent = 'Copied';
+      }, null, 2)).then(() => { button.textContent = 'Copied'; }, () => { button.textContent = 'Copy failed'; });
     });
     panel.appendChild(button);
     document.body.prepend(panel);

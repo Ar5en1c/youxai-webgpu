@@ -16,12 +16,22 @@ function db(): Promise<IDBDatabase | null> {
   if (dbp) return dbp;
   dbp = new Promise((resolve) => {
     try {
+      if (typeof indexedDB === 'undefined') { resolve(null); return; }
       const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => { req.result.createObjectStore('blobs'); req.result.createObjectStore('meta'); };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-      req.onblocked = () => resolve(null);
-    } catch { resolve(null); }
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+      };
+      req.onsuccess = () => {
+        const d = req.result;
+        d.onclose = () => { dbp = null; };
+        d.onversionchange = () => { d.close(); dbp = null; };
+        resolve(d);
+      };
+      req.onerror = () => { dbp = null; resolve(null); };
+      req.onblocked = () => { dbp = null; resolve(null); };
+    } catch { dbp = null; resolve(null); }
   });
   return dbp;
 }
@@ -109,10 +119,13 @@ export function cachingFetch(onBytes: (n: number, fromDisk: boolean) => void, ca
       if (d) void tx(d, 'blobs', 'readwrite', (s) => s.delete(partRange(key))).catch(() => {});
     };
     const cut = () => {
-      if (!d || !bufLen) return;
+      if (!d || !bufLen || stats.writeFailed) { buf = []; bufLen = 0; return; }
       const blob = new Blob(buf as BlobPart[]); const i = part++;
       buf = []; bufLen = 0;
-      chain = chain.then(() => tx(d, 'blobs', 'readwrite', (s) => s.put(blob, partKey(key, i)))).catch(fail);
+      chain = chain.then(() => {
+        if (stats.writeFailed) return;
+        return tx(d, 'blobs', 'readwrite', (s) => s.put(blob, partKey(key, i)));
+      }).catch(fail);
     };
     const finish = () => {
       if (!store || closed || stats.writeFailed) return;

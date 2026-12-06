@@ -10,7 +10,7 @@ import { gpuLabel, gpuPresets, gpuReported, gpuVendor, isGeneric, onGpuLabel, se
 
 export type ShareInput = { card: CardData; text: string; json: unknown; issue?: string | null; issueLabel?: string };
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 const theme = (): 'dark' | 'light' => (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 const num1 = (x: number) => (x + 1e-9).toFixed(1);
 
@@ -87,14 +87,21 @@ export function mountShareSheet(host: HTMLElement, build: (gpu: string) => Share
   const render = async () => {
     const mine = ++seq;
     const t = theme();
-    const [preview, b] = await Promise.all([drawCard(input.card, t, 2), cardBlob(input.card, t)]);
-    if (mine !== seq) return; // a newer name or theme already started a render
-    cv.width = preview.width; cv.height = preview.height;
-    cv.getContext('2d')!.drawImage(preview, 0, 0);
-    blob = b;
-    const file = new File([b], name(), { type: 'image/png' });
-    const sh = host.querySelector<HTMLButtonElement>('[data-a="share"]')!;
-    sh.hidden = !(navigator.canShare && navigator.canShare({ files: [file] }));
+    try {
+      const [preview, b] = await Promise.all([drawCard(input.card, t, 2), cardBlob(input.card, t)]);
+      if (mine !== seq) return; // a newer name or theme already started a render
+      cv.width = preview.width; cv.height = preview.height;
+      cv.getContext('2d')!.drawImage(preview, 0, 0);
+      blob = b;
+      const file = new File([b], name(), { type: 'image/png' });
+      const sh = host.querySelector<HTMLButtonElement>('[data-a="share"]')!;
+      let shareable = false;
+      try { shareable = !!(navigator.canShare && navigator.canShare({ files: [file] })); } catch { shareable = false; }
+      sh.hidden = !shareable;
+    } catch {
+      if (mine !== seq) return;
+      say('Could not render the PNG card in this browser.');
+    }
   };
   void render();
   const themeObs = new MutationObserver(() => { void render(); });

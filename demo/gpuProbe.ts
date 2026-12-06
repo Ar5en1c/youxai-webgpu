@@ -172,9 +172,15 @@ export async function runProbe(
   const t0 = performance.now();
   let device: GPUDevice | null = null;
   let lost: string | null = null;
+  let abortedBySignal = false;
+  const onAbort = () => {
+    abortedBySignal = true;
+    try { device?.destroy(); } catch { /* already gone */ }
+  };
+  signal.addEventListener('abort', onAbort, { once: true });
   const check = () => {
-    if (lost) throw new Stop('lost', lost);
     if (signal.aborted) throw new Stop(signal.reason === 'hidden' ? 'paused' : 'stopped', String(signal.reason ?? 'stopped'));
+    if (lost) throw new Stop('lost', lost);
   };
   try {
     // ---------------------------------------------------------------------------- adapter
@@ -185,8 +191,10 @@ export async function runProbe(
     if (!adapter) return { ok: false, reason: 'error', message: 'WebGPU is present but no GPU adapter was granted.' };
     const want = Math.min((opts.phone ? 128 : 256) * MiB, adapter.limits.maxStorageBufferBindingSize, adapter.limits.maxBufferSize);
     const bufBytes = Math.floor(want / (WPR * 4)) * WPR * 4;
+    if (bufBytes < WPR * 4) return { ok: false, reason: 'error', message: 'This GPU adapter buffer limit is too small for the probe.' };
     device = await adapter.requestDevice({ requiredLimits: { maxStorageBufferBindingSize: bufBytes, maxBufferSize: bufBytes } });
-    void device.lost.then((i) => { if (i.reason !== 'destroyed') lost = `The GPU device was lost (${i.message || i.reason}).`; });
+    if (signal.aborted) { try { device.destroy(); } catch { /* ignore */ } check(); }
+    void device.lost.then((i) => { if (!abortedBySignal && i.reason !== 'destroyed') lost = `The GPU device was lost (${i.message || i.reason}).`; }).catch(() => {});
     check();
 
     // ------------------------------------------------------------------------------- math
@@ -301,6 +309,14 @@ export async function runProbe(
       knownAnswer: { rows: 16, pass: true }, proj, secs: (performance.now() - t0) / 1000, date: new Date().toISOString().slice(0, 10),
     };
   } catch (e) {
+    if (signal.aborted) {
+      return signal.reason === 'hidden'
+        ? { ok: false, reason: 'paused', message: 'Paused. Keep this tab in front and press Test again.' }
+        : { ok: false, reason: 'stopped', message: 'Stopped. Nothing was measured.' };
+    }
+    if (lost) {
+      return { ok: false, reason: 'lost', message: `${lost} Press Test again to retry.` };
+    }
     if (e instanceof Stop) {
       return e.reason === 'paused' ? { ok: false, reason: 'paused', message: 'Paused. Keep this tab in front and press Test again.' }
         : e.reason === 'lost' ? { ok: false, reason: 'lost', message: `${e.message} Press Test again to retry.` }
@@ -308,6 +324,7 @@ export async function runProbe(
     }
     return { ok: false, reason: 'error', message: e instanceof Error ? e.message : String(e) };
   } finally {
+    signal.removeEventListener('abort', onAbort);
     try { device?.destroy(); } catch { /* already gone */ }
   }
 }

@@ -15,6 +15,7 @@ import { BUDGET_MS, projBasis } from './gpuProbe';
 import type { LiveRun } from './scoreboard';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Rail marks for verified machines on the shipped weights, with their prompt spread. */
 export function recordedMarks(): RailMark[] {
@@ -65,7 +66,7 @@ export function mountHero() {
       status.textContent = statusLine(hw);
       root.dataset.gpu = hw.ok ? 'ok' : hw.webgpu && hw.adapterOk ? 'probe-only' : 'none';
       const p: [string, boolean][] = hw.adapterOk ? [['f16', hw.f16], [hw.sgText || 'sg', hw.sg32 === true]] : [];
-      pips.innerHTML = p.map(([k, on]) => `<span class="pip${on ? ' on' : ''}">${k}</span>`).join('');
+      pips.innerHTML = p.map(([k, on]) => `<span class="pip${on ? ' on' : ''}">${esc(k)}</span>`).join('');
     },
     probing(stage: string, text: string): void {
       root.dataset.state = 'probing';

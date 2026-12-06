@@ -5,13 +5,19 @@ import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 
 const factsEntry = fileURLToPath(new URL('../demo/facts.ts', import.meta.url));
+const modelEntry = fileURLToPath(new URL('../demo/model.ts', import.meta.url));
 
-/** The FACTS registry and factText() from demo/facts.ts. */
-export async function loadFacts() {
-  const out = await build({ entryPoints: [factsEntry], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' });
+async function loadTsModule(entry) {
+  const out = await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent' });
   const code = out.outputFiles[0].text;
   return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 }
+
+/** The FACTS registry and factText() from demo/facts.ts. */
+export function loadFacts() { return loadTsModule(factsEntry); }
+
+/** MODEL_CONFIG and helpers from demo/model.ts. */
+export function loadModelConfig() { return loadTsModule(modelEntry); }
 
 const PLACEHOLDER = /\{\{([a-z0-9.]+)(?:\|(v))?\}\}/gi;
 
