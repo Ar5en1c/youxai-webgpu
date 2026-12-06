@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // 1200x675 PNG benchmark receipt, drawn on a canvas. Works for the recorded M1 receipt and for a live run.
-import { BRAND, PRODUCT, REPO_SLUG } from './config';
+import { BRAND, REPO_SLUG } from './config';
 
 export type CardData = {
   kind: 'recorded' | 'live';
@@ -16,17 +16,18 @@ export type CardData = {
   date: string;
   /** Live runs only: how this GPU compares with the recorded Apple M1 receipt. */
   vsM1?: string;
+  /** Recorded runs: the small label inside the stamp. */
+  stamp?: string;
 };
 
 const W = 1200, H = 675;
 
 type Pal = { bg: string; card: string; ink: string; ink2: string; muted: string; line: string; signal: string; titanium: string; ok: string; bad: string; grid: string };
-const DARK: Pal = { bg: '#0b0c0e', card: '#121317', ink: '#f4f2ec', ink2: '#b4b9c3', muted: '#7f8794', line: 'rgba(255,255,255,0.09)', signal: '#e85d2a', titanium: '#7c8698', ok: '#2ec27e', bad: '#ef5b4f', grid: 'rgba(255,255,255,0.06)' };
-const LIGHT: Pal = { bg: '#f7f5ef', card: '#fffdf8', ink: '#14171d', ink2: '#3c424d', muted: '#6b7280', line: 'rgba(20,23,29,0.12)', signal: '#d9531f', titanium: '#6f7a8c', ok: '#138a52', bad: '#c0352b', grid: 'rgba(20,23,29,0.07)' };
+const DARK: Pal = { bg: '#090a0d', card: '#101115', ink: '#f2f1ed', ink2: '#b3b5bb', muted: '#80838c', line: 'rgba(255,255,255,0.09)', signal: '#ff5b24', titanium: '#7c8698', ok: '#3ccf8e', bad: '#ff5f56', grid: 'rgba(255,255,255,0.06)' };
+const LIGHT: Pal = { bg: '#f4f3ef', card: '#fbfaf7', ink: '#111216', ink2: '#3d4048', muted: '#6c6f77', line: 'rgba(17,18,22,0.12)', signal: '#e2470f', titanium: '#6f7a8c', ok: '#138a52', bad: '#c0352b', grid: 'rgba(17,18,22,0.07)' };
 
 const SANS = '"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace';
-const SERIF = '"Instrument Serif", Georgia, serif';
 
 function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
@@ -42,38 +43,31 @@ function fit(c: CanvasRenderingContext2D, s: string, max: number): string {
 
 export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise<HTMLCanvasElement> {
   try {
-    await Promise.all([`600 20px "Geist"`, `500 20px "Geist Mono"`, `italic 40px "Instrument Serif"`].map((f) => document.fonts.load(f)));
+    await Promise.all([`600 20px "Geist"`, `500 20px "Geist Mono"`].map((f) => document.fonts.load(f)));
   } catch { /* fall back to system fonts */ }
   const p = theme === 'light' ? LIGHT : DARK;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d')!;
 
-  // Matte canvas with the house ring motif: hairline concentric rings and a soft vermilion core, top right.
+  // Matte canvas with the house dot matrix, brightest toward the top right.
   c.fillStyle = p.bg; c.fillRect(0, 0, W, H);
-  const cx = 1080, cy = 40;
-  const g = c.createRadialGradient(cx, cy, 10, cx, cy, 420);
-  g.addColorStop(0, theme === 'light' ? 'rgba(217,83,31,0.10)' : 'rgba(232,93,42,0.15)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.save();
-  c.beginPath(); c.rect(28, 28, W - 56, H - 56); c.clip();
-  const hair = theme === 'light' ? '20,23,29' : '255,255,255';
-  ([[380, 0.07, []], [290, 0.06, []], [200, 0.06, [3, 7]], [112, 0.0, []]] as [number, number, number[]][]).forEach(([r, a, dash]) => {
-    c.setLineDash(dash); c.lineWidth = 1;
-    c.strokeStyle = a ? `rgba(${hair},${a})` : (theme === 'light' ? 'rgba(217,83,31,0.35)' : 'rgba(232,93,42,0.40)');
-    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
-  });
-  c.setLineDash([]);
-  c.restore();
+  const hair = theme === 'light' ? '17,18,22' : '255,255,255';
+  for (let y = 50; y < H - 40; y += 22) for (let x = 50; x < W - 40; x += 22) {
+    const d = Math.hypot(x - 1100, y - 40) / 900;
+    const a = Math.max(0, 0.11 - d * 0.1);
+    if (a > 0.004) { c.fillStyle = `rgba(${hair},${a.toFixed(3)})`; c.fillRect(x - 1, y - 1, 2, 2); }
+  }
   c.strokeStyle = p.line; c.lineWidth = 1;
   rr(c, 28.5, 28.5, W - 57, H - 57, 22); c.stroke();
 
   // Header.
-  c.fillStyle = p.ink; rr(c, 64, 62, 40, 40, 10); c.fill();
-  c.fillStyle = p.bg; c.font = `italic 400 32px ${SERIF}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Y', 84, 83);
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.fillStyle = p.ink; rr(c, 64, 62, 40, 40, 9); c.fill();
+  c.strokeStyle = p.signal; c.lineWidth = 3.2; c.lineCap = 'square'; c.lineJoin = 'miter';
+  c.beginPath(); c.moveTo(74, 72); c.lineTo(84, 84); c.lineTo(94, 72); c.moveTo(84, 84); c.lineTo(84, 93); c.stroke();
+  c.lineCap = 'butt';
   c.fillStyle = p.ink; c.font = `600 24px ${SANS}`; c.fillText(BRAND, 120, 82);
-  c.fillStyle = p.muted; c.font = `500 15px ${MONO}`; c.fillText(PRODUCT.toUpperCase(), 120, 103);
+  c.fillStyle = p.muted; c.font = `500 15px ${MONO}`; c.fillText('YOUXAI WEBGPU · QWEN3.5-2B', 120, 103);
   c.textAlign = 'right';
   c.fillStyle = p.muted; c.font = `500 14px ${MONO}`;
   c.fillText(d.kind === 'live' ? 'LIVE RUN RECEIPT' : 'RECORDED BENCHMARK RECEIPT', W - 64, 80);
@@ -84,7 +78,7 @@ export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise
   // Headline: speedup.
   const speed = d.plainTps > 0 ? d.specTps / d.plainTps : NaN;
   c.fillStyle = p.muted; c.font = `500 14px ${MONO}`; c.fillText('SPEEDUP OVER PLAIN GREEDY DECODE', 64, 178);
-  c.fillStyle = p.signal; c.font = `italic 400 150px ${SERIF}`;
+  c.fillStyle = p.signal; c.font = `600 132px ${SANS}`;
   const sp = Number.isFinite(speed) ? `${speed.toFixed(2)}x` : 'n/a';
   c.fillText(sp, 58, 312);
   const spW = c.measureText(sp).width;
@@ -143,8 +137,8 @@ export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise
   c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 70, 0, Math.PI * 2); c.stroke();
   c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 51, 0, Math.PI * 2); c.stroke();
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `italic 400 27px ${SERIF}`; c.fillText(d.exact ? 'Verified' : 'Mismatch', 0, -4);
-  c.font = `600 9.5px ${MONO}`; c.fillText(d.kind === 'live' ? 'LIVE RUN' : 'M1 · W14A', 0, 19);
+  c.font = `600 22px ${SANS}`; c.fillText(d.exact ? 'Verified' : 'Mismatch', 0, -4);
+  c.font = `600 9.5px ${MONO}`; c.fillText(d.kind === 'live' ? 'LIVE RUN' : (d.stamp ?? 'M1 RECEIPT'), 0, 19);
   c.font = `600 10px ${MONO}`;
   const ring = `${BRAND.toUpperCase()} · ARCHIVAL · ${d.exact ? 'VERIFIED' : 'UNVERIFIED'} RECEIPT · `.split('');
   ring.forEach((ch, i) => { c.save(); c.rotate((i / ring.length) * Math.PI * 2); c.fillText(ch, 0, -60.5); c.restore(); });
