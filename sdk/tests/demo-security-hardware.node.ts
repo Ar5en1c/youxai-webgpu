@@ -178,6 +178,8 @@ export async function main(_args: string[] = []): Promise<number> {
       'https://huggingface.co/Ar5en1c/repo%2f..%2f..%2fattacker/resolve/main',
       'https://evil.example/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main',
       'https://huggingface.co.evil.example/Ar5en1c/repo/resolve/main',
+      'https://user@huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main',
+      'https://huggingface.co:444/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main',
     ];
     for (const raw of blocked) {
       const u = new URL(raw);
@@ -273,6 +275,11 @@ export async function main(_args: string[] = []): Promise<number> {
     assert(pMid !== null && pMid.points === 2, '120 GB/s projection should be active with 2 points');
     assert(pMid.mid > 47.58 && pMid.mid < 364.65, `120 GB/s projection should lie strictly between M1 and RTX: ${pMid.mid}`);
     assert(pMid.lo < pMid.mid && pMid.mid < pMid.hi, `120 GB/s band invalid: ${JSON.stringify(pMid)}`);
+
+    const pHigh = project(500);
+    assert(pHigh !== null && pHigh.points === 2, '500 GB/s projection should be active');
+    const expectedLinear = 364.65 * (500 / 217.25);
+    assert(Math.abs(pHigh.mid - expectedLinear) < 1e-6, `500 GB/s should cap at linear (${expectedLinear}), got ${pHigh.mid}`);
   });
 
   await check('engine: Qwen3Engine.load destroys acquired GPUDevice when fetch aborts or hybrid check fails', async () => {

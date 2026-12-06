@@ -147,7 +147,8 @@ export function calibration(): Cal[] {
 export const projBasis = (points: number): string => `estimate from ${points} calibrated machine${points === 1 ? '' : 's'}`;
 
 /** Plain decode projection, tokS = k * GBs^a, band = max(worst fit residual, 20%). Null below two points. With two
- *  points the fit passes through both exactly, so the band is the 20% floor; the UI always prints the point count. */
+ *  points the fit passes through both exactly, so the band is the 20% floor; above the highest calibrated anchor, growth
+ *  is capped at linear (exponent <= 1) so high-bandwidth cards do not receive super-linear extrapolations. */
 export function project(streamGBs: number, cal: Cal[] = calibration()): Projection | null {
   if (cal.length < 2 || !(streamGBs > 0)) return null;
   const xs = cal.map((c) => Math.log(c.gbs)), ys = cal.map((c) => Math.log(c.tps));
@@ -157,7 +158,10 @@ export function project(streamGBs: number, cal: Cal[] = calibration()): Projecti
   const a = sxx > 0 ? sxy / sxx : 1, lk = my - a * mx;
   const worst = Math.max(...cal.map((c) => Math.abs(Math.exp(lk + a * Math.log(c.gbs)) / c.tps - 1)));
   const band = Math.max(0.2, worst);
-  const mid = Math.exp(lk + a * Math.log(streamGBs));
+  const maxGbs = Math.max(...cal.map((c) => c.gbs));
+  const mid = (streamGBs > maxGbs && a > 1)
+    ? Math.exp(lk + a * Math.log(maxGbs)) * (streamGBs / maxGbs)
+    : Math.exp(lk + a * Math.log(streamGBs));
   return { mid, lo: mid * (1 - band), hi: mid * (1 + band), points: cal.length };
 }
 

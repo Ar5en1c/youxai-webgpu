@@ -41,6 +41,7 @@ export function isLoopbackHost(url: URL): boolean {
 export function isTrustedWeightUrl(url: URL): boolean {
   if (isLoopbackHost(url)) return true;
   if (url.protocol !== 'https:' || url.hostname.toLowerCase() !== 'huggingface.co') return false;
+  if (url.username || url.password || url.port) return false;
   if (url.search || url.hash) return false;
   const p = url.pathname;
   if (!p.startsWith(TRUSTED_HF_PREFIX)) return false;
