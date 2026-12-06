@@ -90,7 +90,7 @@ The drafter only works this well because it was trained on the hidden states of 
 | EAGL1 format and WGSL drafter | `src/neuralDraft.ts`, `src/draft.ts` |
 | weight export and vocabulary trim | `tools/export_g32.py`, `scripts/*.py`, see [tools/README.md](tools/README.md) |
 | drift reproducer and drafter training | `research/quant-drift/` |
-| model cards for the drafter files | `docs/hf-cards/` |
+| Hugging Face model cards | `docs/hf-cards/` |
 | GPU-resident speculation | `src/decoder/kernels/specResident.ts`, `docs/GPU_RESIDENT_SPECULATION.md` |
 | tokenizer compaction | `scripts/compact-tokenizer-bpe-closure.py`, `scripts/verify-compact-tokenizer.mjs` |
 | offline tests (no GPU, no weights) | `npm test` |

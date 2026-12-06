@@ -6,69 +6,66 @@ tags:
   - eagle
   - webgpu
   - gated-deltanet
-library_name: gemma4-webgpu-engine
+  - youxai-labs
 ---
 
-# Qwen3.5-2B EAGLE drafter, v8k, 4-bit (EAGL1)
+# Qwen3.5-2B EAGLE drafter, 8K draft vocabulary, 4-bit (EAGL1)
 
-A small EAGLE-style draft head for speculative decoding of Qwen3.5-2B in the browser. It was trained on the hidden states of the 4-bit engine weights the WebGPU engine actually runs, not on bf16 features.
+A small EAGLE-style draft head that speeds up Qwen3.5-2B in the browser. It was trained on the hidden states of the 4-bit weights the WebGPU engine runs, not on bf16 features. Built by YouxAI Labs.
+
+- Engine source (Apache-2.0): https://github.com/Ar5en1c/youxai-webgpu
+- Live demo: https://ar5en1c.github.io/youxai-webgpu/demo/
+- Benchmark receipts: https://ar5en1c.github.io/ai-receipts/
+- YouxAI: https://youxai.app
+- Target weights: https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU
 
 | file | bytes | SHA-256 |
 |---|---:|---|
 | `qwen35-2b-eagle-w12a-v8k.eagl1` | 27,190,992 (25.93 MiB) | `81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3` |
 
-Check the download before you use it:
+    shasum -a 256 qwen35-2b-eagle-w12a-v8k.eagl1
+    # 81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3
 
-```bash
-shasum -a 256 qwen35-2b-eagle-w12a-v8k.eagl1
-# 81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3
-```
+This repo used to be `Ar5en1c/qwen35-2b-eagle-w12a-v8k`. The file and its SHA-256 didn't change, and the old URL redirects here.
 
 ## Format
 
-EAGL1 is a 12-byte header (`EAGL1\0\0\0` + u32 JSON length), a JSON header and a 16-byte aligned payload. The reader and writer are `decodeEagleModel` / `encodeEagleModel` in `src/neuralDraft.ts` and `read_eagl1` / `write_eagl1` in `research/quant-drift/w12a_common.py`.
+EAGL1: a 12-byte header (`EAGL1\0\0\0` plus a u32 JSON length), a JSON header, then a 16-byte aligned payload. Reader and writer: `decodeEagleModel` / `encodeEagleModel` in `src/neuralDraft.ts`. Hidden 2048, intermediate 1024, 8,192 hot draft tokens, up to 4 draft steps, group-32 4-bit weights with f16 scales. VRAM after upload: 30,203,904 bytes.
 
-Config: hidden 2048, intermediate 1024, draft vocabulary 8,192 hot tokens mapped onto the 248,320 token target vocabulary, max 4 draft steps, group size 32, f16 scales, SiLU, fc fusion of hidden state and token embedding. VRAM after upload: 30,203,904 bytes (30.2 MB).
-
-## Target
-
-It drafts for `qwen3.5-2b-g32-d8-v64k-w8e`, the engine's export of Qwen/Qwen3.5-2B (GPTQ 4-bit g32, int8 `down_proj`, 64K vocabulary trim). Build it with `scripts/export-qwen35-g32.py` and `scripts/trim-vocab-g32.py`. Against other weights the drafter still runs, and outputs stay exact, but acceptance will be lower.
+The draft-to-target map uses Qwen3.5's original 248,320-token ids, so the same file works with the 140K vocabulary weights in `Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU` without a remap.
 
 ## Measured (Apple M1, Chrome 158, AC power, K=2, greedy)
 
+Lane 17A same-session shootout with `qwen3.5-2b-g32-d8-v140k-broad` and GPU-resident rounds (`gpuResident: 2, gpuResidentDepth: 2`), four demo prompts, 3 rounds:
+
 | prompt | plain tok/s | with drafter tok/s | speedup |
 |---|---:|---:|---:|
-| json_autofill | 50.44 | 97.47 | 1.93x |
-| cold_math | 53.00 | 93.22 | 1.76x |
-| code_edit | 52.77 | 79.31 | 1.50x |
-| cover_letter | 49.47 | 75.50 | 1.53x |
-| essay | 52.98 | 66.73 | 1.26x |
-| cold_general | 50.32 | 62.94 | 1.25x |
-| mean | 51.50 | 79.20 | 1.54x |
+| JSON | 47.28 | 86.21 | 1.82x |
+| Math | 47.91 | 84.80 | 1.77x |
+| Code | 47.83 | 78.65 | 1.64x |
+| Prose | 47.82 | 54.52 | 1.14x |
+| mean | 47.71 | 76.05 | 1.59x |
 
-- Median drafter call at K=2: 1.5 ms.
-- 72/72 runs produced the same token ids as plain greedy decode.
-- WGSL vs CPU parity 8/8 chains, max relative hidden error 2.7e-6.
+Every drafter run had the same SHA-256 as plain greedy decode (12 of 12 pairs). Receipt: https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json
 
-These are 6 prompts on one machine. Your speedup depends on the text: copy-heavy and structured output accept more drafts than open-ended prose.
+The gain depends on the text. Structured and copy-heavy output accepts more drafts than open-ended prose.
+
+## Why this file is still the default
+
+We tested two replacements on the earlier 64K vocabulary weights, a wider drafter trained with exact-grid quantization-aware training and a single-pass parallel drafter (P-EAGLE). Neither beat this file on a live M1, so it stays. K=3 was slower than K=2 on the M1.
 
 ## Training
 
-Self-distilled transcripts from the sim4 target (the dequantized engine weights inside the Hugging Face model), K=1..4 rollout loss (KL + 0.5 CE + 0.3 cosine feature loss), group-32 4-bit export. Scripts: `research/quant-drift/w12a_gen.py` and `w12a_train.py`. Training prompts were synthetic and public prompts across 8 domains; no user data.
+Self-distilled transcripts from the quantized target, K=1..4 rollout loss (KL + 0.5 CE + 0.3 cosine feature loss), group-32 4-bit export. Training prompts were synthetic and public prompts across 8 domains, with no user data.
 
 ## Use
 
-```ts
-import { loadDecoder, decodeEagleModel } from './src/decoder';
+    import { loadDecoder, decodeEagleModel } from 'youxai-webgpu';
+    const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
+    const bytes = new Uint8Array(await (await fetch(DRAFTER_URL)).arrayBuffer());
+    engine.attachEagle(decodeEagleModel(bytes), { initialK: 2, minK: 2, maxK: 2 });
+    for await (const chunk of engine.generate(messages, { maxNewTokens: 256, draft: 2, drafter: 'eagle', gpuResident: 2, gpuResidentDepth: 2 })) {
+      console.log(chunk.text);
+    }
 
-const engine = await loadDecoder(MODEL_BASE_URL, { maxContext: 4096 });
-const bytes = new Uint8Array(await (await fetch(DRAFTER_URL)).arrayBuffer());
-engine.attachEagle(decodeEagleModel(bytes), { initialK: 2, minK: 2, maxK: 2 });
-for await (const chunk of engine.generate(messages, { maxNewTokens: 256, draft: 2, drafter: 'eagle' })) {
-  console.log(chunk.text);
-}
-```
-
-`MODEL_BASE_URL` serves `config.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab_keep.json` and `model.safetensors` (999,099,472 bytes, SHA-256 `95359260b3f2aa6c3d2e639953fdbad5d3a9b689c1535b9c1f374e6ad67f794c` for our export).
-
-Source and license: Apache-2.0, https://github.com/Ar5en1c/youxai-webgpu
+License: Apache-2.0.
