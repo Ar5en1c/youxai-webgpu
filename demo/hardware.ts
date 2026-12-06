@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0
+// Adapter detection: the GPU's name as well as Chrome allows, its capability flags, and whether Qwen3.5-2B runs on
+// it. Free and instant: no device, no GPU work. The 10 second probe (gpuProbe.ts) needs only `webgpu`.
+import { SUBGROUP_HINT } from './loader';
+
+export type HW = {
+  webgpu: boolean; adapterOk: boolean;
+  /** Best display name: "Apple M1", "NVIDIA (Blackwell)", ... */
+  name: string; vendor: string; arch: string;
+  f16: boolean; subgroups: boolean; sg32: boolean | null; sgText: string; maxBufferMiB: number;
+  /** Qwen3.5-2B runs here. */
+  ok: boolean; why: string; hint?: string;
+  browser: string; os: string; phone: boolean;
+};
+
+const VENDOR: Record<string, string> = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm', arm: 'Arm' };
+const cap = (s: string) => s.replace(/(^|[-\s])([a-z])/g, (_m, p, c) => `${p}${c.toUpperCase()}`).replace(/-/g, ' ');
+
+export function agent(): { browser: string; os: string; phone: boolean } {
+  const ua = navigator.userAgent;
+  const m = ua.match(/Edg\/(\d+)/) ?? ua.match(/Chrome\/(\d+)/) ?? ua.match(/Firefox\/(\d+)/) ?? ua.match(/Version\/(\d+).*Safari/);
+  const name = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const ipad = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  const os = /iPhone|iPad|iPod/.test(ua) || ipad ? 'iOS' : /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : 'an unknown OS';
+  const phone = /iPhone|iPod|Android.*Mobile|Mobile Safari/.test(ua);
+  return { browser: `${name}${m ? ` ${m[1]}` : ''}`, os, phone };
+}
+
+/** Name an adapter from its info. Chrome often reports only "nvidia" and "blackwell"; that prints as "NVIDIA (Blackwell)". */
+export function adapterName(info: GPUAdapterInfo | undefined): string {
+  const v = info?.vendor ? (VENDOR[info.vendor.toLowerCase()] ?? cap(info.vendor)) : '';
+  const d = info?.description || info?.device || '';
+  if (d) return v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d;
+  if (v && info?.architecture) {
+    // Apple reports the family as the architecture ("metal-3"); the chip name isn't exposed.
+    return v === 'Apple' ? 'Apple GPU' : `${v} (${cap(info.architecture)})`;
+  }
+  return v || 'GPU (name hidden)';
+}
+
+export async function detect(): Promise<HW> {
+  const a = agent();
+  const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
+  const base: HW = { webgpu: !!gpu, adapterOk: false, name: 'No WebGPU', vendor: '', arch: '', f16: false, subgroups: false, sg32: null, sgText: '', maxBufferMiB: 0, ok: false, why: '', ...a };
+  if (!gpu) return { ...base, why: 'This browser has no WebGPU.' };
+  let adapter: GPUAdapter | null = null;
+  try { adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }); } catch { adapter = null; }
+  if (!adapter) return { ...base, name: 'No GPU adapter', why: 'WebGPU is present but no GPU adapter was granted.' };
+  const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
+  const sg = info as (GPUAdapterInfo & { subgroupMinSize?: number; subgroupMaxSize?: number }) | undefined;
+  const subgroups = adapter.features.has('subgroups');
+  const sgKnown = !!(sg?.subgroupMinSize && sg.subgroupMaxSize);
+  const sg32 = !subgroups ? false : sgKnown ? sg!.subgroupMinSize! <= 32 && sg!.subgroupMaxSize! >= 32 : null;
+  const out: HW = {
+    ...base, adapterOk: true, name: adapterName(info), vendor: info?.vendor ?? '', arch: info?.architecture ?? '',
+    f16: adapter.features.has('shader-f16'), subgroups, sg32,
+    sgText: sgKnown ? (sg!.subgroupMinSize === sg!.subgroupMaxSize ? `sg${sg!.subgroupMinSize}` : `sg${sg!.subgroupMinSize}-${sg!.subgroupMaxSize}`) : subgroups ? 'sg' : '',
+    maxBufferMiB: Math.floor(Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize) / 2 ** 20),
+  };
+  if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.', hint: SUBGROUP_HINT };
+  // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet.
+  const ua = navigator.userAgent;
+  if (a.os === 'iOS' || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
+    return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
+  }
+  if (!subgroups) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
+  if (sg32 === false) return { ...out, why: `This GPU runs ${out.sgText.replace('sg', '')}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
+  return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
+}
+
+/** The status row sentence from the copy deck. */
+export function statusLine(hw: HW): string {
+  if (!hw.webgpu || !hw.adapterOk) return 'This browser has no WebGPU. The recorded runs below still play.';
+  return hw.ok ? `${hw.name}. Ready for Qwen3.5-2B.` : `${hw.name}. The 10 s test works here. Qwen3.5-2B doesn't yet.`;
+}

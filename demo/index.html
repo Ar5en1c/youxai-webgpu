@@ -2,20 +2,31 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YouxAI WebGPU Playground</title>
-<meta name="description" content="YouxAI Labs WebGPU runtime: Qwen3.5-2B in your browser on an Apple M1. Plain decode at 47.7 tok/s is 2.03x Transformers.js and 3.30x WebLLM on the same prompts; Turbo with an exact EAGL1 drafter reaches 76.05 tok/s. 253 KB of TypeScript and WGSL, no WASM.">
-<meta name="theme-color" content="#090a0d">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23090a0d%22/%3E%3Cpath d=%22M9 9l7 8 7-8M16 17v7%22 fill=%22none%22 stroke=%22%23ff5b24%22 stroke-width=%222.4%22 stroke-linecap=%22square%22/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouxAI WebGPU: test your GPU in 10 seconds</title>
+<meta name="description" content="YouxAI WebGPU runs Qwen3.5-2B in a browser tab on {{runtime.kb}} of TypeScript and WGSL, with no WASM and no server. Test your GPU in 10 seconds without a download.">
+<link rel="canonical" href="https://ar5en1c.github.io/youxai-webgpu/demo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YouxAI Labs">
+<meta property="og:title" content="YouxAI WebGPU: test your GPU in 10 seconds">
+<meta property="og:description" content="YouxAI WebGPU runs Qwen3.5-2B in a browser tab on {{runtime.kb}} of TypeScript and WGSL, with no WASM and no server. Test your GPU in 10 seconds without a download.">
+<meta property="og:url" content="https://ar5en1c.github.io/youxai-webgpu/demo/">
+<meta property="og:image" content="https://ar5en1c.github.io/youxai-webgpu/demo/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Recorded run card: Qwen3.5-2B at {{rest.turbo}} on {{rest.machine}}, with plain and Turbo token tapes.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="YouxAI WebGPU: test your GPU in 10 seconds">
+<meta name="twitter:description" content="Qwen3.5-2B in a browser tab on {{runtime.kb}} of code. No WASM, no server. Test your GPU in 10 seconds without a download.">
+<meta name="twitter:image" content="https://ar5en1c.github.io/youxai-webgpu/demo/og.png">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230a0a0b%22/%3E%3Cpath d=%22M9 9l7 8 7-8M16 17v7%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%222.4%22 stroke-linecap=%22square%22/%3E%3C/svg%3E">
+<link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  // Motion is opt in: reveals only run when JS is up and the visitor allows motion.
-  try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion'); } catch {}
   // Theme before first paint. Dark is the default; a saved choice wins.
   try { const t = localStorage.getItem('yx-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -26,297 +37,291 @@
       <span class="brand-name" data-brand>YouxAI Labs</span>
     </a>
     <nav class="links" aria-label="Sections">
-      <a href="#playground" data-go="chat">Playground</a>
-      <a href="#shootout"><span class="l">Engine Shootout</span><span class="s">Shootout</span></a>
-      <a href="#verify" data-go="race"><span class="l">Verify Exactness</span><span class="s">Verify</span></a>
-      <a href="#architecture"><span class="l">Architecture</span><span class="s">Arch</span></a>
+      <a href="#top">Test</a>
+      <a href="#playground">Playground</a>
+      <a href="#shootout">Shootout</a>
+      <a href="#models">Models</a>
+      <a href="#how">How it works</a>
     </nav>
     <div class="nav-act">
+      <a class="framed" id="fullPage" href="https://ar5en1c.github.io/youxai-webgpu/demo/" target="_blank" rel="noopener" hidden>Open full page</a>
       <button id="themeToggle" class="icon-btn" type="button" aria-label="Switch to light theme" title="Switch theme">
         <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
         <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>
       </button>
-      <a class="gh" data-repo href="#" rel="noopener">
+      <a class="icon-btn gh" data-repo href="#" target="_blank" rel="noopener" aria-label="GitHub">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
-        <span>GitHub</span>
       </a>
     </div>
   </div>
 </header>
 
 <main id="top">
-<!-- The opening stage: one viewport, the pitch on the left, the recorded three engine race on the right. -->
-<section class="fold" aria-labelledby="heroTitle">
-  <canvas class="field" id="field" aria-hidden="true"></canvas>
-  <div class="fold-in">
+<!-- The first screen is a bench instrument: it measures the visitor's GPU, and every number on it has a receipt. -->
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="hero-in">
     <div class="pitch">
-      <p class="eyebrow"><span class="led" aria-hidden="true"></span>YouxAI Labs · Open WebGPU runtime</p>
-      <h1 id="heroTitle">Local AI in your browser, <span class="hot">2.03x</span> faster on plain decode.</h1>
-      <p class="punch">253 KB of TypeScript and WGSL. No WASM, no server. On an Apple M1, Qwen3.5-2B decodes at 47.7 tok/s plain, 2.03x Transformers.js
-        and 3.30x WebLLM. Turbo adds an EAGL1 drafter for 76.05 tok/s (3.24x and 5.26x) with the same output, token for token.</p>
-
-      <div class="launch">
-        <details class="model" id="modelPick">
-          <summary>
-            <span class="model-k">Model</span>
-            <span class="model-v">Qwen3.5-2B <span class="model-s">· <span data-size>1.13 GB</span></span></span>
-            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>
-          </summary>
-          <div class="model-pop">
-            <label class="opt"><input type="radio" name="model" checked> <span><b>Qwen3.5-2B</b> · hybrid Gated DeltaNet · 140K of 248K vocab (English, code, Latin) · EAGL1 drafter 27.2 MB</span></label>
-            <label>Model base URL <input id="modelUrl" spellcheck="false"></label>
-            <label>Drafter URL <input id="drafterUrl" spellcheck="false"></label>
-            <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
-            <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL. The drafter is checked against its SHA-256 before use.</p>
-            <p class="note"><button id="clearCache" class="linkish" type="button">Clear cached weights</button></p>
-          </div>
-        </details>
-        <button id="launch" class="btn-launch" type="button">
-          <span class="bl-main">Launch Playground</span><span class="bl-sub" data-size>1.13 GB</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4"/></svg>
-        </button>
-      </div>
-      <p class="probe-line" id="probe" role="status"><span class="pl-dot" aria-hidden="true"></span><span class="pl-t">Checking for WebGPU...</span></p>
-      <a class="compare" href="#shootout">Compare engines <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2v8M2.5 6.5 6 10l3.5-3.5"/></svg></a>
-
-      <dl class="specs">
-        <div><dt>Runtime</dt><dd>253<small>KB JS</small></dd></div>
-        <div><dt>WASM</dt><dd>0<small>bytes</small></dd></div>
-        <div><dt>Chrome RAM</dt><dd>2.45<small>GB peak</small></dd></div>
-        <div><dt>TTFT</dt><dd>228<small>ms</small></dd></div>
-      </dl>
+      <h1 id="heroTitle">Qwen3.5-2B in a browser tab, on <span class="rc" data-fact="runtime.kb">{{runtime.kb}}</span> of code.</h1>
+      <p class="sub sub-l">An open runtime written in TypeScript and WGSL. No WASM and no server. Every speculative run is checked against plain decoding by SHA-256.</p>
+      <p class="sub sub-s">An open TypeScript and WGSL runtime. No WASM, no server.</p>
     </div>
 
-    <div class="vstage" id="vstage" aria-label="Recorded engine race">
-      <div class="vs-head">
-        <div class="vs-title"><p class="vs-k"><span class="rec" aria-hidden="true"></span>Engine velocity</p><p class="vs-m">Recorded on Apple M1</p></div>
-        <div class="vs-ctl">
-          <div class="vs-tabs" role="tablist" aria-label="Prompt"></div>
-          <button class="vs-replay icon-btn sm" type="button" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button>
+    <div class="keys" id="keys">
+      <button class="key" id="keyA" type="button"><span class="key-l">Test your GPU in 10 s</span><span class="key-s"><span data-fact-v="probe.download">{{probe.download}}</span> download. Works in any WebGPU browser.</span><i class="breath" aria-hidden="true"></i></button>
+      <button class="key ghost" id="keyB" type="button"><span class="key-l">Launch Qwen3.5-2B</span><span class="key-s"><span data-fact-v="download.total">{{download.total}}</span> once, then it loads from this device.</span></button>
+      <p class="key-note" id="keyNote" hidden></p>
+    </div>
+
+    <div class="inst" id="inst" data-state="rest">
+      <div class="inst-a">
+        <div class="inst-status"><span class="inst-gpu" id="instGpu" role="status">Checking for WebGPU</span><span class="pips" id="instPips"></span></div>
+        <div class="inst-well"><canvas id="instReadout" class="readout"></canvas></div>
+        <div class="slots">
+          <div class="slot"><span class="slot-k" id="slotReadK">reading</span><span class="slot-v" id="slotRead">tokens per second, mean of 4 prompts</span></div>
+          <div class="slot"><span class="slot-k" id="slotMachK">machine</span><span class="slot-v" id="slotMach">{{rest.machine}}</span></div>
+          <div class="slot slot-src"><span class="slot-k" id="slotSrcK">source</span><span class="slot-v"><canvas id="instPlate" class="mini-plate" hidden></canvas><span id="slotSrc" class="rc" data-fact="rest.turbo">recorded {{rest.date}}, {{m1.exact}} exact</span></span></div>
         </div>
       </div>
-      <div class="vs-trace"><canvas aria-hidden="true"></canvas><span class="vs-clock">t 0.00 s</span><span class="vs-axis">tokens</span></div>
-      <div class="vs-lanes">
-        <div class="vl" data-e="youxai">
-          <div class="vl-top"><span class="vl-name"><i class="sw"></i>YouxAI WebGPU <small>Turbo · EAGL1</small></span><span class="vl-rate"><b>0.0</b> tok/s</span></div>
-          <div class="vl-bar"><i></i></div>
-          <div class="vl-box"><pre class="vl-text"></pre></div>
-          <span class="vl-meta"></span>
+      <div class="inst-b">
+        <div class="inst-rail"><canvas id="instRail"></canvas></div>
+        <div class="inst-foot">
+          <dl class="specs" id="instSpecs">
+            <div><dt>runtime</dt><dd><span class="rc" data-fact="runtime.kb">{{runtime.kb}}</span></dd></div>
+            <div><dt>WASM</dt><dd><span class="rc" data-fact="runtime.wasm">{{runtime.wasm}}</span></dd></div>
+            <div><dt>peak RAM</dt><dd><span class="rc" data-fact="m1.ram.peak">{{m1.ram.peak}}</span></dd></div>
+            <div><dt>exact</dt><dd><span class="rc" data-fact="m1.exact">{{m1.exact}}</span></dd></div>
+          </dl>
+          <div class="meter10" id="instMeter" hidden><span class="cells" aria-hidden="true"></span><span class="stage" role="status"></span></div>
+          <p class="inst-note" id="instNote" role="status" hidden></p>
         </div>
-        <div class="vl" data-e="tjs">
-          <div class="vl-top"><span class="vl-name"><i class="sw"></i>Transformers.js <small>4.3.2 · q4f16</small></span><span class="vl-rate"><b>0.0</b> tok/s</span></div>
-          <div class="vl-bar"><i></i></div>
-          <div class="vl-box"><pre class="vl-text"></pre></div>
-          <span class="vl-meta"></span>
-        </div>
-        <div class="vl" data-e="webllm">
-          <div class="vl-top"><span class="vl-name"><i class="sw"></i>WebLLM <small>0.2.89 · q4f16_1</small></span><span class="vl-rate"><b>0.0</b> tok/s</span></div>
-          <div class="vl-bar"><i></i></div>
-          <div class="vl-box"><pre class="vl-text"></pre></div>
-          <span class="vl-meta"></span>
-        </div>
-      </div>
-      <p class="vs-call" aria-live="polite"></p>
-      <div class="vs-foot">
-        <p class="vs-fk">4-prompt mean decode, tok/s</p>
-        <div class="vs-means"></div>
-        <p class="vs-x"></p>
       </div>
     </div>
+  </div>
+  <div class="dock" id="dock" hidden><button class="key" type="button" id="dockKey"><span class="key-l">Test your GPU in 10 s</span></button></div>
+</section>
+
+<!-- The probe result as a card to post. -->
+<section id="yourCard" class="sec card-sec" aria-labelledby="cardTitle" hidden>
+  <div class="wrap">
+    <div class="sec-head"><h2 id="cardTitle">Your GPU card</h2><p class="lede" id="cardLede">This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.</p></div>
+    <div id="probeShare"></div>
   </div>
 </section>
 
 <!-- The playground: the real engine, in this tab. -->
-<section id="playground" class="pg" aria-labelledby="pgTitle">
+<section id="playground" class="sec" aria-labelledby="pgTitle">
   <div class="wrap">
-    <div class="pg-head">
-      <div>
-        <p class="kicker">Playground</p>
-        <h2 id="pgTitle">Qwen3.5-2B on <span class="hot">your</span> GPU</h2>
+    <div class="sec-head"><h2 id="pgTitle">Qwen3.5-2B on your GPU</h2><p class="lede">Ask it anything. Nothing leaves this tab.</p></div>
+
+    <div class="bay panel" id="bay">
+      <div class="bay-top">
+        <div class="bay-l">
+          <h3>Load Qwen3.5-2B into this tab</h3>
+          <p class="bay-p">The first load downloads <span class="rc" data-fact="download.total">{{download.total}}</span>: <span class="rc" data-fact="download.weights">{{download.weights}}</span> of 4-bit weights, a <span class="rc" data-fact="download.tokenizer">{{download.tokenizer}}</span> tokenizer and a <span class="rc" data-fact="download.drafter">{{download.drafter}}</span> drafter. A copy stays in IndexedDB on this device, so later visits load from disk. Skip it on a metered connection.</p>
+          <dl class="files">
+            <div><dt>weights</dt><dd>{{download.weights}}</dd><dd class="m">4-bit, no LoRA, SHA-256 {{weights.sha}}</dd></div>
+            <div><dt>tokenizer</dt><dd>{{download.tokenizer}}</dd><dd class="m">{{vocab.kept}} of {{vocab.full}} rows</dd></div>
+            <div><dt>drafter</dt><dd>{{download.drafter}}</dd><dd class="m">EAGL1, SHA-256 {{drafter.sha}}</dd></div>
+            <div><dt>total</dt><dd>{{download.total}}</dd><dd class="m">kept in IndexedDB</dd></div>
+          </dl>
+        </div>
+        <div class="bay-r">
+          <button id="load" class="key" type="button"><span class="key-l">Load model</span><span class="key-s" id="loadSub">{{download.total}}</span></button>
+          <span id="cacheChip" class="chip-cache" hidden></span>
+        </div>
       </div>
-      <div class="seg" role="tablist" aria-label="Playground mode" id="pgTabs">
-        <button role="tab" type="button" aria-selected="true" data-tab="chat" id="tabChat">Chat</button>
-        <button role="tab" type="button" aria-selected="false" data-tab="race" id="tabRace">SHA-256 Exactness Race</button>
-      </div>
+      <div class="meter64" id="meter" aria-hidden="true"></div>
+      <ol class="phases" id="phases">
+        <li data-ph="check">check host<span class="ph-note"></span></li>
+        <li data-ph="weights">stream weights<span class="ph-note"></span></li>
+        <li data-ph="drafter">drafter and SHA-256<span class="ph-note"></span></li>
+        <li data-ph="compile">compile kernels<span class="ph-note"></span></li>
+      </ol>
+      <p class="meter-read"><span id="meterBytes"></span><span id="meterRate"></span></p>
+      <div id="loadStatus" class="status" role="status"></div>
+      <details class="dev" id="modelPick">
+        <summary>Developer options</summary>
+        <div class="dev-in">
+          <label>Model base URL <input id="modelUrl" spellcheck="false"></label>
+          <label>Drafter URL <input id="drafterUrl" spellcheck="false"></label>
+          <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
+          <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL. The drafter is checked against its SHA-256 before use.</p>
+          <p class="note"><button id="clearCache" class="linkish" type="button">Clear cached weights</button></p>
+        </div>
+      </details>
     </div>
 
-    <div class="console" id="console">
-      <div class="con-bar">
-        <span class="con-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="con-dev" id="conDev">Detecting GPU...</span>
-        <span class="con-state" id="conState" data-s="idle">Not loaded</span>
-      </div>
-
-      <!-- Boot: shown until the engine is ready. -->
-      <div class="boot" id="boot">
-        <div class="boot-l">
-          <p class="boot-t">Load the model into this tab</p>
-          <p class="boot-p">About 1.13 GB the first time: 1.09 GB of 4-bit weights, a 12.8 MB tokenizer and a 27.2 MB drafter. A copy stays
-            in IndexedDB, so the next visit loads from disk. Skip it on a metered connection.</p>
-          <div class="boot-row">
-            <button id="load" class="btn-launch sm" type="button"><span class="bl-main">Load model</span><span class="bl-sub" data-size>1.13 GB</span></button>
-            <span id="cacheChip" class="chip-cache" hidden></span>
-          </div>
-          <div id="loadStatus" class="status" role="status"></div>
+    <div class="console panel" id="console" hidden>
+      <div class="con-head">
+        <span class="con-dev" id="conDev"></span>
+        <div class="seg" role="tablist" aria-label="Playground mode" id="pgTabs">
+          <button role="tab" type="button" aria-selected="true" data-tab="chat" id="tabChat">Chat</button>
+          <button role="tab" type="button" aria-selected="false" data-tab="race" id="tabRace">Verify</button>
         </div>
-        <div class="boot-r">
-          <ol class="phases" id="phases">
-            <li data-ph="check"><span class="ph-dot"></span><span class="ph-name">Check weight host</span><span class="ph-note"></span></li>
-            <li data-ph="weights"><span class="ph-dot"></span><span class="ph-name">Stream weights to the GPU</span><span class="ph-note"></span></li>
-            <li data-ph="drafter"><span class="ph-dot"></span><span class="ph-name">Drafter and SHA-256</span><span class="ph-note"></span></li>
-            <li data-ph="compile"><span class="ph-dot"></span><span class="ph-name">Compile WGSL kernels</span><span class="ph-note"></span></li>
-          </ol>
-          <div class="meter" id="meter" hidden>
-            <div class="meter-track"><i id="meterFill"></i></div>
-            <div class="meter-read"><span id="meterBytes">0 / 0 MB</span><span id="meterRate"></span></div>
-          </div>
-        </div>
+        <div class="con-live"><canvas id="conReadout" class="readout-sm"></canvas><span class="con-unit">tok/s</span><span class="con-state" id="conState" data-s="ready">Ready</span></div>
       </div>
+      <canvas class="con-tape" id="conTape" aria-hidden="true"></canvas>
 
-      <!-- Chat -->
       <div class="pane-chat" id="paneChat" role="tabpanel" aria-labelledby="tabChat">
         <div class="thread" id="thread" aria-live="polite">
           <div class="empty" id="empty">
             <p class="empty-t">Ask it anything. Nothing leaves this tab.</p>
-            <p class="empty-p">Every token below is computed by your GPU. Try a starter, or type your own.</p>
+            <div class="starters" id="starters"></div>
           </div>
         </div>
-        <div class="starters" id="starters"></div>
         <div class="hud" id="hud">
-          <div class="hud-m"><span class="hk">Speed</span><span class="hv"><b id="hudTps">-</b> tok/s</span></div>
-          <div class="hud-m"><span class="hk">TTFT</span><span class="hv"><b id="hudTtft">-</b> ms</span></div>
-          <div class="hud-m"><span class="hk">Tokens</span><span class="hv"><b id="hudN">-</b></span></div>
-          <div class="hud-m"><span class="hk">Cloud calls</span><span class="hv"><b id="hudNet">0</b></span></div>
-          <div class="hud-sw">
-            <label class="sw-t"><input type="checkbox" id="turbo" checked><span class="track" aria-hidden="true"><span class="knob"></span></span><span>Turbo <small>EAGL1</small></span></label>
-            <label class="sw-t"><input type="checkbox" id="gres" checked><span class="track" aria-hidden="true"><span class="knob"></span></span><span>GPU-resident</span></label>
-          </div>
+          <span>first token <b id="hudTtft"></b></span>
+          <span>tokens <b id="hudN"></b></span>
+          <span>network requests <b id="hudNet">0</b></span>
+          <label class="sw-t"><input type="checkbox" id="turbo" checked><span class="track" aria-hidden="true"><span class="knob"></span></span><span>Turbo</span></label>
+          <details class="runset"><summary>Run settings</summary><div class="runset-pop">
+            <label class="sw-t"><input type="checkbox" id="gres" checked><span class="track" aria-hidden="true"><span class="knob"></span></span><span>GPU-resident rounds</span></label>
+            <p class="note" id="hudNote" hidden></p>
+          </div></details>
         </div>
-        <p class="hud-note" id="hudNote" hidden></p>
+        <p class="nudge" id="nudge" hidden><a href="#playground" data-go="race">Put this GPU on the scoreboard. The verify race takes about 20 seconds.</a></p>
         <form class="composer" id="composer">
-          <textarea id="msg" rows="1" placeholder="Message Qwen3.5-2B, running locally" aria-label="Message" disabled></textarea>
+          <textarea id="msg" rows="1" placeholder="Message Qwen3.5-2B" aria-label="Message"></textarea>
           <button type="button" class="icon-btn" id="newChat" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           <button type="submit" class="send" id="send" aria-label="Send" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg></button>
         </form>
       </div>
 
-      <!-- Exactness race -->
       <div class="pane-race" id="paneRace" role="tabpanel" aria-labelledby="tabRace" hidden>
-        <p class="race-intro">Same prompt twice on your GPU: plain greedy first, then Turbo. The page hashes both token id streams with SHA-256.
-          Speculative decoding here is exact, so the hashes have to match.</p>
+        <p class="race-intro">The same prompt runs twice: plain decoding first, then Turbo. The page hashes both token streams. If Turbo is exact, the two hashes are the same.</p>
         <div class="race-ctl">
-          <div class="prompts" role="radiogroup" aria-label="Prompt" id="racePrompts"></div>
-          <div class="race-btns">
-            <button id="race" class="btn-launch sm" type="button" disabled><span class="bl-main">Start race</span></button>
-            <button id="dlRecorded" class="btn-ghost" type="button">M1 receipt PNG</button>
-          </div>
+          <div class="chips" role="radiogroup" aria-label="Prompt" id="racePrompts"></div>
+          <button id="race" class="key sm" type="button" disabled><span class="key-l">Start race</span></button>
         </div>
-        <div class="race-lanes">
-          <article class="rl" id="laneA">
-            <header><span class="sw base"></span>Plain greedy <small>d0</small></header>
-            <dl class="rl-stats"><div><dt>tok/s</dt><dd data-k="tps">-</dd></div><div><dt>TTFT ms</dt><dd data-k="ttft">-</dd></div><div><dt>tokens</dt><dd data-k="n">-</dd></div></dl>
-            <pre class="rl-out"></pre>
-          </article>
-          <article class="rl turbo" id="laneB">
-            <header><span class="sw"></span>Turbo <small>EAGL1 K=2</small></header>
-            <dl class="rl-stats"><div><dt>tok/s</dt><dd data-k="tps">-</dd></div><div><dt>speedup</dt><dd data-k="speedup">-</dd></div><div><dt>tau</dt><dd data-k="tau">-</dd></div></dl>
-            <pre class="rl-out"></pre>
-          </article>
+        <div class="steps3">
+          <div class="step3" id="laneA"><p class="s3-k">1 Plain</p><canvas class="tape" aria-hidden="true"></canvas><p class="s3-v"><b data-k="tps"></b> <span data-k="meta"></span></p></div>
+          <div class="step3" id="laneB"><p class="s3-k">2 Turbo</p><canvas class="tape" aria-hidden="true"></canvas><p class="s3-v"><b data-k="tps"></b> <span data-k="meta"></span></p></div>
+          <div class="step3 cmp"><p class="s3-k">3 Compare</p><div class="plates"><canvas id="plateA" aria-label="SHA-256 of the plain run"></canvas><span class="eq" id="plateEq">=</span><canvas id="plateB" aria-label="SHA-256 of the Turbo run"></canvas></div></div>
         </div>
         <p id="exact" class="exact" role="status"></p>
-        <div id="you" class="you" hidden></div>
+        <pre class="race-out" id="raceOut"></pre>
+        <details class="both" id="bothOut" hidden><summary>Show both outputs</summary><pre class="race-out" id="raceOutB"></pre></details>
+        <div id="raceShare"></div>
+        <p class="race-rec"><button id="dlRecorded" class="linkish" type="button">Save the recorded M1 card for this prompt</button></p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- Hardware scoreboard: verified receipts, plus this tab's run once it passes the SHA-256 check. -->
-<section id="scoreboard" class="sec sb reveal" aria-labelledby="sbTitle">
+<!-- Hardware scoreboard. -->
+<section id="scoreboard" class="sec" aria-labelledby="sbTitle">
   <div class="wrap">
-    <div class="sec-head">
-      <p class="kicker">Hardware scoreboard</p>
-      <h2 id="sbTitle">Same model on every GPU we could verify</h2>
-      <p class="sec-lede">Qwen3.5-2B, 4-bit weights, EAGL1 drafter at K=2. Every row comes from a race whose plain and Turbo token streams hashed the same. Qwen3.5 needs 32-lane WebGPU subgroups, so Apple Silicon and NVIDIA in Chrome or Edge for now.</p>
-    </div>
-    <div class="sb-card">
+    <div class="sec-head"><h2 id="sbTitle">Verified runs by GPU</h2><p class="lede">Every row is a race where plain decoding and Turbo produced the same SHA-256.</p></div>
+    <div class="panel sb">
       <div class="sb-top">
-        <p class="sb-cap" id="sbCap"></p>
-        <div class="prompts" role="radiogroup" aria-label="Scoreboard prompt" id="sbViews"></div>
+        <div class="seg" role="tablist" aria-label="Scoreboard list" id="sbTabs">
+          <button role="tab" type="button" aria-selected="true" data-l="runs">Verified runs</button>
+          <button role="tab" type="button" aria-selected="false" data-l="probes">Probes</button>
+        </div>
+        <div class="chips" role="radiogroup" aria-label="Scoreboard prompt" id="sbViews"></div>
       </div>
+      <canvas class="sb-rail" id="sbRail"></canvas>
       <ol class="sb-list" id="sbList"></ol>
-      <p class="sb-rule">Only races with a matching SHA-256 token hash qualify. <a href="#verify" data-go="race">Run a race above</a> to rank your GPU.</p>
+      <p class="sb-cap" id="sbCap"></p>
     </div>
   </div>
 </section>
 
-<!-- Section 01: the shootout. -->
-<section id="shootout" class="sec reveal" aria-labelledby="shootTitle">
+<!-- Same-session shootout. -->
+<section id="shootout" class="sec" aria-labelledby="shootTitle">
   <div class="wrap">
-    <div class="sec-head">
-      <p class="kicker"><span class="idx">01</span> Engine shootout</p>
-      <h2 id="shootTitle">Same model, same prompts, same Mac</h2>
-      <p class="sec-lede">Qwen3.5-2B on three browser engines, each with its own 4-bit build. Four prompts, three alternated rounds per engine, greedy decode,
-        all in one session on one Apple M1 in Chrome 158, under six minutes. YouxAI runs the zero-LoRA <code>v140k-broad</code> weights.</p>
-    </div>
-    <div class="metrics" id="metrics"></div>
-    <div class="scroll"><table class="tbl" id="shootTable"></table></div>
-    <div class="foot-notes" id="shootNotes"></div>
+    <div class="sec-head"><h2 id="shootTitle">Three engines, one Mac, one session</h2><p class="lede" id="shootLede"></p></div>
+    <figure class="panel race-fig" id="raceFig">
+      <div class="rf-top"><div class="chips" role="radiogroup" aria-label="Prompt" id="rfPrompts"></div><button class="icon-btn" type="button" id="rfReplay" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button></div>
+      <div class="rf-lanes" id="rfLanes"></div>
+      <p class="rf-call" id="rfCall" aria-live="polite"></p>
+      <figcaption class="rf-cap">Tapes paced from the measured TTFT and decode rate per engine, one tick per token.</figcaption>
+    </figure>
+    <div class="panel tbl-wrap"><table class="tbl" id="shootTable"></table></div>
+    <details class="per-prompt"><summary>Per prompt</summary><div class="tbl-wrap"><table class="tbl" id="ppTable"></table></div></details>
+    <div class="leaves" id="shootNotes"></div>
   </div>
 </section>
 
-<!-- Architecture: rewind and quant drift. -->
-<div id="architecture">
-<section id="rewind" class="sec reveal" aria-labelledby="rewindTitle">
+<!-- Models and SDK. -->
+<section id="models" class="sec" aria-labelledby="modelsTitle">
   <div class="wrap">
-    <div class="sec-head">
-      <p class="kicker"><span class="idx">02</span> How DeltaNet rewind works</p>
-      <h2 id="rewindTitle">Undoing a token inside a running sum</h2>
-      <p class="sec-lede">Qwen3.5-2B mixes attention layers with Gated DeltaNet layers. Speculative decoding has to throw away rejected draft tokens,
-        and for these two layer types that's a very different job.</p>
+    <div class="sec-head"><h2 id="modelsTitle">What ships</h2><p class="lede">Weights, licences and sizes. Model weights are not part of the repo.</p></div>
+    <div class="plates-grid">
+      <article class="plate-card">
+        <p class="pill live">Live in the playground</p>
+        <h3>Qwen3.5-2B, clean base</h3>
+        <p>4-bit weights with no LoRA. <span class="rc" data-fact="vocab.kept">{{vocab.kept}}</span> of <span class="rc" data-fact="vocab.full">{{vocab.full}}</span> vocabulary rows, <span class="rc" data-fact="download.weights">{{download.weights}}</span> on disk.</p>
+        <p class="chips-row"><span class="tag">JSON <span class="rc" data-fact="quality.json">{{quality.json}}</span></span><span class="tag">Code <span class="rc" data-fact="quality.code">{{quality.code}}</span></span></p>
+        <p class="meta">Apache-2.0. Weights by the Qwen team, 4-bit export by YouxAI Labs.</p>
+        <p class="links-row"><a href="#playground">Launch</a><a data-hf="model" href="#" target="_blank" rel="noopener">Model card</a></p>
+      </article>
+      <article class="plate-card">
+        <p class="pill">Ships with the playground</p>
+        <h3>EAGL1 drafter</h3>
+        <p>A <span class="rc" data-fact="download.drafter">{{download.drafter}}</span> drafter trained on the 4-bit engine's own hidden states. It proposes two tokens at a time and the engine keeps only the ones plain decoding would have produced.</p>
+        <p class="chips-row"><span class="tag">exact <span class="rc" data-fact="m1.exact">{{m1.exact}}</span></span><span class="tag">SHA-256 {{drafter.sha}}</span></p>
+        <p class="meta">Apache-2.0. Trained by YouxAI Labs.</p>
+        <p class="links-row"><a data-hf="drafter" href="#" target="_blank" rel="noopener">Model card</a><a data-repo-path="research/quant-drift" href="#" target="_blank" rel="noopener">Research receipts</a></p>
+      </article>
+      <article class="plate-card">
+        <p class="pill">Engine in the repo</p>
+        <h3>Gemma 4 E2B</h3>
+        <p>Plain WebGPU decoding with Google's mobile weights. The drafter doesn't make Gemma faster yet, so there's no Turbo number here.</p>
+        <p class="meta">Apache-2.0. Weights by Google.</p>
+        <p class="links-row"><a data-repo-path="bench" href="#" target="_blank" rel="noopener">Gemma bench page</a><a data-repo-path="src" href="#" target="_blank" rel="noopener">Engine source</a></p>
+      </article>
+      <article class="plate-card outline">
+        <p class="pill">Not published</p>
+        <h3>Other decoders</h3>
+        <p>The decoder also targets Qwen3, Llama 3.2, Phi-4-mini and SmolLM3 exports. There are no public weights or numbers for those yet.</p>
+        <p class="links-row"><a data-repo-issues href="#" target="_blank" rel="noopener">Open an issue</a></p>
+      </article>
     </div>
-    <div class="compare-cards">
-      <div class="cmp-card">
-        <p class="cmp-title">Attention layer</p>
-        <div class="kv" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="drop"></i><span class="ptr">ptr</span></div>
-        <p>Keys and values sit in a list. To drop a rejected token, move the KV pointer back one slot.</p>
-      </div>
-      <div class="cmp-card">
-        <p class="cmp-title">Gated DeltaNet layer</p>
-        <div class="sum" aria-hidden="true"><span>S</span><b>=</b><span>S</span><b>+</b><span class="k">k·vᵀ</span><b>+</b><span class="k bad">k·vᵀ</span></div>
-        <p>The state is a running sum. Every token is already folded in, so there's no slot to move back to.</p>
-      </div>
-    </div>
-    <div class="stepper" id="stepper" data-step="1">
-      <ol class="steps" role="tablist" aria-label="Rewind steps"></ol>
-      <div class="diagram" aria-hidden="true">
-        <div class="tokens">
-          <span class="tok done">{"name": "Lena</span>
-          <span class="tok d1">&#8202;Ortiz</span>
-          <span class="tok d2">,</span>
-          <span class="tok fix">",</span>
+
+    <div class="sdk">
+      <div class="panel code">
+        <div class="code-top">
+          <div class="seg" role="tablist" aria-label="Snippet" id="sdkTabs">
+            <button role="tab" type="button" aria-selected="true" data-s="plain">Plain</button>
+            <button role="tab" type="button" aria-selected="false" data-s="turbo">Turbo</button>
+          </div>
+          <button class="linkish" type="button" id="sdkCopy">Copy</button>
         </div>
-        <div class="mem">
-          <div class="box live-state"><span class="box-k">Live DeltaNet state</span><span class="box-v">S</span><span class="box-n" data-live-note>read only during verify</span></div>
-          <div class="box side"><span class="box-k">Side buffer</span><span class="box-v">18.9 MB</span><span class="box-n">S+1, S+2 candidates</span></div>
-          <div class="box proj"><span class="box-k">Projection buffer</span><span class="box-v">4.7 MB</span><span class="box-n">q, k, v, gates per column</span></div>
-        </div>
+        <pre id="sdkCode"></pre>
       </div>
-      <div class="step-copy" aria-live="polite"><p class="step-title" id="stepTitle"></p><p id="stepBody"></p></div>
-      <button id="stepPlay" class="btn-ghost" type="button">Play all four steps</button>
+      <dl class="sdk-facts">
+        <div><dt>runtime</dt><dd><span class="rc" data-fact="runtime.kb">{{runtime.kb}}</span></dd></div>
+        <div><dt>dependencies</dt><dd><span class="rc" data-fact="runtime.deps">{{runtime.deps}}</span></dd></div>
+        <div><dt>WASM</dt><dd><span class="rc" data-fact="runtime.wasm">{{runtime.wasm}}</span></dd></div>
+      </dl>
     </div>
-    <p class="fine">Input-buffer replay for speculative decoding of linear-attention models is prior work in 2026: ReplaySSM (arXiv:2610.13778),
-      SpecLA (arXiv:2607.16673), HybridSpec (arXiv:2611.04055) and TreeWY (arXiv:2608.20961). This is a browser WebGPU version of the same idea, in plain WGSL.</p>
   </div>
 </section>
 
-<section id="drift" class="sec reveal" aria-labelledby="driftTitle">
+<!-- How it works: rewind and quant drift. -->
+<div id="how">
+<section id="rewind" class="sec" aria-labelledby="rewindTitle">
   <div class="wrap">
-    <div class="sec-head">
-      <p class="kicker"><span class="idx">03</span> The 4-bit quant-drift cliff</p>
-      <h2 id="driftTitle">Why the drafter was retrained on 4-bit features</h2>
-      <p class="sec-lede">A drafter guesses the target's next token from the target's hidden state. Quantize the target and that hidden state moves.
-        Here's how far, as mean cosine against an fp32 reference.</p>
-    </div>
+    <div class="sec-head"><h2 id="rewindTitle">Undoing a token inside a running sum</h2>
+      <p class="lede">An attention layer drops a rejected token by moving a pointer back. A Gated DeltaNet state is a running sum with no slot to move back to, so the engine verifies drafts without writing the live state and replays only the tokens it keeps.</p></div>
+    <figure class="panel rewind" id="rewindFig">
+      <div class="rw-stops" role="tablist" aria-label="Rewind steps" id="rwStops"></div>
+      <canvas class="rw-cv" id="rwCanvas" aria-hidden="true"></canvas>
+      <figcaption class="rw-cap" aria-live="polite"><p class="rw-title" id="rwTitle"></p><p id="rwBody"></p></figcaption>
+    </figure>
+    <p class="fine">Input-buffer replay for speculative decoding of linear-attention models is prior work in 2026:
+      <a href="https://arxiv.org/abs/2610.13778" target="_blank" rel="noopener">ReplaySSM</a>,
+      <a href="https://arxiv.org/abs/2607.16673" target="_blank" rel="noopener">SpecLA</a>,
+      <a href="https://arxiv.org/abs/2611.04055" target="_blank" rel="noopener">HybridSpec</a> and
+      <a href="https://arxiv.org/abs/2608.20961" target="_blank" rel="noopener">TreeWY</a>. This is a browser WebGPU version of the same idea, in plain WGSL.</p>
+  </div>
+</section>
+
+<section id="drift" class="sec" aria-labelledby="driftTitle">
+  <div class="wrap">
+    <div class="sec-head"><h2 id="driftTitle">Why the drafter was retrained on 4-bit features</h2>
+      <p class="lede">A drafter guesses the next token from the target's hidden state. Quantize the target and that hidden state moves. Here's how far, as mean cosine against an fp32 reference.</p></div>
     <div class="seg" role="tablist" aria-label="Model" id="driftTabs">
       <button role="tab" aria-selected="true" data-m="qwen" type="button">Qwen3.5-2B</button>
       <button role="tab" aria-selected="false" data-m="gemma" type="button">Gemma 4 E2B</button>
@@ -329,11 +334,11 @@
 
 <footer class="foot">
   <div class="wrap foot-in">
-    <p><span class="mark sm" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 4.5 10 11l5.5-6.5M10 11v5"/></svg></span> <b data-brand>YouxAI Labs</b> · YouxAI WebGPU</p>
-    <p>A zero-dependency WGSL engine by Kuldeep Singh. Apache-2.0.
-      <a data-repo href="#" rel="noopener">Source</a> · <a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" rel="noopener">Shootout receipt</a> · <a data-repo-path="research/quant-drift" href="#" rel="noopener">Research receipts</a></p>
+    <p><span class="mark sm" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 4.5 10 11l5.5-6.5M10 11v5"/></svg></span> <b data-brand>YouxAI Labs</b>. A zero-dependency WGSL engine by Kuldeep Singh. Apache-2.0.</p>
+    <p class="foot-links"><a data-repo href="#" target="_blank" rel="noopener">Source</a><a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" target="_blank" rel="noopener">Shootout receipt</a><a href="./scoreboard.json" id="sbJson" target="_blank" rel="noopener">Scoreboard JSON</a><a data-repo-path="research/quant-drift/receipts" href="#" target="_blank" rel="noopener">Research receipts</a><span class="build">build <code id="build"></code></span></p>
   </div>
 </footer>
+<div class="rc-pop" id="rcPop" role="dialog" aria-label="Receipt" hidden></div>
 <script type="module" src="./main.ts"></script>
 </body>
 </html>

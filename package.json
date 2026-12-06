@@ -52,7 +52,8 @@
     "dev:demo": "vite --config demo/vite.config.mjs --port 5310 --strictPort",
     "build": "tsc --noEmit && vite build",
     "build:demo": "vite build --config demo/vite.config.mjs",
-    "preview": "vite preview --port 5300"
+    "preview": "vite preview --port 5300",
+    "check:facts": "node scripts/check-demo-facts.mjs"
   },
   "devDependencies": {
     "@webgpu/types": "^0.1.60",

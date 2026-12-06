@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Hardware scoreboard: verified receipts from scoreboard.json, ranked by Turbo tok/s, plus a live row for
-// this tab that slots in once a race here ends with matching SHA-256 hashes. Also builds the prefilled
-// GitHub issue (Submit to Scoreboard) and the X post (Share on X) for that run.
+// Hardware scoreboard: verified receipts from scoreboard.json on one log rail, then one row per GPU. A row measured on
+// other weights than the page ships carries an "earlier weights" tag and sorts below current rows. Ranks appear only
+// from ten verified rows. Wanted rows turn an empty board into an invitation. Also builds the prefilled GitHub issue
+// for a verified run (Submit to scoreboard).
 import board from './scoreboard.json';
-import type { Probe } from './playground';
-import { REPO_URL } from './config';
-
-export const DEMO_URL = 'https://ar5en1c.github.io/youxai-webgpu/demo/';
+import type { HW } from './hardware';
+import { REPO_URL, DEMO_URL } from './config';
+import { isCurrent, num } from './facts';
+import { mountRail, type RailMark } from './rail';
 
 type PromptId = 'json' | 'math' | 'code' | 'prose';
 type View = 'mean' | PromptId;
@@ -18,6 +19,7 @@ export type LiveRun = {
   promptId: PromptId; promptLabel: string;
   plainToks: number; turboToks: number; speedup: number; ttftMs: number; tau: number; tokens: number;
   gpuResident: boolean; modelId: string; drafterSha256: string; outputSha256: string; exact: boolean; date: string;
+  plainTimes: number[]; turboTimes: number[];
 };
 
 const VIEWS: { id: View; label: string }[] = [
@@ -27,44 +29,38 @@ const VIEW_NAME: Record<View, string> = { mean: '4-prompt mean', json: 'JSON ext
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-// The 1e-9 nudge rounds a half like 76.05 up, as written in the receipts, instead of down from its binary value.
-const num = (x: number | null | undefined, d = 1) => (x !== null && x !== undefined && Number.isFinite(x) ? (x + Math.sign(x) * 1e-9).toFixed(d) : '-');
 const r2 = (x: number) => Math.round(x * 100) / 100;
 
-type Line = { key: string; gpu: string; meta: string; turbo: number; plain: number | null; speedup: number | null; ttft: number | null; live: boolean; note: string };
+type Line = { key: string; gpu: string; meta: string; turbo: number; plain: number | null; speedup: number | null; ttft: number | null; live: boolean; current: boolean; note: string; lo?: number; hi?: number };
 
 function lineOf(row: Row, view: View): Line | null {
   const pp = view === 'mean' ? null : row.perPrompt[view];
   const turbo = pp ? pp.turboToks : row.turboToks;
-  if (!Number.isFinite(turbo)) return null;
+  if (typeof turbo !== 'number') return null;
   const plain = pp ? pp.plainToks : row.plainToks;
+  const spread = Object.values(row.perPrompt).map((p) => p.turboToks).filter((v): v is number => typeof v === 'number');
   return {
-    key: row.id, gpu: row.gpu, meta: `${row.arch.replace(/-/g, ' ')} · ${row.os} · ${row.browser}`,
-    turbo, plain, speedup: plain ? turbo / plain : view === 'mean' ? row.speedup : null,
-    ttft: pp ? pp.ttftMs : row.ttftMs, live: false, note: row.note,
+    key: row.id, gpu: row.gpu, meta: `${row.os}, ${row.browser}`,
+    turbo, plain: typeof plain === 'number' ? plain : null,
+    speedup: typeof plain === 'number' ? turbo / plain : view === 'mean' ? row.speedup : null,
+    ttft: pp ? pp.ttftMs : row.ttftMs, live: false, current: isCurrent(row), note: row.note,
+    lo: view === 'mean' && spread.length ? Math.min(...spread) : undefined, hi: view === 'mean' && spread.length ? Math.max(...spread) : undefined,
   };
 }
 
 function liveLine(run: LiveRun): Line {
   return {
-    key: 'live', gpu: run.gpu,
-    meta: [run.arch !== '-' && !run.gpu.toLowerCase().includes(run.arch.toLowerCase()) ? run.arch : '', run.os, run.browser].filter(Boolean).join(' · '),
-    turbo: run.turboToks, plain: run.plainToks, speedup: run.speedup, ttft: run.ttftMs, live: true,
+    key: 'live', gpu: run.gpu, meta: `${run.os}, ${run.browser}, measured in this tab`,
+    turbo: run.turboToks, plain: run.plainToks, speedup: run.speedup, ttft: run.ttftMs, live: true, current: true,
     note: `Measured in this tab, ${run.tokens} tokens, SHA-256 exact.`,
   };
 }
 
-/** Rows for one view, fastest Turbo first, with the live run inserted at its rank. */
+/** Rows for one view: current weights first, fastest Turbo first, with the live run inserted. */
 export function ranked(view: View, run: LiveRun | null): Line[] {
   const out = board.rows.map((r) => lineOf(r, view)).filter((l): l is Line => !!l);
-  if (run && run.exact && run.promptId === view) out.push(liveLine(run));
-  return out.sort((a, b) => b.turbo - a.turbo);
-}
-
-/** Where a verified run lands among the receipts on its own prompt: 1-based rank and field size. */
-export function rankOf(run: LiveRun): { rank: number; of: number } {
-  const list = ranked(run.promptId, run);
-  return { rank: list.findIndex((l) => l.live) + 1, of: list.length };
+  if (run && run.exact && (run.promptId === view)) out.push(liveLine(run));
+  return out.sort((a, b) => Number(b.current) - Number(a.current) || b.turbo - a.turbo);
 }
 
 /** The JSON a maintainer pastes into scoreboard.json, minus the id and source they assign on merge. */
@@ -84,9 +80,9 @@ export function issueUrl(run: LiveRun): string {
   const json = JSON.stringify(p, null, 2);
   const q = new URLSearchParams({
     template: 'scoreboard.yml',
-    title: `[Scoreboard] ${run.gpu} · ${num(run.turboToks)} tok/s Turbo · ${run.promptLabel}`,
+    title: `[Scoreboard] ${run.gpu}, ${num(run.turboToks)} tok/s Turbo, ${run.promptLabel}`,
     gpu: run.gpu,
-    vendor_arch: `${run.vendor || 'unknown'} / ${run.arch}`,
+    vendor_arch: `${run.vendor || 'unknown'} / ${run.arch || '-'}`,
     os_browser: `${run.os} / ${run.browser}`,
     prompt: run.promptLabel,
     plain_toks: num(run.plainToks, 2),
@@ -105,49 +101,56 @@ export function issueUrl(run: LiveRun): string {
   return `${REPO_URL}/issues/new?${q.toString()}`;
 }
 
-export function shareText(run: LiveRun): string {
-  return `Qwen3.5-2B running locally in ${run.browser.split(' ')[0]} on my ${run.gpu}: ${num(run.turboToks)} tok/s with EAGL1 speculative decoding, `
-    + `${num(run.speedup, 2)}x plain greedy. Both runs gave the same ${run.tokens} tokens, checked by SHA-256.\n\nTry it on your GPU: ${DEMO_URL}`;
-}
-
-export function shareUrl(run: LiveRun): string {
-  return `https://x.com/intent/tweet?${new URLSearchParams({ text: shareText(run) }).toString()}`;
-}
-
 export function mountScoreboard() {
   const root = $('#scoreboard');
-  const list = $('#sbList', root), tabs = $('#sbViews', root), cap = $('#sbCap', root);
-  let view: View = 'mean';
+  const list = $('#sbList', root), views = $('#sbViews', root), cap = $('#sbCap', root), tabs = $('#sbTabs', root);
+  const rail = mountRail($<HTMLCanvasElement>('#sbRail', root));
+  let view: View = 'mean', tab: 'runs' | 'probes' = 'runs';
   let run: LiveRun | null = null;
-  let hw: Probe | null = null;
+  let hw: HW | null = null;
 
-  tabs.innerHTML = VIEWS.map((v) => `<button class="chip" type="button" role="radio" data-v="${v.id}" aria-checked="${v.id === view}">${v.label}</button>`).join('');
-  tabs.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => { view = b.dataset.v as View; render(); }));
+  views.innerHTML = VIEWS.map((v) => `<button class="chip" type="button" role="radio" data-v="${v.id}" aria-checked="${v.id === view}">${v.label}</button>`).join('');
+  views.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => { view = b.dataset.v as View; render(); }));
+  tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.l as 'runs' | 'probes'; render(); }));
+
+  // Row dots share one log axis, 10 to 1,000 tok/s, so 15 and 700 both read.
+  const pos = (v: number) => Math.max(0, Math.min(1, (Math.log10(v) - 1) / 2));
 
   function render(): void {
-    tabs.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String((c as HTMLElement).dataset.v === view)));
+    views.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String((c as HTMLElement).dataset.v === view)));
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.l === tab)));
+    views.hidden = tab !== 'runs';
+    if (tab === 'probes') {
+      rail.set([]);
+      list.innerHTML = '<li class="sb-row wanted">No probe submissions yet. Probe results are projections from a 10 second kernel test, so they stay on this list and never mix with verified runs.</li>';
+      cap.textContent = '';
+      return;
+    }
     const lines = ranked(view, run);
-    const max = Math.max(...lines.map((l) => l.turbo), 1);
-    list.innerHTML = lines.map((l, i) => `
-      <li class="sb-row${l.live ? ' live' : ''}" title="${esc(l.note)}">
-        <span class="sb-rank">${i + 1}</span>
-        <span class="sb-gpu"><b>${esc(l.live ? 'Your GPU (this tab)' : l.gpu)}</b><small>${esc(l.live ? `${l.gpu} · ${l.meta}` : l.meta)}</small></span>
-        <span class="sb-bar" aria-hidden="true"><i style="--w:${(l.turbo / max).toFixed(4)}"></i></span>
+    const marks: RailMark[] = lines.map((l, i) => ({ id: l.key, label: l.live ? 'you' : l.gpu, value: l.turbo, lo: l.lo, hi: l.hi, kind: l.live ? 'measured' : 'recorded', emphasis: i === 0, faint: !l.current }));
+    rail.set(marks);
+    const showRank = lines.filter((l) => !l.live).length >= 10;
+    list.innerHTML = lines.map((l, i) => {
+      const cells = [
+        l.plain !== null ? `<span class="sb-num"><b>${num(l.plain)}</b><small>plain</small></span>` : '',
+        l.speedup !== null ? `<span class="sb-num"><b>${num(l.speedup, 2)}x</b><small>speedup</small></span>` : '',
+        l.ttft !== null ? `<span class="sb-num"><b>${Math.round(l.ttft)}</b><small>first token, ms</small></span>` : '',
+      ].join('');
+      return `<li class="sb-row${l.live ? ' live' : ''}${l.current ? '' : ' earlier'}" title="${esc(l.note)}">
+        <span class="sb-gpu"><b>${showRank ? `${i + 1}. ` : ''}${esc(l.live ? `Your ${l.gpu}` : l.gpu)}${l.current ? '' : '<span class="tag">earlier weights</span>'}</b><small>${esc(l.meta)}</small></span>
+        <span class="sb-dot" aria-hidden="true"><i style="left:${(pos(l.turbo) * 100).toFixed(2)}%"></i></span>
         <span class="sb-num sb-turbo"><b>${num(l.turbo)}</b><small>tok/s Turbo</small></span>
-        <span class="sb-num"><b>${num(l.plain)}</b><small>plain</small></span>
-        <span class="sb-num"><b>${l.speedup ? `${num(l.speedup, 2)}x` : '-'}</b><small>speedup</small></span>
-        <span class="sb-num"><b>${l.ttft !== null ? Math.round(l.ttft) : '-'}</b><small>TTFT ms</small></span>
-      </li>`).join('');
-    const pending = !run && hw?.ok ? ` Your ${esc(hw.adapter)} isn't on the board yet.` : '';
-    cap.innerHTML = `Ranked by Turbo tok/s on <b>${VIEW_NAME[view]}</b>.${run && run.exact && run.promptId !== view ? ` Your run is on ${esc(run.promptLabel)}.` : pending}`;
+        <span class="sb-rest">${cells}</span>
+      </li>`;
+    }).join('') + board.wanted.map((g) => `<li class="sb-row wanted">No verified run on ${esc(g)} yet. Have one? <a href="#playground" data-go="race">Run the race.</a></li>`).join('');
+    const earlier = lines.filter((l) => !l.current && !l.live).map((l) => l.gpu);
+    const yours = run && run.exact && run.promptId !== view ? ` Your run is on ${esc(run.promptLabel)}.` : !run && hw?.ok ? ` Your ${esc(hw.name)} isn't on the board yet.` : '';
+    cap.innerHTML = `Turbo tok/s on <b>${VIEW_NAME[view]}</b>, log axis.${earlier.length ? ` ${esc(earlier.join(', '))} ran the earlier 64K vocabulary weights; its clean base receipt isn't committed yet.` : ''}${yours}`;
   }
 
   render();
   return {
-    hardware(p: Probe): void { hw = p; render(); },
-    live(r: LiveRun): void {
-      if (!r.exact) return;
-      run = r; view = r.promptId; render();
-    },
+    hardware(p: HW): void { hw = p; render(); },
+    live(r: LiveRun): void { if (!r.exact) return; run = r; view = r.promptId; tab = 'runs'; render(); },
   };
 }

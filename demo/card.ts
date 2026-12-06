@@ -1,162 +1,147 @@
 // SPDX-License-Identifier: Apache-2.0
-// 1200x675 PNG benchmark receipt, drawn on a canvas. Works for the recorded M1 receipt and for a live run.
-import { BRAND, REPO_SLUG } from './config';
+// The share card, 1200x675 logical at 2x (2400x1350 backing store). Thumbnail first: at 350 px wide the number, the
+// GPU name and the brand must still read. No text under 22 logical px, no stroke under 2. Three variants that can't
+// be confused: verified (solid vermilion cells and a hash plate), probe (hollow ink cells, or measured GB/s with no
+// plate) and recorded (solid ink cells, from a receipt).
+import { drawMatrix, readoutText, rect } from './matrix';
+import { drawPlate } from './plate';
+import { drawTape, pacedTimes } from './tape';
+import { CARD_URL } from './config';
+import { factText } from './facts';
 
-export type CardData = {
-  kind: 'recorded' | 'live';
-  prompt: string;
-  tokens: number;
-  plainTps: number;
-  specTps: number;
-  tau: number;
-  gpu: string;
-  browser: string;
-  exact: boolean;
-  exactLine: string; // e.g. "720/720 live runs" or "sha256 3fa1c0..."
-  date: string;
-  /** Live runs only: where this run ranks on the hardware scoreboard. */
-  board?: string;
-  /** Recorded runs: the small label inside the stamp. */
-  stamp?: string;
-};
+export type CardData =
+  | { kind: 'verified'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
+      plainTps: number; turboTps: number; plainTimes: number[]; turboTimes: number[]; sha256: string; date: string }
+  | { kind: 'probe'; gpu: string; browser: string; os: string; streamGBs: number; computeGFlops: number;
+      projLo: number | null; projHi: number | null;
+      caps: { webgpu: boolean; f16: boolean; sg32: boolean; maxBufferMiB: number }; date: string }
+  | { kind: 'recorded'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
+      plainTps: number; turboTps: number; plainTtftMs: number; turboTtftMs: number; sha256?: string; date: string; receipt: string };
 
-const W = 1200, H = 675;
-
-type Pal = { bg: string; card: string; ink: string; ink2: string; muted: string; line: string; signal: string; titanium: string; ok: string; bad: string; grid: string };
-const DARK: Pal = { bg: '#090a0d', card: '#101115', ink: '#f2f1ed', ink2: '#b3b5bb', muted: '#80838c', line: 'rgba(255,255,255,0.09)', signal: '#ff5b24', titanium: '#7c8698', ok: '#3ccf8e', bad: '#ff5f56', grid: 'rgba(255,255,255,0.06)' };
-const LIGHT: Pal = { bg: '#f4f3ef', card: '#fbfaf7', ink: '#111216', ink2: '#3d4048', muted: '#6c6f77', line: 'rgba(17,18,22,0.12)', signal: '#e2470f', titanium: '#6f7a8c', ok: '#138a52', bad: '#c0352b', grid: 'rgba(17,18,22,0.07)' };
-
+export const W = 1200, H = 675;
+type Pal = { bg: string; ink: string; ink2: string; ink3: string; off: string; signal: string; signalInk: string; ok: string; well: string };
+const DARK: Pal = { bg: '#0a0a0b', ink: '#f3f1ec', ink2: '#b9b6ae', ink3: '#8a877f', off: 'rgba(243,241,236,.07)', signal: '#ff5a1f', signalInk: '#ff7a47', ok: '#35c486', well: '#060607' };
+const LIGHT: Pal = { bg: '#f3f1ec', ink: '#141312', ink2: '#45423d', ink3: '#6b6760', off: 'rgba(20,19,18,.07)', signal: '#d63f0e', signalInk: '#b8360a', ok: '#12784a', well: '#e9e6df' };
 const SANS = '"Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 const MONO = '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace';
+const r1 = (x: number) => (x + 1e-9).toFixed(1);
 
-function rr(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
-  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+function fitText(c: CanvasRenderingContext2D, s: string, max: number, weight: number, from: number, to: number): void {
+  for (let px = from; px >= to; px -= 2) { c.font = `${weight} ${px}px ${SANS}`; if (c.measureText(s).width <= max) return; }
 }
-
-function fit(c: CanvasRenderingContext2D, s: string, max: number): string {
+function fitString(c: CanvasRenderingContext2D, s: string, max: number): string {
   if (c.measureText(s).width <= max) return s;
   let t = s;
   while (t.length > 1 && c.measureText(`${t}...`).width > max) t = t.slice(0, -1);
   return `${t}...`;
 }
 
-export async function drawReceipt(d: CardData, theme: 'dark' | 'light'): Promise<HTMLCanvasElement> {
-  try {
-    await Promise.all([`600 20px "Geist"`, `500 20px "Geist Mono"`].map((f) => document.fonts.load(f)));
-  } catch { /* fall back to system fonts */ }
-  const p = theme === 'light' ? LIGHT : DARK;
-  const cv = document.createElement('canvas');
-  cv.width = W; cv.height = H;
-  const c = cv.getContext('2d')!;
-
-  // Matte canvas with the house dot matrix, brightest toward the top right.
-  c.fillStyle = p.bg; c.fillRect(0, 0, W, H);
-  const hair = theme === 'light' ? '17,18,22' : '255,255,255';
-  for (let y = 50; y < H - 40; y += 22) for (let x = 50; x < W - 40; x += 22) {
-    const d = Math.hypot(x - 1100, y - 40) / 900;
-    const a = Math.max(0, 0.11 - d * 0.1);
-    if (a > 0.004) { c.fillStyle = `rgba(${hair},${a.toFixed(3)})`; c.fillRect(x - 1, y - 1, 2, 2); }
-  }
-  c.strokeStyle = p.line; c.lineWidth = 1;
-  rr(c, 28.5, 28.5, W - 57, H - 57, 22); c.stroke();
-
-  // Header.
-  c.fillStyle = p.ink; rr(c, 64, 62, 40, 40, 9); c.fill();
-  c.strokeStyle = p.signal; c.lineWidth = 3.2; c.lineCap = 'square'; c.lineJoin = 'miter';
-  c.beginPath(); c.moveTo(74, 72); c.lineTo(84, 84); c.lineTo(94, 72); c.moveTo(84, 84); c.lineTo(84, 93); c.stroke();
+function header(c: CanvasRenderingContext2D, p: Pal, right: string): void {
+  c.fillStyle = p.ink; rect(c, 56, 56, 48, 48, 11); c.fill();
+  c.strokeStyle = p.signal; c.lineWidth = 3.6; c.lineCap = 'square'; c.lineJoin = 'miter';
+  c.beginPath(); c.moveTo(68, 68); c.lineTo(80, 82); c.lineTo(92, 68); c.moveTo(80, 82); c.lineTo(80, 93); c.stroke();
   c.lineCap = 'butt';
-  c.fillStyle = p.ink; c.font = `600 24px ${SANS}`; c.fillText(BRAND, 120, 82);
-  c.fillStyle = p.muted; c.font = `500 15px ${MONO}`; c.fillText('YOUXAI WEBGPU · QWEN3.5-2B', 120, 103);
-  c.textAlign = 'right';
-  c.fillStyle = p.muted; c.font = `500 14px ${MONO}`;
-  c.fillText(d.kind === 'live' ? 'LIVE RUN RECEIPT' : 'RECORDED BENCHMARK RECEIPT', W - 64, 80);
-  c.fillText(d.date, W - 64, 102);
+  c.fillStyle = p.ink; c.font = `600 30px ${SANS}`; c.textAlign = 'left'; c.fillText('YouxAI WebGPU', 120, 90);
+  c.fillStyle = p.ink2; c.font = `500 22px ${MONO}`; c.textAlign = 'right'; c.fillText(right, 1144, 90);
   c.textAlign = 'left';
-  c.strokeStyle = p.line; c.setLineDash([4, 6]); c.beginPath(); c.moveTo(64, 132); c.lineTo(W - 64, 132); c.stroke(); c.setLineDash([]);
+}
 
-  // Headline: speedup.
-  const speed = d.plainTps > 0 ? d.specTps / d.plainTps : NaN;
-  c.fillStyle = p.muted; c.font = `500 14px ${MONO}`; c.fillText('SPEEDUP OVER PLAIN GREEDY DECODE', 64, 178);
-  c.fillStyle = p.signal; c.font = `600 132px ${SANS}`;
-  const sp = Number.isFinite(speed) ? `${speed.toFixed(2)}x` : 'n/a';
-  c.fillText(sp, 58, 312);
-  const spW = c.measureText(sp).width;
-  c.fillStyle = p.ink2; c.font = `500 18px ${SANS}`;
-  c.fillText(fit(c, `Qwen3.5-2B · ${d.prompt} · ${d.tokens} tokens`, 470 - Math.max(0, spW - 300)), 64, 350);
+function gpuLine(c: CanvasRenderingContext2D, p: Pal, gpu: string, y: number): void {
+  c.fillStyle = p.ink;
+  fitText(c, gpu, 820, 600, 50, 36);
+  c.fillText(fitString(c, gpu, 820), 56, y);
+}
 
-  // Bars.
-  const bx = 600, bw = 536, max = Math.max(120, Math.ceil(Math.max(d.plainTps, d.specTps) / 20) * 20);
-  const bar = (y: number, label: string, v: number, color: string, strong: boolean) => {
-    c.fillStyle = p.muted; c.font = `500 13px ${MONO}`; c.fillText(label, bx, y);
-    c.fillStyle = p.grid; rr(c, bx, y + 14, bw, 30, 7); c.fill();
-    c.fillStyle = color; rr(c, bx, y + 14, Math.max(8, (v / max) * bw), 30, 7); c.fill();
-    c.textAlign = 'right';
-    c.font = `500 13px ${MONO}`; c.fillStyle = p.muted; c.fillText('TOK/S', bx + bw, y);
-    const uw = c.measureText('TOK/S').width + 10;
-    c.fillStyle = strong ? p.ink : p.ink2; c.font = `600 ${strong ? 44 : 34}px ${MONO}`;
-    c.fillText(v.toFixed(2), bx + bw - uw, y);
-    c.textAlign = 'left';
-  };
-  bar(206, 'PLAIN GREEDY · d0', d.plainTps, p.titanium, false);
-  bar(316, 'SPECULATIVE · EAGL1 K=2', d.specTps, p.signal, true);
+function cta(c: CanvasRenderingContext2D, p: Pal, y: number): void {
+  c.font = `500 26px ${SANS}`;
+  c.fillStyle = p.ink; const lead = 'Test your GPU: '; c.fillText(lead, 56, y);
+  c.fillStyle = p.signalInk; c.fillText(CARD_URL, 56 + c.measureText(lead).width, y);
+}
 
-  // Detail grid.
-  const rows: [string, string][] = [
-    ['GPU', d.gpu], ['BROWSER', d.browser],
-    ['TAU (TOKENS/PASS)', Number.isFinite(d.tau) && d.tau > 0 ? d.tau.toFixed(3) : 'n/a'],
-    d.board ? ['HARDWARE SCOREBOARD', d.board] : ['DRAFTER', 'EAGL1 25.9 MiB, 4-bit target'],
-  ];
-  const gy = 420;
-  c.strokeStyle = p.line; c.beginPath(); c.moveTo(64, gy - 22); c.lineTo(W - 64, gy - 22); c.stroke();
-  rows.forEach(([k, v], i) => {
-    const x = 64 + (i % 2) * 536, y = gy + Math.floor(i / 2) * 58;
-    c.fillStyle = p.muted; c.font = `500 12.5px ${MONO}`; c.fillText(k, x, y);
-    c.fillStyle = p.ink; c.font = `500 19px ${SANS}`; c.fillText(fit(c, v, 500), x, y + 26);
-  });
+function readout(c: CanvasRenderingContext2D, p: Pal, text: string, ink: string, style: 'fill' | 'hollow', x: number, y: number, cols: number, pitch: number): void {
+  const gap = pitch * 0.2;
+  drawMatrix(c, text, x, y, { cell: pitch - gap, gap, cols, on: ink, off: p.off, style });
+}
 
-  // Seal.
-  const sy = 546;
-  const ok = d.exact;
-  c.fillStyle = ok ? (theme === 'light' ? 'rgba(19,138,82,0.09)' : 'rgba(46,194,126,0.12)') : 'rgba(239,91,79,0.12)';
-  rr(c, 64, sy, 640, 58, 12); c.fill();
-  c.strokeStyle = ok ? p.ok : p.bad; c.lineWidth = 1.5; rr(c, 64.5, sy + .5, 639, 57, 12); c.stroke();
-  c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round';
-  c.beginPath(); c.moveTo(92, sy + 16); c.lineTo(80, sy + 21); c.lineTo(80, sy + 30); c.quadraticCurveTo(80, sy + 42, 92, sy + 47);
-  c.quadraticCurveTo(104, sy + 42, 104, sy + 30); c.lineTo(104, sy + 21); c.closePath(); c.stroke();
-  if (ok) { c.beginPath(); c.moveTo(86.5, sy + 31); c.lineTo(90.5, sy + 35); c.lineTo(98, sy + 27); c.stroke(); }
-  c.fillStyle = ok ? p.ok : p.bad; c.font = `600 19px ${MONO}`;
-  c.fillText(ok ? 'SHA-256 EXACT MATCH' : 'SHA-256 MISMATCH', 120, sy + 27);
-  c.font = `500 14px ${MONO}`; c.fillStyle = p.ink2; c.fillText(fit(c, d.exactLine, 560), 120, sy + 47);
+export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 2 = 2, og = false): Promise<HTMLCanvasElement> {
+  try {
+    await Promise.all([`600 50px "Geist"`, `500 26px "Geist"`, `400 26px "Geist"`, `500 22px "Geist Mono"`].map((f) => document.fonts.load(f)));
+  } catch { /* system fonts */ }
+  const p = theme === 'light' ? LIGHT : DARK;
+  const h = og ? 630 : H;
+  const cv = document.createElement('canvas');
+  cv.width = W * scale; cv.height = h * scale;
+  const c = cv.getContext('2d')!;
+  c.scale(scale, scale);
+  c.fillStyle = p.bg; c.fillRect(0, 0, W, h);
+  c.textBaseline = 'alphabetic';
+  const dy = og ? -45 : 0; // the 1200x630 unfurl image drops the context line and lifts the lower band
 
-  // Archival stamp.
-  c.save();
-  c.translate(1046, 560); c.rotate(-0.16);
-  const ink = d.exact ? p.signal : p.bad;
-  c.strokeStyle = ink; c.fillStyle = ink; c.globalAlpha = 0.88;
-  c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 70, 0, Math.PI * 2); c.stroke();
-  c.lineWidth = 1; c.beginPath(); c.arc(0, 0, 51, 0, Math.PI * 2); c.stroke();
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = `600 22px ${SANS}`; c.fillText(d.exact ? 'Verified' : 'Mismatch', 0, -4);
-  c.font = `600 9.5px ${MONO}`; c.fillText(d.kind === 'live' ? 'LIVE RUN' : (d.stamp ?? 'M1 RECEIPT'), 0, 19);
-  c.font = `600 10px ${MONO}`;
-  const ring = `${BRAND.toUpperCase()} · ARCHIVAL · ${d.exact ? 'VERIFIED' : 'UNVERIFIED'} RECEIPT · `.split('');
-  ring.forEach((ch, i) => { c.save(); c.rotate((i / ring.length) * Math.PI * 2); c.fillText(ch, 0, -60.5); c.restore(); });
-  c.restore();
+  if (d.kind === 'probe') {
+    const proj = d.projLo !== null && d.projHi !== null ? (d.projLo + d.projHi) / 2 : null;
+    header(c, p, `GPU test, ${d.date}`);
+    c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3;
+    c.fillText(proj !== null ? 'projected tokens per second, plain decode' : 'measured, GB/s streamed', 56, 148);
+    if (proj !== null) readout(c, p, readoutText(proj, '~'), p.ink, 'hollow', 56, 168, 27, 30);
+    else readout(c, p, readoutText(d.streamGBs), p.signal, 'fill', 56, 168, 27, 30);
+    c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3; c.textAlign = 'right';
+    c.fillText(proj !== null ? 'measured, GB/s' : 'measured, GFLOPS', 1144, 148);
+    readout(c, p, proj !== null ? readoutText(d.streamGBs) : String(Math.round(d.computeGFlops)).slice(0, 4), p.signal, 'fill', 935, 168, 19, 11);
+    c.font = `500 24px ${SANS}`; c.fillStyle = p.ok; c.fillText('known answer passed', 1144, 290); c.textAlign = 'left';
+    gpuLine(c, p, d.gpu, 456);
+    if (!og) { c.font = `400 26px ${SANS}`; c.fillStyle = p.ink2; c.fillText(`${d.browser} on ${d.os}. 10 second test, ${factText('probe.download')}.`, 56, 504); }
+    const caps: [boolean, string][] = [[d.caps.webgpu, 'WebGPU'], [d.caps.f16, 'shader-f16'], [d.caps.sg32, '32-lane subgroups'], [d.caps.maxBufferMiB >= 1024, `max buffer ${d.caps.maxBufferMiB.toLocaleString('en-US')} MiB`]];
+    let x = 56;
+    c.font = `500 24px ${SANS}`;
+    for (const [on, label] of caps) {
+      c.lineWidth = 2;
+      if (on) { c.fillStyle = p.ink; rect(c, x, 548 + dy, 22, 22, 3); c.fill(); }
+      else { c.strokeStyle = p.ink3; rect(c, x + 1, 549 + dy, 20, 20, 3); c.stroke(); }
+      c.fillStyle = on ? p.ink : p.ink3; c.fillText(label, x + 34, 568 + dy);
+      x += 34 + c.measureText(label).width + 40;
+    }
+    c.font = `400 22px ${SANS}`; c.fillStyle = p.ink3;
+    c.fillText(proj !== null ? 'A projection from a 10 s kernel test. Verified runs carry a hash plate.' : 'A 10 s kernel test with a known answer check. Verified runs carry a hash plate.', 56, 606 + dy);
+    cta(c, p, 646 + dy);
+    return cv;
+  }
 
-  // Footer.
-  c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
-  c.fillStyle = p.muted; c.font = `500 13px ${MONO}`;
-  c.fillText(`github.com/${REPO_SLUG}`, 64, 632);
+  const verified = d.kind === 'verified';
+  header(c, p, `${verified ? 'verified run' : 'recorded run'}, ${d.date}`);
+  c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3;
+  c.fillText(`tokens per second, Turbo, ${d.prompt}`, 56, 148);
+  readout(c, p, readoutText(d.turboTps), verified ? p.signal : p.ink, 'fill', 56, 168, 27, 30);
+  if (d.sha256) {
+    c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3; c.textAlign = 'right'; c.fillText(`SHA-256, ${d.tokens} tokens`, 1144, 148);
+    drawPlate(c, d.sha256, 936, 168, { pitch: 13, on: p.ink, off: p.off });
+    c.font = `500 24px ${SANS}`; c.fillStyle = p.ok; c.fillText(verified ? 'same hash on both runs' : 'same hash', 1144, 412); c.textAlign = 'left';
+  }
+  gpuLine(c, p, d.gpu, 456);
+  if (!og) { c.font = `400 26px ${SANS}`; c.fillStyle = p.ink2; c.fillText(`Qwen3.5-2B in ${d.browser} on ${d.os}. No server.`, 56, 504); }
+  const plainT = verified ? d.plainTimes : pacedTimes(d.plainTtftMs, d.plainTps, d.tokens);
+  const turboT = verified ? d.turboTimes : pacedTimes(d.turboTtftMs, d.turboTps, d.tokens);
+  const tMax = Math.max(plainT[plainT.length - 1] ?? 1, turboT[turboT.length - 1] ?? 1);
+  c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3;
+  c.fillText('plain', 56, 558 + dy); c.fillText('Turbo', 56, 592 + dy);
+  drawTape(c, plainT, 150, 540 + dy, { width: 700, height: 22, tMax, ink: p.ink2, lane: p.well });
+  drawTape(c, turboT, 150, 574 + dy, { width: 700, height: 22, tMax, ink: verified ? p.signal : p.ink, lane: p.well });
+  c.textAlign = 'right'; c.font = `600 26px ${SANS}`; c.fillStyle = p.ink;
+  c.fillText(`${r1(d.plainTps)} tok/s`, 1144, 560 + dy);
+  c.fillText(`${(d.turboTps / d.plainTps + 1e-9).toFixed(2)}x with EAGL1`, 1144, 594 + dy);
+  c.textAlign = 'left';
+  if (!verified) { c.font = `400 22px ${SANS}`; c.fillStyle = p.ink3; c.textAlign = 'right'; c.fillText('tapes paced from the measured rate', 1144, 646 + dy); c.textAlign = 'left'; }
+  cta(c, p, 646 + dy);
   return cv;
 }
 
-export async function downloadReceipt(d: CardData, theme: 'dark' | 'light', name: string): Promise<void> {
-  const cv = await drawReceipt(d, theme);
-  const blob = await new Promise<Blob | null>((res) => cv.toBlob(res, 'image/png'));
-  if (!blob) return;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+export async function cardBlob(d: CardData, theme: 'dark' | 'light'): Promise<Blob> {
+  const cv = await drawCard(d, theme, 2);
+  const b = await new Promise<Blob | null>((res) => cv.toBlob(res, 'image/png'));
+  if (!b) throw new Error('PNG encode failed');
+  return b;
+}
+
+export function cardName(d: CardData): string {
+  const slug = d.gpu.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'gpu';
+  return `youxai-${d.kind}-${slug}-${d.date}.png`;
 }

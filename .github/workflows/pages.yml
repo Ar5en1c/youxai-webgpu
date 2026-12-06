@@ -30,6 +30,8 @@ jobs:
       - run: npx vite build
         env:
           PAGES_BASE: /youxai-webgpu/
+      # Every number on the demo comes from demo/facts.ts and agrees with its receipt.
+      - run: node scripts/check-demo-facts.mjs
       # The draft race demo, served at /<repo>/demo/.
       - run: npx vite build --config demo/vite.config.mjs
         env:

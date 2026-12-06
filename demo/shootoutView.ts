@@ -1,70 +1,120 @@
 // SPDX-License-Identifier: Apache-2.0
-// Section 01: the Lane 17A same-session shootout as four comparison meters, a per-prompt table and the notes
-// that keep it honest (plain vs plain next to Turbo vs plain, vocab trim, different quantizations, output quality).
+// The Lane 17A same-session shootout: four token tapes on one time axis (YouxAI plain, YouxAI Turbo, Transformers.js,
+// WebLLM), one compact table with multiples, a per-prompt disclosure and the notes that keep it honest. Tapes are paced
+// from each engine's measured TTFT and decode rate; the receipt keeps no per-token times.
 import { ENGINES, SHOOTOUT_META as M, SHOOTOUT_PROMPTS } from './shootout';
+import { drawTape, pacedTimes } from './tape';
+import { fitCanvas, redrawOn, token } from './matrix';
+import { num } from './facts';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-const fmt = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
 const runtime = (e: { jsBytes: number; wasmBytes: number; otherRuntimeBytes: number }) => e.jsBytes + e.wasmBytes + e.otherRuntimeBytes;
-const size = (b: number) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.floor(b / 1e3)} KB`);
+const size = (b: number) => (b >= 1e9 ? `${num(b / 1e9, 2)} GB` : b >= 1e6 ? `${num(b / 1e6, 1)} MB` : `${Math.floor(b / 1e3)} KB`);
 const SHORT: Record<string, string> = { json: 'JSON', math: 'Math', code: 'Code', prose: 'Prose' };
-const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+type PromptId = 'json' | 'math' | 'code' | 'prose';
 
-type Bar = { k: string; v: number; label: string; c: string };
-type Metric = { title: string; unit: string; better: 'higher' | 'lower'; bars: Bar[]; note: string };
+const LANES = [
+  { key: 'base', name: 'YouxAI WebGPU', sub: 'plain decoding', ink: '--ink' },
+  { key: 'turbo', name: 'YouxAI WebGPU Turbo', sub: 'with the EAGL1 drafter', ink: '--ink' },
+  { key: 'tjs', name: `Transformers.js ${ENGINES.tjs.version}`, sub: 'no drafter here', ink: '--ink-2' },
+  { key: 'webllm', name: `WebLLM ${ENGINES.webllm.version}`, sub: 'no drafter here', ink: '--ink-3' },
+] as const;
 
 export function mountShootout(): void {
+  $('#shootLede').textContent = `Qwen3.5-2B on three browser engines, each with its own 4-bit build. The same four prompts, greedy decoding, ${M.rounds} alternated rounds per engine, all in one session on one ${M.hw} in ${M.chrome.replace('Google ', '').replace(/\.\d+\.\d+\.\d+$/, '')}, ${M.date}.`;
+  mountTapeRace();
+  mountTable();
+  mountNotes();
+}
+
+function mountTapeRace(): void {
+  const lanesEl = $('#rfLanes'), chips = $('#rfPrompts'), call = $('#rfCall');
+  let pid: PromptId = 'math', t = 0, raf = 0, t0 = 0, played = false;
+  lanesEl.innerHTML = LANES.map((l) => `<div class="rf-lane" data-k="${l.key}"><span class="n">${l.name}<small>${l.sub}</small></span><canvas aria-hidden="true"></canvas><span class="v"><b></b><small></small></span></div>`).join('');
+  chips.innerHTML = SHOOTOUT_PROMPTS.map((p) => `<button class="chip" type="button" role="radio" data-p="${p.id}" aria-checked="${p.id === pid}">${SHORT[p.id]}</button>`).join('');
+  const lanes = () => LANES.map((l) => {
+    const pp = ENGINES[l.key].perPrompt[pid];
+    const times = pacedTimes(pp.ttftMs, pp.tokS, pp.tokens);
+    return { ...l, pp, times, end: times[times.length - 1]! };
+  });
+  const draw = () => {
+    const ls = lanes(), tMax = Math.max(...ls.map((l) => l.end));
+    for (const l of ls) {
+      const row = $(`.rf-lane[data-k="${l.key}"]`, lanesEl), cv = $<HTMLCanvasElement>('canvas', row);
+      const { w, h, c } = fitCanvas(cv);
+      c.clearRect(0, 0, w, h);
+      drawTape(c, l.times.filter((x) => x <= t), 0, 0, { width: w, height: h, tMax, ink: token(l.ink), lane: token('--well'), playhead: t < tMax ? t : undefined, head: token('--ink-3') });
+      const n = l.times.filter((x) => x <= t).length;
+      $('b', row).textContent = `${num(l.pp.tokS)} tok/s`;
+      $('small', row).textContent = n >= l.pp.tokens ? `${l.pp.tokens} tokens in ${num(l.end / 1000, 2)} s` : `${n} of ${l.pp.tokens} tokens`;
+    }
+    const base = ls[0]!;
+    if (t >= base.end) {
+      const pct = (l: (typeof ls)[number]) => Math.round((l.times.filter((x) => x <= base.end).length / l.pp.tokens) * 100);
+      call.innerHTML = `<b>YouxAI done in ${num(base.end / 1000, 2)} s.</b> Transformers.js is at ${pct(ls[2]!)}%, WebLLM at ${pct(ls[3]!)}%.`;
+    } else call.textContent = '';
+  };
+  const play = () => {
+    cancelAnimationFrame(raf);
+    const tMax = Math.max(...lanes().map((l) => l.end));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { t = tMax; draw(); return; }
+    t0 = performance.now(); t = 0;
+    const step = () => { t = performance.now() - t0; draw(); if (t < tMax) raf = requestAnimationFrame(step); else { t = tMax; draw(); } };
+    raf = requestAnimationFrame(step);
+  };
+  chips.querySelectorAll<HTMLButtonElement>('.chip').forEach((b) => b.addEventListener('click', () => {
+    pid = b.dataset.p as PromptId;
+    chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String(c === b)));
+    play();
+  }));
+  $('#rfReplay').addEventListener('click', play);
+  // Rest frame is the finished race; it replays once when the figure scrolls into view.
+  t = Math.max(...lanes().map((l) => l.end));
+  redrawOn(lanesEl, draw);
+  const io = new IntersectionObserver(([e]) => { if (e?.isIntersecting && !played) { played = true; play(); io.disconnect(); } }, { threshold: 0.4 });
+  io.observe($('#raceFig'));
+}
+
+function mountTable(): void {
   const T = ENGINES.turbo, B = ENGINES.base, J = ENGINES.tjs, W = ENGINES.webllm;
-  const metrics: Metric[] = [
-    { title: 'Decode speed', unit: 'tok/s, mean of 4 prompts', better: 'higher', note: `Plain vs plain: ${fmt(M.speedupBaseVsTjs, 2)}x Transformers.js, ${fmt(M.speedupBaseVsWebllm, 2)}x WebLLM. Turbo vs plain: ${fmt(M.speedupTurboVsTjs, 2)}x and ${fmt(M.speedupTurboVsWebllm, 2)}x`,
-      bars: [{ k: 'YouxAI Turbo', v: T.meanTokS, label: fmt(T.meanTokS, 2), c: 'hot' }, { k: 'YouxAI base', v: B.meanTokS, label: fmt(B.meanTokS, 2), c: 'warm' },
-        { k: 'Transformers.js', v: J.meanTokS, label: fmt(J.meanTokS, 2), c: 'mid' }, { k: 'WebLLM', v: W.meanTokS, label: fmt(W.meanTokS, 2), c: 'low' }] },
-    { title: 'Chrome memory', unit: 'GB, peak footprint', better: 'lower', note: `${fmt(J.ramPeakMB / T.ramPeakMB, 1)}x less than Transformers.js`,
-      bars: [{ k: 'YouxAI', v: T.ramPeakMB, label: fmt(T.ramPeakMB / 1000, 2), c: 'hot' }, { k: 'WebLLM', v: W.ramPeakMB, label: fmt(W.ramPeakMB / 1000, 2), c: 'low' },
-        { k: 'Transformers.js', v: J.ramPeakMB, label: `${fmt(J.ramPeakRangeMB[0] / 1000, 1)} to ${fmt(J.ramPeakRangeMB[1] / 1000, 1)}`, c: 'mid' }] },
-    { title: 'Runtime download', unit: 'JS + WASM', better: 'lower', note: 'Plain WGSL compute shaders, no WASM, no runtime npm dependencies',
-      bars: [{ k: 'YouxAI', v: runtime(T), label: size(runtime(T)), c: 'hot' }, { k: 'WebLLM', v: runtime(W), label: size(runtime(W)), c: 'low' },
-        { k: 'Transformers.js', v: runtime(J), label: size(runtime(J)), c: 'mid' }] },
-    { title: 'Time to first token', unit: 'ms, mean of 4 prompts', better: 'lower', note: 'Includes tokenizing and prefilling a 31 to 121 token prompt',
-      bars: [{ k: 'YouxAI', v: B.meanTtftMs, label: String(Math.round(B.meanTtftMs)), c: 'hot' }, { k: 'Transformers.js', v: J.meanTtftMs, label: String(Math.round(J.meanTtftMs)), c: 'mid' },
-        { k: 'WebLLM', v: W.meanTtftMs, label: String(Math.round(W.meanTtftMs)), c: 'low' }] },
-  ];
-  $('#metrics').innerHTML = metrics.map((m) => {
-    const max = Math.max(...m.bars.map((b) => b.v));
-    return `<figure class="metric"><figcaption><span class="mt">${m.title}</span><span class="mu">${m.unit} · ${m.better} is better</span></figcaption>`
-      + m.bars.map((b) => `<div class="mb ${b.c}"><span class="mk">${b.k}</span><span class="mtr"><i style="--w:${Math.max(0.006, b.v / max).toFixed(4)}"></i></span><b>${b.label}</b></div>`).join('')
-      + `<p class="mn">${m.note}</p></figure>`;
-  }).join('');
-
-  const ids = SHOOTOUT_PROMPTS.map((p) => p.id);
   const rows = [
-    { name: 'YouxAI WebGPU Turbo', sub: 'EAGL1 K=2, GPU-resident (Turbo vs plain)', e: T, cls: 'hot', q: M.quality.youxai },
-    { name: 'YouxAI WebGPU base', sub: 'plain greedy (plain vs plain)', e: B, cls: '', q: M.quality.youxai },
-    { name: 'Transformers.js 4.3.2', sub: 'ONNX q4f16, ORT Web 1.31', e: J, cls: '', q: M.quality.tjs },
-    { name: 'WebLLM 0.2.89', sub: 'MLC q4f16_1', e: W, cls: '', q: M.quality.webllm },
+    { name: 'YouxAI WebGPU Turbo', sub: 'EAGL1 drafter, K=2', e: T, muted: false },
+    { name: 'YouxAI WebGPU', sub: 'plain decoding', e: B, muted: false },
+    { name: `Transformers.js ${J.version}`, sub: 'ONNX q4f16', e: J, muted: true },
+    { name: `WebLLM ${W.version}`, sub: 'MLC q4f16_1', e: W, muted: true },
   ];
-  $('#shootTable').innerHTML = `<thead><tr><th>Engine</th>${SHOOTOUT_PROMPTS.map((p) => `<th class="n">${SHORT[p.id]}</th>`).join('')}`
-    + '<th class="n">Mean tok/s</th><th class="n">vs Transformers.js</th><th class="n">vs WebLLM</th><th class="n">JSON</th><th class="n">Code</th><th class="n">TTFT</th><th class="n">RAM peak</th><th class="n">Runtime</th><th class="n">Weights</th><th class="n">Load</th></tr></thead><tbody>'
-    + rows.map((r) => `<tr class="${r.cls}"><th scope="row">${r.name}<small>${r.sub}</small></th>`
-      + ids.map((id) => `<td class="n">${fmt(r.e.perPrompt[id].tokS, 2)}</td>`).join('')
-      + `<td class="n strong">${fmt(r.e.meanTokS, 2)}</td><td class="n">${fmt(r.e.meanTokS / J.meanTokS, 2)}x</td><td class="n">${fmt(r.e.meanTokS / W.meanTokS, 2)}x</td>`
-      + `<td class="n">${r.q.json}</td><td class="n">${r.q.code}</td>`
-      + `<td class="n">${Math.round(r.e.meanTtftMs)} ms</td><td class="n">${fmt(r.e.ramPeakMB / 1000, 2)} GB</td><td class="n">${size(runtime(r.e))}</td>`
-      + `<td class="n">${(r.e.weightBytes / 1e6).toLocaleString(undefined, { maximumFractionDigits: 0 })} MB</td><td class="n">${fmt(median(r.e.loadMs) / 1000, 1)} s</td></tr>`).join('')
+  const maxTok = Math.max(...rows.map((r) => r.e.meanTokS));
+  // Lower is better for the last four columns, so each value carries its multiple of YouxAI's.
+  const mult = (v: number, ref: number, word: string) => (Math.abs(v / ref - 1) < 0.005 ? '' : `<small>${num(v / ref, v / ref >= 10 ? 0 : 2)}x ${word}</small>`);
+  $('#shootTable').classList.add('stack');
+  $('#shootTable').innerHTML = '<thead><tr><th>Engine</th><th class="n">Decode, tok/s</th><th class="n">First token</th><th class="n">Peak RAM</th><th class="n">Runtime</th><th class="n">Weights</th></tr></thead><tbody>'
+    + rows.map((r) => `<tr class="${r.muted ? 'muted' : ''}"><th scope="row">${r.name}<small>${r.sub}</small></th>`
+      + `<td class="n" data-l="decode, tok/s"><b>${num(r.e.meanTokS)}</b><span class="bar"><i style="width:${((r.e.meanTokS / maxTok) * 100).toFixed(1)}%"></i></span></td>`
+      + `<td class="n" data-l="first token"><b>${Math.round(r.e.meanTtftMs)} ms</b>${mult(r.e.meanTtftMs, T.meanTtftMs, 'YouxAI')}</td>`
+      + `<td class="n" data-l="peak RAM"><b>${num(r.e.ramPeakMB / 1000, 2)} GB</b>${mult(r.e.ramPeakMB, T.ramPeakMB, 'more')}</td>`
+      + `<td class="n" data-l="runtime"><b>${size(runtime(r.e))}</b>${mult(runtime(r.e), runtime(T), 'larger')}</td>`
+      + `<td class="n" data-l="weights"><b>${size(r.e.weightBytes)}</b>${mult(r.e.weightBytes, T.weightBytes, 'YouxAI')}</td></tr>`).join('')
     + '</tbody>';
+  const ids = SHOOTOUT_PROMPTS.map((p) => p.id);
+  $('#ppTable').innerHTML = `<thead><tr><th>Engine</th>${ids.map((id) => `<th class="n">${SHORT[id]}</th>`).join('')}</tr></thead><tbody>`
+    + rows.map((r) => `<tr><th scope="row">${r.name}</th>${ids.map((id) => `<td class="n">${num(r.e.perPrompt[id].tokS)}<small>${r.e.perPrompt[id].tokens} tokens</small></td>`).join('')}</tr>`).join('')
+    + '</tbody>';
+}
 
+function mountNotes(): void {
   const Qy = M.quality.youxai, Qt = M.quality.tjs, Qw = M.quality.webllm;
   const qLine = (name: string, q: { json: string; jsonPass: boolean; code: string }) => `${name} JSON ${q.json}${q.jsonPass ? '' : ' (wrong shape)'}, code ${q.code}`;
   $('#shootNotes').innerHTML = `
-    <div><p class="nt">How it was run</p><p>The same four prompts this page uses, rendered to the same chat template string for every engine and checked byte for byte.
+    <h3 class="leaves-title">What this comparison leaves out</h3>
+    <div><h3>How it was run</h3><p>The same four prompts this page uses, rendered to the same chat template string for every engine and checked byte for byte.
       Greedy decode everywhere. All three engines ran in one session: ${M.rounds} rounds each, a fresh Chrome profile per round, alternating order, on ${M.hw} with ${M.chrome.replace('Google ', '')} on ${M.os.replace(/ \(.*\)/, '')}.
       Weights were served from the same machine, so no number includes network time. YouxAI Turbo matched YouxAI plain greedy on ${M.exactMatches} of ${M.exactPairs} runs by SHA-256 of the token ids.</p></div>
-    <div><p class="nt">Plain vs plain, and Turbo vs plain</p><p>The fair engine comparison is plain decode against plain decode: YouxAI base is ${fmt(M.speedupBaseVsTjs, 2)}x Transformers.js and ${fmt(M.speedupBaseVsWebllm, 2)}x WebLLM.
-      Turbo adds the EAGL1 drafter, which the other two engines don't have here, for ${fmt(M.speedupTurboVsBase, 2)}x over YouxAI base and ${fmt(M.speedupTurboVsTjs, 2)}x over Transformers.js. Turbo output is token for token the same as plain greedy.</p></div>
-    <div><p class="nt">Vocabulary</p><p>YouxAI WebGPU runs the zero-LoRA <code>v140k-broad</code> export: it keeps ${M.vocabKept.toLocaleString()} of Qwen3.5's ${M.vocabFull.toLocaleString()} tokens (English, code and Latin script).
+    <div><h3>Plain vs plain, and Turbo vs plain</h3><p>The fair engine comparison is plain decode against plain decode: YouxAI base is ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM.
+      Turbo adds the EAGL1 drafter, which the other two engines don't have here, for ${num(M.speedupTurboVsBase, 2)}x over YouxAI base and ${num(M.speedupTurboVsTjs, 2)}x over Transformers.js. Turbo output is token for token the same as plain greedy.</p></div>
+    <div><h3>Vocabulary</h3><p>YouxAI WebGPU runs the zero-LoRA <code>v140k-broad</code> export: it keeps ${M.vocabKept.toLocaleString('en-US')} of Qwen3.5's ${M.vocabFull.toLocaleString('en-US')} tokens (English, code and Latin script).
       Transformers.js and WebLLM use the full vocabulary. A smaller vocabulary makes the output layer cheaper, so the trim accounts for some of the gap. This run didn't measure how much.</p></div>
-    <div><p class="nt">Output quality</p><p>Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}; ${qLine('Transformers.js', Qt)}; ${qLine('WebLLM', Qw)}.
+    <div><h3>Output quality</h3><p>Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}; ${qLine('Transformers.js', Qt)}; ${qLine('WebLLM', Qw)}.
       JSON counts the four people extracted exactly. Code runs the refactored function on 7 inputs against the original, after stripping TypeScript with esbuild.</p></div>
     <p class="src">Load is the median time to ready from a local server. Weights are the bytes each engine fetched. Memory is the Chrome process footprint, not GPU memory.
-      <a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" rel="noopener">Raw receipt JSON</a></p>`;
+      <a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" target="_blank" rel="noopener">Raw receipt JSON</a></p>`;
 }

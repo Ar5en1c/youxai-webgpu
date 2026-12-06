@@ -1,48 +1,91 @@
 // SPDX-License-Identifier: Apache-2.0
-// Rewind stepper and quant-drift explorer.
-import { RECEIPTS } from './receipts';
-import { STAGE, DRIFT, RECOVERY } from './facts';
+// How it works: the DeltaNet rewind as one figure with a four stop control, and quant drift as a dot plot.
+import { DRIFT, RECOVERY, factText } from './facts';
 import { repoPath } from './config';
+import { fitCanvas, redrawOn, rect, token } from './matrix';
 
-const Q = RECEIPTS.qwen;
 const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
-const fmt = (x: number, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '-');
+const chip = (key: string) => `<span class="rc" data-fact="${key}">${factText(key)}</span>`;
 
 // ------------------------------------------------------------------------------- rewind
-const STEPS = [
-  { t: 'Draft', m: `K=2 · ${fmt(STAGE.draftMs, 1)} ms`,
-    title: `Draft two tokens in ${fmt(STAGE.draftMs, 3)} ms`,
-    body: 'The 25.9 MiB EAGL1 drafter proposes two tokens from the target model’s own hidden state. One call takes 0.885 ms on the M1.' },
-  { t: 'Verify', m: `${STAGE.sideBufferMB} MB side buffer`,
-    title: `Verify all three columns in one ${fmt(STAGE.verifyMs, 1)} ms pass`,
-    body: `The live DeltaNet state is never written during verify. Candidate states go to an ${STAGE.sideBufferMB} MB side buffer, and each column’s projections go to a ${STAGE.projBufferMB} MB buffer.` },
-  { t: 'Reject?', m: 'partial accept',
-    title: 'In this example the target keeps the first draft and rejects the second',
-    body: `It wanted “",” where the drafter guessed “,”. The verify pass already produced the right token. On a full accept the matching side-buffer state is committed in ${STAGE.commitMs} ms and that’s it.` },
-  { t: 'Replay', m: `${STAGE.projBufferMB} MB · ${STAGE.replayMs} ms`,
-    title: 'Replay the accepted tokens. The state matches exactly.',
-    body: `Only the accepted tokens are replayed into the live state from the saved projections, ${STAGE.replayMs} to ${STAGE.replayMsHigh} ms on the M1. The result equals what plain decode would have built, which is why 720 of 720 live runs matched token for token.` },
+const STOPS = [
+  { t: 'Draft', m: 'K=2',
+    title: 'The drafter proposes two tokens',
+    body: () => `The EAGL1 drafter guesses two tokens from the target model's own hidden state. One call takes ${chip('stage.draft')} on the M1.` },
+  { t: 'Verify', m: 'one pass',
+    title: 'One pass checks all three columns',
+    body: () => `The live DeltaNet state is read, never written. Candidate states go to an ${chip('stage.side')} side buffer and each column's projections to a ${chip('stage.proj')} buffer. The pass takes ${chip('stage.verify')}.` },
+  { t: 'Accept or reject', m: 'partial accept',
+    title: 'Here the target keeps the first draft and rejects the second',
+    body: () => `It wanted a quote and comma where the drafter guessed a comma. The verify pass already produced the right token. On a full accept the matching side buffer state is committed in ${chip('stage.commit')}.` },
+  { t: 'Replay', m: 'exact',
+    title: 'Only the kept tokens are replayed into the live state',
+    body: () => `The saved projections replay the accepted tokens in ${chip('stage.replay')} on the M1. The state equals what plain decoding would have built, which is why Turbo output hashes the same as plain.` },
 ];
 
 export function mountRewind(): void {
-  const host = $('#stepper'), list = $('.steps', host);
-  list.innerHTML = STEPS.map((s, i) => `<li><button role="tab" type="button" aria-selected="${i === 0}" data-i="${i + 1}">`
-    + `<span class="sn">0${i + 1}</span><span class="st">${s.t}</span><span class="sm">${s.m}</span></button></li>`).join('');
-  const note = $('[data-live-note]', host);
-  const set = (n: number) => {
-    host.dataset.step = String(n);
-    list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.i === String(n))));
-    const s = STEPS[n - 1]!;
-    $('#stepTitle').textContent = s.title; $('#stepBody').textContent = s.body;
-    note.textContent = n === 4 ? 'exact match with plain decode' : n === 2 ? 'read only during verify' : 'committed tokens only';
+  const stops = $('#rwStops'), cv = $<HTMLCanvasElement>('#rwCanvas');
+  let n = 0;
+  stops.innerHTML = STOPS.map((s, i) => `<button role="tab" type="button" aria-selected="${i === 0}" data-i="${i}"><b>${s.t}</b><span>${s.m}</span></button>`).join('');
+  const draw = () => {
+    const { w, h, c } = fitCanvas(cv);
+    c.clearRect(0, 0, w, h);
+    const ink = token('--ink'), ink2 = token('--ink-2'), ink3 = token('--ink-3'), off = token('--cell-off'), bad = token('--bad'), ok = token('--ok'), rule = token('--rule-2');
+    // Token row.
+    const toks = [
+      { s: '{"name": "Lena', st: 'done' }, { s: ' Ortiz', st: n === 0 ? 'draft' : n === 1 ? 'check' : 'keep' },
+      { s: ',', st: n === 0 ? 'draft' : n === 1 ? 'check' : 'drop' }, { s: '",', st: n >= 2 ? 'fix' : 'none' },
+    ];
+    c.font = '500 14px "Geist Mono", ui-monospace, monospace'; c.textBaseline = 'middle';
+    let x = 0;
+    for (const t of toks) {
+      if (t.st === 'none') continue;
+      const tw = c.measureText(t.s).width + 20;
+      c.lineWidth = 2;
+      if (t.st === 'done' || t.st === 'keep' || t.st === 'fix') { c.fillStyle = off; rect(c, x, 8, tw, 32, 6); c.fill(); c.strokeStyle = t.st === 'fix' ? ok : ink3; rect(c, x + 1, 9, tw - 2, 30, 6); c.stroke(); }
+      else { c.strokeStyle = t.st === 'drop' ? bad : ink2; c.setLineDash([4, 3]); rect(c, x + 1, 9, tw - 2, 30, 6); c.stroke(); c.setLineDash([]); }
+      c.fillStyle = t.st === 'drop' ? bad : t.st === 'draft' || t.st === 'check' ? ink2 : ink;
+      c.fillText(t.s, x + 10, 24);
+      if (t.st === 'drop') { c.strokeStyle = bad; c.beginPath(); c.moveTo(x + 6, 24); c.lineTo(x + tw - 6, 24); c.stroke(); }
+      x += tw + 8;
+    }
+    // Three state blocks drawn from cells.
+    const blocks = [
+      { k: 'live DeltaNet state', note: n === 1 ? 'read only during verify' : n === 3 ? 'equals plain decoding' : 'committed tokens only', lit: n === 3 ? 1 : 0.7, edge: n === 3 ? ok : rule },
+      { k: `side buffer, ${factText('stage.side')}`, note: 'S+1, S+2 candidates', lit: n >= 1 ? (n === 3 ? 0.15 : 0.6) : 0, edge: n === 1 || n === 2 ? ink3 : rule },
+      { k: `projection buffer, ${factText('stage.proj')}`, note: 'q, k, v, gates per column', lit: n >= 1 ? 0.5 : 0, edge: n === 3 ? ink3 : rule },
+    ];
+    const gap = 16, bw = (w - gap * 2) / 3, top = 64, cols = 16, rows = 5;
+    blocks.forEach((b, i) => {
+      const bx = i * (bw + gap);
+      c.strokeStyle = b.edge; c.lineWidth = 2; rect(c, bx + 1, top + 1, bw - 2, h - top - 2, 10); c.stroke();
+      c.fillStyle = ink3; c.font = '500 12px "Geist Mono", ui-monospace, monospace'; c.textBaseline = 'alphabetic';
+      c.fillText(b.k, bx + 12, top + 22);
+      const pitch = Math.min(14, (bw - 24) / cols), cell = pitch * 0.8;
+      for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+        const on = ((q * 7 + r * 13 + i * 5) % 10) / 10 < b.lit;
+        c.fillStyle = on ? (i === 0 ? ink : ink2) : off;
+        rect(c, bx + 12 + q * pitch, top + 36 + r * pitch, cell, cell, 2); c.fill();
+      }
+      c.fillStyle = ink2; c.font = '400 13px "Geist", ui-sans-serif, system-ui, sans-serif';
+      c.fillText(b.note, bx + 12, h - 14);
+    });
   };
-  let timer = 0;
-  list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { clearInterval(timer); set(Number(b.dataset.i)); }));
-  $('#stepPlay').addEventListener('click', () => {
-    clearInterval(timer); let n = 1; set(n);
-    timer = window.setInterval(() => { n++; if (n > 4) { clearInterval(timer); return; } set(n); }, 2200);
+  const set = (i: number) => {
+    n = (i + 4) % 4;
+    stops.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.i === String(n))));
+    $('#rwTitle').textContent = STOPS[n]!.title;
+    $('#rwBody').innerHTML = STOPS[n]!.body();
+    draw();
+  };
+  stops.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => set(Number(b.dataset.i))));
+  $('#rewindFig').addEventListener('keydown', (e) => {
+    const k = (e as KeyboardEvent).key;
+    if (k === 'ArrowRight') { set(n + 1); (stops.querySelector(`[data-i="${n}"]`) as HTMLElement).focus(); }
+    if (k === 'ArrowLeft') { set(n - 1); (stops.querySelector(`[data-i="${n}"]`) as HTMLElement).focus(); }
   });
-  set(1);
+  redrawOn(cv, draw);
+  set(0);
 }
 
 // -------------------------------------------------------------------------------- drift
@@ -50,28 +93,20 @@ export function mountDrift(): void {
   const view = $('#driftView'), tabs = $('#driftTabs');
   const render = (m: 'qwen' | 'gemma') => {
     const d = DRIFT[m];
-    const bars = d.bars.map((b) => `<div class="dbar"><span class="dl">${b.label}<small>${b.detail}</small></span>`
-      + `<div class="dtrack"><div class="dfill ${b.tone}" data-w="${b.cos}"><b>${b.cos.toFixed(4)}</b></div></div>`
-      + `<span class="dmeta">argmax agreement ${b.argmax.toFixed(2)}%</span></div>`).join('');
+    const rows = d.dots.map((b) => `<div class="drow"><span class="dl">${b.label}<small>${b.detail}</small></span>`
+      + `<div class="dtrack"><i class="${b.tone === 'cliff' ? 'cliff' : ''}" style="left:${(b.cos * 100).toFixed(2)}%"></i>`
+      + `<span class="dv" style="left:${Math.min(88, Math.max(8, b.cos * 100)).toFixed(2)}%">cos ${b.cos.toFixed(4)}, argmax ${b.argmax.toFixed(2)}%</span></div></div>`).join('');
     const side = m === 'gemma'
-      ? `<p class="dtitle">Retrain on the shipped features</p><p class="dsub">tau at K=4, offline replay on 8 held-out domains</p>
-        <p class="big-delta">${RECOVERY.before.tau.toFixed(3)} → ${RECOVERY.after.tau.toFixed(3)}</p>
-        ${[RECOVERY.before, RECOVERY.after].map((r, i) => `<div class="rec-row ${i ? 'after' : ''}"><div class="rl"><span>${r.label}, alpha1 ${r.alpha1.toFixed(4)}</span><b>${r.tau.toFixed(3)}</b></div>`
-          + `<div class="rtrack2"><div class="rfill2" data-w="${r.tau / 2.4}"></div></div></div>`).join('')}
-        <p class="dnote">tau went up in ${RECOVERY.domainsUp} domains. Live on the M1 it stayed exact: ${RECOVERY.liveExact} runs matched plain greedy by SHA-256.</p>
-        <p class="caveat">It didn’t get faster on Gemma yet. Its WebGPU verify pass costs about 2.06 plain decode steps at 2 columns, so no drafter can win there. Qwen’s fused verify kernel sits near 1.25, which is why the same idea pays off on that engine.</p>`
-      : `<p class="dtitle">Retrain on the 4-bit features</p><p class="dsub">EAGL1 v8k drafter, live on the Apple M1, mean of 6 prompts</p>
-        <p class="big-delta">${fmt(Q.meanDraft / Q.meanPlain, 2)}x</p>
-        ${[{ label: 'Plain greedy decode', v: Q.meanPlain, c: '' }, { label: 'Drafter, GPU-resident rounds', v: Q.meanDraft, c: 'after' }].map((r) => `<div class="rec-row ${r.c}"><div class="rl"><span>${r.label}</span><b>${fmt(r.v, 2)} tok/s</b></div>`
-          + `<div class="rtrack2"><div class="rfill2" data-w="${r.v / 110}"></div></div></div>`).join('')}
-        <p class="dnote">The drafter was trained on the 4-bit engine’s own hidden states, because those are what it sees in the browser.</p>`;
-    view.innerHTML = `<div class="dcard"><p class="dtitle">${d.name} · mean cosine vs fp32</p><p class="dsub">${d.arch}. ${d.positions}.</p>
-      ${bars}<div class="daxis"><span></span><div><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1.0</span></div></div>
-      <p class="dnote">${d.note} <a href="${repoPath(d.source.replace(/\/[^/]+$/, ''))}" rel="noopener">Receipt</a></p></div>
-      <div class="dcard">${side}</div>`;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      view.querySelectorAll<HTMLElement>('[data-w]').forEach((el) => { el.style.width = `${Math.min(1, Number(el.dataset.w)) * 100}%`; });
-    }));
+      ? `<p class="dtitle">Retrained on the shipped features</p><p class="dsub">tau at K=4, offline replay on 8 held-out domains</p>
+        <p class="dbig">${RECOVERY.before.tau.toFixed(3)} to ${RECOVERY.after.tau.toFixed(3)}</p>
+        <p class="dnote">tau went up in ${RECOVERY.domainsUp} domains, and live on the M1 it stayed exact on ${RECOVERY.liveExact} runs. It isn't faster on Gemma in wall clock yet, because its WebGPU verify pass costs about two plain decode steps.</p>`
+      : `<p class="dtitle">Retrained on the 4-bit features</p><p class="dsub">clean base weights, Apple M1, mean of 4 prompts</p>
+        <div class="dkv"><span>plain decoding</span><b>${chip('m1.plain.mean')}</b><span>Turbo with the EAGL1 drafter</span><b>${chip('m1.turbo.mean')}</b><span>ratio</span><b>${chip('m1.speedup')}</b></div>
+        <p class="dnote">The drafter was trained on the 4-bit engine's own hidden states, because those are what it sees in the browser.</p>`;
+    view.innerHTML = `<div class="panel dcard"><p class="dtitle">${d.name}, mean cosine against fp32</p><p class="dsub">${d.arch}. ${d.positions}.</p>
+      ${rows}<div class="daxis"><span></span><div><span>0</span><span>0.25</span><span>0.5</span><span>0.75</span><span>1.0</span></div></div>
+      <p class="dnote">${d.note} <a href="${repoPath(d.source.replace(/\/[^/]+$/, ''))}" target="_blank" rel="noopener">Receipt</a></p></div>
+      <div class="panel dcard">${side}</div>`;
   };
   tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
     tabs.querySelectorAll('button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));

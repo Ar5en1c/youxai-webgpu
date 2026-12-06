@@ -1,40 +1,24 @@
 // SPDX-License-Identifier: Apache-2.0
-// YouxAI WebGPU playground. The opening stage replays the recorded three engine shootout; Launch loads
-// Qwen3.5-2B and its EAGL1 drafter into this tab for a local chat and a SHA-256 exactness race.
-// Without WebGPU + shader-f16 the page still shows every recorded receipt.
+// YouxAI WebGPU demo. The first screen is a bench instrument: Path 1 measures the visitor's GPU in 10 seconds with no
+// download; Path 2 loads Qwen3.5-2B and its EAGL1 drafter into this tab for a chat and a SHA-256 verify race. A small
+// state machine (rest, probing, probed, loading, ready) drives the two hero keys. Every number comes from facts.ts.
 import { loadDecoder, decodeEagleModel, type DecoderEngine } from '../src/decoder';
-import { BRAND, REPO_URL, repoPath } from './config';
-import { mountField } from './field';
-import { mountVelocity } from './velocity';
+import { BRAND, REPO_URL, repoPath, BUILD } from './config';
+import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from './model';
+import { FACTS, factText, COPY } from './facts';
 import { mountShootout } from './shootoutView';
 import { mountRewind, mountDrift } from './viz';
-import { mountPlayground, type Probe } from './playground';
+import { mountPlayground } from './playground';
 import { checkModel, checkDrafter, readWithProgress, explain, skipAbsent, LoadError, SUBGROUP_HINT } from './loader';
 import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailable } from './weightCache';
 import { mountScoreboard } from './scoreboard';
+import { mountHero } from './heroInstrument';
+import { detect, type HW } from './hardware';
+import { runProbe, type ProbeResult } from './gpuProbe';
+import { mountShareSheet, probeText } from './share';
+import type { CardData } from './card';
 
-// Default weights: the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPTQ 4-bit g32 on a broad public corpus,
-// int8 down_proj, 140,189 of Qwen3.5's 248,320 vocabulary rows). This Hugging Face repo is uploaded right before the
-// public push; until then, point ?model= at a local copy of the folder.
-//   model.safetensors  1,086,869,400 B (1.09 GB)  SHA-256 b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535
-//   tokenizer.json        12,807,982 B (12.8 MB, full; the compacted 140K tokenizer is 3,948,245 B, 3.95 MB)
-//   drafter               27,190,992 B (27.2 MB)  qwen35-2b-eagle-w12a-v8k.eagl1
-export const MODEL_CONFIG = {
-  repo: 'Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU',
-  weightsSha256: 'b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535',
-  weightsBytes: 1_086_869_400,
-  drafterRepo: 'Ar5en1c/qwen35-2b-eagle-w12a-v8k',
-  drafterFile: 'qwen35-2b-eagle-w12a-v8k.eagl1',
-  drafterSha256: '81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3',
-  drafterBytes: 27_190_992,
-  vocabKept: 140_189,
-  vocabFull: 248_320,
-} as const;
-const DEFAULT_MODEL_REPO = MODEL_CONFIG.repo;
-const DEFAULT_MODEL = `https://huggingface.co/${DEFAULT_MODEL_REPO}/resolve/main`;
-const DEFAULT_DRAFTER = `https://huggingface.co/${MODEL_CONFIG.drafterRepo}/resolve/main/${MODEL_CONFIG.drafterFile}`;
-const DRAFTER_SHA256 = MODEL_CONFIG.drafterSha256;
-const K = 2;
+const K = MODEL_CONFIG.K;
 // Optional files the tokenizer probes that the default weight repo doesn't publish. Answering them here keeps a
 // 404 out of the console on every load; any other base URL is probed as usual.
 const ABSENT: Record<string, readonly string[]> = { [DEFAULT_MODEL]: ['generation_config.json'] };
@@ -42,6 +26,7 @@ const ABSENT: Record<string, readonly string[]> = { [DEFAULT_MODEL]: ['generatio
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth') as ScrollBehavior;
+const go = (sel: string) => $(sel).scrollIntoView({ behavior: smooth(), block: 'start' });
 
 // ---------------------------------------------------------------------------------- chrome
 function theme(): 'dark' | 'light' { return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'; }
@@ -49,63 +34,109 @@ function setTheme(t: 'dark' | 'light'): void {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('yx-theme', t); } catch { /* private mode */ }
   $('#themeToggle').setAttribute('aria-label', `Switch to ${t === 'dark' ? 'light' : 'dark'} theme`);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#090a0d' : '#f4f3ef');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#0a0a0b' : '#f3f1ec');
 }
 
 function chrome(): void {
   document.querySelectorAll<HTMLElement>('[data-brand]').forEach((el) => { el.textContent = BRAND; });
   document.querySelectorAll<HTMLAnchorElement>('a[data-repo]').forEach((a) => { a.href = REPO_URL; });
   document.querySelectorAll<HTMLAnchorElement>('a[data-repo-path]').forEach((a) => { a.href = repoPath(a.dataset.repoPath!); });
+  document.querySelectorAll<HTMLAnchorElement>('a[data-repo-issues]').forEach((a) => { a.href = `${REPO_URL}/issues`; });
+  document.querySelectorAll<HTMLAnchorElement>('a[data-hf]').forEach((a) => {
+    a.href = `https://huggingface.co/${a.dataset.hf === 'drafter' ? MODEL_CONFIG.drafterRepo : MODEL_CONFIG.repo}`;
+  });
+  $<HTMLAnchorElement>('#sbJson').href = `${REPO_URL}/blob/main/demo/scoreboard.json`;
+  $('#build').textContent = BUILD.slice(0, 7);
+  if (window.self !== window.top) $('#fullPage').hidden = false;
   setTheme(theme());
   $('#themeToggle').addEventListener('click', () => setTheme(theme() === 'dark' ? 'light' : 'dark'));
-  const els = document.querySelectorAll<HTMLElement>('.reveal');
-  if (!document.documentElement.classList.contains('motion') || !('IntersectionObserver' in window)) { els.forEach((el) => el.classList.add('in')); return; }
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -6% 0px', threshold: 0.02 });
-  els.forEach((el) => io.observe(el));
 }
 
-// ---------------------------------------------------------------------------------- probe
-async function probe(): Promise<Probe> {
-  const gpu = (navigator as Navigator & { gpu?: GPU }).gpu;
-  const base: Probe = { ok: false, why: '', webgpu: !!gpu, f16: null, adapter: 'none', vendor: '', arch: '-' };
-  if (!gpu) return { ...base, why: 'This browser has no WebGPU.' };
-  let adapter: GPUAdapter | null = null;
-  try { adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' }); } catch { adapter = null; }
-  if (!adapter) return { ...base, why: 'WebGPU is present but no GPU adapter was granted.' };
-  const info = (adapter as GPUAdapter & { info?: GPUAdapterInfo }).info;
-  // Chrome often reports only a vendor and an architecture ("nvidia", "blackwell"), so build the best name it allows.
-  const VENDOR: Record<string, string> = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm', arm: 'Arm' };
-  const v = info?.vendor ? (VENDOR[info.vendor.toLowerCase()] ?? info.vendor) : '';
-  const d = info?.description || info?.device || '';
-  const name = (d ? (v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d) : [v, info?.architecture].filter(Boolean).join(' ')) || 'GPU (name hidden)';
-  const out = { ...base, adapter: name, vendor: info?.vendor ?? '', arch: info?.architecture || '-', f16: adapter.features.has('shader-f16') };
-  if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.' };
-  // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet, so say so before any download.
-  const ua = navigator.userAgent;
-  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
-    return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
-  }
-  // Hybrid Qwen3.5 needs 32-lane subgroups. Catch the clear misses here, before a 1 GB download; the engine still runs
-  // its known answer subgroup test at load for adapters that pass this check.
-  if (!adapter.features.has('subgroups')) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
-  const sg = info as (GPUAdapterInfo & { subgroupMinSize?: number; subgroupMaxSize?: number }) | undefined;
-  if (sg?.subgroupMinSize && sg.subgroupMaxSize && (sg.subgroupMinSize > 32 || sg.subgroupMaxSize < 32)) {
-    return { ...out, why: `This GPU runs ${sg.subgroupMinSize === sg.subgroupMaxSize ? sg.subgroupMinSize : `${sg.subgroupMinSize} to ${sg.subgroupMaxSize}`}-lane subgroups, and the hybrid Qwen3.5 kernels need 32.`, hint: SUBGROUP_HINT };
-  }
-  return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
+// ---------------------------------------------------------------------------- receipt chips
+function sourceHref(src: string): string {
+  if (src.startsWith('receipts/')) return `./${src}`;
+  if (src === 'scoreboard.json' || src.endsWith('.ts')) return `${REPO_URL}/blob/main/demo/${src}`;
+  if (src === 'README.md' || src === 'package.json') return `${REPO_URL}/blob/main/${src}`;
+  return `${REPO_URL}/blob/main/${src}`;
+}
+function receipts(): void {
+  const pop = $('#rcPop');
+  let owner: HTMLElement | null = null;
+  const close = () => { pop.hidden = true; owner?.setAttribute('aria-expanded', 'false'); owner = null; };
+  const open = (el: HTMLElement) => {
+    const key = el.dataset.fact!, f = FACTS[key];
+    if (!f) return;
+    const rows: [string, string | undefined][] = [['machine', f.machine], ['browser', f.browser], ['date', f.date], ['runs', f.runs], ['exact', f.exact]];
+    pop.innerHTML = `<p class="v">${esc(factText(key))}</p><dl>${rows.filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v!)}</dd>`).join('')}`
+      + `<dt>source</dt><dd><a href="${esc(sourceHref(f.source))}" target="_blank" rel="noopener">${esc(f.source)}</a></dd></dl>`;
+    pop.hidden = false;
+    const r = el.getBoundingClientRect(), pw = pop.offsetWidth;
+    pop.style.left = `${Math.max(16, Math.min(window.scrollX + r.left, window.scrollX + document.documentElement.clientWidth - pw - 16))}px`;
+    pop.style.top = `${window.scrollY + r.bottom + 8}px`;
+    owner = el; el.setAttribute('aria-expanded', 'true');
+  };
+  document.querySelectorAll<HTMLElement>('.rc[data-fact]').forEach((el) => { el.tabIndex = 0; el.setAttribute('role', 'button'); });
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('.rc[data-fact]');
+    if (el) { e.preventDefault(); if (owner === el) close(); else open(el); return; }
+    if (!(e.target as HTMLElement).closest('#rcPop')) close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') close();
+    const el = (e.target as HTMLElement).closest?.<HTMLElement>('.rc[data-fact]');
+    if (el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(el); }
+  });
+  // Dynamic chips (explainers) get focus and a role when they appear.
+  new MutationObserver(() => document.querySelectorAll<HTMLElement>('.rc[data-fact]:not([role])').forEach((el) => { el.tabIndex = 0; el.setAttribute('role', 'button'); }))
+    .observe(document.body, { childList: true, subtree: true });
+}
+
+// ------------------------------------------------------------------------------------- SDK
+const SNIPPET_PLAIN = `import { loadDecoder } from 'youxai-webgpu/decoder';
+
+const engine = await loadDecoder('${DEFAULT_MODEL}');
+const messages = [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }];
+
+for await (const chunk of engine.generate(messages, { maxNewTokens: 128 })) {
+  output.textContent = chunk.text;
+}`;
+const SNIPPET_TURBO = `import { loadDecoder, decodeEagleModel } from 'youxai-webgpu/decoder';
+
+const engine = await loadDecoder('${DEFAULT_MODEL}');
+const bytes = new Uint8Array(await (await fetch('${DEFAULT_DRAFTER}')).arrayBuffer());
+engine.attachEagle(decodeEagleModel(bytes), { initialK: ${K}, minK: ${K}, maxK: ${K}, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
+await engine.eagleDrafter?.ready;
+const messages = [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }];
+
+for await (const chunk of engine.generate(messages, { maxNewTokens: 128, drafter: 'eagle', draft: ${K} })) {
+  output.textContent = chunk.text;
+}`;
+function mountSdk(): void {
+  const pre = $('#sdkCode'), tabs = $('#sdkTabs');
+  let which: 'plain' | 'turbo' = 'plain';
+  const show = () => {
+    pre.textContent = which === 'plain' ? SNIPPET_PLAIN : SNIPPET_TURBO;
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.s === which)));
+  };
+  tabs.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => { which = b.dataset.s as 'plain' | 'turbo'; show(); }));
+  $('#sdkCopy').addEventListener('click', () => {
+    navigator.clipboard?.writeText(pre.textContent ?? '').then(() => { $('#sdkCopy').textContent = 'Copied'; setTimeout(() => { $('#sdkCopy').textContent = 'Copy'; }, 2000); }, () => {});
+  });
+  show();
 }
 
 // ----------------------------------------------------------------------------------- load
 let engine: DecoderEngine | null = null;
 let loading: Promise<void> | null = null;
+let cached = false;
 const MB = 1e6;
-const mb = (b: number) => (b / MB >= 100 ? Math.round(b / MB).toLocaleString() : (b / MB).toFixed(1));
+const mb = (b: number) => (b / MB >= 100 ? Math.round(b / MB).toLocaleString('en-US') : (b / MB).toFixed(1));
 
 function params(): void {
   const q = new URLSearchParams(location.search);
   $<HTMLInputElement>('#modelUrl').value = q.get('model') ?? DEFAULT_MODEL;
   $<HTMLInputElement>('#drafterUrl').value = q.get('drafter') ?? DEFAULT_DRAFTER;
-  $<HTMLInputElement>('#drafterSha').value = q.get('sha') ?? DRAFTER_SHA256;
+  $<HTMLInputElement>('#drafterSha').value = q.get('sha') ?? MODEL_CONFIG.drafterSha256;
 }
 
 async function sha256Hex(data: BufferSource): Promise<string> {
@@ -121,60 +152,61 @@ function phase(name: Phase, state: 'run' | 'ok' | 'fail' | '', note = ''): void 
 function status(kind: 'info' | 'ok' | 'bad' | 'note', html: string): void {
   const el = $('#loadStatus'); el.className = `status ${kind}`; el.innerHTML = html;
 }
-function conState(s: 'idle' | 'load' | 'ready' | 'fail' | 'busy', text: string): void {
+function conState(s: 'ready' | 'busy', text: string): void {
   const el = $('#conState'); el.dataset.s = s; el.textContent = text;
 }
 
-// Throughput readout: bytes from the fetch wrapper, sampled a few times a second into a smoothed MB/s.
+// The 64 cell meter: network bytes fill in vermilion, bytes read from IndexedDB in ink, so a cached load looks different.
+const meterEl = $('#meter');
+meterEl.innerHTML = '<i></i>'.repeat(64);
 function meterFor(total: () => number) {
-  const fill = $('#meterFill'), bytesEl = $('#meterBytes'), rateEl = $('#meterRate');
-  let got = 0, disk = 0, rate = 0, lastT = performance.now(), lastB = 0, raf = 0;
+  const cells = Array.from(meterEl.querySelectorAll('i'));
+  const bytesEl = $('#meterBytes'), rateEl = $('#meterRate');
+  let got = 0, disk = 0, rate = 0, lastT = performance.now(), lastB = 0, raf = 0, filled = 0, lastFromDisk = false;
   const tick = () => {
     const now = performance.now(), dt = now - lastT;
     if (dt > 250) { const inst = ((got - lastB) / dt) * 1000; rate = rate ? rate * 0.6 + inst * 0.4 : inst; lastT = now; lastB = got; }
     const T = total();
-    fill.style.transform = `scaleX(${T ? Math.min(1, got / T) : 0})`;
-    bytesEl.textContent = T ? `${mb(got)} / ${mb(T)} MB` : `${mb(got)} MB`;
+    const want = T ? Math.min(64, Math.floor((got / T) * 64)) : 0;
+    for (; filled < want; filled++) cells[filled]!.className = lastFromDisk ? 'disk' : 'net';
+    bytesEl.textContent = T ? `${mb(got)} of ${mb(T)} MB` : got ? `${mb(got)} MB` : '';
     const left = T && rate > 1e5 ? Math.max(0, (T - got) / rate) : NaN;
-    rateEl.textContent = rate > 1e4 ? `${(rate / MB).toFixed(1)} MB/s${disk > got / 2 ? ' from IndexedDB' : ''}${Number.isFinite(left) && left > 1 ? ` · ${Math.ceil(left)} s left` : ''}` : '';
+    rateEl.textContent = rate > 1e4 ? `${(rate / MB).toFixed(1)} MB/s${disk > got / 2 ? ' from this device' : ''}${Number.isFinite(left) && left > 1 ? `, ${Math.ceil(left)} s left` : ''}` : '';
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
   return {
-    add: (n: number, fromDisk: boolean) => { got += n; if (fromDisk) disk += n; },
-    reset: () => { got = 0; disk = 0; rate = 0; lastB = 0; lastT = performance.now(); },
-    stop: () => cancelAnimationFrame(raf),
+    add: (n: number, fromDisk: boolean) => { got += n; lastFromDisk = fromDisk; if (fromDisk) disk += n; },
+    reset: () => { got = 0; disk = 0; rate = 0; lastB = 0; filled = 0; lastT = performance.now(); cells.forEach((c) => { c.className = ''; }); },
+    stop: () => { cancelAnimationFrame(raf); rateEl.textContent = ''; },
   };
 }
 
 async function showCacheState(): Promise<void> {
   const base = $<HTMLInputElement>('#modelUrl').value.replace(/\/+$/, '');
   const mark = await modelMark(base);
+  cached = !!mark;
   const chip = $('#cacheChip');
   chip.hidden = !mark;
-  if (mark) chip.textContent = `Cached in IndexedDB · ${mb(mark.bytes)} MB`;
-  if (engine) return;
-  setLaunch(mark ? 'Launch Instant' : 'Launch Playground', mark ? 'Cached' : '1.13 GB');
-  $('#load .bl-main').textContent = mark ? 'Load from cache' : 'Load model';
-  $('#load .bl-sub').textContent = mark ? 'Cached' : '1.13 GB';
-}
-
-function setLaunch(main: string, sub: string): void {
-  $('#launch .bl-main').textContent = main; $('#launch .bl-sub').textContent = sub;
+  if (mark) chip.textContent = `stored on this device, ${mb(mark.bytes)} MB`;
+  if (!engine) {
+    $('#load .key-l').textContent = mark ? 'Load from this device' : 'Load model';
+    $('#loadSub').textContent = mark ? 'no download' : COPY.download;
+  }
+  keys();
 }
 
 async function load(): Promise<void> {
   if (engine) return;
   if (loading) return loading;
-  loading = doLoad().finally(() => { loading = null; });
+  loading = doLoad().finally(() => { loading = null; keys(); });
+  keys();
   return loading;
 }
 
 async function doLoad(): Promise<void> {
-  const btn = $<HTMLButtonElement>('#load'), meterEl = $('#meter');
-  btn.disabled = true; $<HTMLButtonElement>('#launch').disabled = true; meterEl.hidden = true;
-  setLaunch('Loading', '...');
-  conState('load', 'Loading');
+  const btn = $<HTMLButtonElement>('#load');
+  btn.disabled = true;
   (['check', 'weights', 'drafter', 'compile'] as Phase[]).forEach((p) => phase(p, ''));
   status('info', 'Checking the weight host...');
   const base = $<HTMLInputElement>('#modelUrl').value.trim().replace(/\/+$/, '');
@@ -192,13 +224,11 @@ async function doLoad(): Promise<void> {
   let ready = '';
   const t0 = performance.now();
   try {
-    // 1. Both hosts answer before any big download starts.
     phase('check', 'run');
     const [cfg, drafterLen] = await Promise.all([checkModel(base, get), checkDrafter(drafterUrl)]);
     phase('check', 'ok', cfg.arch);
 
-    // 2. Weights, streamed straight into GPU buffers.
-    current = 'weights'; phase('weights', 'run'); meterEl.hidden = false; meter.reset();
+    current = 'weights'; phase('weights', 'run'); meter.reset();
     status('info', mark && useCache ? 'Reading the weights from IndexedDB into the GPU.'
       : useCache ? 'Streaming weights to the GPU. A copy stays in IndexedDB for your next visit.'
       : idb ? 'Streaming weights to the GPU. This browser doesn\'t have room to keep a copy, so the next visit downloads them again.'
@@ -208,14 +238,13 @@ async function doLoad(): Promise<void> {
       onProgress: (p) => { if (p.total) weightsTotal = p.total; },
     });
     const fromDisk = net.stats.fromDisk > net.stats.fromNet;
-    phase('weights', 'ok', `${mb(weightsTotal)} MB${fromDisk ? ' · IndexedDB' : ''}`);
+    phase('weights', 'ok', `${mb(weightsTotal)} MB${fromDisk ? ', from this device' : ''}`);
 
-    // 3. Drafter, checked against its SHA-256 before it touches the engine.
-    current = 'drafter'; stage = 'drafter'; meter.reset(); drafterTotal = Number.isFinite(drafterLen) ? drafterLen : 27_190_992;
+    current = 'drafter'; stage = 'drafter'; meter.reset(); drafterTotal = Number.isFinite(drafterLen) ? drafterLen : MODEL_CONFIG.drafterBytes;
     phase('drafter', 'run');
     status('info', 'Fetching the drafter and checking its SHA-256...');
     const res = await net.fetch(drafterUrl);
-    if (!res.ok) throw new LoadError(`The drafter host answered HTTP ${res.status}.`, 'Check the drafter URL under Model.');
+    if (!res.ok) throw new LoadError(`The drafter host answered HTTP ${res.status}.`, 'Check the drafter URL under Developer options.');
     const bytes = await readWithProgress(res, (_l, t) => { if (Number.isFinite(t)) drafterTotal = t; });
     const want = $<HTMLInputElement>('#drafterSha').value.trim().toLowerCase();
     const got = await sha256Hex(bytes);
@@ -224,33 +253,28 @@ async function doLoad(): Promise<void> {
     await eng.eagleDrafter?.ready;
     phase('drafter', 'ok', `${got.slice(0, 8)} verified`);
 
-    // 4. Kernels.
-    current = 'compile'; phase('compile', 'run'); meter.stop(); meterEl.hidden = true;
+    current = 'compile'; phase('compile', 'run'); meter.stop();
     status('info', 'Compiling WGSL kernels...');
     await eng.warmup();
     phase('compile', 'ok');
     engine = eng;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    ready = `Ready in ${secs} s. Drafter SHA-256 verified (<code>${got.slice(0, 12)}...</code>)${fromDisk ? ', weights read from IndexedDB.' : '.'}`;
+    ready = `Ready in ${secs} s. Drafter SHA-256 verified (<code>${got.slice(0, 12)}</code>)${fromDisk ? ', weights read from this device.' : '.'}`;
     status('ok', ready);
-    conState('ready', `Ready · ${secs} s`);
-    setLaunch('Open Playground', 'Ready');
-    $<HTMLButtonElement>('#launch').disabled = false;
-    document.body.classList.add('loaded');
+    $('#bay').hidden = true;
+    $('#console').hidden = false;
+    conState('ready', 'Ready');
     pg.ready(eng, { modelId: modelIdOf(base), drafterSha: got });
+    pg.tab('chat');
   } catch (e) {
-    // Weights already on the GPU (about 1 GB) go with the engine: free them so Retry doesn't stack a second copy.
     if (eng && eng !== engine) { try { eng.dispose(); } catch { /* device already lost */ } }
-    meter.stop(); meterEl.hidden = true;
+    meter.stop();
     phase(current, 'fail');
     const { msg, hint } = explain(e);
     status('bad', `<b>${esc(msg)}</b><span>${esc(hint)}</span>`);
-    conState('fail', 'Load failed');
-    btn.disabled = false; $('#load .bl-main').textContent = 'Retry';
-    $<HTMLButtonElement>('#launch').disabled = false; setLaunch('Retry Launch', '1.13 GB');
+    btn.disabled = false; $('#load .key-l').textContent = 'Retry';
     return;
   }
-  // The engine is live. Now find out whether the IndexedDB copy actually landed, and say so if it didn't.
   if (!useCache) return;
   await net.settled();
   const kept = !net.stats.writeFailed && await markModel(base, weightsTotal);
@@ -261,39 +285,150 @@ async function doLoad(): Promise<void> {
 /** "owner/repo" for a Hugging Face base URL, otherwise the URL itself. */
 function modelIdOf(base: string): string {
   const m = /huggingface\.co\/([^/]+\/[^/]+)/.exec(base);
-  return m ? m[1]! : base;
+  return m ? m[1]! : base === DEFAULT_MODEL ? MODEL_CONFIG.repo : base.includes(MODEL_CONFIG.weightsName) ? MODEL_CONFIG.repo : base;
+}
+
+// ----------------------------------------------------------------------------------- keys
+type State = 'rest' | 'probing' | 'probed' | 'loading' | 'ready';
+let hw: HW | null = null;
+let probe: Extract<ProbeResult, { ok: true }> | null = null;
+let probeAbort: AbortController | null = null;
+let probeSheet: ReturnType<typeof mountShareSheet> | null = null;
+
+function state(): State {
+  if (engine) return 'ready';
+  if (loading) return 'loading';
+  if (probeAbort) return 'probing';
+  return probe ? 'probed' : 'rest';
+}
+
+type KeyDef = { label: string; legend?: string; act: () => void; disabled?: boolean } | null;
+function setKey(el: HTMLButtonElement, d: KeyDef): void {
+  el.hidden = !d;
+  if (!d) return;
+  $('.key-l', el).textContent = d.label;
+  const s = el.querySelector<HTMLElement>('.key-s');
+  if (s) { s.hidden = !d.legend; if (d.legend) s.textContent = d.legend; }
+  el.disabled = !!d.disabled;
+  el.onclick = d.act;
+}
+
+const TEST: KeyDef = { label: 'Test your GPU in 10 s', legend: `${factText('probe.download')} download. Works in any WebGPU browser.`, act: () => { void startProbe(); } };
+const openPlayground = () => { go('#playground'); if (engine) setTimeout(() => pg.focus(), 450); };
+
+function keys(): void {
+  if (!hw) return;
+  const a = $<HTMLButtonElement>('#keyA'), b = $<HTMLButtonElement>('#keyB'), note = $('#keyNote');
+  const s = state();
+  note.hidden = true;
+  let A: KeyDef, B: KeyDef;
+  if (!hw.webgpu || !hw.adapterOk) {
+    A = { label: 'Watch the recorded race', legend: 'Three engines on one Apple M1', act: () => go('#shootout') };
+    B = null;
+  } else if (s === 'probing') {
+    A = { label: 'Stop', legend: 'Nothing is downloaded', act: () => probeAbort?.abort('stopped') };
+    B = { label: 'Launch Qwen3.5-2B', legend: `${COPY.download} once, then it loads from this device.`, act: () => {}, disabled: true };
+  } else if (s === 'ready' || s === 'loading') {
+    A = { label: 'Open playground', legend: s === 'loading' ? 'Loading now' : 'The model is loaded in this tab', act: openPlayground };
+    B = { ...TEST! };
+  } else if (cached && hw.ok) {
+    A = { label: 'Open playground', legend: 'Loads from this device', act: () => { go('#playground'); void load(); } };
+    B = { ...TEST! };
+  } else if (s === 'probed') {
+    A = hw.ok
+      ? { label: 'Launch Qwen3.5-2B', legend: `${COPY.download} once, then it loads from this device.`, act: () => go('#playground') }
+      : { label: 'Copy card', legend: 'PNG to the clipboard', act: () => { $('#yourCard').scrollIntoView({ behavior: smooth(), block: 'center' }); document.querySelector<HTMLButtonElement>('#probeShare [data-a="copy"]')?.click(); } };
+    B = { label: 'Test again', legend: '10 seconds, no download', act: () => { void startProbe(); } };
+  } else {
+    A = { ...TEST! };
+    B = hw.ok ? { label: 'Launch Qwen3.5-2B', legend: `${COPY.download} once, then it loads from this device.`, act: () => go('#playground') }
+      : { label: 'Copy link', legend: 'Open this page on a laptop', act: () => { void navigator.clipboard?.writeText(location.href.split('#')[0]!).then(() => { $('#keyB .key-l').textContent = 'Link copied'; }); } };
+    if (!hw.ok) { note.hidden = false; note.textContent = 'Qwen3.5-2B needs 32-lane WebGPU subgroups, and this GPU doesn\'t have them. Apple Silicon and NVIDIA work today in desktop Chrome or Edge.'; }
+  }
+  setKey(a, A); setKey(b, B);
+  $('.breath', a).hidden = s !== 'rest';
+  const dk = $<HTMLButtonElement>('#dockKey');
+  if (A) { $('.key-l', dk).textContent = A.label; dk.onclick = A.act; dk.disabled = !!A.disabled; }
+}
+
+// ---------------------------------------------------------------------------------- probe
+async function startProbe(): Promise<void> {
+  if (!hw || probeAbort || loading) return;
+  if (!$('#top').contains(document.activeElement) || window.scrollY > 200) $('#top').scrollIntoView({ behavior: smooth(), block: 'start' });
+  probeAbort = new AbortController();
+  const ac = probeAbort;
+  keys();
+  const onVis = () => { if (document.hidden) ac.abort('hidden'); };
+  document.addEventListener('visibilitychange', onVis);
+  const t0 = performance.now();
+  hero.probing('adapter', 'Checking the adapter');
+  const timer = setInterval(() => hero.tick(performance.now() - t0), 200);
+  const r = await runProbe((s, text) => hero.probing(s, text), (g) => hero.value(g), ac.signal, { phone: hw.phone });
+  clearInterval(timer);
+  document.removeEventListener('visibilitychange', onVis);
+  probeAbort = null;
+  if (r.ok) {
+    probe = r;
+    hero.tick(1e9);
+    hero.probed(r, hw);
+    try { localStorage.setItem('yx-probe', JSON.stringify({ ...r, gpu: hw.name, at: Date.now() })); } catch { /* private mode */ }
+    showProbeCard(r);
+  } else {
+    hero.failed(r.message);
+  }
+  keys();
+}
+
+function showProbeCard(r: Extract<ProbeResult, { ok: true }>): void {
+  if (!hw) return;
+  const card: CardData = {
+    kind: 'probe', gpu: hw.name, browser: hw.browser, os: hw.os, streamGBs: r.streamGBs, computeGFlops: r.computeGFlops,
+    projLo: r.proj?.lo ?? null, projHi: r.proj?.hi ?? null,
+    caps: { webgpu: true, f16: hw.f16, sg32: hw.sg32 === true, maxBufferMiB: hw.maxBufferMiB }, date: r.date,
+  };
+  const json = { kind: 'probe', gpu: hw.name, vendor: hw.vendor, arch: hw.arch, browser: hw.browser, os: hw.os,
+    streamGBs: Math.round(r.streamGBs * 100) / 100, computeGFlops: Math.round(r.computeGFlops), bufferMiB: r.bufferMiB,
+    knownAnswer: '16/16', f16: hw.f16, subgroups: hw.sgText || 'none', qwen35: hw.ok, projection: r.proj, date: r.date };
+  $('#yourCard').hidden = false;
+  $('#cardLede').textContent = r.proj
+    ? 'This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.'
+    : 'A 10 second kernel test with a known answer check. Launch the model to get a measured tok/s number with a SHA-256 check.';
+  probeSheet = mountShareSheet($('#probeShare'), { card, text: probeText(hw.name, r.streamGBs, r.proj?.mid ?? null), json });
+  void probeSheet;
 }
 
 // ----------------------------------------------------------------------------------- boot
 chrome();
-const field = mountField($<HTMLCanvasElement>('#field'));
-let stageRate = 0, chatRate = 0;
-const pushRate = () => field.velocity(Math.max(stageRate, chatRate));
-const stage = mountVelocity($('#vstage'), (r) => { stageRate = r; pushRate(); });
+receipts();
+const hero = mountHero();
+hero.rest();
 mountShootout();
 mountRewind();
 mountDrift();
+mountSdk();
 params();
 
 const scoreboard = mountScoreboard();
 const pg = mountPlayground({
-  onRate: (r) => { chatRate = r; pushRate(); },
-  onVerified: (run) => scoreboard.live(run),
-  onBusy: (busy) => { stage.pause(busy); conState(busy ? 'busy' : 'ready', busy ? 'Generating' : 'Ready'); },
+  onVerified: (run) => { scoreboard.live(run); hero.verified(run); },
+  onBusy: (busy) => conState(busy ? 'busy' : 'ready', busy ? 'Generating' : 'Ready'),
   theme,
 });
 
-function goPlayground(tab?: 'chat' | 'race'): void {
-  if (tab) pg.tab(tab);
-  $('#playground').scrollIntoView({ behavior: smooth(), block: 'start' });
-}
-document.querySelectorAll<HTMLAnchorElement>('[data-go]').forEach((a) => a.addEventListener('click', (e) => {
+document.addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-go]');
+  if (!a) return;
   e.preventDefault();
-  const tab = a.dataset.go as 'chat' | 'race';
-  goPlayground(tab);
-  history.replaceState(null, '', `${location.search}#${tab === 'race' ? 'verify' : 'playground'}`);
-}));
-if (location.hash === '#verify') requestAnimationFrame(() => goPlayground('race'));
+  go('#playground');
+  if (engine) pg.tab(a.dataset.go as 'chat' | 'race');
+});
+
+// Mobile: once the hero keys scroll away, dock the current action to the bottom of the screen.
+const dock = $('#dock');
+new IntersectionObserver(([e]) => {
+  const show = !!e && !e.isIntersecting && e.boundingClientRect.top < 0 && innerWidth < 1080;
+  dock.hidden = !show; document.body.classList.toggle('docked', show);
+}).observe($('#keys'));
 
 void showCacheState();
 $<HTMLInputElement>('#modelUrl').addEventListener('change', () => { void showCacheState(); });
@@ -302,23 +437,14 @@ $('#clearCache').addEventListener('click', async () => {
   status('info', 'Cached weights cleared. The next load downloads them again.');
 });
 
-const pr = await probe();
-pg.hardware(pr);
-scoreboard.hardware(pr);
-const probeEl = $('#probe');
-$('.pl-t', probeEl).textContent = pr.ok ? `${pr.why} ${pr.adapter}.` : `${pr.why} The recorded race and receipts still work.`;
-probeEl.dataset.s = pr.ok ? 'ok' : 'warn';
-$('#conDev').textContent = pr.ok ? pr.adapter : 'No usable WebGPU adapter';
-if (pr.ok) {
-  $('#launch').addEventListener('click', () => {
-    goPlayground('chat');
-    if (engine) setTimeout(() => pg.focus(), 450); else void load();
-  });
+hw = await detect();
+hero.status(hw);
+pg.hardware(hw);
+scoreboard.hardware(hw);
+keys();
+if (hw.ok) {
   $('#load').addEventListener('click', () => { void load(); });
 } else {
-  status('bad', `<b>${esc(pr.why)}</b><span>${esc(pr.hint ?? 'The playground needs desktop Chrome or Edge 121+ with WebGPU, shader-f16 and 32-lane subgroups (Apple Silicon or NVIDIA today). The recorded Apple M1 race above uses the receipt numbers.')}</span>`);
-  conState('fail', 'Unavailable');
+  status('bad', `<b>${esc(hw.why)}</b><span>${esc(hw.hint ?? SUBGROUP_HINT)}</span>`);
   $<HTMLButtonElement>('#load').disabled = true;
-  setLaunch('Needs WebGPU', 'See below');
-  $('#launch').addEventListener('click', () => goPlayground('chat'));
 }

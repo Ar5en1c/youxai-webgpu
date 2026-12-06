@@ -104,7 +104,7 @@ export function explain(e: unknown): { msg: string; hint: string } {
   const http = /fetch failed (\d{3})|HTTP (\d{3})/.exec(raw);
   if (http) { const s = Number(http[1] ?? http[2]); return { msg: `The weight host answered HTTP ${s}.`, hint: statusHint(s) }; }
   if (/subgroup/i.test(raw)) return { msg: 'This GPU can\'t run the hybrid Qwen3.5 kernels yet.', hint: SUBGROUP_HINT };
-  if (/out of memory|OutOfMemory|allocation/i.test(raw)) return { msg: 'The GPU ran out of memory while loading.', hint: 'The model needs about 1.2 GB of GPU memory. Close other GPU heavy tabs and try again.' };
+  if (/out of memory|OutOfMemory|allocation/i.test(raw)) return { msg: 'The GPU ran out of memory while loading.', hint: 'The model needs about 1.2 GB of GPU memory. Close other GPU heavy tabs and try again.' }; // fact-ok: sizing hint, not a measurement
   if (/SHA-256 mismatch/i.test(raw)) return { msg: 'The drafter file did not match its SHA-256.', hint: 'The download was altered or is a different version. Check the drafter URL and hash under Weights location.' };
   return { msg: raw, hint: 'If this keeps happening, open an issue on GitHub with your GPU and browser.' };
 }
