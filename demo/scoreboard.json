@@ -50,35 +50,35 @@
       "arch": "metal-3",
       "os": "macOS",
       "browser": "Chrome 158",
-      "plainToks": 47.71,
-      "turboToks": 76.05,
-      "speedup": 1.59,
-      "ttftMs": 226.3,
+      "plainToks": 47.58,
+      "turboToks": 80.73,
+      "speedup": 1.7,
+      "ttftMs": 224.3,
       "prompt": "mean",
       "modelId": "Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU",
       "verifiedSha256": true,
-      "source": "Lane 17A same-session engine shootout receipt, v140k-broad weights (zero LoRA), 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, JSON 4/4, code 7/7",
-      "note": "AC power, GPU-resident 2x2. receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json",
+      "source": "Wave 0 same-session engine shootout receipt, v140k-broad weights (zero LoRA), qwen35-2b-w19a-bal-v8k.eagl1 drafter, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, JSON 4/4, code 7/7",
+      "note": "Battery power, Low Power Mode off, GPU-resident 2x2. receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json",
       "perPrompt": {
         "json": {
-          "plainToks": 47.28,
-          "turboToks": 86.21,
-          "ttftMs": 294.9
+          "plainToks": 46.83,
+          "turboToks": 86.63,
+          "ttftMs": 293.2
         },
         "math": {
-          "plainToks": 47.91,
-          "turboToks": 84.8,
-          "ttftMs": 156.9
+          "plainToks": 46.81,
+          "turboToks": 95.32,
+          "ttftMs": 156.7
         },
         "code": {
-          "plainToks": 47.83,
-          "turboToks": 78.65,
-          "ttftMs": 298.7
+          "plainToks": 48.37,
+          "turboToks": 83.84,
+          "ttftMs": 292.9
         },
         "prose": {
-          "plainToks": 47.82,
-          "turboToks": 54.52,
-          "ttftMs": 154.6
+          "plainToks": 48.32,
+          "turboToks": 57.15,
+          "ttftMs": 154.2
         }
       },
       "probe": {

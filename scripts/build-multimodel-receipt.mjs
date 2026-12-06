@@ -160,7 +160,11 @@ const summary = {
       'YouxAI produced identical token ids across all 6 sessions in all 72 cells (0 cross-session mismatches). Offline exactness against transformers was verified separately before the sweep.',
       'TTFT is the first generated token minus the start of the call. Decode tok/s is pooled over the generated tokens after the first.',
       'Weights are served from the same machine with caches off, so no number includes network time.',
-      'Each engine runs its own 4-bit build of the model, and prompt token counts differ slightly by tokenizer.',
+      'Builds differ by model. On the 7 decoder models (Qwen3, Llama 3.2, Phi-4-mini, SmolLM3) every engine runs a 4-bit build. On Gemma 4 E2B and E4B, YouxAI runs Google\'s mixed-precision QAT checkpoints (the E2B mobile checkpoint mixes 2, 4 and 8 bit weights), not a 4-bit build of its own. LiteRT-LM runs Google\'s .litertlm web builds, and WebLLM, Transformers.js and wllama run their own 4-bit builds. Prompt token counts differ slightly by tokenizer.',
+    ],
+    reproducibility: [
+      'The sweep ran Nov 15 to 18, 2026 on a pre-release multi-model branch of the engine (source tree fb63f799), before this single-model public release split.',
+      'Weights for 7 of the 9 models (the Qwen3, Llama 3.2, Phi-4-mini and SmolLM3 g32 exports) are not hosted yet, so the 72-cell matrix cannot be rerun from this public repo today. The two Gemma 4 checkpoints are Google\'s own public files.',
     ],
     honesty: [
       'Where a rival is faster, the cell is kept and marked. See rivalWins.',

@@ -23,7 +23,7 @@ export const num = (x: number | null | undefined, d = 1): string =>
   (x !== null && x !== undefined && Number.isFinite(x) ? (x + Math.sign(x) * 1e-9).toFixed(d) : '');
 const int = (x: number) => Math.round(x).toLocaleString('en-US');
 
-export const SHOOT_RECEIPT = 'receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json';
+export const SHOOT_RECEIPT = 'receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json';
 const SCOREBOARD = 'scoreboard.json';
 const MODEL = 'model.ts';
 const DRIFT_DIR = 'research/quant-drift/receipts';
@@ -64,7 +64,7 @@ export const FACTS: Record<string, Fact> = {
   'rest.machine': f(REST_ROW.gpu, REST_ROW.gpu, undefined, { source: SCOREBOARD, browser: REST_ROW.browser }),
   'rest.date': f(M.date, M.date, undefined, shoot),
 
-  // Lane 17A same-session shootout, Apple M1.
+  // Wave 0 same-session shootout, Apple M1 (w19a-bal drafter).
   'm1.turbo.mean': f(T.meanTokS, num(T.meanTokS), 'tok/s', shoot),
   'm1.plain.mean': f(B.meanTokS, num(B.meanTokS), 'tok/s', shoot),
   'm1.speedup': f(M.speedupTurboVsBase, num(M.speedupTurboVsBase, 2), 'x', shoot),
@@ -191,17 +191,20 @@ export type DriftDot = { label: string; detail: string; cos: number; argmax: num
 export const DRIFT: Record<'qwen' | 'gemma', {
   name: string; arch: string; positions: string; source: string; dots: DriftDot[]; note: string;
 }> = {
-  // qwen35-2b-sim4-vs-fp32-confound.json
+  // qwen35-2b-v140k-broad-drift-public-prompts.json and qwen35-2b-v64k-w8e-drift-public-prompts.json: one CPU session,
+  // the same 24 public prompts and the same script for both builds. The older 0.8667 figure (5,128 positions, a larger
+  // prompt set that isn't shipped) was measured on the v64k-w8e fine-tuned build, so the page no longer quotes it.
   qwen: {
     name: 'Qwen3.5-2B',
     arch: 'hybrid Gated DeltaNet + attention',
-    positions: '5,128 identical-prefix positions, 30 prompts, CPU fp32 reference',
-    source: `${DRIFT_DIR}/qwen35-2b-sim4-vs-fp32-confound.json`,
+    positions: '2,021 identical-prefix positions, 24 public prompts, CPU fp32 reference',
+    source: `${DRIFT_DIR}/qwen35-2b-v140k-broad-drift-public-prompts.json`,
     dots: [
-      { label: 'bf16', detail: 'bf16 vs fp32', cos: 0.9997, argmax: 98.81, tone: 'ref' },
-      { label: '4-bit', detail: 'GPTQ 4-bit g32, the engine weights', cos: 0.8667, argmax: 75.99, tone: 'ptq' },
+      { label: 'bf16', detail: 'bf16 vs fp32', cos: 0.9992, argmax: 98.17, tone: 'ref' },
+      { label: '4-bit', detail: 'GPTQ 4-bit g32, v140k-broad, the shipped weights', cos: 0.8463, argmax: 83.18, tone: 'ptq' },
+      { label: '4-bit + LoRA', detail: 'v64k-w8e, an earlier build with a fine-tune merged', cos: 0.7967, argmax: 77.24, tone: 'ptq' },
     ],
-    note: 'bf16 barely moves the hidden states. The 4-bit weights the browser runs move them a lot, so the EAGL1 drafter was retrained on the 4-bit engine\'s own features.',
+    note: 'bf16 barely moves the hidden states. The 4-bit weights the browser runs move them a lot, so the EAGL1 drafter was retrained on the 4-bit engine\'s own features. The earlier fine-tuned build moves them further still.',
   },
   // gemma4-e2b-drift.json
   gemma: {

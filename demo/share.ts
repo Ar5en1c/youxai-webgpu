@@ -5,6 +5,7 @@
 // name field sits on top: renaming redraws the card and rewrites the post text and the prefilled issue.
 import { cardBlob, cardName, drawCard, type CardData } from './card';
 import { DEMO_URL } from './config';
+import { projBasis } from './gpuProbe';
 import { gpuLabel, gpuPresets, gpuReported, gpuVendor, isGeneric, onGpuLabel, setGpuLabel } from './gpuName';
 
 export type ShareInput = { card: CardData; text: string; json: unknown; issue?: string | null; issueLabel?: string };
@@ -19,9 +20,10 @@ export function verifiedText(turbo: number, browser: string, gpu: string): strin
 }
 
 /** Post text for a probe, from the copy deck. The projection sentence appears only when there is a projection. */
-export function probeText(gpu: string, gbs: number, mid: number | null): string {
+export function probeText(gpu: string, gbs: number, mid: number | null, points: number | null = null): string {
   const lead = `My ${gpu} streams ${num1(gbs)} GB/s in a 10 second WebGPU test.`;
-  const proj = mid !== null ? ` That projects to about ${Math.round(mid)} tok/s for Qwen3.5-2B in a browser tab.` : '';
+  const basis = points ? ` (${projBasis(points)})` : '';
+  const proj = mid !== null ? ` That projects to about ${Math.round(mid)} tok/s for Qwen3.5-2B in a browser tab${basis}.` : '';
   return `${lead}${proj}\n\nTest yours: ${DEMO_URL}`;
 }
 

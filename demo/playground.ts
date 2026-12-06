@@ -343,7 +343,7 @@ export function mountPlayground(o: Opts) {
     const p = PROMPTS[promptIdx]!;
     const plain = ENGINES.base.perPrompt[p.id], tb = ENGINES.turbo.perPrompt[p.id];
     const card: CardData = { kind: 'recorded', gpu: M.hw, browser: 'Chrome 158', os: 'macOS', prompt: `${p.chip} prompt`, tokens: tb.tokens,
-      plainTps: plain.tokS, turboTps: tb.tokS, plainTtftMs: plain.ttftMs, turboTtftMs: tb.ttftMs, date: M.date, receipt: 'lane17a' };
+      plainTps: plain.tokS, turboTps: tb.tokS, plainTtftMs: plain.ttftMs, turboTtftMs: tb.ttftMs, date: M.date, receipt: 'wave0' };
     const cv = await drawCard(card, o.theme(), 2);
     cv.toBlob((blob) => {
       if (!blob) return;

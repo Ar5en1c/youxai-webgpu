@@ -21,7 +21,7 @@ Every path is a CLI flag. Nothing reads a hardcoded location.
 pip install torch transformers safetensors numpy
 # 1. Build the engine weights (see tools/README.md), then:
 python research/quant-drift/w12a_confound_check.py \
-  --engine-dir weights/qwen3.5-2b-g32-d8-v64k-w8e \
+  --engine-dir weights/qwen3.5-2b-g32-d8-v140k-broad \
   --prompts research/quant-drift/prompts/public-prompts.jsonl \
   --out-json my-confound.json --out-npz my-confound.npz
 # 2. Drafter training (GPU):
@@ -33,7 +33,23 @@ The published numbers came from a larger prompt set (6 benchmark prompts plus 8 
 
 ## Qwen3.5-2B (hybrid Gated DeltaNet + attention)
 
-Engine weights `qwen3.5-2b-g32-d8-v64k-w8e`: GPTQ 4-bit g32, int8 `down_proj`, 64K vocabulary. CPU, `float32`, 5,128 identical-prefix positions over 30 prompts, plus 256 fp32-generated continuation tokens (fp32 reproduced its own greedy output 256/256). Receipt: `receipts/qwen35-2b-sim4-vs-fp32-confound.json`.
+### The shipped weights, `qwen3.5-2b-g32-d8-v140k-broad`
+
+Zero LoRA, GPTQ 4-bit g32 on a broad public corpus, int8 `down_proj`, 140,189 kept vocabulary rows. Measured on Dec 6, 2026 with `w12a_confound_check.py` on `prompts/public-prompts.jsonl` (24 selected prompts, 2,021 identical-prefix positions including 224 fp32-generated continuation tokens; fp32 reproduced its own greedy output 224/224). The earlier `v64k-w8e` build ran in the same CPU session with the same prompts, so the two rows compare directly. Receipts: `receipts/qwen35-2b-v140k-broad-drift-public-prompts.json` and `receipts/qwen35-2b-v64k-w8e-drift-public-prompts.json`.
+
+| pair | mean cosine | mean rel L2 | argmax agreement |
+|---|---:|---:|---:|
+| bf16 vs fp32 | 0.9992 | 0.0314 | 98.17% |
+| `v140k-broad` sim4 vs fp32 (shipped) | 0.8463 (p50 0.9504) | 0.4421 | 83.18% |
+| `v64k-w8e` sim4 vs fp32 (LoRA merged, earlier build) | 0.7967 (p50 0.8978) | 0.5656 | 77.24% |
+| `v140k-broad` sim4 vs fp32, continuations only (224) | 0.9812 | 0.1909 | 90.18% |
+| `v64k-w8e` sim4 vs fp32, continuations only (224) | 0.9282 | 0.3700 | 82.59% |
+
+On the shipped weights the drift is quantization alone. The `v64k-w8e` rows mix quantization with a merged job-scoring fine-tune, which moves the hidden states further. 99.90% of fp32's argmax tokens fall inside the 140K kept vocabulary.
+
+### The earlier build, `qwen3.5-2b-g32-d8-v64k-w8e`
+
+This is the run the drafter story started from, and where the older 0.8667 figure comes from. It used the fine-tuned `v64k-w8e` build, not the shipped clean base. Engine weights `qwen3.5-2b-g32-d8-v64k-w8e`: GPTQ 4-bit g32, int8 `down_proj`, 64K vocabulary, Wave 8E job-scoring LoRA merged. CPU, `float32`, 5,128 identical-prefix positions over 30 prompts from a larger set that isn't shipped, plus 256 fp32-generated continuation tokens (fp32 reproduced its own greedy output 256/256). Receipt: `receipts/qwen35-2b-sim4-vs-fp32-confound.json`.
 
 | pair | mean cosine | mean rel L2 | argmax agreement |
 |---|---:|---:|---:|

@@ -8,12 +8,13 @@ import { drawPlate } from './plate';
 import { drawTape, pacedTimes } from './tape';
 import { CARD_URL } from './config';
 import { factText } from './facts';
+import { projBasis } from './gpuProbe';
 
 export type CardData =
   | { kind: 'verified'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
       plainTps: number; turboTps: number; plainTimes: number[]; turboTimes: number[]; sha256: string; date: string }
   | { kind: 'probe'; gpu: string; browser: string; os: string; streamGBs: number; computeGFlops: number;
-      projLo: number | null; projHi: number | null;
+      projLo: number | null; projHi: number | null; projPoints?: number | null;
       caps: { webgpu: boolean; f16: boolean; sg32: boolean; maxBufferMiB: number }; date: string }
   | { kind: 'recorded'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
       plainTps: number; turboTps: number; plainTtftMs: number; turboTtftMs: number; sha256?: string; date: string; receipt: string };
@@ -81,7 +82,7 @@ export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 
     const proj = d.projLo !== null && d.projHi !== null ? (d.projLo + d.projHi) / 2 : null;
     header(c, p, `GPU test, ${d.date}`);
     c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3;
-    c.fillText(proj !== null ? 'projected tokens per second, plain decode' : 'measured, GB/s streamed', 56, 148);
+    c.fillText(proj !== null ? 'estimated tokens per second, plain decode' : 'measured, GB/s streamed', 56, 148);
     if (proj !== null) readout(c, p, readoutText(proj, '~'), p.ink, 'hollow', 56, 168, 27, 30);
     else readout(c, p, readoutText(d.streamGBs), p.signal, 'fill', 56, 168, 27, 30);
     const useTflops = proj === null && d.computeGFlops >= 1000;
@@ -106,7 +107,7 @@ export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 
       x += 34 + c.measureText(label).width + 40;
     }
     c.font = `400 22px ${SANS}`; c.fillStyle = p.ink3;
-    c.fillText(proj !== null ? 'A projection from a 10 s kernel test. Verified runs carry a hash plate.' : 'A 10 s kernel test with a known answer check. Verified runs carry a hash plate.', 56, 606 + dy);
+    c.fillText(proj !== null ? `A 10 s kernel test, ${d.projPoints ? projBasis(d.projPoints) : 'an estimate'}. Verified runs carry a hash plate.` : 'A 10 s kernel test with a known answer check. Verified runs carry a hash plate.', 56, 606 + dy);
     cta(c, p, 646 + dy);
     return cv;
   }

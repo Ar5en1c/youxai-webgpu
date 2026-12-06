@@ -1,0 +1,413 @@
+{
+ "created_at": "2026-12-06T07:17:20Z",
+ "device": "cpu",
+ "torch_version": "2.6.0",
+ "num_threads": 4,
+ "model_id": "Qwen/Qwen3.5-2B",
+ "engine_weights": "qwen3.5-2b-g32-d8-v140k-broad",
+ "engine_weight_rel_mse": {
+  "mean": 0.013579,
+  "max": 0.02684,
+  "embed": 0.015092
+ },
+ "prompts_count": 24,
+ "prompt_ids": [
+  "code_edit-02",
+  "code_edit-03",
+  "code_edit-00",
+  "code_gen-00",
+  "code_gen-03",
+  "code_gen-01",
+  "json-03",
+  "json-00",
+  "json-02",
+  "markdown-02",
+  "markdown-00",
+  "markdown-01",
+  "math-00",
+  "math-03",
+  "math-02",
+  "prose-00",
+  "prose-03",
+  "prose-02",
+  "qa-00",
+  "qa-03",
+  "qa-02",
+  "tools-00",
+  "tools-01",
+  "tools-03"
+ ],
+ "gen_prompt_ids": [
+  "code_edit-02",
+  "code_gen-00",
+  "json-03",
+  "markdown-02",
+  "math-00",
+  "prose-00",
+  "qa-00"
+ ],
+ "fp32_gen_self_fixpoint": {
+  "matches": 224,
+  "total": 224,
+  "frac": 1.0
+ },
+ "timing_sec": {
+  "fp32_gen": 51.7,
+  "fp32_tf": 39.6,
+  "bf16_tf": 91.7,
+  "sim4_tf": 36.7,
+  "total": 287.6
+ },
+ "splits": {
+  "all": {
+   "positions": 2021,
+   "fp32_argmax_in_64k_kept_frac": 0.99901,
+   "sim4_vs_fp32": {
+    "positions": 2021,
+    "mean_cosine": 0.846277,
+    "p10_cosine": 0.538766,
+    "p50_cosine": 0.950385,
+    "p90_cosine": 0.993647,
+    "min_cosine": 0.317644,
+    "mean_rel_l2": 0.44214,
+    "p50_rel_l2": 0.314951,
+    "p90_rel_l2": 0.946997,
+    "argmax_agreement": 0.831766,
+    "argmax_matches": 1681
+   },
+   "sim4_vs_fp32_unmasked_argmax_agreement": 0.832261,
+   "bf16_vs_fp32": {
+    "positions": 2021,
+    "mean_cosine": 0.999208,
+    "p10_cosine": 0.997511,
+    "p50_cosine": 0.999795,
+    "p90_cosine": 0.999959,
+    "min_cosine": 0.99399,
+    "mean_rel_l2": 0.03145,
+    "p50_rel_l2": 0.020289,
+    "p90_rel_l2": 0.070596,
+    "argmax_agreement": 0.981692,
+    "argmax_matches": 1984
+   },
+   "bf16_fp16stored_vs_fp32_mean_cosine": 0.999208,
+   "sim4_vs_bf16": {
+    "positions": 2021,
+    "mean_cosine": 0.846078,
+    "p10_cosine": 0.537511,
+    "p50_cosine": 0.95063,
+    "p90_cosine": 0.993685,
+    "min_cosine": 0.32536,
+    "mean_rel_l2": 0.442387,
+    "p50_rel_l2": 0.314321,
+    "p90_rel_l2": 0.944499,
+    "argmax_agreement": 0.831272,
+    "argmax_matches": 1680
+   },
+   "sim4_vs_bf16_fp16stored_mean_cosine": 0.846078
+  },
+  "prompt": {
+   "positions": 1797,
+   "fp32_argmax_in_64k_kept_frac": 1.0,
+   "sim4_vs_fp32": {
+    "positions": 1797,
+    "mean_cosine": 0.82944,
+    "p10_cosine": 0.528697,
+    "p50_cosine": 0.938629,
+    "p90_cosine": 0.993942,
+    "min_cosine": 0.317644,
+    "mean_rel_l2": 0.47356,
+    "p50_rel_l2": 0.350339,
+    "p90_rel_l2": 0.961608,
+    "argmax_agreement": 0.823595,
+    "argmax_matches": 1480
+   },
+   "sim4_vs_fp32_unmasked_argmax_agreement": 0.823595,
+   "bf16_vs_fp32": {
+    "positions": 1797,
+    "mean_cosine": 0.99912,
+    "p10_cosine": 0.99738,
+    "p50_cosine": 0.999722,
+    "p90_cosine": 0.999961,
+    "min_cosine": 0.99399,
+    "mean_rel_l2": 0.03377,
+    "p50_rel_l2": 0.023595,
+    "p90_rel_l2": 0.07247,
+    "argmax_agreement": 0.980523,
+    "argmax_matches": 1762
+   },
+   "bf16_fp16stored_vs_fp32_mean_cosine": 0.99912,
+   "sim4_vs_bf16": {
+    "positions": 1797,
+    "mean_cosine": 0.829233,
+    "p10_cosine": 0.526747,
+    "p50_cosine": 0.938455,
+    "p90_cosine": 0.993944,
+    "min_cosine": 0.32536,
+    "mean_rel_l2": 0.473753,
+    "p50_rel_l2": 0.350762,
+    "p90_rel_l2": 0.961726,
+    "argmax_agreement": 0.821925,
+    "argmax_matches": 1477
+   },
+   "sim4_vs_bf16_fp16stored_mean_cosine": 0.829233
+  },
+  "gen": {
+   "positions": 224,
+   "fp32_argmax_in_64k_kept_frac": 0.991071,
+   "sim4_vs_fp32": {
+    "positions": 224,
+    "mean_cosine": 0.981159,
+    "p10_cosine": 0.973292,
+    "p50_cosine": 0.98284,
+    "p90_cosine": 0.988625,
+    "min_cosine": 0.928234,
+    "mean_rel_l2": 0.190863,
+    "p50_rel_l2": 0.185127,
+    "p90_rel_l2": 0.231352,
+    "argmax_agreement": 0.901786,
+    "argmax_matches": 202
+   },
+   "sim4_vs_fp32_unmasked_argmax_agreement": 0.90625,
+   "bf16_vs_fp32": {
+    "positions": 224,
+    "mean_cosine": 0.999916,
+    "p10_cosine": 0.999884,
+    "p50_cosine": 0.999923,
+    "p90_cosine": 0.999942,
+    "min_cosine": 0.999773,
+    "mean_rel_l2": 0.012903,
+    "p50_rel_l2": 0.012458,
+    "p90_rel_l2": 0.015257,
+    "argmax_agreement": 0.991071,
+    "argmax_matches": 222
+   },
+   "bf16_fp16stored_vs_fp32_mean_cosine": 0.999916,
+   "sim4_vs_bf16": {
+    "positions": 224,
+    "mean_cosine": 0.981015,
+    "p10_cosine": 0.972864,
+    "p50_cosine": 0.982662,
+    "p90_cosine": 0.988703,
+    "min_cosine": 0.927281,
+    "mean_rel_l2": 0.191555,
+    "p50_rel_l2": 0.186325,
+    "p90_rel_l2": 0.23297,
+    "argmax_agreement": 0.910714,
+    "argmax_matches": 204
+   },
+   "sim4_vs_bf16_fp16stored_mean_cosine": 0.981015
+  },
+  "public_eval": {
+   "positions": 2021,
+   "fp32_argmax_in_64k_kept_frac": 0.99901,
+   "sim4_vs_fp32": {
+    "positions": 2021,
+    "mean_cosine": 0.846277,
+    "p10_cosine": 0.538766,
+    "p50_cosine": 0.950385,
+    "p90_cosine": 0.993647,
+    "min_cosine": 0.317644,
+    "mean_rel_l2": 0.44214,
+    "p50_rel_l2": 0.314951,
+    "p90_rel_l2": 0.946997,
+    "argmax_agreement": 0.831766,
+    "argmax_matches": 1681
+   },
+   "sim4_vs_fp32_unmasked_argmax_agreement": 0.832261,
+   "bf16_vs_fp32": {
+    "positions": 2021,
+    "mean_cosine": 0.999208,
+    "p10_cosine": 0.997511,
+    "p50_cosine": 0.999795,
+    "p90_cosine": 0.999959,
+    "min_cosine": 0.99399,
+    "mean_rel_l2": 0.03145,
+    "p50_rel_l2": 0.020289,
+    "p90_rel_l2": 0.070596,
+    "argmax_agreement": 0.981692,
+    "argmax_matches": 1984
+   },
+   "bf16_fp16stored_vs_fp32_mean_cosine": 0.999208,
+   "sim4_vs_bf16": {
+    "positions": 2021,
+    "mean_cosine": 0.846078,
+    "p10_cosine": 0.537511,
+    "p50_cosine": 0.95063,
+    "p90_cosine": 0.993685,
+    "min_cosine": 0.32536,
+    "mean_rel_l2": 0.442387,
+    "p50_rel_l2": 0.314321,
+    "p90_rel_l2": 0.944499,
+    "argmax_agreement": 0.831272,
+    "argmax_matches": 1680
+   },
+   "sim4_vs_bf16_fp16stored_mean_cosine": 0.846078
+  }
+ },
+ "per_domain": {
+  "code_edit": {
+   "prompts": 3,
+   "positions": 214,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.982578,
+    "mean_rel_l2": 0.168489,
+    "argmax_agreement": 0.915888
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999905,
+    "mean_rel_l2": 0.012944,
+    "argmax_agreement": 0.990654
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.982554,
+    "mean_rel_l2": 0.168633,
+    "argmax_agreement": 0.925234
+   }
+  },
+  "code_gen": {
+   "prompts": 3,
+   "positions": 130,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.979293,
+    "mean_rel_l2": 0.183785,
+    "argmax_agreement": 0.930769
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999896,
+    "mean_rel_l2": 0.013401,
+    "argmax_agreement": 1.0
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.979306,
+    "mean_rel_l2": 0.183891,
+    "argmax_agreement": 0.930769
+   }
+  },
+  "json": {
+   "prompts": 3,
+   "positions": 152,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.982962,
+    "mean_rel_l2": 0.164382,
+    "argmax_agreement": 0.947368
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.99991,
+    "mean_rel_l2": 0.012439,
+    "argmax_agreement": 0.993421
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.982993,
+    "mean_rel_l2": 0.164476,
+    "argmax_agreement": 0.940789
+   }
+  },
+  "markdown": {
+   "prompts": 3,
+   "positions": 112,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.98013,
+    "mean_rel_l2": 0.18007,
+    "argmax_agreement": 0.883929
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999898,
+    "mean_rel_l2": 0.013227,
+    "argmax_agreement": 1.0
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.980169,
+    "mean_rel_l2": 0.180136,
+    "argmax_agreement": 0.883929
+   }
+  },
+  "math": {
+   "prompts": 3,
+   "positions": 135,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.979528,
+    "mean_rel_l2": 0.179648,
+    "argmax_agreement": 0.933333
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999906,
+    "mean_rel_l2": 0.012718,
+    "argmax_agreement": 1.0
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.979585,
+    "mean_rel_l2": 0.179641,
+    "argmax_agreement": 0.933333
+   }
+  },
+  "prose": {
+   "prompts": 3,
+   "positions": 107,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.980057,
+    "mean_rel_l2": 0.181986,
+    "argmax_agreement": 0.897196
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999909,
+    "mean_rel_l2": 0.012565,
+    "argmax_agreement": 0.990654
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.98013,
+    "mean_rel_l2": 0.181767,
+    "argmax_agreement": 0.88785
+   }
+  },
+  "qa": {
+   "prompts": 3,
+   "positions": 91,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.975103,
+    "mean_rel_l2": 0.205125,
+    "argmax_agreement": 0.89011
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.999892,
+    "mean_rel_l2": 0.013612,
+    "argmax_agreement": 0.989011
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.975142,
+    "mean_rel_l2": 0.205151,
+    "argmax_agreement": 0.901099
+   }
+  },
+  "tools": {
+   "prompts": 3,
+   "positions": 1080,
+   "sim4_vs_fp32": {
+    "mean_cosine": 0.729374,
+    "mean_rel_l2": 0.672288,
+    "argmax_agreement": 0.757407
+   },
+   "bf16_vs_fp32": {
+    "mean_cosine": 0.998602,
+    "mean_rel_l2": 0.047571,
+    "argmax_agreement": 0.97037
+   },
+   "sim4_vs_bf16": {
+    "mean_cosine": 0.728979,
+    "mean_rel_l2": 0.672709,
+    "argmax_agreement": 0.755556
+   }
+  }
+ },
+ "per_position_arrays_npz": "not shipped (rerun the command below to regenerate it)",
+ "wave12a_reference_sim4_vs_bf16_15407pos": {
+  "positions": 15407,
+  "mean_cosine": 0.9233,
+  "mean_rel_l2": 0.3836,
+  "argmax_agreement": 0.8203
+ },
+ "wave0_note": {
+  "what": "Wave 0 rerun of w12a_confound_check.py on research/quant-drift/prompts/public-prompts.jsonl (24 selected prompts, 2,021 positions), both builds in one session on an Apple M1 CPU, 2026-12-06.",
+  "lora": "none (zero-LoRA clean base, the weights the demo ships)",
+  "command": "python research/quant-drift/w12a_confound_check.py --engine-dir weights/qwen3.5-2b-g32-d8-v140k-broad --offline"
+ }
+}

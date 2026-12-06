@@ -23,8 +23,10 @@ export function mountMatrix(): void {
   const devices = Object.keys(MX.devices) as Device[];
 
   const dates = MX.sweep.dates.replace(/^\d{4}-(\d{2})-(\d{2}) to \d{4}-(\d{2})-(\d{2})$/, (_m, m1, d1, _m2, d2) => `${monthName(m1)} ${Number(d1)} to ${Number(d2)}`);
-  $('#mxLede').textContent = `Plain decoding on every engine, with no drafter. Each engine runs its own 4-bit build of each model. `
-    + `Measured ${dates} on an ${MX.devices.m1.label} and an ${MX.devices.rtx5070.label}.`;
+  $('#mxLede').textContent = `Plain decoding on every engine, with no drafter. On the decoder models every engine runs a 4-bit build. `
+    + `On Gemma 4, YouxAI runs Google's mixed-precision QAT checkpoints, LiteRT-LM runs Google's .litertlm web builds and the other engines run their own 4-bit builds. `
+    + `Measured ${dates} on an ${MX.devices.m1.label} and an ${MX.devices.rtx5070.label}, on a pre-release multi-model branch of the engine. `
+    + `Weights for 7 of the 9 models aren't hosted yet, so this matrix can't be rerun from the public repo today.`;
 
   const seg = (el: HTMLElement, items: { id: string; label: string }[], get: () => string, set: (v: string) => void) => {
     el.innerHTML = items.map((x) => `<button type="button" role="radio" data-v="${esc(x.id)}">${esc(x.label)}</button>`).join('');

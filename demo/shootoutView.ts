@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Lane 17A same-session shootout: four token tapes on one time axis (YouxAI plain, YouxAI Turbo, Transformers.js,
+// The Wave 0 same-session shootout: four token tapes on one time axis (YouxAI plain, YouxAI Turbo, Transformers.js,
 // WebLLM), one compact table with multiples, a per-prompt disclosure and the notes that keep it honest. Tapes are paced
 // from each engine's measured TTFT and decode rate; the receipt keeps no per-token times.
 import { ENGINES, SHOOTOUT_META as M, SHOOTOUT_PROMPTS } from './shootout';
@@ -116,5 +116,5 @@ function mountNotes(): void {
     <div><h3>Output quality</h3><p>Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}; ${qLine('Transformers.js', Qt)}; ${qLine('WebLLM', Qw)}.
       JSON counts the four people extracted exactly. Code runs the refactored function on 7 inputs against the original, after stripping TypeScript with esbuild.</p></div>
     <p class="src">Load is the median time to ready from a local server. Weights are the bytes each engine fetched. Memory is the Chrome process footprint, not GPU memory.
-      <a href="./receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json" target="_blank" rel="noopener">Raw receipt JSON</a></p>`;
+      <a href="./receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json" target="_blank" rel="noopener">Raw receipt JSON</a></p>`;
 }

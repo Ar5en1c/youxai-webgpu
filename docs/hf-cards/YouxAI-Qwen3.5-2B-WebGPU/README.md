@@ -50,22 +50,22 @@ Export name: `qwen3.5-2b-g32-d8-v140k-broad`.
 
 ## Speed and output checks (Apple M1, Chrome 158)
 
-Same-session shootout (Lane 17A): one Apple M1, macOS 27.0.1, Chrome 158.0.8127.108, AC power. Four demo prompts rendered to the same chat template string for every engine, greedy decode, 3 rounds per engine, a fresh Chrome profile per round. Weights came from a local server, so no number includes network time.
+Same-session shootout (Wave 0): one Apple M1, macOS 27.0.1, Chrome 158.0.8127.108, on battery with Low Power Mode off. Four demo prompts rendered to the same chat template string for every engine, greedy decode, 3 rounds per engine, a fresh Chrome profile per round. Weights came from a local server, so no number includes network time. Turbo uses the `qwen35-2b-w19a-bal-v8k.eagl1` drafter.
 
 | engine | mean tok/s | vs Transformers.js | vs WebLLM | Chrome RAM peak | runtime JS + WASM |
 |---|---:|---:|---:|---:|---:|
-| YouxAI WebGPU plain, this repo | 47.71 | 2.03x | 3.30x | 2.45 GB | 253 KB, 0 B WASM |
-| YouxAI WebGPU Turbo, this repo + EAGL1 drafter at K=2 | 76.05 | 3.24x | 5.26x | 2.45 GB | 253 KB, 0 B WASM |
-| Transformers.js 4.3.2 (q4f16) | 23.46 | 1.00x | 1.62x | 5.53 GB | 27.6 MB |
-| WebLLM 0.2.89 (q4f16_1) | 14.47 | 0.62x | 1.00x | 3.62 GB | 13.5 MB |
+| YouxAI WebGPU plain, this repo | 47.58 | 2.01x | 3.23x | 2.54 GB | 249 KB, 0 B WASM |
+| YouxAI WebGPU Turbo, this repo + EAGL1 drafter at K=2 | 80.73 | 3.40x | 5.47x | 2.54 GB | 249 KB, 0 B WASM |
+| Transformers.js 4.3.2 (q4f16) | 23.72 | 1.00x | 1.61x | 5.59 GB | 27.6 MB |
+| WebLLM 0.2.89 (q4f16_1) | 14.75 | 0.62x | 1.00x | 3.60 GB | 13.5 MB |
 
-Turbo per prompt: JSON 86.21, Math 84.80, Code 78.65, Prose 54.52 tok/s. Turbo output had the same SHA-256 as plain greedy decode on 12 of 12 pairs.
+Turbo per prompt: JSON 86.63, Math 95.32, Code 83.84, Prose 57.15 tok/s. Turbo output had the same SHA-256 as plain greedy decode on 12 of 12 pairs.
 
 Output checks on the same runs: JSON extraction got 4 of 4 people exactly. The code refactor matched the original function on 7 of 7 inputs (Transformers.js 7/7, WebLLM 3/7). Math stops at the 200 token cap on every engine.
 
-Receipt: https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json
+Receipt: https://github.com/Ar5en1c/youxai-webgpu/blob/main/demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json
 
-Caveats. Each engine runs its own 4-bit build, so outputs differ. The other two engines use the full vocabulary. A smaller vocabulary makes the output layer cheaper, so the trim explains part of the gap, and this run didn't measure how much. Memory is the Chrome process footprint, not GPU memory. It's one Mac and four prompts.
+Caveats. Each engine runs its own 4-bit build, so outputs differ. The other two engines use the full vocabulary, and a smaller vocabulary makes the output layer cheaper. By byte arithmetic the 108,131 dropped rows would add 124.6 MB of head reads per token, about 2.35 ms per step on the M1, so a full-vocabulary build would plain decode at about 42.8 tok/s, about 1.80x Transformers.js and 2.90x WebLLM. That's an estimate, not a measurement. Memory is the Chrome process footprint, not GPU memory. It's one Mac and four prompts.
 
 ## Known limits
 
@@ -76,7 +76,7 @@ Caveats. Each engine runs its own 4-bit build, so outputs differ. The other two 
 
     import { loadDecoder, decodeEagleModel } from 'youxai-webgpu';
     const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
-    const url = 'https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1/resolve/main/qwen35-2b-eagle-w12a-v8k.eagl1';
+    const url = 'https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-Drafter-EAGL1/resolve/main/qwen35-2b-w19a-bal-v8k.eagl1';
     engine.attachEagle(decodeEagleModel(new Uint8Array(await (await fetch(url)).arrayBuffer())), { initialK: 2, minK: 2, maxK: 2 });
     for await (const chunk of engine.generate(messages, { maxNewTokens: 256, drafter: 'eagle', draft: 2, gpuResident: 2, gpuResidentDepth: 2 })) {
       console.log(chunk.text);

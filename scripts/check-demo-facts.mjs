@@ -17,7 +17,11 @@ const FACTS_MODULE = await loadFacts();
 const { FACTS, REST_ROW } = FACTS_MODULE;
 
 // ------------------------------------------------------------------ 1. facts against receipts
-const shoot = JSON.parse(readFileSync(join(demo, 'public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json'), 'utf8')).summary;
+const shoot = JSON.parse(readFileSync(join(demo, 'public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json'), 'utf8')).summary;
+const shootCfg = JSON.parse(readFileSync(join(demo, 'public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json'), 'utf8')).config;
+// The drafter and weights the page downloads must be the ones the headline receipt measured.
+if (FACTS['drafter.sha'].value !== shootCfg.youxaiEagleSha256) fail.push(`model.ts drafter ${FACTS['drafter.sha'].value} is not the receipt's drafter ${shootCfg.youxaiEagleSha256}`);
+if (FACTS['weights.sha'].value !== shootCfg.youxaiWeightsSha256) fail.push(`model.ts weights ${FACTS['weights.sha'].value} are not the receipt's weights ${shootCfg.youxaiWeightsSha256}`);
 const board = JSON.parse(readFileSync(join(demo, 'scoreboard.json'), 'utf8'));
 const E = shoot.engines;
 const same = (key, want, tol = 1e-9) => {
@@ -43,6 +47,20 @@ same('quality.code', shoot.quality.youxai?.codeTsStripped?.first?.behaviourMatch
 const current = board.rows.filter((r) => r.modelId === REST_ROW.modelId).sort((a, b) => b.turboToks - a.turboToks)[0];
 same('rest.turbo', current.turboToks);
 if (current.id === 'apple-m1-chrome158-macos') same('rest.turbo', E['youxai/eagle2g2d2'].meanTokPerSec);
+
+// ------------------------------------------------------------------ 1a. Qwen drift dots against their receipts
+// The drift panel's Qwen dots must equal the same-session public-prompt receipts, rounded the way the panel prints them.
+{
+  const dr = (n) => JSON.parse(readFileSync(join(root, 'research/quant-drift/receipts', n), 'utf8')).splits.all;
+  const ship = dr('qwen35-2b-v140k-broad-drift-public-prompts.json'), old = dr('qwen35-2b-v64k-w8e-drift-public-prompts.json');
+  const want = [[ship.bf16_vs_fp32, 'bf16'], [ship.sim4_vs_fp32, '4-bit'], [old.sim4_vs_fp32, '4-bit + LoRA']];
+  const dots = FACTS_MODULE.DRIFT?.qwen?.dots ?? [];
+  for (const [pair, label] of want) {
+    const d = dots.find((x) => x.label === label);
+    if (!d) { fail.push(`drift: no Qwen dot labelled ${label}`); continue; }
+    if (d.cos.toFixed(4) !== pair.mean_cosine.toFixed(4) || d.argmax.toFixed(2) !== (pair.argmax_agreement * 100).toFixed(2)) fail.push(`drift ${label}: page ${d.cos}/${d.argmax}, receipt ${pair.mean_cosine}/${pair.argmax_agreement}`);
+  }
+}
 
 // ------------------------------------------------------------------ 1b. multi-model matrix against its receipt
 // Counts are recomputed here from the raw rows (not from the receipt's own tally or fastest fields), then the receipt's

@@ -152,7 +152,8 @@ def main():
     print(f"Starting CPU confound check on {DEV} (threads={torch.get_num_threads()})", flush=True)
     tok = AutoTokenizer.from_pretrained(MID, local_files_only=ARGS.offline)
     keep = json.load(open(KEEP_PATH))["keep"]
-    assert len(keep) == 64000
+    # 64,000 rows for the earlier v64k exports, 140,189 for the shipped v140k-broad export.
+    assert len(keep) in (64000, 140189), len(keep)
     keep_t = torch.tensor(keep, dtype=torch.long)
     keep_set = set(keep)
 

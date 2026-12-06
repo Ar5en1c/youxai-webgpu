@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Generated from the Lane 17A same-session engine shootout receipt (Apple M1, Chrome 158, Qwen3.5-2B, 4 prompts x 3 rounds per
+// Generated from the Wave 0 same-session engine shootout receipt (Apple M1, Chrome 158, Qwen3.5-2B, 4 prompts x 3 rounds per
 // engine, alternated sessions, greedy; YouxAI on the zero-LoRA v140k-broad weights). Do not edit by hand. The sanitized summary ships at public/receipts/.
 export const SHOOTOUT_META = {
- "lane": "Lane 17A",
+ "lane": "Wave 0",
+ "drafter": "qwen35-2b-w19a-bal-v8k.eagl1",
+ "drafterSha256": "a06293c2b03649ee64e758351d952243117b16e9a10f31195751877a33aec624",
  "date": "2026-12-06",
  "hw": "Apple M1",
  "chrome": "Google Chrome 158.0.8127.108",
@@ -14,11 +16,11 @@ export const SHOOTOUT_META = {
  "weightsSha256": "b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535",
  "vocabKept": 140189,
  "vocabFull": 248320,
- "speedupTurboVsTjs": 3.242,
- "speedupTurboVsWebllm": 5.256,
- "speedupTurboVsBase": 1.594,
- "speedupBaseVsTjs": 2.034,
- "speedupBaseVsWebllm": 3.297,
+ "speedupTurboVsTjs": 3.403,
+ "speedupTurboVsWebllm": 5.473,
+ "speedupTurboVsBase": 1.697,
+ "speedupBaseVsTjs": 2.006,
+ "speedupBaseVsWebllm": 3.226,
  "quality": {
   "youxai": {
    "json": "4/4",
@@ -70,44 +72,44 @@ export const ENGINES = {
   "name": "WebLLM",
   "version": "0.2.89",
   "build": "Qwen3.5-2B-q4f16_1-MLC",
-  "meanTokS": 14.47,
-  "meanTtftMs": 451.2,
-  "ramPeakMB": 3623.4,
+  "meanTokS": 14.75,
+  "meanTtftMs": 448.5,
+  "ramPeakMB": 3603.7,
   "ramPeakRangeMB": [
-   3574.9,
-   3623.4
+   3572.2,
+   3603.7
   ],
   "jsBytes": 6134922,
   "wasmBytes": 7376211,
   "otherRuntimeBytes": 0,
   "weightBytes": 1072298012,
   "loadMs": [
-   5505,
-   4006,
-   5128
+   6734,
+   4578,
+   5831
   ],
   "perPrompt": {
    "json": {
-    "tokS": 14.44,
-    "ttftMs": 613.8,
+    "tokS": 14.76,
+    "ttftMs": 612.5,
     "tokens": 96,
     "stop": "stop"
    },
    "math": {
-    "tokS": 14.31,
-    "ttftMs": 308.1,
+    "tokS": 14.73,
+    "ttftMs": 306.1,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 14.7,
-    "ttftMs": 675.4,
+    "tokS": 14.8,
+    "ttftMs": 669.9,
     "tokens": 42,
     "stop": "stop"
    },
    "prose": {
-    "tokS": 14.42,
-    "ttftMs": 207.6,
+    "tokS": 14.7,
+    "ttftMs": 205.5,
     "tokens": 188,
     "stop": "stop"
    }
@@ -117,44 +119,44 @@ export const ENGINES = {
   "name": "Transformers.js",
   "version": "4.3.2",
   "build": "Qwen3.5-2B-ONNX-OPT q4f16, ORT Web 1.31.0-dev.20260914-8d85527a0 WebGPU",
-  "meanTokS": 23.46,
-  "meanTtftMs": 352.3,
-  "ramPeakMB": 5528.7,
+  "meanTokS": 23.72,
+  "meanTtftMs": 347.1,
+  "ramPeakMB": 5594.2,
   "ramPeakRangeMB": [
-   5152.7,
-   5528.7
+   5319.3,
+   5594.2
   ],
   "jsBytes": 549808,
   "wasmBytes": 26861777,
   "otherRuntimeBytes": 212228,
   "weightBytes": 1402851671,
   "loadMs": [
-   5545,
-   4420,
-   3614
+   4583,
+   3717,
+   3080
   ],
   "perPrompt": {
    "json": {
-    "tokS": 23.48,
-    "ttftMs": 479.4,
+    "tokS": 24.14,
+    "ttftMs": 478.2,
     "tokens": 145,
     "stop": "eos"
    },
    "math": {
-    "tokS": 23.16,
-    "ttftMs": 260.8,
+    "tokS": 23.58,
+    "ttftMs": 257.3,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 23.51,
-    "ttftMs": 500.8,
+    "tokS": 23.91,
+    "ttftMs": 483.7,
     "tokens": 84,
     "stop": "eos"
    },
    "prose": {
-    "tokS": 23.67,
-    "ttftMs": 168.2,
+    "tokS": 23.26,
+    "ttftMs": 169.2,
     "tokens": 127,
     "stop": "eos"
    }
@@ -164,44 +166,44 @@ export const ENGINES = {
   "name": "YouxAI WebGPU",
   "version": "base",
   "build": "plain greedy, g32 4-bit, 140K vocab, v140k-broad",
-  "meanTokS": 47.71,
-  "meanTtftMs": 227.6,
-  "ramPeakMB": 2452.3,
+  "meanTokS": 47.58,
+  "meanTtftMs": 224.8,
+  "ramPeakMB": 2537.7,
   "ramPeakRangeMB": [
-   2445.8,
-   2452.3
+   2443.1,
+   2537.7
   ],
-  "jsBytes": 253509,
+  "jsBytes": 249276,
   "wasmBytes": 0,
   "otherRuntimeBytes": 0,
   "weightBytes": 1100574312,
   "loadMs": [
-   2726,
-   2646,
-   2690
+   2641,
+   2872,
+   2685
   ],
   "perPrompt": {
    "json": {
-    "tokS": 47.28,
-    "ttftMs": 298.5,
+    "tokS": 46.83,
+    "ttftMs": 291.1,
     "tokens": 96,
     "stop": "eos"
    },
    "math": {
-    "tokS": 47.91,
-    "ttftMs": 158.7,
+    "tokS": 46.81,
+    "ttftMs": 157.1,
     "tokens": 200,
     "stop": "length"
    },
    "code": {
-    "tokS": 47.83,
-    "ttftMs": 297.8,
+    "tokS": 48.37,
+    "ttftMs": 296.4,
     "tokens": 76,
     "stop": "eos"
    },
    "prose": {
-    "tokS": 47.82,
-    "ttftMs": 155.2,
+    "tokS": 48.32,
+    "ttftMs": 154.5,
     "tokens": 156,
     "stop": "eos"
    }
@@ -211,50 +213,50 @@ export const ENGINES = {
   "name": "YouxAI WebGPU Turbo",
   "version": "turbo",
   "build": "EAGL1 K=2, GPU-resident 2x2, v140k-broad",
-  "meanTokS": 76.05,
-  "meanTtftMs": 226.3,
-  "ramPeakMB": 2452.3,
+  "meanTokS": 80.73,
+  "meanTtftMs": 224.3,
+  "ramPeakMB": 2537.7,
   "ramPeakRangeMB": [
-   2445.8,
-   2452.3
+   2443.1,
+   2537.7
   ],
-  "jsBytes": 253509,
+  "jsBytes": 249276,
   "wasmBytes": 0,
   "otherRuntimeBytes": 0,
   "weightBytes": 1127765304,
   "loadMs": [
-   2726,
-   2646,
-   2690
+   2641,
+   2872,
+   2685
   ],
   "perPrompt": {
    "json": {
-    "tokS": 86.21,
-    "ttftMs": 294.9,
+    "tokS": 86.63,
+    "ttftMs": 293.2,
     "tokens": 96,
     "stop": "eos",
     "tau": 2.1818
    },
    "math": {
-    "tokS": 84.8,
-    "ttftMs": 156.9,
+    "tokS": 95.32,
+    "ttftMs": 156.7,
     "tokens": 200,
     "stop": "length",
-    "tau": 2.1053
+    "tau": 2.381
    },
    "code": {
-    "tokS": 78.65,
-    "ttftMs": 298.7,
+    "tokS": 83.84,
+    "ttftMs": 292.9,
     "tokens": 76,
     "stop": "eos",
-    "tau": 2.0541
+    "tau": 2.1111
    },
    "prose": {
-    "tokS": 54.52,
-    "ttftMs": 154.6,
+    "tokS": 57.15,
+    "ttftMs": 154.2,
     "tokens": 156,
     "stop": "eos",
-    "tau": 1.3684
+    "tau": 1.4312
    }
   }
  }

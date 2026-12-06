@@ -11,7 +11,7 @@ import { FACTS, factText, isCurrent, num } from './facts';
 import type { HW } from './hardware';
 import { statusLine } from './hardware';
 import type { ProbeResult } from './gpuProbe';
-import { BUDGET_MS } from './gpuProbe';
+import { BUDGET_MS, projBasis } from './gpuProbe';
 import type { LiveRun } from './scoreboard';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
@@ -93,7 +93,7 @@ export function mountHero() {
       const marks = recordedMarks();
       if (r.proj) {
         readout.set(readoutText(r.proj.mid, '~'), 'ink', 'hollow', 'sweep');
-        slot('slotRead', 'reading', 'projected, plain decode');
+        slot('slotRead', 'reading', `${projBasis(r.proj.points)}, plain decode`);
         marks.push({ id: 'you', label: 'you', value: r.proj.mid, lo: r.proj.lo, hi: r.proj.hi, kind: 'projected' });
       } else {
         readout.set(readoutText(r.streamGBs), 'signal', 'fill', 'sweep');
@@ -104,7 +104,7 @@ export function mountHero() {
       rail.set(marks);
       foot('note');
       $('#instNote').textContent = r.proj
-        ? `Your ${hw.name} streams ${num(r.streamGBs)} GB/s. That projects to about ${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s for Qwen3.5-2B.`
+        ? `Your ${hw.name} streams ${num(r.streamGBs)} GB/s. That projects to about ${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s for Qwen3.5-2B, an ${projBasis(r.proj.points)}, not a measurement. Launch the model to measure it, and submit your run to tighten the fit.`
         : `Known answer passed on 16 of 16 rows. No tok/s projection yet: it ships once two verified machines have run this test.${hw.ok ? '' : ` ${hw.why}`}`;
     },
     failed(msg: string): void {

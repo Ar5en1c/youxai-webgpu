@@ -15,7 +15,7 @@ import { cachingFetch, markModel, modelMark, clearCache, freeBytes, cacheAvailab
 import { mountScoreboard, probeIssueUrl, probePayloadOf, type LiveProbe } from './scoreboard';
 import { mountHero } from './heroInstrument';
 import { detect, type HW } from './hardware';
-import { runProbe, type ProbeResult } from './gpuProbe';
+import { runProbe, projBasis, type ProbeResult } from './gpuProbe';
 import { mountShareSheet, probeText } from './share';
 import { initGpuName } from './gpuName';
 import type { CardData } from './card';
@@ -436,16 +436,16 @@ function showProbeCard(r: OkProbe, from: LiveProbe['from']): void {
   $('#cardLede').textContent = from === 'saved'
     ? `Your last 10 second test on this device, from ${r.date}. Run it again any time, or launch the model to get a measured tok/s number with a SHA-256 check.`
     : r.proj
-      ? 'This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.'
+      ? `This is a projection from a 10 second kernel test, an ${projBasis(r.proj.points)}. Launch the model to get a measured number with a SHA-256 check.`
       : 'A 10 second kernel test with a known answer check. Launch the model to get a measured tok/s number with a SHA-256 check.';
   probeSheet = mountShareSheet($('#probeShare'), (gpu) => {
     const lp = liveProbe(r, gpu, from)!;
     const card: CardData = {
       kind: 'probe', gpu, browser: h.browser, os: h.os, streamGBs: r.streamGBs, computeGFlops: r.computeGFlops,
-      projLo: r.proj?.lo ?? null, projHi: r.proj?.hi ?? null,
+      projLo: r.proj?.lo ?? null, projHi: r.proj?.hi ?? null, projPoints: r.proj?.points ?? null,
       caps: { webgpu: true, f16: h.f16, sg32: h.sg32 === true, maxBufferMiB: h.maxBufferMiB }, date: r.date,
     };
-    return { card, text: probeText(gpu, r.streamGBs, r.proj?.mid ?? null), json: probePayloadOf(lp), issue: probeIssueUrl(lp), issueLabel: 'Submit probe to scoreboard' };
+    return { card, text: probeText(gpu, r.streamGBs, r.proj?.mid ?? null, r.proj?.points ?? null), json: probePayloadOf(lp), issue: probeIssueUrl(lp), issueLabel: 'Submit probe to scoreboard' };
   });
   void probeSheet;
 }

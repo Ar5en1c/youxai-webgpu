@@ -143,7 +143,11 @@ export function calibration(): Cal[] {
     .filter((c) => Number.isFinite(c.gbs) && c.gbs > 0);
 }
 
-/** Plain decode projection, tokS = k * GBs^a, band = max(worst fit residual, 20%). Null below two points. */
+/** How a projection is labelled everywhere it shows: an estimate, with the number of calibration machines behind it. */
+export const projBasis = (points: number): string => `estimate from ${points} calibrated machine${points === 1 ? '' : 's'}`;
+
+/** Plain decode projection, tokS = k * GBs^a, band = max(worst fit residual, 20%). Null below two points. With two
+ *  points the fit passes through both exactly, so the band is the 20% floor; the UI always prints the point count. */
 export function project(streamGBs: number, cal: Cal[] = calibration()): Projection | null {
   if (cal.length < 2 || !(streamGBs > 0)) return null;
   const xs = cal.map((c) => Math.log(c.gbs)), ys = cal.map((c) => Math.log(c.tps));
