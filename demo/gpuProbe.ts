@@ -31,6 +31,7 @@ export type ProbeResult = {
   streamGBs: number; computeGFlops: number; bufferMiB: number;
   knownAnswer: { rows: number; pass: true };
   proj: Projection | null;
+  projTurbo?: Projection | null;
   secs: number; date: string;
 } | {
   ok: false; reason: 'wrong' | 'paused' | 'lost' | 'error' | 'stopped'; message: string;
@@ -136,10 +137,10 @@ export function referenceRow(row: number): number {
 
 type Cal = { gbs: number; tps: number };
 /** Calibration points: verified rows on the shipped weights that also ran this probe. */
-export function calibration(): Cal[] {
+export function calibration(mode: 'plain' | 'turbo' = 'plain'): Cal[] {
   return board.rows
-    .filter((r) => r.modelId === MODEL_CONFIG.repo && typeof r.plainToks === 'number')
-    .map((r) => ({ gbs: (r as { probe?: { streamGBs?: number } }).probe?.streamGBs ?? NaN, tps: r.plainToks as number }))
+    .filter((r) => r.modelId === MODEL_CONFIG.repo && typeof (mode === 'turbo' ? r.turboToks : r.plainToks) === 'number')
+    .map((r) => ({ gbs: (r as { probe?: { streamGBs?: number } }).probe?.streamGBs ?? NaN, tps: (mode === 'turbo' ? r.turboToks : r.plainToks) as number }))
     .filter((c) => Number.isFinite(c.gbs) && c.gbs > 0);
 }
 
@@ -307,10 +308,11 @@ export async function runProbe(
 
     // ---------------------------------------------------------------------------- project
     onStage('project', STAGE_TEXT.project);
-    const proj = project(streamGBs);
+    const proj = project(streamGBs, calibration('plain'));
+    const projTurbo = project(streamGBs, calibration('turbo'));
     return {
       ok: true, streamGBs, computeGFlops: flops / cms / 1e6, bufferMiB: bufBytes / MiB,
-      knownAnswer: { rows: 16, pass: true }, proj, secs: (performance.now() - t0) / 1000, date: new Date().toISOString().slice(0, 10),
+      knownAnswer: { rows: 16, pass: true }, proj, projTurbo, secs: (performance.now() - t0) / 1000, date: new Date().toISOString().slice(0, 10),
     };
   } catch (e) {
     if (signal.aborted) {

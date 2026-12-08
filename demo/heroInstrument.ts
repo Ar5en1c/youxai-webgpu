@@ -127,7 +127,8 @@ export function mountHero() {
         r.proj ? `Measured in this tab; projects ~${Math.round(r.proj.mid)} tok/s plain (${projBasis(r.proj.points)})` : 'Measured in this tab',
       );
       if (r.proj) {
-        slot('slotRead', 'est. plain', `~${Math.round(r.proj.mid)} tok/s (${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)})`);
+        const turboEst = r.projTurbo ? `~${Math.round(r.projTurbo.mid)} Turbo, ` : '';
+        slot('slotRead', 'est. 4-prompt mean', `${turboEst}~${Math.round(r.proj.mid)} plain tok/s`);
         marks.push({ id: 'you', label: 'you', value: r.proj.mid, lo: r.proj.lo, hi: r.proj.hi, kind: 'projected' });
       } else {
         slot('slotRead', 'check', `${r.knownAnswer.rows} of ${r.knownAnswer.rows} rows correct`);
@@ -140,7 +141,7 @@ export function mountHero() {
       rail.set(marks, r.proj ? 'tok/s plain' : 'tok/s');
       foot('note');
       const lead = r.proj
-        ? `Portable 4-bit probe (no subgroups); projects ~${Math.round(r.proj.mid)} tok/s plain on the subgroup engine.`
+        ? `Portable 4-bit probe (no subgroups); projects ~${Math.round(r.proj.mid)} plain${r.projTurbo ? ` and ~${Math.round(r.projTurbo.mid)} Turbo` : ''} tok/s (4-prompt mean).`
         : 'Measured with the portable 4-bit probe. No tok/s estimate yet without two calibrated machines.';
       $('#instNote').innerHTML = hw.ok
         ? `${lead} ${launch} for your real Turbo speed and a SHA-256 check.`
