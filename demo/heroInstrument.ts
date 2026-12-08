@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The hero instrument panel: status row, a mode and unit bar over the 27x7 matrix readout, three label slots, the log
 // rail and a footer that is a caption at rest, the 10 cell meter while probing and one verdict sentence after. The
-// mode bar always names what the big number is and its unit. Recorded values are ink cells; anything this tab
-// measured or estimated is lit in vermilion, and an estimate keeps its "~", its "est." unit and its own mode label.
+// big readout only ever displays measured values: recorded ink cells at rest, measured probe GB/s during and after the
+// 10 s probe, and verified Turbo tok/s after a SHA-256 race. Plain tok/s projections stay in the estimate slot and on
+// the log rail so the hero number never jumps from a measured value up to an estimate.
 // Same size in every state, so nothing jumps. One sweep plays on load; after that it only changes when the visitor
 // does something.
 import board from './scoreboard.json';
@@ -97,8 +98,8 @@ export function mountHero() {
       foot('meter');
       $('#instMeter .stage').textContent = text;
       if (stage === 'adapter') {
-        mode('Measuring memory bandwidth', 'GB/s');
-        slot('slotRead', 'test', '4-bit weights, streamed');
+        mode('Portable 4-bit probe', 'GB/s');
+        slot('slotRead', 'test', '4-bit GEMV, no subgroups');
         slot('slotMach', 'hardware', gpuName);
         slot('slotSrc', 'download', `${factText('probe.download')}, runs in this tab`);
         delete $('#slotSrc').dataset.fact;
@@ -118,27 +119,29 @@ export function mountHero() {
       root.dataset.state = 'probed';
       status.textContent = hw.name;
       const marks = recordedMarks(r.proj ? 'plain' : 'turbo');
-      const measured = `${num(r.streamGBs)} GB/s, ${num(r.computeGFlops, 0)} GFLOPS`;
+      const compute = `${num(r.computeGFlops, 0)} GFLOPS, ${r.knownAnswer.rows}/${r.knownAnswer.rows} ok`;
+      // Keep the giant readout on the measured GB/s from the probe so the number never jumps up to an estimate.
+      mode(
+        'Portable 4-bit probe',
+        'GB/s',
+        r.proj ? `Measured in this tab; projects ~${Math.round(r.proj.mid)} tok/s plain (${projBasis(r.proj.points)})` : 'Measured in this tab',
+      );
       if (r.proj) {
-        // An estimate, and it says so three times: the mode label, the "~" and the "est." unit. The cells are lit
-        // like any other reading from this tab, so the number is as easy to read as a measured one.
-        mode('Estimated plain decode', 'est. tok/s', `An ${projBasis(r.proj.points)}`);
-        slot('slotRead', 'range', `${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s`);
-        slot('slotMach', 'measured', measured);
-        readout.set(readoutText(r.proj.mid, '~'), 'signal', 'fill', 'sweep');
+        slot('slotRead', 'est. plain', `~${Math.round(r.proj.mid)} tok/s (${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)})`);
         marks.push({ id: 'you', label: 'you', value: r.proj.mid, lo: r.proj.lo, hi: r.proj.hi, kind: 'projected' });
       } else {
-        mode('Measured memory bandwidth', 'GB/s');
         slot('slotRead', 'check', `${r.knownAnswer.rows} of ${r.knownAnswer.rows} rows correct`);
-        slot('slotMach', 'measured', measured);
-        readout.set(readoutText(r.streamGBs), 'signal', 'fill', 'sweep');
       }
+      slot('slotMach', 'compute', compute);
       slot('slotSrc', 'status', hw.ok ? 'Runs Qwen3.5-2B' : 'Test only for now');
       delete $('#slotSrc').dataset.fact;
+      readout.set(readoutText(r.streamGBs), 'signal', 'fill');
       mark(hw.ok ? 'ok' : 'off');
       rail.set(marks, r.proj ? 'tok/s plain' : 'tok/s');
       foot('note');
-      const lead = r.proj ? 'Estimated from memory bandwidth, not measured.' : 'No tok/s estimate yet. It needs two calibrated machines on the board.';
+      const lead = r.proj
+        ? `Portable 4-bit probe (no subgroups); projects ~${Math.round(r.proj.mid)} tok/s plain on the subgroup engine.`
+        : 'Measured with the portable 4-bit probe. No tok/s estimate yet without two calibrated machines.';
       $('#instNote').innerHTML = hw.ok
         ? `${lead} ${launch} for your real Turbo speed and a SHA-256 check.`
         : `${lead} ${esc(hw.why)}`;

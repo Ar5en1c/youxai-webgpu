@@ -82,17 +82,16 @@ export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 
     const proj = d.projLo !== null && d.projHi !== null ? (d.projLo + d.projHi) / 2 : null;
     header(c, p, `GPU test, ${d.date}`);
     c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3;
-    c.fillText(proj !== null ? 'estimated tokens per second, plain decode' : 'measured, GB/s streamed', 56, 148);
-    if (proj !== null) readout(c, p, readoutText(proj, '~'), p.ink, 'hollow', 56, 168, 27, 30);
-    else readout(c, p, readoutText(d.streamGBs), p.signal, 'fill', 56, 168, 27, 30);
+    c.fillText('measured, portable 4-bit probe GB/s', 56, 148);
+    readout(c, p, readoutText(d.streamGBs), p.signal, 'fill', 56, 168, 27, 30);
     const useTflops = proj === null && d.computeGFlops >= 1000;
-    const secLabel = proj !== null ? 'measured, GB/s' : useTflops ? 'measured, TFLOPS' : 'measured, GFLOPS';
-    const secText = proj !== null ? readoutText(d.streamGBs) : useTflops ? readoutText(d.computeGFlops / 1000) : String(Math.round(d.computeGFlops));
+    const secLabel = proj !== null ? 'est. plain decode, tok/s' : useTflops ? 'measured, TFLOPS' : 'measured, GFLOPS';
+    const secText = proj !== null ? readoutText(proj, '~') : useTflops ? readoutText(d.computeGFlops / 1000) : String(Math.round(d.computeGFlops));
     const secCols = Math.max(19, textCols(secText));
     const secPitch = secCols > 19 ? Math.max(8, Math.floor(209 / secCols)) : 11;
     c.font = `500 22px ${MONO}`; c.fillStyle = p.ink3; c.textAlign = 'right';
     c.fillText(secLabel, 1144, 148);
-    readout(c, p, secText, p.signal, 'fill', 1144 - secCols * secPitch, 168, secCols, secPitch);
+    readout(c, p, secText, p.ink, proj !== null ? 'hollow' : 'fill', 1144 - secCols * secPitch, 168, secCols, secPitch);
     c.font = `500 24px ${SANS}`; c.fillStyle = p.ok; c.fillText('known answer passed', 1144, 290); c.textAlign = 'left';
     gpuLine(c, p, d.gpu, 456);
     if (!og) { c.font = `400 26px ${SANS}`; c.fillStyle = p.ink2; c.fillText(`${d.browser} on ${d.os}. 10 second test, ${factText('probe.download')}.`, 56, 504); }

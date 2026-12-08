@@ -393,6 +393,7 @@ async function startProbe(): Promise<void> {
   if (!$('#top').contains(document.activeElement) || window.scrollY > 200) $('#top').scrollIntoView({ behavior: smooth(), block: 'start' });
   probeAbort = new AbortController();
   const ac = probeAbort;
+  lastProbePill(null);
   keys();
   const onVis = () => { if (document.hidden) ac.abort('hidden'); };
   document.addEventListener('visibilitychange', onVis);
@@ -419,6 +420,7 @@ async function startProbe(): Promise<void> {
   } else {
     hero.failed(r.message);
     hero.status(hw);
+    lastProbePill(loadProbe());
   }
   keys();
 }
