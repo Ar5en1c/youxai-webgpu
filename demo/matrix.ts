@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The matrix readout: numbers drawn from 5x7 square cells on a fixed pitch. Every cell of the grid is drawn, lit or
-// unlit, so the instrument has a face before it has a value. Solid cells are measured or recorded; hollow cells are
-// projected. Redraws only on a state change, a resize or a theme switch. No loop at rest.
+// unlit, so the instrument has a face before it has a value. Ink cells are recorded values; vermilion cells come from
+// this tab and carry a soft glow, like a lit segment. The hollow style is kept for the share card's projection.
+// Redraws only on a state change, a resize or a theme switch. No loop at rest.
 
 export type CellStyle = 'fill' | 'hollow';
 export type Ink = 'signal' | 'ink';
@@ -51,7 +52,7 @@ export function readoutText(v: number | null, prefix = ''): string {
   return `${prefix}${s}`.slice(0, 6);
 }
 
-type Opts = { cell: number; gap: number; cols: number; on: string; off: string; style: CellStyle };
+type Opts = { cell: number; gap: number; cols: number; on: string; off: string; style: CellStyle; glow?: string };
 
 /** Draw a full grid with `text` lit, at (x, y). `alpha` per column drives the sweep. */
 export function drawMatrix(c: CanvasRenderingContext2D, text: string, x: number, y: number, o: Opts, colAlpha?: (col: number) => number): void {
@@ -66,7 +67,11 @@ export function drawMatrix(c: CanvasRenderingContext2D, text: string, x: number,
     rect(c, px, py, o.cell, o.cell, r); c.fill();
     if (a <= 0) continue;
     c.globalAlpha = a;
-    if (o.style === 'fill') { c.fillStyle = o.on; rect(c, px, py, o.cell, o.cell, r); c.fill(); }
+    if (o.style === 'fill') {
+      if (o.glow) { c.shadowColor = o.glow; c.shadowBlur = o.cell * 1.1; }
+      c.fillStyle = o.on; rect(c, px, py, o.cell, o.cell, r); c.fill();
+      c.shadowBlur = 0; c.shadowColor = 'transparent';
+    }
     else {
       const lw = Math.max(1.5, o.cell * 0.12);
       c.strokeStyle = o.on; c.lineWidth = lw;
@@ -122,7 +127,8 @@ export function mountReadout(cv: HTMLCanvasElement, o: { cols: number; gapRatio?
       const t = performance.now() - anim.t0, start = o.cols - textCols(text);
       colAlpha = (col) => Math.max(0, Math.min(1, (t - (col - start) * 24) / 90));
     }
-    drawMatrix(c, text, gap / 2, gap / 2, { cell, gap, cols: o.cols, on, off, style }, colAlpha);
+    const glow = ink === 'signal' ? getComputedStyle(document.documentElement).getPropertyValue('--led-glow').trim() : '';
+    drawMatrix(c, text, gap / 2, gap / 2, { cell, gap, cols: o.cols, on, off, style, glow }, colAlpha);
   };
   const tick = () => {
     draw();

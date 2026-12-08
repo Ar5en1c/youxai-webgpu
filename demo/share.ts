@@ -2,7 +2,8 @@
 // The share sheet: the card preview on the left (the same canvas the PNG comes from), actions on the right. The PNG
 // is rendered as soon as the result exists and kept, so the clipboard and share calls run inside the click with
 // nothing awaited before them. Post on X is a real anchor (never preventDefault'ed) that also copies the card. A GPU
-// name field sits on top: renaming redraws the card and rewrites the post text and the prefilled issue.
+// name field sits on top: renaming redraws the card and rewrites the post text and the prefilled issue. Copy card,
+// Post on X and Submit are the three keys; Save PNG and Copy result JSON are quiet links under them.
 import { cardBlob, cardName, drawCard, type CardData } from './card';
 import { DEMO_URL } from './config';
 import { projBasis } from './gpuProbe';
@@ -70,9 +71,11 @@ export function mountShareSheet(host: HTMLElement, build: (gpu: string) => Share
         ${canCopy ? '<button class="key" type="button" data-a="copy"><span class="key-l">Copy card</span><span class="key-s">PNG to the clipboard</span></button>' : ''}
         <button class="key ghost" type="button" data-a="share" hidden><span class="key-l">Share</span></button>
         <a class="key ghost" data-a="x" target="_blank" rel="noopener" href="${esc(xIntent(input.text))}"><span class="key-l">Post on X</span></a>
-        <button class="key ghost" type="button" data-a="save"><span class="key-l">Save PNG</span></button>
         <a class="key ghost" data-a="submit" target="_blank" rel="noopener" href="${esc(input.issue ?? '#')}"${input.issue ? '' : ' hidden'}><span class="key-l">${esc(input.issueLabel ?? 'Submit to scoreboard')}</span><span class="key-s">prefilled GitHub issue</span></a>
-        <button class="key ghost" type="button" data-a="json"><span class="key-l">Copy result JSON</span></button>
+        <div class="sheet-more">
+          <button class="linkish" type="button" data-a="save">Save PNG</button>
+          <button class="linkish" type="button" data-a="json">Copy result JSON</button>
+        </div>
         <p class="sheet-note" role="status"></p>
       </div>
     </div>`;

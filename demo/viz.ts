@@ -95,7 +95,8 @@ export function mountDrift(): void {
     const d = DRIFT[m];
     const rows = d.dots.map((b) => `<div class="drow"><span class="dl">${b.label}<small>${b.detail}</small></span>`
       + `<div class="dtrack"><i class="${b.tone === 'cliff' ? 'cliff' : ''}" style="left:${(b.cos * 100).toFixed(2)}%"></i>`
-      + `<span class="dv" style="left:${Math.min(88, Math.max(8, b.cos * 100)).toFixed(2)}%">cos ${b.cos.toFixed(4)}, argmax ${b.argmax.toFixed(2)}%</span></div></div>`).join('');
+      // A dot near the right end hangs its label to the left, so the text never runs past the axis.
+      + `<span class="dv${b.cos > 0.7 ? ' r' : ''}" style="${b.cos > 0.7 ? `right:${Math.max(0, 100 - b.cos * 100).toFixed(2)}%` : `left:${Math.max(8, b.cos * 100).toFixed(2)}%`}">cos ${b.cos.toFixed(4)}, argmax ${b.argmax.toFixed(2)}%</span></div></div>`).join('');
     const side = m === 'gemma'
       ? `<p class="dtitle">Retrained on the shipped features</p><p class="dsub">tau at K=4, offline replay on 8 held-out domains</p>
         <p class="dbig">${RECOVERY.before.tau.toFixed(3)} to ${RECOVERY.after.tau.toFixed(3)}</p>

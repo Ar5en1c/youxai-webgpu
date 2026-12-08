@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// The hero instrument panel: status row, 27x7 matrix readout, three label slots, the log rail and a footer that is
-// the spec strip at rest, the 10 cell meter while probing and the verdict line after. Same size in every state, so
-// nothing jumps. One sweep plays on load; after that it only changes when the visitor does something.
+// The hero instrument panel: status row, a mode and unit bar over the 27x7 matrix readout, three label slots, the log
+// rail and a footer that is a caption at rest, the 10 cell meter while probing and one verdict sentence after. The
+// mode bar always names what the big number is and its unit. Recorded values are ink cells; anything this tab
+// measured or estimated is lit in vermilion, and an estimate keeps its "~", its "est." unit and its own mode label.
+// Same size in every state, so nothing jumps. One sweep plays on load; after that it only changes when the visitor
+// does something.
 import board from './scoreboard.json';
 import { mountReadout, readoutText } from './matrix';
 import { mountRail, type RailMark } from './rail';
@@ -30,35 +33,51 @@ export function recordedMarks(mode: 'turbo' | 'plain' = 'turbo'): RailMark[] {
 
 export function mountHero() {
   const root = $('#inst');
+  const modeEl = $('#instMode'), unitEl = $('#instUnit');
   const readout = mountReadout($<HTMLCanvasElement>('#instReadout'), {
-    cols: 27, label: (t) => `${t || 'no value'} ${$('#slotRead').textContent ?? ''}, ${$('#slotMach').textContent ?? ''}`,
+    cols: 27, label: (t) => `${t || 'no value'} ${unitEl.textContent ?? ''}, ${(modeEl.textContent ?? '').toLowerCase()}, ${$('#slotMach').textContent ?? ''}`,
   });
   const rail = mountRail($<HTMLCanvasElement>('#instRail'));
   const status = $('#instGpu'), pips = $('#instPips');
   const slot = (id: string, k: string, v: string) => { $(`#${id}K`).textContent = k; $(`#${id}`).textContent = v; };
-  const foot = (mode: 'specs' | 'meter' | 'note') => {
-    $('#instSpecs').hidden = mode !== 'specs'; $('#instMeter').hidden = mode !== 'meter'; $('#instNote').hidden = mode !== 'note';
+  /** The bar over the readout: what the number is, and its unit. Set before the readout so its label reads right. */
+  const mode = (label: string, unit: string, basis = '') => {
+    modeEl.textContent = label; unitEl.textContent = unit;
+    if (basis) modeEl.title = basis; else modeEl.removeAttribute('title');
+  };
+  const foot = (which: 'specs' | 'meter' | 'note') => {
+    $('#instSpecs').hidden = which !== 'specs'; $('#instMeter').hidden = which !== 'meter'; $('#instNote').hidden = which !== 'note';
   };
   const meterCells = $('#instMeter .cells');
   meterCells.innerHTML = '<i></i>'.repeat(10);
-  const plate = $<HTMLCanvasElement>('#instPlate');
-  let plateHex = '';
+  const plate = $<HTMLCanvasElement>('#instPlate'), dot = $('#slotDot');
+  let plateHex = '', gpuName = 'this GPU';
   const drawMini = () => {
-    if (!plateHex) return;
+    if (!plateHex || plate.hidden) return;
     const { w, c } = fitCanvas(plate);
     c.clearRect(0, 0, w, w);
     drawPlate(c, plateHex, 0, 0, { pitch: w / 16, on: token('--ink'), off: token('--cell-off') });
   };
   new MutationObserver(drawMini).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  /** The proof slot carries one mark at most: the SHA-256 plate after a verified race, a status dot after a probe. */
+  const mark = (kind: 'none' | 'plate' | 'ok' | 'off', hex = '') => {
+    plateHex = kind === 'plate' ? hex : '';
+    plate.hidden = kind !== 'plate';
+    dot.hidden = kind !== 'ok' && kind !== 'off';
+    dot.dataset.s = kind === 'ok' ? 'ok' : 'off';
+    drawMini();
+  };
+  const launch = '<a href="#playground">Launch Qwen3.5-2B</a>';
 
   function rest(): void {
     root.dataset.state = 'rest';
+    mode('Recorded Turbo speed', 'tok/s');
     readout.set(readoutText(FACTS['rest.turbo']!.value as number), 'ink', 'fill', 'sweep');
-    slot('slotRead', 'reading', 'tokens per second, mean of 4 prompts');
-    slot('slotMach', 'machine', FACTS['rest.machine']!.display);
-    slot('slotSrc', 'source', `recorded ${FACTS['rest.date']!.display}, ${FACTS['m1.exact']!.display} exact`);
+    slot('slotRead', 'mode', 'Turbo, 4-prompt mean');
+    slot('slotMach', 'hardware', FACTS['rest.machine']!.display);
+    slot('slotSrc', 'proof', `${FACTS['m1.exact']!.display} SHA-256 exact`);
     $('#slotSrc').dataset.fact = 'rest.turbo';
-    plate.hidden = true;
+    mark('none');
     rail.set(recordedMarks('turbo'), 'tok/s');
     foot('specs');
   }
@@ -67,6 +86,7 @@ export function mountHero() {
     rest,
     status(hw: HW): void {
       status.textContent = statusLine(hw);
+      if (hw.adapterOk) gpuName = hw.name;
       root.dataset.gpu = hw.ok ? 'ok' : hw.webgpu && hw.adapterOk ? 'probe-only' : 'none';
       const p: [string, boolean][] = hw.adapterOk ? [['f16', hw.f16], [hw.sgText || 'sg', hw.sg32 === true]] : [];
       pips.innerHTML = p.map(([k, on]) => `<span class="pip${on ? ' on' : ''}">${esc(k)}</span>`).join('');
@@ -77,11 +97,14 @@ export function mountHero() {
       foot('meter');
       $('#instMeter .stage').textContent = text;
       if (stage === 'adapter') {
+        mode('Measuring memory bandwidth', 'GB/s');
         readout.set('', 'signal', 'fill');
-        slot('slotRead', 'reading', 'GB/s streamed, 4-bit weights');
-        slot('slotMach', 'machine', 'this GPU');
-        slot('slotSrc', 'source', 'measured in this tab');
+        slot('slotRead', 'test', '4-bit weights, streamed');
+        slot('slotMach', 'hardware', gpuName);
+        slot('slotSrc', 'download', `${factText('probe.download')}, runs in this tab`);
         delete $('#slotSrc').dataset.fact;
+        // A probe after a verified race starts clean: no plate, no dot.
+        mark('none');
       }
     },
     /** One meter cell per second of the probe budget. */
@@ -95,39 +118,51 @@ export function mountHero() {
       root.dataset.state = 'probed';
       status.textContent = hw.name;
       const marks = recordedMarks(r.proj ? 'plain' : 'turbo');
+      const measured = `${num(r.streamGBs)} GB/s, ${num(r.computeGFlops, 0)} GFLOPS`;
       if (r.proj) {
-        readout.set(readoutText(r.proj.mid, '~'), 'ink', 'hollow', 'sweep');
-        slot('slotRead', 'reading', `${projBasis(r.proj.points)}, plain decode`);
+        // An estimate, and it says so three times: the mode label, the "~" and the "est." unit. The cells are lit
+        // like any other reading from this tab, so the number is as easy to read as a measured one.
+        mode('Estimated plain decode', 'est. tok/s', `An ${projBasis(r.proj.points)}`);
+        readout.set(readoutText(r.proj.mid, '~'), 'signal', 'fill', 'sweep');
+        slot('slotRead', 'range', `${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s`);
+        slot('slotMach', 'measured', measured);
         marks.push({ id: 'you', label: 'you', value: r.proj.mid, lo: r.proj.lo, hi: r.proj.hi, kind: 'projected' });
       } else {
+        mode('Measured memory bandwidth', 'GB/s');
         readout.set(readoutText(r.streamGBs), 'signal', 'fill', 'sweep');
-        slot('slotRead', 'reading', 'GB/s streamed, 4-bit weights');
+        slot('slotRead', 'check', `${r.knownAnswer.rows} of ${r.knownAnswer.rows} rows correct`);
+        slot('slotMach', 'measured', measured);
       }
-      slot('slotMach', 'measured', `${num(r.streamGBs)} GB/s, ${num(r.computeGFlops, 0)} GFLOPS`);
-      slot('slotSrc', 'verdict', hw.ok ? 'runs Qwen3.5-2B' : 'the test runs, Qwen3.5-2B doesn\'t yet');
+      slot('slotSrc', 'status', hw.ok ? 'Runs Qwen3.5-2B' : 'Test only for now');
+      delete $('#slotSrc').dataset.fact;
+      mark(hw.ok ? 'ok' : 'off');
       rail.set(marks, r.proj ? 'tok/s plain' : 'tok/s');
       foot('note');
-      $('#instNote').textContent = r.proj
-        ? `Your ${hw.name} streams ${num(r.streamGBs)} GB/s. That projects to about ${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s for Qwen3.5-2B, an ${projBasis(r.proj.points)}, not a measurement. Launch the model to measure it, and submit your run to tighten the fit.`
-        : `Known answer passed on 16 of 16 rows. No tok/s projection yet: it ships once two verified machines have run this test.${hw.ok ? '' : ` ${hw.why}`}`;
+      const lead = r.proj ? 'Estimated from memory bandwidth, not measured.' : 'No tok/s estimate yet. It needs two calibrated machines on the board.';
+      $('#instNote').innerHTML = hw.ok
+        ? `${lead} ${launch} for your real Turbo speed and a SHA-256 check.`
+        : `${lead} ${esc(hw.why)}`;
     },
     failed(msg: string): void {
       root.dataset.state = 'failed';
+      mode('No reading', '');
       readout.set('', 'ink', 'fill');
+      mark('none');
       foot('note');
       $('#instNote').textContent = msg;
     },
     verified(run: LiveRun): void {
       root.dataset.state = 'verified';
+      mode('Verified Turbo speed', 'tok/s · SHA-256 exact');
       readout.set(readoutText(run.turboToks), 'signal', 'fill', 'sweep');
-      slot('slotRead', 'reading', `tokens per second, Turbo, ${run.promptLabel}`);
-      slot('slotMach', 'machine', run.gpu);
-      slot('slotSrc', 'source', `measured in this tab, SHA-256 exact, ${run.tokens} tokens`);
+      slot('slotRead', 'speedup', `${num(run.speedup, 2)}x over plain`);
+      slot('slotMach', 'hardware', run.gpu);
+      slot('slotSrc', 'proof', 'Same SHA-256');
       delete $('#slotSrc').dataset.fact;
-      plateHex = run.outputSha256; plate.hidden = false; drawMini();
+      mark('plate', run.outputSha256);
       rail.set([...recordedMarks('turbo'), { id: 'live', label: 'you', value: run.turboToks, kind: 'measured' }], 'tok/s');
       foot('note');
-      $('#instNote').textContent = `${num(run.plainToks)} tok/s plain, ${num(run.speedup, 2)}x with EAGL1. Same SHA-256 on both runs. Recorded reference: ${factText('rest.turbo')} on ${FACTS['rest.machine']!.display}.`;
+      $('#instNote').innerHTML = `${num(run.plainToks)} tok/s plain and ${num(run.turboToks)} tok/s Turbo on ${esc(run.promptLabel)}, the same ${run.tokens} tokens. <a href="#raceShare">Share or submit this run</a>.`;
     },
   };
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Hardware scoreboard: verified receipts from scoreboard.json on one log rail, then one row per GPU. A row measured on
 // other weights than the page ships carries an "earlier weights" tag and sorts below current rows. Ranks appear only
-// from ten verified rows. Wanted rows turn an empty board into an invitation. The Probes tab lists 10 second GPU test
+// from ten verified rows. One wanted row lists the GPUs the board is missing, as an invitation. The Probes tab lists 10 second GPU test
 // results (GB/s on the same log rail) and never mixes them with verified runs. Also builds the prefilled GitHub issues
 // for a verified run (scoreboard.yml) and for a probe (probe.yml).
 import board from './scoreboard.json';
@@ -218,7 +218,9 @@ export function mountScoreboard() {
         <span class="sb-num sb-turbo"><b>${num(l.turbo)}</b><small>tok/s Turbo</small></span>
         <span class="sb-rest">${cells}</span>
       </li>`;
-    }).join('') + board.wanted.map((g) => `<li class="sb-row wanted">No verified run on ${esc(g)} yet. Have one? <a href="#playground" data-go="race">Run the race.</a></li>`).join('');
+    }).join('') + (board.wanted.length
+      ? `<li class="sb-row wanted"><span class="wanted-k">Wanted</span><span class="wanted-list">${board.wanted.map((g) => `<span class="tag">${esc(g)}</span>`).join('')}</span><span class="wanted-go">Have one of these? <a href="#playground" data-go="race">Run the race.</a></span></li>`
+      : '');
     const earlier = lines.filter((l) => !l.current && !l.live).map((l) => l.gpu);
     const yours = run && run.exact && run.promptId !== view ? ` Your run is on ${esc(run.promptLabel)}.` : !run && hw?.ok ? ` Your ${esc(gpuLabel())} isn't on the board yet.` : '';
     cap.innerHTML = `Turbo tok/s on <b>${VIEW_NAME[view]}</b>, log axis.${earlier.length ? ` ${esc(earlier.join(', '))} ran earlier weights.` : ''}${yours}`;

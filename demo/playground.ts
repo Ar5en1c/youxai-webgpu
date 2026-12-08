@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The console, shown once the engine is ready: a multi-turn local chat with a live matrix readout and token tape in
 // the header, and the Verify flow (plain decoding, then Turbo, then both token streams hashed with SHA-256 and drawn
-// as 16x16 plates that merge when they match). A verified race ends in the share sheet.
+// as 16x16 plates that merge when they match). The four shootout prompts stay one click away in chat: as cards on
+// an empty thread, then as a pill strip over the composer. Verify is three step cards that light up in turn, with
+// the live speedup on the Turbo card. A verified race ends in a green proof line and the share sheet.
 import type { DecoderEngine, DecoderMessage } from '../src/decoder';
 import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { cardName, drawCard, type CardData } from './card';
@@ -120,12 +122,14 @@ export function mountPlayground(o: Opts) {
     rb.disabled = !engine || (b && !racing);
     rb.classList.toggle('stop', b && racing);
     $('.key-l', rb).textContent = b && racing ? 'Stop' : 'Start race';
-    $('#starters').querySelectorAll<HTMLButtonElement>('button').forEach((x) => { x.disabled = !engine || b; });
+    document.querySelectorAll<HTMLButtonElement>('#starters button, #quickPills button').forEach((x) => { x.disabled = !engine || b; });
   }
 
   // ----------------------------------------------------------------------------- chat
   $('#starters').innerHTML = PROMPTS.map((p, i) => `<button type="button" class="starter" data-i="${i}"><b>${p.label}</b><span>${p.text.split('\n')[0]}</span></button>`).join('');
-  $('#starters').querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+  // The same four prompts as pills over the composer, shown once the thread has a message and the cards are gone.
+  $('#quickPills').innerHTML = PROMPTS.map((p, i) => `<button type="button" class="pill-btn" data-i="${i}" title="${p.label}">${p.chip}</button>`).join('');
+  document.querySelectorAll<HTMLButtonElement>('#starters button, #quickPills button').forEach((b) => b.addEventListener('click', () => {
     if (busy || !engine) return;
     void ask(PROMPTS[Number(b.dataset.i)]!.text);
   }));
@@ -137,7 +141,7 @@ export function mountPlayground(o: Opts) {
   };
 
   function bubble(role: 'user' | 'assistant', text: string): HTMLElement {
-    $('#empty').hidden = true;
+    $('#empty').hidden = true; $('#quick').hidden = false;
     const el = document.createElement('div');
     el.className = `msg ${role}`;
     el.innerHTML = role === 'user' ? '<div class="body"></div>' : '<div class="who">Qwen3.5-2B, local</div><div class="body"></div><div class="meta"></div>';
@@ -221,7 +225,7 @@ export function mountPlayground(o: Opts) {
     if (busy) return;
     history.length = 0;
     thread.querySelectorAll('.msg').forEach((m) => m.remove());
-    $('#empty').hidden = false; hud(null);
+    $('#empty').hidden = false; $('#quick').hidden = true; hud(null);
   });
   gres.disabled = !turbo.checked;
   turbo.addEventListener('change', () => { gres.disabled = !turbo.checked; });
@@ -237,8 +241,18 @@ export function mountPlayground(o: Opts) {
     promptIdx = Number(b.dataset.i);
     rp.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-checked', String(c === b)));
   }));
-  const A = $('#laneA'), B = $('#laneB');
-  const setLane = (lane: HTMLElement, tps: string, metaText: string) => { $('[data-k="tps"]', lane).textContent = tps; $('[data-k="meta"]', lane).textContent = metaText; };
+  const A = $('#laneA'), B = $('#laneB'), C = $('#laneC');
+  const setLane = (lane: HTMLElement, tps: string, metaText: string) => {
+    $('[data-k="tps"]', lane).textContent = tps; $('[data-k="unit"]', lane).textContent = tps ? 'tok/s' : ''; $('[data-k="meta"]', lane).textContent = metaText;
+  };
+  // Each step card is idle, running, done, ok or bad; the stylesheet lights the active one.
+  const step = (lane: HTMLElement, s: 'idle' | 'run' | 'done' | 'ok' | 'bad') => { lane.dataset.s = s; };
+  const speedup = (x: number | null) => {
+    const el = $('[data-k="x"]', B);
+    el.hidden = x === null || !Number.isFinite(x);
+    if (!el.hidden) el.textContent = `${num(x, 2)}x`;
+  };
+  const CMP_IDLE = 'Both token streams are hashed here.';
 
   // Both tapes share one time axis, so Turbo is visibly shorter.
   function redrawLanes(): void {
@@ -270,7 +284,9 @@ export function mountPlayground(o: Opts) {
     ex.textContent = ''; ex.className = 'exact'; share.innerHTML = '';
     pl.classList.remove('merged', 'apart'); plates = null; lanes = { a: [], b: [] };
     $('#raceOut').textContent = ''; $('#raceOutB').textContent = ''; $('#bothOut').hidden = true;
-    setLane(A, '', ''); setLane(B, '', '');
+    setLane(A, '', ''); setLane(B, '', ''); speedup(null);
+    step(A, 'run'); step(B, 'idle'); step(C, 'idle');
+    $('#cmpNote').textContent = CMP_IDLE;
     redrawLanes();
     const p = PROMPTS[promptIdx]!;
     const msgs: DecoderMessage[] = [{ role: 'user', content: p.text }];
@@ -282,16 +298,27 @@ export function mountPlayground(o: Opts) {
         lanes[key] = g.times;
         if (key === 'a') $('#raceOut').textContent = g.text;
         const now = performance.now();
-        if (now - lastDraw > 125) { lastDraw = now; setLane(lane, g.ids.length > 1 ? `${num(g.tps)} tok/s` : '', `${g.ids.length} tokens`); redrawLanes(); }
+        if (now - lastDraw > 125) {
+          lastDraw = now;
+          setLane(lane, g.ids.length > 1 ? num(g.tps) : '', `${g.ids.length} tokens`);
+          if (key === 'b' && plainTps && g.ids.length > 8) speedup(g.tps / plainTps);
+          redrawLanes();
+        }
       });
+      let plainTps = 0;
       const a = await run(A, false, 'a');
       if (stopFlag) { stopped(); return; }
+      plainTps = a.tps;
       const aEnd = a.times.length ? a.times[a.times.length - 1]! : 0;
-      setLane(A, `${num(a.tps)} tok/s`, `${a.ids.length} tokens, ${num(aEnd / 1000, 1)} s`);
+      setLane(A, num(a.tps), `${a.ids.length} tokens in ${num(aEnd / 1000, 1)} s`);
+      step(A, 'done'); step(B, 'run');
       const b = await run(B, true, 'b');
       if (stopFlag) { stopped(); return; }
       const bEnd = b.times.length ? b.times[b.times.length - 1]! : 0;
-      setLane(B, `${num(b.tps)} tok/s`, `${num(b.tps / a.tps, 2)}x, ${num(bEnd / 1000, 1)} s`);
+      setLane(B, num(b.tps), `${b.ids.length} tokens in ${num(bEnd / 1000, 1)} s`);
+      speedup(a.tps ? b.tps / a.tps : null);
+      step(B, 'done'); step(C, 'run');
+      $('#cmpNote').textContent = 'Hashing both token streams...';
       $('#raceOutB').textContent = b.text; $('#bothOut').hidden = false;
       redrawLanes();
       const [ha, hb] = await Promise.all([sha256Hex(new Uint32Array(a.ids)), sha256Hex(new Uint32Array(b.ids))]);
@@ -302,10 +329,12 @@ export function mountPlayground(o: Opts) {
       if (reduce) drawPlates(16);
       else for (let r = 1; r <= 16; r++) { drawPlates(r); await new Promise((res) => setTimeout(res, 30)); }
       pl.classList.add(same ? 'merged' : 'apart');
+      step(C, same ? 'ok' : 'bad');
+      $('#cmpNote').textContent = same ? `Identical, bit for bit: ${ha.slice(0, 8)}` : `${diffBits(ha, hb).length} of 256 bits differ`;
       ex.className = `exact ${same ? 'ok' : 'bad'}`;
       ex.innerHTML = same
-        ? `<b>Same SHA-256. Both runs produced the same ${a.ids.length} tokens.</b> <code>${ha.slice(0, 16)}</code>`
-        : 'The hashes differ. Please report this with your GPU and browser.';
+        ? `<span class="ex-mark" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg></span><span class="ex-t"><b>Same SHA-256</b><span>Turbo produced the same ${a.ids.length} tokens as plain decoding, at ${num(a.tps ? b.tps / a.tps : NaN, 2)}x the speed.</span></span><code>${ha.slice(0, 16)}</code>`
+        : '<span class="ex-t"><b>The hashes differ</b><span>Please report this with your GPU and browser.</span></span>';
       const ag = agent();
       const runInfo: LiveRun = {
         gpu: gpuName(), vendor: hw?.vendor ?? '', arch: hw?.arch ?? '', os: ag.os, browser: ag.browser,
@@ -328,6 +357,7 @@ export function mountPlayground(o: Opts) {
       if (lostReason) { o.onDeviceLost?.(lostReason); return; }
       ex.className = 'exact bad';
       ex.textContent = `Run failed: ${e instanceof Error ? e.message : String(e)}`;
+      for (const l of [A, B, C]) if (l.dataset.s === 'run') step(l, 'idle');
     } finally {
       racing = false;
       setBusy(false);
@@ -336,6 +366,8 @@ export function mountPlayground(o: Opts) {
     function stopped(): void {
       ex.className = 'exact stopped';
       ex.textContent = 'Stopped. Nothing was compared.';
+      for (const l of [A, B, C]) if (l.dataset.s === 'run') step(l, 'idle');
+      speedup(null);
     }
   }
   $('#race').addEventListener('click', () => {

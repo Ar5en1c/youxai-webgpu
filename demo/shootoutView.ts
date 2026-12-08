@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-// The Wave 0 same-session shootout: four token tapes on one time axis (YouxAI plain, YouxAI Turbo, Transformers.js,
-// WebLLM), one compact table with multiples, a per-prompt disclosure and the notes that keep it honest. Tapes are paced
-// from each engine's measured TTFT and decode rate; the receipt keeps no per-token times.
+// The Wave 0 same-session shootout, read top down: one bar chart of decode speed with YouxAI in vermilion, four small
+// cards for first token, peak RAM, runtime size and weights (lower is better, and the weights card shows a rival
+// ahead), then four token tapes on one time axis. The full table and the per-prompt numbers sit in one disclosure,
+// and the notes that keep it honest fold to a title and one line each. Tapes are paced from each engine's measured
+// TTFT and decode rate; the receipt keeps no per-token times.
 import { ENGINES, SHOOTOUT_META as M, SHOOTOUT_PROMPTS } from './shootout';
 import { drawTape, pacedTimes } from './tape';
 import { fitCanvas, redrawOn, token } from './matrix';
 import { num } from './facts';
+import { MODEL_CONFIG } from './model';
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector(sel) as T;
 const runtime = (e: { jsBytes: number; wasmBytes: number; otherRuntimeBytes: number }) => e.jsBytes + e.wasmBytes + e.otherRuntimeBytes;
@@ -14,17 +17,64 @@ const SHORT: Record<string, string> = { json: 'JSON', math: 'Math', code: 'Code'
 type PromptId = 'json' | 'math' | 'code' | 'prose';
 
 const LANES = [
+  { key: 'turbo', name: 'YouxAI WebGPU Turbo', sub: 'with the EAGL1 drafter', ink: '--signal' },
   { key: 'base', name: 'YouxAI WebGPU', sub: 'plain decoding', ink: '--ink' },
-  { key: 'turbo', name: 'YouxAI WebGPU Turbo', sub: 'with the EAGL1 drafter', ink: '--ink' },
   { key: 'tjs', name: `Transformers.js ${ENGINES.tjs.version}`, sub: 'no drafter here', ink: '--ink-2' },
   { key: 'webllm', name: `WebLLM ${ENGINES.webllm.version}`, sub: 'no drafter here', ink: '--ink-3' },
 ] as const;
 
 export function mountShootout(): void {
   $('#shootLede').textContent = `Qwen3.5-2B on three browser engines, each with its own 4-bit build. The same four prompts, greedy decoding, ${M.rounds} alternated rounds per engine, all in one session on one ${M.hw} in ${M.chrome.replace('Google ', '').replace(/\.\d+\.\d+\.\d+$/, '')}, ${M.date}.`;
+  mountBars();
   mountTapeRace();
   mountTable();
   mountNotes();
+}
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const pct = (v: number, max: number) => `${Math.max(1.2, (v / max) * 100).toFixed(1)}%`;
+
+/** The glance layer: decode speed as four bars, then four lower-is-better cards with YouxAI against each rival. */
+function mountBars(): void {
+  const T = ENGINES.turbo, B = ENGINES.base, J = ENGINES.tjs, W = ENGINES.webllm;
+  const speed = [
+    { name: 'YouxAI WebGPU Turbo', sub: `EAGL1 drafter, K=${MODEL_CONFIG.K}`, v: T.meanTokS, cls: 'us win' },
+    { name: 'YouxAI WebGPU', sub: 'plain decoding', v: B.meanTokS, cls: 'us plain' },
+    { name: `Transformers.js ${J.version}`, sub: 'ONNX q4f16, plain decoding', v: J.meanTokS, cls: '' },
+    { name: `WebLLM ${W.version}`, sub: 'MLC q4f16_1, plain decoding', v: W.meanTokS, cls: '' },
+  ];
+  const top = Math.max(...speed.map((r) => r.v));
+  $('#sxSpeed').innerHTML = `
+    <div class="sx-head">
+      <div><p class="sx-k">Decode speed, mean of four prompts</p>
+        <p class="sx-claim"><b>${num(M.speedupTurboVsTjs, 2)}x</b> Transformers.js and <b>${num(M.speedupTurboVsWebllm, 2)}x</b> WebLLM, with Turbo on</p></div>
+      <p class="sx-unit">tok/s, higher is better</p>
+    </div>
+    <div class="sx-bars" role="list">${speed.map((r) => `
+      <div class="sx-row ${r.cls}" role="listitem" title="${esc(r.name)}: ${num(r.v)} tok/s, ${M.hw}, ${M.date}">
+        <span class="sx-n">${esc(r.name)}<small>${esc(r.sub)}</small></span>
+        <span class="sx-track"><i style="width:${pct(r.v, top)}"></i></span>
+        <span class="sx-v"><b>${num(r.v)}</b>${r.v === top ? '<small>fastest</small>' : ''}</span>
+      </div>`).join('')}
+    </div>
+    <figcaption class="sx-cap">Plain against plain, YouxAI is ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM. Turbo adds the EAGL1 drafter, which the other two engines don't have here.</figcaption>`;
+
+  type Eng = { meanTtftMs: number; ramPeakMB: number; weightBytes: number; jsBytes: number; wasmBytes: number; otherRuntimeBytes: number };
+  const cards: { k: string; note: string; get: (e: Eng) => number; fmt: (v: number) => string; best: string }[] = [
+    { k: 'First token', note: 'time to the first token', get: (e) => e.meanTtftMs, fmt: (v) => `${Math.round(v)} ms`, best: 'fastest' },
+    { k: 'Peak RAM', note: 'Chrome process footprint', get: (e) => e.ramPeakMB * 1e6, fmt: (v) => size(v), best: 'lowest' },
+    { k: 'Runtime', note: 'JS and WASM the page loads', get: (e) => runtime(e), fmt: (v) => size(v), best: 'smallest' },
+    { k: 'Weights', note: 'bytes each engine fetched', get: (e) => e.weightBytes, fmt: (v) => size(v), best: 'smallest' },
+  ];
+  const engines: { name: string; e: Eng; us: boolean }[] = [{ name: 'YouxAI WebGPU', e: T, us: true }, { name: 'Transformers.js', e: J, us: false }, { name: 'WebLLM', e: W, us: false }];
+  $('#sxTrio').innerHTML = cards.map((c) => {
+    const vals = engines.map((x) => c.get(x.e)), max = Math.max(...vals), min = Math.min(...vals), ours = vals[0]!;
+    return `<figure class="panel sx-card" title="${c.k}: ${c.note}, ${M.hw}, ${M.date}"><figcaption><b>${c.k}</b><span>lower is better</span></figcaption>${engines.map((x, i) => {
+      const v = vals[i]!, ratio = v / ours;
+      const tag = v === min ? c.best : x.us ? '' : `${num(ratio, ratio >= 10 ? 0 : 2)}x YouxAI`;
+      return `<div class="sx-mini${x.us ? ' us' : ''}${v === min ? ' win' : ''}"><p><span>${x.name}</span><b>${c.fmt(v)}</b></p><span class="sx-track"><i style="width:${pct(v, max)}"></i></span><small>${tag}</small></div>`;
+    }).join('')}</figure>`;
+  }).join('');
 }
 
 function mountTapeRace(): void {
@@ -48,10 +98,10 @@ function mountTapeRace(): void {
       $('b', row).textContent = `${num(l.pp.tokS)} tok/s`;
       $('small', row).textContent = n >= l.pp.tokens ? `${l.pp.tokens} tokens in ${num(l.end / 1000, 2)} s` : `${n} of ${l.pp.tokens} tokens`;
     }
-    const base = ls[0]!;
+    const base = ls.find((l) => l.key === 'base')!;
     if (t >= base.end) {
-      const pct = (l: (typeof ls)[number]) => Math.round((l.times.filter((x) => x <= base.end).length / l.pp.tokens) * 100);
-      call.innerHTML = `<b>YouxAI done in ${num(base.end / 1000, 2)} s.</b> Transformers.js is at ${pct(ls[2]!)}%, WebLLM at ${pct(ls[3]!)}%.`;
+      const at = (l: (typeof ls)[number]) => Math.round((l.times.filter((x) => x <= base.end).length / l.pp.tokens) * 100);
+      call.innerHTML = `<b>YouxAI plain decoding is done in ${num(base.end / 1000, 2)} s.</b> By then Transformers.js is at ${at(ls.find((l) => l.key === 'tjs')!)}% and WebLLM at ${at(ls.find((l) => l.key === 'webllm')!)}%.`;
     } else call.textContent = '';
   };
   const play = () => {
@@ -78,7 +128,7 @@ function mountTapeRace(): void {
 function mountTable(): void {
   const T = ENGINES.turbo, B = ENGINES.base, J = ENGINES.tjs, W = ENGINES.webllm;
   const rows = [
-    { name: 'YouxAI WebGPU Turbo', sub: 'EAGL1 drafter, K=2', e: T, muted: false },
+    { name: 'YouxAI WebGPU Turbo', sub: `EAGL1 drafter, K=${MODEL_CONFIG.K}`, e: T, muted: false },
     { name: 'YouxAI WebGPU', sub: 'plain decoding', e: B, muted: false },
     { name: `Transformers.js ${J.version}`, sub: 'ONNX q4f16', e: J, muted: true },
     { name: `WebLLM ${W.version}`, sub: 'MLC q4f16_1', e: W, muted: true },
@@ -104,17 +154,22 @@ function mountTable(): void {
 function mountNotes(): void {
   const Qy = M.quality.youxai, Qt = M.quality.tjs, Qw = M.quality.webllm;
   const qLine = (name: string, q: { json: string; jsonPass: boolean; code: string }) => `${name} JSON ${q.json}${q.jsonPass ? '' : ' (wrong shape)'}, code ${q.code}`;
+  const leaf = (title: string, gist: string, body: string) => `<details class="leaf"><summary><b>${title}</b><span>${gist}</span></summary><p>${body}</p></details>`;
   $('#shootNotes').innerHTML = `
     <h3 class="leaves-title">What this comparison leaves out</h3>
-    <div><h3>How it was run</h3><p>The same four prompts this page uses, rendered to the same chat template string for every engine and checked byte for byte.
+    ${leaf('How it was run', `One session, ${M.rounds} alternated rounds per engine, a fresh Chrome profile for each round.`,
+    `The same four prompts this page uses, rendered to the same chat template string for every engine and checked byte for byte.
       Greedy decode everywhere. All three engines ran in one session: ${M.rounds} rounds each, a fresh Chrome profile per round, alternating order, on ${M.hw} on battery power with ${M.chrome.replace('Google ', '')} on ${M.os.replace(/ \(.*\)/, '')}.
-      Weights were served from the same machine, so no number includes network time. YouxAI Turbo matched YouxAI plain greedy on ${M.exactMatches} of ${M.exactPairs} runs by SHA-256 of the token ids.</p></div>
-    <div><h3>Plain vs plain, and Turbo vs plain</h3><p>The fair engine comparison is plain decode against plain decode: YouxAI base is ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM.
-      Turbo adds the EAGL1 drafter, which the other two engines don't have here, for ${num(M.speedupTurboVsBase, 2)}x over YouxAI base and ${num(M.speedupTurboVsTjs, 2)}x over Transformers.js. Turbo output is token for token the same as plain greedy.</p></div>
-    <div><h3>Vocabulary</h3><p>YouxAI WebGPU runs the zero-LoRA <code>v140k-broad</code> export: it keeps ${M.vocabKept.toLocaleString('en-US')} of Qwen3.5's ${M.vocabFull.toLocaleString('en-US')} tokens (English, code and Latin script).
-      Transformers.js and WebLLM use the full vocabulary. A smaller vocabulary makes the output layer cheaper, so the trim accounts for some of the gap. This run didn't measure how much.</p></div>
-    <div><h3>Output quality</h3><p>Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}; ${qLine('Transformers.js', Qt)}; ${qLine('WebLLM', Qw)}.
-      JSON counts the four people extracted exactly. Code runs the refactored function on 7 inputs against the original, after stripping TypeScript with esbuild.</p></div>
+      Weights were served from the same machine, so no number includes network time. YouxAI Turbo matched YouxAI plain greedy on ${M.exactMatches} of ${M.exactPairs} runs by SHA-256 of the token ids.`)}
+    ${leaf('Plain vs plain, and Turbo vs plain', `Plain against plain is the fair engine comparison: ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM.`,
+    `The fair engine comparison is plain decode against plain decode: YouxAI base is ${num(M.speedupBaseVsTjs, 2)}x Transformers.js and ${num(M.speedupBaseVsWebllm, 2)}x WebLLM.
+      Turbo adds the EAGL1 drafter, which the other two engines don't have here, for ${num(M.speedupTurboVsBase, 2)}x over YouxAI base and ${num(M.speedupTurboVsTjs, 2)}x over Transformers.js. Turbo output is token for token the same as plain greedy.`)}
+    ${leaf('Vocabulary', `YouxAI keeps ${M.vocabKept.toLocaleString('en-US')} of Qwen3.5's ${M.vocabFull.toLocaleString('en-US')} tokens, and that accounts for some of the gap.`,
+    `YouxAI WebGPU runs the zero-LoRA <code>v140k-broad</code> export: it keeps ${M.vocabKept.toLocaleString('en-US')} of Qwen3.5's ${M.vocabFull.toLocaleString('en-US')} tokens (English, code and Latin script).
+      Transformers.js and WebLLM use the full vocabulary. A smaller vocabulary makes the output layer cheaper, so the trim accounts for some of the gap. This run didn't measure how much.`)}
+    ${leaf('Output quality', `Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}.`,
+    `Each engine runs its own 4-bit build, so their greedy outputs differ. ${qLine('YouxAI', Qy)}; ${qLine('Transformers.js', Qt)}; ${qLine('WebLLM', Qw)}.
+      JSON counts the four people extracted exactly. Code runs the refactored function on 7 inputs against the original, after stripping TypeScript with esbuild.`)}
     <p class="src">Load is the median time to ready from a local server. Weights are the bytes each engine fetched. Memory is the Chrome process footprint, not GPU memory.
       <a href="./receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json" target="_blank" rel="noopener">Raw receipt JSON</a></p>`;
 }

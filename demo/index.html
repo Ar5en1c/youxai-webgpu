@@ -39,6 +39,7 @@
     <nav class="links" aria-label="Sections">
       <a href="#top">Test</a>
       <a href="#playground">Playground</a>
+      <a href="#scoreboard">Scoreboard</a>
       <a href="#shootout">Shootout</a>
       <a href="#models">Models</a>
       <a href="#how">How it works</a>
@@ -61,9 +62,21 @@
 <section class="hero" aria-labelledby="heroTitle">
   <div class="hero-in">
     <div class="pitch">
+      <p class="eyebrow"><i aria-hidden="true"></i>YouxAI WebGPU<span>open source, Apache-2.0</span></p>
       <h1 id="heroTitle">Qwen3.5-2B in a browser tab, on <span class="rc" data-fact="runtime.kb">{{runtime.kb}}</span> of code.</h1>
-      <p class="sub sub-l">An open runtime written in TypeScript and WGSL. No WASM and no server. Every speculative run is checked against plain decoding by SHA-256.</p>
-      <p class="sub sub-s">An open TypeScript and WGSL runtime. No WASM, no server.</p>
+      <p class="sub sub-l">An open WebGPU runtime written in TypeScript and WGSL. The model runs on your GPU. There's no server, and nothing leaves the tab.</p>
+      <p class="sub sub-s">Open source. It runs on your GPU, with no server.</p>
+    </div>
+
+    <div class="proof" id="proof">
+      <ul class="proof-grid" aria-label="Recorded results">
+        <li class="lead"><b><span class="rc" data-fact="m1.turbo.mean">{{m1.turbo.mean|v}}</span><small>tok/s</small></b><span>Turbo, on an Apple M1</span></li>
+        <li><b><span class="rc" data-fact="ratio.turbo.tjs">{{ratio.turbo.tjs}}</span></b><span>Turbo vs Transformers.js</span></li>
+        <li><b><span class="rc" data-fact="ratio.turbo.webllm">{{ratio.turbo.webllm}}</span></b><span>Turbo vs WebLLM</span></li>
+        <li><b><span class="rc" data-fact="runtime.wasm">{{runtime.wasm}}</span></b><span>of WASM</span></li>
+        <li class="wide"><b><span class="rc" data-fact="m1.exact">{{m1.exact}}</span></b><span>Turbo runs match plain decoding by SHA-256</span></li>
+      </ul>
+      <p class="proof-cap">One session on one Apple M1. Click a number for its receipt.</p>
     </div>
 
     <div class="keys" id="keys">
@@ -76,22 +89,20 @@
     <div class="inst" id="inst" data-state="rest">
       <div class="inst-a">
         <div class="inst-status"><span class="inst-gpu" id="instGpu" role="status">Checking for WebGPU</span><span class="pips" id="instPips"></span></div>
-        <div class="inst-well"><canvas id="instReadout" class="readout"></canvas></div>
+        <div class="inst-well">
+          <div class="inst-mode"><span class="mode-l"><i class="mode-led" aria-hidden="true"></i><span id="instMode">Recorded Turbo speed</span></span><span class="mode-u" id="instUnit">tok/s</span></div>
+          <canvas id="instReadout" class="readout"></canvas>
+        </div>
         <div class="slots">
-          <div class="slot"><span class="slot-k" id="slotReadK">reading</span><span class="slot-v" id="slotRead">tokens per second, mean of 4 prompts</span></div>
-          <div class="slot"><span class="slot-k" id="slotMachK">machine</span><span class="slot-v" id="slotMach">{{rest.machine}}</span></div>
-          <div class="slot slot-src"><span class="slot-k" id="slotSrcK">source</span><span class="slot-v"><canvas id="instPlate" class="mini-plate" hidden></canvas><span id="slotSrc" class="rc" data-fact="rest.turbo">recorded {{rest.date}}, {{m1.exact}} exact</span></span></div>
+          <div class="slot"><span class="slot-k" id="slotReadK">mode</span><span class="slot-v" id="slotRead">Turbo, 4-prompt mean</span></div>
+          <div class="slot"><span class="slot-k" id="slotMachK">hardware</span><span class="slot-v" id="slotMach">{{rest.machine}}</span></div>
+          <div class="slot slot-src"><span class="slot-k" id="slotSrcK">proof</span><span class="slot-v"><i class="slot-dot" id="slotDot" aria-hidden="true" hidden></i><canvas id="instPlate" class="mini-plate" hidden></canvas><span id="slotSrc" class="rc" data-fact="rest.turbo">{{m1.exact}} SHA-256 exact</span></span></div>
         </div>
       </div>
       <div class="inst-b">
         <div class="inst-rail"><canvas id="instRail"></canvas></div>
         <div class="inst-foot">
-          <dl class="specs" id="instSpecs">
-            <div><dt>runtime</dt><dd><span class="rc" data-fact="runtime.kb">{{runtime.kb}}</span></dd></div>
-            <div><dt>WASM</dt><dd><span class="rc" data-fact="runtime.wasm">{{runtime.wasm}}</span></dd></div>
-            <div><dt>peak RAM</dt><dd><span class="rc" data-fact="m1.ram.peak">{{m1.ram.peak}}</span></dd></div>
-            <div><dt>exact</dt><dd><span class="rc" data-fact="m1.exact">{{m1.exact}}</span></dd></div>
-          </dl>
+          <p class="inst-cap" id="instSpecs">Recorded {{rest.date}} on the weights this page ships. Each bracket spans a machine's slowest and fastest prompt. Test your GPU to add it to the rail.</p>
           <div class="meter10" id="instMeter" hidden><span class="cells" aria-hidden="true"></span><span class="stage" role="status"></span></div>
           <p class="inst-note" id="instNote" role="status" hidden></p>
         </div>
@@ -104,7 +115,7 @@
 <!-- The probe result as a card to post. -->
 <section id="yourCard" class="sec card-sec" aria-labelledby="cardTitle" hidden>
   <div class="wrap">
-    <div class="sec-head"><h2 id="cardTitle">Your GPU card</h2><p class="lede" id="cardLede">This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.</p></div>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Your result</p><h2 id="cardTitle">Your GPU card</h2><p class="lede" id="cardLede">This is a projection from a 10 second kernel test. Launch the model to get a measured number with a SHA-256 check.</p></div>
     <div id="probeShare"></div>
   </div>
 </section>
@@ -112,7 +123,7 @@
 <!-- The playground: the real engine, in this tab. -->
 <section id="playground" class="sec" aria-labelledby="pgTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="pgTitle">Qwen3.5-2B on your GPU</h2><p class="lede">Ask it anything. Nothing leaves this tab.</p></div>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Playground</p><h2 id="pgTitle">Qwen3.5-2B on your GPU</h2><p class="lede">The real engine, loaded into this tab. Chat with it, or race Turbo against plain decoding and check both outputs by SHA-256.</p></div>
 
     <div class="bay panel" id="bay">
       <div class="bay-top">
@@ -129,6 +140,10 @@
         <div class="bay-r">
           <button id="load" class="key" type="button"><span class="key-l">Load model</span><span class="key-s" id="loadSub">{{download.total}}</span></button>
           <span id="cacheChip" class="chip-cache" hidden></span>
+          <ul class="bay-next" aria-label="After it loads">
+            <li><b>Chat</b><span>Four one-click prompts, or type your own.</span></li>
+            <li><b>Verify</b><span>Race Turbo against plain decoding, then post the card.</span></li>
+          </ul>
         </div>
       </div>
       <div class="meter64" id="meter" aria-hidden="true"></div>
@@ -181,6 +196,7 @@
           </div></details>
         </div>
         <p class="nudge" id="nudge" hidden><a href="#playground" data-go="race">Put this GPU on the scoreboard. The verify race takes about 20 seconds.</a></p>
+        <div class="quick" id="quick" hidden><span class="quick-k" id="quickK">Try</span><div class="quick-pills" role="group" aria-labelledby="quickK" id="quickPills"></div></div>
         <form class="composer" id="composer">
           <textarea id="msg" rows="1" placeholder="Message Qwen3.5-2B" aria-label="Message"></textarea>
           <button type="button" class="icon-btn" id="newChat" aria-label="New chat" title="New chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -189,20 +205,36 @@
       </div>
 
       <div class="pane-race" id="paneRace" role="tabpanel" aria-labelledby="tabRace" hidden>
-        <p class="race-intro">The same prompt runs twice: plain decoding first, then Turbo. The page hashes both token streams. If Turbo is exact, the two hashes are the same.</p>
         <div class="race-ctl">
-          <div class="chips" role="radiogroup" aria-label="Prompt" id="racePrompts"></div>
+          <div class="race-pick">
+            <p class="race-intro">One prompt, run twice. If Turbo is exact, both runs hash to the same SHA-256.</p>
+            <div class="chips" role="radiogroup" aria-label="Prompt" id="racePrompts"></div>
+          </div>
           <button id="race" class="key sm" type="button" disabled><span class="key-l">Start race</span></button>
         </div>
-        <div class="steps3">
-          <div class="step3" id="laneA"><p class="s3-k">1 Plain</p><canvas class="tape" aria-hidden="true"></canvas><p class="s3-v"><b data-k="tps"></b> <span data-k="meta"></span></p></div>
-          <div class="step3" id="laneB"><p class="s3-k">2 Turbo</p><canvas class="tape" aria-hidden="true"></canvas><p class="s3-v"><b data-k="tps"></b> <span data-k="meta"></span></p></div>
-          <div class="step3 cmp"><p class="s3-k">3 Compare</p><div class="plates"><canvas id="plateA" aria-label="SHA-256 of the plain run"></canvas><span class="eq" id="plateEq">=</span><canvas id="plateB" aria-label="SHA-256 of the Turbo run"></canvas></div></div>
+        <div class="steps3" id="steps3">
+          <div class="step3" id="laneA" data-s="idle">
+            <p class="s3-k"><i>1</i>Plain<span class="s3-sub">no drafter</span></p>
+            <p class="s3-v"><b data-k="tps"></b><span class="s3-u" data-k="unit"></span></p>
+            <canvas class="tape" aria-hidden="true"></canvas>
+            <p class="s3-m" data-k="meta"></p>
+          </div>
+          <div class="step3" id="laneB" data-s="idle">
+            <p class="s3-k"><i>2</i>Turbo<span class="s3-sub">EAGL1 drafter</span><span class="s3-x" data-k="x" hidden></span></p>
+            <p class="s3-v"><b data-k="tps"></b><span class="s3-u" data-k="unit"></span></p>
+            <canvas class="tape" aria-hidden="true"></canvas>
+            <p class="s3-m" data-k="meta"></p>
+          </div>
+          <div class="step3 cmp" id="laneC" data-s="idle">
+            <p class="s3-k"><i>3</i>SHA-256 match</p>
+            <div class="plates"><canvas id="plateA" aria-label="SHA-256 of the plain run"></canvas><span class="eq" id="plateEq">=</span><canvas id="plateB" aria-label="SHA-256 of the Turbo run"></canvas></div>
+            <p class="s3-m" id="cmpNote">Both token streams are hashed here.</p>
+          </div>
         </div>
         <p id="exact" class="exact" role="status"></p>
+        <div id="raceShare"></div>
         <pre class="race-out" id="raceOut"></pre>
         <details class="both" id="bothOut" hidden><summary>Show both outputs</summary><pre class="race-out" id="raceOutB"></pre></details>
-        <div id="raceShare"></div>
         <p class="race-rec"><button id="dlRecorded" class="linkish" type="button">Save the recorded M1 card for this prompt</button></p>
       </div>
     </div>
@@ -210,9 +242,9 @@
 </section>
 
 <!-- Hardware scoreboard. -->
-<section id="scoreboard" class="sec" aria-labelledby="sbTitle">
+<section id="scoreboard" class="sec alt" aria-labelledby="sbTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="sbTitle">Verified runs by GPU</h2><p class="lede">Every row is a race where plain decoding and Turbo produced the same SHA-256.</p></div>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Scoreboard</p><h2 id="sbTitle">Verified runs by GPU</h2><p class="lede">Every row is a race where plain decoding and Turbo produced the same SHA-256.</p></div>
     <div class="panel sb">
       <div class="sb-top">
         <div class="seg" role="tablist" aria-label="Scoreboard list" id="sbTabs">
@@ -231,15 +263,19 @@
 <!-- Same-session shootout. -->
 <section id="shootout" class="sec" aria-labelledby="shootTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="shootTitle">Three engines, one Mac, one session</h2><p class="lede" id="shootLede"></p></div>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Shootout</p><h2 id="shootTitle">Three engines, one Mac, one session</h2><p class="lede" id="shootLede"></p></div>
+    <figure class="panel sx" id="sxSpeed"></figure>
+    <div class="sx-trio" id="sxTrio"></div>
     <figure class="panel race-fig" id="raceFig">
-      <div class="rf-top"><div class="chips" role="radiogroup" aria-label="Prompt" id="rfPrompts"></div><button class="icon-btn" type="button" id="rfReplay" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button></div>
+      <div class="rf-top"><p class="rf-k">Replay one prompt</p><div class="chips" role="radiogroup" aria-label="Prompt" id="rfPrompts"></div><button class="icon-btn" type="button" id="rfReplay" aria-label="Replay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button></div>
       <div class="rf-lanes" id="rfLanes"></div>
       <p class="rf-call" id="rfCall" aria-live="polite"></p>
       <figcaption class="rf-cap">Tapes paced from the measured TTFT and decode rate per engine, one tick per token.</figcaption>
     </figure>
-    <div class="panel tbl-wrap"><table class="tbl" id="shootTable"></table></div>
-    <details class="per-prompt"><summary>Per prompt</summary><div class="tbl-wrap"><table class="tbl" id="ppTable"></table></div></details>
+    <details class="per-prompt"><summary>Full table and per-prompt numbers</summary>
+      <div class="panel tbl-wrap"><table class="tbl" id="shootTable"></table></div>
+      <div class="panel tbl-wrap pp-wrap"><table class="tbl" id="ppTable"></table></div>
+    </details>
     <div class="leaves" id="shootNotes"></div>
 
     <div class="mx" id="matrix">
@@ -263,9 +299,9 @@
 </section>
 
 <!-- Models and SDK. -->
-<section id="models" class="sec" aria-labelledby="modelsTitle">
+<section id="models" class="sec alt" aria-labelledby="modelsTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="modelsTitle">What ships</h2><p class="lede">Weights, licences and sizes. Model weights are not part of the repo.</p></div>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Models and SDK</p><h2 id="modelsTitle">What ships</h2><p class="lede">Weights, licences and sizes. Model weights are not part of the repo.</p></div>
     <div class="plates-grid">
       <article class="plate-card">
         <p class="pill live">Live in the playground</p>
@@ -322,7 +358,7 @@
 <div id="how">
 <section id="rewind" class="sec" aria-labelledby="rewindTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="rewindTitle">Undoing a token inside a running sum</h2>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>How it works</p><h2 id="rewindTitle">Undoing a token inside a running sum</h2>
       <p class="lede">An attention layer drops a rejected token by moving a pointer back. A Gated DeltaNet state is a running sum with no slot to move back to, so the engine verifies drafts without writing the live state and replays only the tokens it keeps.</p></div>
     <figure class="panel rewind" id="rewindFig">
       <div class="rw-stops" role="tablist" aria-label="Rewind steps" id="rwStops"></div>
@@ -337,9 +373,9 @@
   </div>
 </section>
 
-<section id="drift" class="sec" aria-labelledby="driftTitle">
+<section id="drift" class="sec alt" aria-labelledby="driftTitle">
   <div class="wrap">
-    <div class="sec-head"><h2 id="driftTitle">Why the drafter was retrained on 4-bit features</h2>
+    <div class="sec-head"><p class="sec-tag"><i aria-hidden="true"></i>Research</p><h2 id="driftTitle">Why the drafter was retrained on 4-bit features</h2>
       <p class="lede">A drafter guesses the next token from the target's hidden state. Quantize the target and that hidden state moves. Here's how far, as mean cosine against an fp32 reference.</p></div>
     <div class="seg" role="tablist" aria-label="Model" id="driftTabs">
       <button role="tab" aria-selected="true" data-m="qwen" type="button">Qwen3.5-2B</button>
