@@ -72,11 +72,11 @@ export function mountHero() {
   function rest(): void {
     root.dataset.state = 'rest';
     mode('Recorded Turbo speed', 'tok/s');
-    readout.set(readoutText(FACTS['rest.turbo']!.value as number), 'ink', 'fill', 'sweep');
     slot('slotRead', 'mode', 'Turbo, 4-prompt mean');
     slot('slotMach', 'hardware', FACTS['rest.machine']!.display);
     slot('slotSrc', 'proof', `${FACTS['m1.exact']!.display} SHA-256 exact`);
     $('#slotSrc').dataset.fact = 'rest.turbo';
+    readout.set(readoutText(FACTS['rest.turbo']!.value as number), 'ink', 'fill', 'sweep');
     mark('none');
     rail.set(recordedMarks('turbo'), 'tok/s');
     foot('specs');
@@ -98,11 +98,11 @@ export function mountHero() {
       $('#instMeter .stage').textContent = text;
       if (stage === 'adapter') {
         mode('Measuring memory bandwidth', 'GB/s');
-        readout.set('', 'signal', 'fill');
         slot('slotRead', 'test', '4-bit weights, streamed');
         slot('slotMach', 'hardware', gpuName);
         slot('slotSrc', 'download', `${factText('probe.download')}, runs in this tab`);
         delete $('#slotSrc').dataset.fact;
+        readout.set('', 'signal', 'fill');
         // A probe after a verified race starts clean: no plate, no dot.
         mark('none');
       }
@@ -123,15 +123,15 @@ export function mountHero() {
         // An estimate, and it says so three times: the mode label, the "~" and the "est." unit. The cells are lit
         // like any other reading from this tab, so the number is as easy to read as a measured one.
         mode('Estimated plain decode', 'est. tok/s', `An ${projBasis(r.proj.points)}`);
-        readout.set(readoutText(r.proj.mid, '~'), 'signal', 'fill', 'sweep');
         slot('slotRead', 'range', `${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s`);
         slot('slotMach', 'measured', measured);
+        readout.set(readoutText(r.proj.mid, '~'), 'signal', 'fill', 'sweep');
         marks.push({ id: 'you', label: 'you', value: r.proj.mid, lo: r.proj.lo, hi: r.proj.hi, kind: 'projected' });
       } else {
         mode('Measured memory bandwidth', 'GB/s');
-        readout.set(readoutText(r.streamGBs), 'signal', 'fill', 'sweep');
         slot('slotRead', 'check', `${r.knownAnswer.rows} of ${r.knownAnswer.rows} rows correct`);
         slot('slotMach', 'measured', measured);
+        readout.set(readoutText(r.streamGBs), 'signal', 'fill', 'sweep');
       }
       slot('slotSrc', 'status', hw.ok ? 'Runs Qwen3.5-2B' : 'Test only for now');
       delete $('#slotSrc').dataset.fact;
@@ -153,12 +153,12 @@ export function mountHero() {
     },
     verified(run: LiveRun): void {
       root.dataset.state = 'verified';
-      mode('Verified Turbo speed', 'tok/s · SHA-256 exact');
-      readout.set(readoutText(run.turboToks), 'signal', 'fill', 'sweep');
+      mode('Verified Turbo speed', 'tok/s', 'Same SHA-256 as plain decoding');
       slot('slotRead', 'speedup', `${num(run.speedup, 2)}x over plain`);
       slot('slotMach', 'hardware', run.gpu);
       slot('slotSrc', 'proof', 'Same SHA-256');
       delete $('#slotSrc').dataset.fact;
+      readout.set(readoutText(run.turboToks), 'signal', 'fill', 'sweep');
       mark('plate', run.outputSha256);
       rail.set([...recordedMarks('turbo'), { id: 'live', label: 'you', value: run.turboToks, kind: 'measured' }], 'tok/s');
       foot('note');
