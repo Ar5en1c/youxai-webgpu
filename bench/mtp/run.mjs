@@ -14,9 +14,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HOME = os.homedir();
 const argOf = (f, env, d) => { const i = process.argv.indexOf(f); return i >= 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith('--') ? process.argv[i + 1] : process.env[env] ?? d; };
 const SUITE = argOf('--suite', 'MTP_SUITE', 'scoreboard');
@@ -46,7 +46,7 @@ if (sha(MTP) !== MTP_SHA) throw Error('MTP head SHA-256 mismatch on disk');
 const wSha = process.argv.includes('--check-weights') ? sha(path.join(WEIGHTS, 'model.safetensors')) : null;
 if (wSha && wSha !== WEIGHTS_SHA) throw Error('weights SHA-256 mismatch on disk');
 
-const ROUTES = [['/w/youxai/', WEIGHTS], ['/dist/', path.join(ROOT, 'dist/')]];
+const ROUTES = [['/w/youxai/', path.resolve(WEIGHTS) + path.sep], ['/dist/', path.resolve(ROOT, 'dist') + path.sep]];
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.jinja': 'text/plain' };
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);

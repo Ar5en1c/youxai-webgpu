@@ -6,8 +6,9 @@
 // Every Turbo stream must match plain greedy by SHA-256, and every plain scoreboard stream must match the committed Wave 0 hashes.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const argOf = (f, d) => { const i = process.argv.indexOf(f); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : d; };
 const SB = argOf('--scoreboard'), EX = argOf('--extra'), OUT = argOf('--out');
 const HW = argOf('--hw', 'Apple M1 (8-core GPU, 16 GB)'), OS = argOf('--os', 'macOS'), LANE = argOf('--lane', '50A');
@@ -19,6 +20,7 @@ const wave0 = JSON.parse(fs.readFileSync(path.join(ROOT, 'demo/public/receipts/w
 const PROMPTS = ['json', 'math', 'code', 'prose'];
 const MODE = { d0: 'youxai/d0', eagle: 'youxai/eagle2g2d2', mtp: 'youxai/mtp2g2d2' };
 const r2 = (x) => Math.round(x * 100) / 100, r1 = (x) => Math.round(x * 10) / 10, r4 = (x) => Math.round(x * 1e4) / 1e4;
+const groupBy = (xs, f) => xs.reduce((o, x) => ((o[f(x)] ??= []).push(x), o), {});
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 const sd = (a) => { const m = mean(a); return Math.sqrt(mean(a.map((v) => (v - m) ** 2))); };
 const runs = sb.rounds.flatMap((r) => r.runs);
@@ -58,12 +60,12 @@ let extra = null;
 if (ex) {
   const x = ex.rounds[0];
   const tri = (list) => {
-    const by = Object.groupBy(list, (g) => g.mode);
+    const by = groupBy(list, (g) => g.mode);
     const plain = by.d0?.[0];
     return { promptTokens: plain?.promptTokens, nTokens: plain?.nTokens, sha256: plain?.idsSha256,
       modes: Object.fromEntries(list.map((g) => [g.mode, { tokPerSec: r2(g.tokPerSec), ttftMs: r1(g.ttftMs), tau: g.tau, exact: g.idsSha256 === plain?.idsSha256, ...(g.mtpInfo ? { mtpInfo: g.mtpInfo } : {}) }])) };
   };
-  const long = Object.values(Object.groupBy(x.long, (g) => g.id)).map((l) => ({ id: l[0].id, ...tri(l) }));
+  const long = Object.values(groupBy(x.long, (g) => g.id)).map((l) => ({ id: l[0].id, ...tri(l) }));
   const chat = x.chatNoCache.d0.map((t, i) => ({ turn: t.turn, ...tri([t, x.chatNoCache.mtp[i], x.chatNoCache.eagle[i]]) }));
   const ru = x.reuse;
   const series = (list, ref) => list.map((g, i) => ({ q: g.q, mode: g.mode, promptTokens: g.promptTokens, reusedTokens: g.reusedTokens, nTokens: g.nTokens, tokPerSec: r2(g.tokPerSec), ttftMs: r1(g.ttftMs), tau: g.tau,
