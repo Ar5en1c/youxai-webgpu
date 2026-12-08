@@ -75,7 +75,7 @@ export function mountHero() {
     mode('Recorded Turbo speed', 'tok/s');
     slot('slotRead', 'mode', `${REST_ROW.drafter === 'mtp' ? 'MTP' : 'EAGL1'}, 4-prompt mean`);
     slot('slotMach', 'hardware', FACTS['rest.machine']!.display);
-    slot('slotSrc', 'proof', `${FACTS['m1.exact']!.display} SHA-256 exact`);
+    slot('slotSrc', 'proof', `${FACTS['rest.exact']!.display} SHA-256 exact`);
     $('#slotSrc').dataset.fact = 'rest.turbo';
     readout.set(readoutText(FACTS['rest.turbo']!.value as number), 'ink', 'fill', 'sweep');
     mark('none');

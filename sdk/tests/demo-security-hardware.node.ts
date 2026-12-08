@@ -262,7 +262,11 @@ export async function main(_args: string[] = []): Promise<number> {
     // The M1 point is the scoreboard row's plain mean (Lane 50A same-session receipt since the MTP switch; Wave 0 had 47.58).
     const M1 = board.rows.find((r) => r.id === 'apple-m1-chrome158-macos')!.plainToks;
     assert(Math.abs(sorted[0]!.gbs - 51.3) < 1e-6 && Math.abs(sorted[0]!.tps - M1) < 1e-6, `unexpected M1 cal point: ${JSON.stringify(sorted[0])}`);
-    assert(Math.abs(sorted[1]!.gbs - 217.25) < 1e-6 && Math.abs(sorted[1]!.tps - 364.65) < 1e-6, `unexpected RTX 5070 cal point: ${JSON.stringify(sorted[1])}`);
+    // The RTX 5070 point is its row's plain mean (Lane 50B native MTP receipt, 366.71; Wave 0 had 364.65).
+    const rtxRow = board.rows.find((r) => r.id === 'nvidia-rtx-5070-chrome158-windows')!;
+    const RTX = rtxRow.plainToks;
+    assert(Math.abs(RTX - 366.71) < 1e-6, `RTX 5070 plain mean expected 366.71 (Lane 50B), got ${RTX}`);
+    assert(Math.abs(sorted[1]!.gbs - 217.25) < 1e-6 && Math.abs(sorted[1]!.tps - RTX) < 1e-6, `unexpected RTX 5070 cal point: ${JSON.stringify(sorted[1])}`);
 
     const pM1 = project(51.3);
     assert(pM1 !== null && pM1.points === 2, 'M1 projection should be active with 2 points');
@@ -271,17 +275,20 @@ export async function main(_args: string[] = []): Promise<number> {
 
     const pRtx = project(217.25);
     assert(pRtx !== null && pRtx.points === 2, 'RTX 5070 projection should be active with 2 points');
-    assert(Math.abs(pRtx.mid - 364.65) < 1e-6, `RTX mid expected 364.65, got ${pRtx.mid}`);
+    assert(Math.abs(pRtx.mid - RTX) < 1e-6, `RTX mid expected ${RTX}, got ${pRtx.mid}`);
+    // Turbo calibration: the probe on the RTX 5070 reads back its native MTP mean (520.92, shown as ~521).
+    const pRtxTurbo = project(217.25, calibration('turbo'));
+    assert(pRtxTurbo !== null && Math.abs(pRtxTurbo.mid - rtxRow.turboToks) < 1e-6 && Math.round(pRtxTurbo.mid) === 521, `RTX Turbo mid expected ${rtxRow.turboToks}, got ${pRtxTurbo?.mid}`);
     assert(Math.abs(pRtx.lo / pRtx.mid - 0.8) < 1e-6 && Math.abs(pRtx.hi / pRtx.mid - 1.2) < 1e-6, 'RTX band should be +-20%');
 
     const pMid = project(120);
     assert(pMid !== null && pMid.points === 2, '120 GB/s projection should be active with 2 points');
-    assert(pMid.mid > M1 && pMid.mid < 364.65, `120 GB/s projection should lie strictly between M1 and RTX: ${pMid.mid}`);
+    assert(pMid.mid > M1 && pMid.mid < RTX, `120 GB/s projection should lie strictly between M1 and RTX: ${pMid.mid}`);
     assert(pMid.lo < pMid.mid && pMid.mid < pMid.hi, `120 GB/s band invalid: ${JSON.stringify(pMid)}`);
 
     const pHigh = project(500);
     assert(pHigh !== null && pHigh.points === 2, '500 GB/s projection should be active');
-    const expectedLinear = 364.65 * (500 / 217.25);
+    const expectedLinear = RTX * (500 / 217.25);
     assert(Math.abs(pHigh.mid - expectedLinear) < 1e-6, `500 GB/s should cap at linear (${expectedLinear}), got ${pHigh.mid}`);
   });
 

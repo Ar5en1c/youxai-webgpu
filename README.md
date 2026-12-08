@@ -28,7 +28,7 @@ The prompt's MTP KV rows are filled during prefill, chunk by chunk, so prompts o
 - a 3-turn Playground chat (prompts of 44, 585 and 1,128 tokens, up to 512 reply tokens each): MTP 70.08, 77.10 and 73.99 tok/s, plain about 44.6
 - prefix reuse with `prefixCache` on: a 649-token shared system prompt restored from a snapshot, drafters mixed MTP, plain, MTP on one live state, and a `generateIds` continuation that reuses 768 live tokens
 
-A reused prefix keeps its MTP rows, and the engine recomputes the one row that depends on the next prompt token from a saved boundary row. When it can't prove the reused MTP rows are exact (a snapshot saved by a plain request, for example), that request decodes plain and says why in `lastMtpInfo.fallback`. The output never changes, only the speed. Receipt: [`demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json`](demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json). The RTX 5070 row below is still the EAGL1 receipt.
+A reused prefix keeps its MTP rows, and the engine recomputes the one row that depends on the next prompt token from a saved boundary row. When it can't prove the reused MTP rows are exact (a snapshot saved by a plain request, for example), that request decodes plain and says why in `lastMtpInfo.fallback`. The output never changes, only the speed. Receipt: [`demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json`](demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json). The same head on an RTX 5070 is in the section below.
 
 ## Same-session engine shootout (Apple M1, Chrome 158)
 
@@ -78,18 +78,21 @@ The right column keeps the conservative ~10% byte-arithmetic estimate applied to
 
 Receipt: [`demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json). The earlier run with the `w12a_v8k` drafter (76.05 tok/s Turbo, 47.71 plain, AC power) stays at [`demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json`](demo/public/receipts/lane17a-m1-engine-shootout-v140k-broad.summary.json).
 
-### RTX 5070 clean-base calibration (Windows 11, Chrome 158)
+### RTX 5070 (Windows 11, Chrome 158)
 
-The same shipped `v140k-broad` weights (zero LoRA) and `qwen35-2b-w19a-bal-v8k.eagl1` drafter (K=2, GPU-resident 2x2) were also measured on an NVIDIA GeForce RTX 5070 (Windows 11 Pro 10.0.26300, Chrome 158.0.8127.108, NVIDIA driver 610.88), same 4 prompts, 3 rounds in fresh Chrome profiles, greedy decode:
+The same shipped `v140k-broad` weights (zero LoRA) and `mtp-q4-hot16k.safetensors` head also ran on an NVIDIA GeForce RTX 5070 (Windows 11 Pro 10.0.26300, Chrome 158.0.8127.108). Same session, same 4 prompts, 3 rounds in fresh headed Chrome profiles, K=2, GPU-resident 2x2, greedy decode:
 
-| mode | JSON | Math | Code | Prose | mean tok/s | vs plain | mean TTFT |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| YouxAI WebGPU Turbo (EAGL1) | 514.57 | 569.89 | 497.24 | 338.90 | **480.15** | 1.32x | 36 ms |
-| YouxAI WebGPU plain | 365.45 | 363.06 | 366.64 | 363.46 | **364.65** | 1.00x | 37 ms |
+| mode | JSON | Math | Code | Prose | mean tok/s | tokens per round | TTFT | SHA-256 = plain |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain greedy | 365.76 | 368.61 | 366.87 | 365.61 | **366.71** | | 36 ms | |
+| EAGL1 (trained) | 484.89 | 554.56 | 464.23 | 333.00 | **459.17** | 2.03 | 35 ms | 12 of 12 |
+| native MTP, 16K hot head | 537.98 | 604.50 | 535.47 | 405.72 | **520.92** | 2.42 | 54 ms | 12 of 12 |
 
-All 12 of 12 same-session pairs matched by SHA-256, JSON scored 4/4, Code scored 7/7, and all 4 greedy outputs matched the Apple M1 Wave 0 run character for character across Apple Metal and NVIDIA D3D12. On the demo's 10 second GPU probe, the RTX 5070 streamed **217.25 GB/s** (2,462 GFLOPS, 256 MiB buffer, 16 of 16 known-answer rows across 3/3 reps), giving the demo a two-machine calibration curve together with Apple M1 (51.3 GB/s).
+Native MTP is 1.13x EAGL1 and 1.42x plain on this card. EAGL1 is slower than plain on Prose (333.00 against 365.61 tok/s) and the MTP head is faster (405.72). All 4 plain streams match the Wave 0 hashes and the Apple M1 run above, so the output is the same on NVIDIA D3D12 and Apple Metal. The MTP time to first token is higher mostly because of Prose at 94 ms; the other three prompts took 32 to 45 ms. The same 26 extra streams as on the M1 (two long prompts, a 3-turn chat, prefix reuse) all matched plain by SHA-256. On the 686 and 2,566-token prompts MTP ran 466.15 and 426.17 tok/s, plain 363.01 and 360.01.
 
-Receipts: [`demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json) and [`demo/public/receipts/rtx5070_probe_receipt.json`](demo/public/receipts/rtx5070_probe_receipt.json).
+On the demo's 10 second GPU probe the RTX 5070 streamed **217.25 GB/s** (2,462 GFLOPS, 256 MiB buffer, 16 of 16 known-answer rows across 3/3 reps). Together with the Apple M1 (51.3 GB/s) that gives the demo two calibration points, so the probe on this card estimates about 521 tok/s Turbo and 367 plain.
+
+Receipts: [`demo/public/receipts/lane50b-rtx5070-native-mtp-16k.summary.json`](demo/public/receipts/lane50b-rtx5070-native-mtp-16k.summary.json) and [`demo/public/receipts/rtx5070_probe_receipt.json`](demo/public/receipts/rtx5070_probe_receipt.json). The earlier Wave 0 run on this card with EAGL1 only (480.15 tok/s Turbo, 364.65 plain, NVIDIA driver 610.88, outputs matching the M1 character for character) stays at [`demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json`](demo/public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json).
 
 ## Multi-model matrix (Nov 15 to 18, plain decode)
 

@@ -11,35 +11,35 @@
       "arch": "blackwell",
       "os": "Windows",
       "browser": "Chrome 158",
-      "plainToks": 364.65,
-      "turboToks": 480.15,
-      "speedup": 1.32,
-      "ttftMs": 36,
+      "plainToks": 366.71,
+      "turboToks": 520.92,
+      "speedup": 1.42,
+      "ttftMs": 53.5,
       "prompt": "mean",
       "modelId": "Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU",
       "verifiedSha256": true,
-      "source": "Wave 0 same-session shootout receipt, v140k-broad weights (zero LoRA), qwen35-2b-w19a-bal-v8k.eagl1 drafter, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, JSON 4/4, code 7/7, all 4 outputs match Apple M1 Wave 0 character for character across NVIDIA D3D12 and Apple Metal",
-      "note": "Windows 11 Pro, NVIDIA driver 610.88, GPU-resident 2x2. All 4 outputs match Apple M1 Wave 0 character for character across NVIDIA D3D12 and Apple Metal. receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json (replaces the earlier 64K vocabulary v64k-w8e harness row).",
+      "source": "Lane 50B same-session receipt, v140k-broad weights (zero LoRA), native Qwen3.5 MTP head mtp-q4-hot16k.safetensors (zero training, 16K hot vocabulary), K=2, GPU-resident 2x2, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, 26/26 extra streams exact, plain streams equal Wave 0 on 4/4 prompts. Same session: EAGL1 459.17 tok/s.",
+      "note": "Windows 11 Pro, GPU-resident 2x2. All 4 outputs match the Apple M1 runs by SHA-256 across NVIDIA D3D12 and Apple Metal. receipts/lane50b-rtx5070-native-mtp-16k.summary.json (replaces the Wave 0 EAGL1 row, receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json).",
       "perPrompt": {
         "json": {
-          "plainToks": 365.45,
-          "turboToks": 514.57,
-          "ttftMs": 40.9
+          "plainToks": 365.76,
+          "turboToks": 537.98,
+          "ttftMs": 43.6
         },
         "math": {
-          "plainToks": 363.06,
-          "turboToks": 569.89,
-          "ttftMs": 31.4
+          "plainToks": 368.61,
+          "turboToks": 604.5,
+          "ttftMs": 31.7
         },
         "code": {
-          "plainToks": 366.64,
-          "turboToks": 497.24,
-          "ttftMs": 41.3
+          "plainToks": 366.87,
+          "turboToks": 535.47,
+          "ttftMs": 44.7
         },
         "prose": {
-          "plainToks": 363.46,
-          "turboToks": 338.9,
-          "ttftMs": 30.4
+          "plainToks": 365.61,
+          "turboToks": 405.72,
+          "ttftMs": 94
         }
       },
       "probe": {
@@ -49,7 +49,7 @@
         "receipt": "receipts/rtx5070_probe_receipt.json",
         "source": "NVIDIA GeForce RTX 5070 live run of the 10 second GPU test, Chrome 158, driver 610.88, 256 MiB buffer, known answer 16 of 16 rows (3/3 reps)"
       },
-      "drafter": "eagl1"
+      "drafter": "mtp"
     },
     {
       "id": "apple-m1-chrome158-macos",

@@ -5,6 +5,7 @@
 // main.ts turns into receipt chips. scripts/check-demo-facts.mjs fails the build if a typed number slips back in.
 import board from './scoreboard.json';
 import mtpReceipt from './public/receipts/lane50a-m1-native-mtp-16k.summary.json';
+import rtxMtpReceipt from './public/receipts/lane50b-rtx5070-native-mtp-16k.summary.json';
 import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { MODEL_CONFIG, downloadBytes, bytes } from './model';
 import { MATRIX } from './multimodel';
@@ -25,7 +26,7 @@ export const num = (x: number | null | undefined, d = 1): string =>
 const int = (x: number) => Math.round(x).toLocaleString('en-US');
 
 export const SHOOT_RECEIPT = 'receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json';
-export const RTX_SHOOT_RECEIPT = 'receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json';
+export const RTX_SHOOT_RECEIPT = 'receipts/lane50b-rtx5070-native-mtp-16k.summary.json';
 export const RTX_PROBE_RECEIPT = 'receipts/rtx5070_probe_receipt.json';
 export const MTP_RECEIPT = 'receipts/lane50a-m1-native-mtp-16k.summary.json';
 const SCOREBOARD = 'scoreboard.json';
@@ -39,7 +40,11 @@ export const isCurrent = (r: Row) => r.modelId === MODEL_CONFIG.repo;
 export const REST_ROW: Row = [...board.rows].filter(isCurrent).sort((a, b) => b.turboToks - a.turboToks)[0]!;
 const restPrompts = Object.values(REST_ROW.perPrompt).map((p) => p.turboToks).filter((v): v is number => typeof v === 'number');
 const RTX_ROW: Row = board.rows.find((r) => r.id === 'nvidia-rtx-5070-chrome158-windows' && isCurrent(r))!;
-const rtxMeta = { source: RTX_SHOOT_RECEIPT, machine: RTX_ROW.gpu, browser: RTX_ROW.browser, date: RTX_ROW.probe.date, runs: '4 prompts, 3 rounds', exact: '12 of 12' };
+// Native MTP head on the RTX 5070 (Lane 50B): plain, EAGL1 and native MTP in one session.
+const RR = rtxMtpReceipt.summary, RE = RR.engines;
+const RTX_T = RE['youxai/mtp2g2d2'], RTX_P = RE['youxai/d0'], RTX_E = RE['youxai/eagle2g2d2'];
+const rtxMeta = { source: RTX_SHOOT_RECEIPT, machine: RTX_ROW.gpu, browser: RTX_ROW.browser, date: rtxMtpReceipt.finishedAt.slice(0, 10),
+  runs: `4 prompts, ${rtxMtpReceipt.config.rounds} rounds`, exact: `${RR.exactness.mtpVsD0.sha256Matches} of ${RR.exactness.mtpVsD0.pairs}` };
 const rtxProbeMeta = { source: RTX_PROBE_RECEIPT, machine: RTX_ROW.gpu, browser: RTX_ROW.browser, date: RTX_ROW.probe.date, runs: '3 reps, 256 MiB buffer', exact: '16 of 16 known-answer rows (3/3 reps)' };
 
 const shoot = { source: SHOOT_RECEIPT, machine: M.hw, browser: M.chrome.replace('Google ', ''), date: M.date, runs: `4 prompts, ${M.rounds} rounds`, exact: `${M.exactMatches} of ${M.exactPairs}` };
@@ -58,6 +63,8 @@ const mtpMeta = { source: MTP_RECEIPT, machine: 'Apple M1', browser: mtpReceipt.
   runs: `4 prompts, ${mtpReceipt.config.rounds} rounds`, exact: `${MR.exactness.mtpVsD0.sha256Matches} of ${MR.exactness.mtpVsD0.pairs}` };
 const mtpLongMax = Math.max(...mtpReceipt.extra.long.map((l) => l.promptTokens));
 const mtpExtra = mtpReceipt.extra.exactStreams;
+// The hero's rest row carries the date and exactness of its own receipt.
+const restMeta = REST_ROW.id === RTX_ROW.id ? rtxMeta : REST_ROW.id === 'apple-m1-chrome158-macos' ? mtpMeta : shoot;
 
 // Multi-model matrix counts, all from the generated subset of the public receipt.
 export { MATRIX };
@@ -88,18 +95,24 @@ export const FACTS: Record<string, Fact> = {
   'mtp.hot': f(MODEL_CONFIG.mtpHot, int(MODEL_CONFIG.mtpHot), undefined, { source: MODEL, runs: 'hot vocabulary rows gathered from the tied table' }),
 
   // Hero rest state: the verified row above.
-  'rest.turbo': f(REST_ROW.turboToks, num(REST_ROW.turboToks), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser, date: M.date, runs: '4-prompt mean', exact: shoot.exact }),
+  'rest.turbo': f(REST_ROW.turboToks, num(REST_ROW.turboToks), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser, date: restMeta.date, runs: '4-prompt mean', exact: restMeta.exact }),
   'rest.lo': f(Math.min(...restPrompts), num(Math.min(...restPrompts)), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, runs: 'slowest prompt' }),
   'rest.hi': f(Math.max(...restPrompts), num(Math.max(...restPrompts)), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, runs: 'fastest prompt' }),
   'rest.machine': f(REST_ROW.gpu, REST_ROW.gpu, undefined, { source: SCOREBOARD, browser: REST_ROW.browser }),
-  'rest.date': f(M.date, M.date, undefined, { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser }),
+  'rest.date': f(restMeta.date, restMeta.date, undefined, { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser }),
+  'rest.exact': f(Number(restMeta.exact.split(' of ')[0]), restMeta.exact, undefined, restMeta),
 
-  // Wave 0 clean-base calibration, NVIDIA GeForce RTX 5070 (w19a-bal drafter).
-  'rtx.turbo.mean': f(RTX_ROW.turboToks, num(RTX_ROW.turboToks, 2), 'tok/s', rtxMeta),
-  'rtx.plain.mean': f(RTX_ROW.plainToks, num(RTX_ROW.plainToks, 2), 'tok/s', rtxMeta),
-  'rtx.speedup': f(RTX_ROW.speedup, num(RTX_ROW.speedup, 2), 'x', rtxMeta),
-  'rtx.ttft': f(RTX_ROW.ttftMs, int(RTX_ROW.ttftMs), 'ms', { ...rtxMeta, runs: 'Turbo, 4-prompt mean' }),
-  'rtx.math.turbo': f(RTX_ROW.perPrompt.math.turboToks, num(RTX_ROW.perPrompt.math.turboToks, 2), 'tok/s', { ...rtxMeta, runs: 'Math derivation, 3 rounds' }),
+  // Native MTP head, NVIDIA GeForce RTX 5070, same session as plain and EAGL1 (Lane 50B). The scoreboard row is this receipt.
+  'rtx.turbo.mean': f(RTX_T.meanTokPerSec, num(RTX_T.meanTokPerSec, 2), 'tok/s', rtxMeta),
+  'rtx.plain.mean': f(RTX_P.meanTokPerSec, num(RTX_P.meanTokPerSec, 2), 'tok/s', rtxMeta),
+  'rtx.eagle': f(RTX_E.meanTokPerSec, num(RTX_E.meanTokPerSec, 2), 'tok/s', { ...rtxMeta, runs: 'EAGL1 K=2, same session' }),
+  'rtx.speedup': f(RR.ratios.mtpVsPlain, num(RR.ratios.mtpVsPlain, 2), 'x', rtxMeta),
+  'rtx.vs.eagle': f(RR.ratios.mtpVsEagle, num(RR.ratios.mtpVsEagle, 2), 'x', { ...rtxMeta, runs: 'native MTP over EAGL1, same session' }),
+  'rtx.gain': f(RR.ratios.mtpVsEagle, `+${num((RTX_T.meanTokPerSec / RTX_E.meanTokPerSec - 1) * 100, 1)}%`, undefined, { ...rtxMeta, runs: 'native MTP over EAGL1, same session' }),
+  'rtx.ttft': f(RTX_T.meanTtftMs, int(RTX_T.meanTtftMs), 'ms', { ...rtxMeta, runs: 'native MTP, 4-prompt mean' }),
+  'rtx.math.turbo': f(RTX_T.perPrompt.math.tokPerSec, num(RTX_T.perPrompt.math.tokPerSec, 2), 'tok/s', { ...rtxMeta, runs: 'Math derivation, 3 rounds' }),
+  'rtx.exact': f(RR.exactness.mtpVsD0.sha256Matches, `${RR.exactness.mtpVsD0.sha256Matches} of ${RR.exactness.mtpVsD0.pairs}`, undefined, rtxMeta),
+  'rtx.extra.exact': f(rtxMtpReceipt.extra.exactStreams.sha256Matches, `${rtxMtpReceipt.extra.exactStreams.sha256Matches} of ${rtxMtpReceipt.extra.exactStreams.checked}`, undefined, { ...rtxMeta, runs: 'long prompts, 3-turn chats, prefix reuse' }),
   'rtx.probe.gbs': f(RTX_ROW.probe.streamGBs, num(RTX_ROW.probe.streamGBs, 2), 'GB/s', rtxProbeMeta),
   'rtx.probe.gflops': f(RTX_ROW.probe.computeGFlops, int(RTX_ROW.probe.computeGFlops), 'GFLOPS', rtxProbeMeta),
 
