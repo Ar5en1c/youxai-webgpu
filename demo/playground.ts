@@ -15,7 +15,7 @@ import { drawTape } from './tape';
 import { drawPlate, diffBits } from './plate';
 import { agent, type HW } from './hardware';
 import { num } from './facts';
-import { MODEL_CONFIG } from './model';
+import { MODEL_CONFIG, type DrafterKind } from './model';
 
 const K = MODEL_CONFIG.K;
 // GPU-resident rounds: B draft/verify/accept rounds per submit, with D batches in flight (the recorded M1 setting).
@@ -48,7 +48,7 @@ type Gen = { ids: number[]; text: string; times: number[]; ttft: number; tps: nu
 
 export function mountPlayground(o: Opts) {
   let engine: DecoderEngine | null = null;
-  let meta = { modelId: '', drafterSha: '' };
+  let meta: { modelId: string; drafterSha: string; drafterKind: DrafterKind } = { modelId: '', drafterSha: '', drafterKind: 'mtp' };
   let hw: HW | null = null;
   let busy = false, stopFlag = false, racing = false, replies = 0;
   const history: DecoderMessage[] = [];
@@ -82,7 +82,10 @@ export function mountPlayground(o: Opts) {
 
   async function generate(messages: DecoderMessage[], max: number, useTurbo: boolean, onTok: (g: Gen) => void): Promise<Gen> {
     const eng = engine!;
-    const opts = useTurbo ? { draft: K, drafter: 'eagle' as const, ...(gres.checked ? GPU_RESIDENT : {}) } : { draft: 0 };
+    // The native MTP head always runs GPU-resident (its rounds live on the GPU); EAGL1 follows the toggle.
+    const mtp = meta.drafterKind === 'mtp';
+    const opts = !useTurbo ? { draft: 0 } : mtp ? { draft: K, drafter: 'mtp' as const, ...GPU_RESIDENT }
+      : { draft: K, drafter: 'eagle' as const, ...(gres.checked ? GPU_RESIDENT : {}) };
     eng.lastEagleStats = null;
     const g: Gen = { ids: [], text: '', times: [], ttft: NaN, tps: 0, net: 0, stop: '', tau: NaN };
     const r0 = resources();
@@ -192,7 +195,7 @@ export function mountPlayground(o: Opts) {
         if (near) thread.scrollTop = thread.scrollHeight;
       });
       history.push({ role: 'assistant', content: g.text });
-      const mode = useTurbo ? `Turbo${gres.checked ? ', GPU-resident' : ''}` : 'plain decoding';
+      const mode = useTurbo ? `Turbo, ${meta.drafterKind === 'mtp' ? 'native MTP' : 'EAGL1'}${meta.drafterKind === 'mtp' || gres.checked ? ', GPU-resident' : ''}` : 'plain decoding';
       $('.meta', el).textContent = `${num(g.tps)} tok/s, first token ${Math.round(g.ttft)} ms, ${g.ids.length} tokens, ${mode}, ${g.net} network requests${stopFlag ? ', stopped' : g.stop === 'length' ? ', hit the token limit' : ''}`;
       hud(g);
       replies++;
@@ -227,8 +230,14 @@ export function mountPlayground(o: Opts) {
     thread.querySelectorAll('.msg').forEach((m) => m.remove());
     $('#empty').hidden = false; $('#quick').hidden = true; hud(null);
   });
-  gres.disabled = !turbo.checked;
-  turbo.addEventListener('change', () => { gres.disabled = !turbo.checked; });
+  const syncGres = () => {
+    const mtp = meta.drafterKind === 'mtp';
+    if (mtp) gres.checked = true;
+    gres.disabled = !turbo.checked || mtp;
+    gres.closest('label')?.setAttribute('title', mtp ? 'The native MTP head always runs GPU-resident.' : 'Run draft, verify and accept rounds on the GPU.');
+  };
+  syncGres();
+  turbo.addEventListener('change', syncGres);
 
   // ----------------------------------------------------------------------------- verify
   let promptIdx = 1;
@@ -291,7 +300,7 @@ export function mountPlayground(o: Opts) {
     const p = PROMPTS[promptIdx]!;
     const msgs: DecoderMessage[] = [{ role: 'user', content: p.text }];
     stopFlag = false; racing = true; setBusy(true);
-    const resident = gres.checked;
+    const resident = meta.drafterKind === 'mtp' || gres.checked;
     let lastDraw = 0;
     try {
       const run = (lane: HTMLElement, t: boolean, key: 'a' | 'b') => generate(msgs, p.max, t, (g) => {
@@ -348,7 +357,7 @@ export function mountPlayground(o: Opts) {
         mountShareSheet(share, (gpu) => {
           const named: LiveRun = { ...runInfo, gpu, adapter: hw?.adapterOk ? hw.name : undefined };
           const card: CardData = { kind: 'verified', gpu, browser: ag.browser, os: ag.os, prompt: `${p.chip} prompt`, tokens: b.ids.length,
-            plainTps: a.tps, turboTps: b.tps, plainTimes: a.times, turboTimes: b.times, sha256: ha, date: runInfo.date };
+            plainTps: a.tps, turboTps: b.tps, plainTimes: a.times, turboTimes: b.times, sha256: ha, date: runInfo.date, drafter: meta.drafterKind === 'mtp' ? 'native MTP' : 'EAGL1' };
           return { card, text: verifiedText(b.tps, ag.browser, gpu), json: payloadOf(named), issue: issueUrl(named) };
         });
       }
@@ -400,14 +409,16 @@ export function mountPlayground(o: Opts) {
       hw = p;
       $('#conDev').textContent = p.adapterOk ? p.name : 'No usable WebGPU adapter';
       // GPU-resident rounds start off on NVIDIA until the pending fix for that path ships; the toggle still works.
-      if (/nvidia/i.test(`${p.vendor} ${p.name}`)) {
+      if (/nvidia/i.test(`${p.vendor} ${p.name}`) && meta.drafterKind !== 'mtp') {
         gres.checked = false;
         const n = $('#hudNote'); n.hidden = false;
         n.textContent = 'GPU-resident rounds start off on NVIDIA while a fix for that path is pending. Turn it on to compare.';
       }
     },
-    ready(eng: DecoderEngine, m: { modelId: string; drafterSha: string }): void {
+    ready(eng: DecoderEngine, m: { modelId: string; drafterSha: string; drafterKind: DrafterKind }): void {
       engine = eng; meta = m;
+      syncGres();
+      $('#laneB .s3-sub').textContent = m.drafterKind === 'mtp' ? 'native MTP head' : 'EAGL1 drafter';
       setBusy(false);
       readout.set('', 'signal', 'fill');
       drawConTape();

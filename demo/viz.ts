@@ -11,7 +11,7 @@ const chip = (key: string) => `<span class="rc" data-fact="${key}">${factText(ke
 const STOPS = [
   { t: 'Draft', m: 'K=2',
     title: 'The drafter proposes two tokens',
-    body: () => `The EAGL1 drafter guesses two tokens from the target model's own hidden state. One call takes ${chip('stage.draft')} on the M1.` },
+    body: () => `The drafter guesses two tokens from the target model's own hidden state. By default that's Qwen3.5's own MTP head; one call of the trained EAGL1 drafter takes ${chip('stage.draft')} on the M1.` },
   { t: 'Verify', m: 'one pass',
     title: 'One pass checks all three columns',
     body: () => `The live DeltaNet state is read, never written. Candidate states go to an ${chip('stage.side')} side buffer and each column's projections to a ${chip('stage.proj')} buffer. The pass takes ${chip('stage.verify')}.` },

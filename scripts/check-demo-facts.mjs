@@ -21,12 +21,16 @@ export async function loadReceipts() {
   const rtxShootPath = join(demo, 'public/receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json');
   const rtxProbePath = join(demo, 'public/receipts/rtx5070_probe_receipt.json');
   const mxPath = join(demo, 'public/receipts/nov18-multi-model-72cell.summary.json');
+  const mtpPath = join(demo, 'public/receipts/lane50a-m1-native-mtp-16k.summary.json');
   const driftDir = join(root, 'research/quant-drift/receipts');
   const { MODEL_CONFIG } = await loadModelConfig();
   const mxRaw = readFileSync(mxPath, 'utf8');
   const rtxShootRaw = readFileSync(rtxShootPath, 'utf8');
   const rtxProbeRaw = readFileSync(rtxProbePath, 'utf8');
+  const mtpRaw = readFileSync(mtpPath, 'utf8');
   return {
+    mtp: JSON.parse(mtpRaw),
+    mtpRaw,
     shootFull: readJson(shootPath),
     rtxShootFull: JSON.parse(rtxShootRaw),
     rtxShootRaw,
@@ -55,7 +59,7 @@ export function checkFacts(factsModule, receipts) {
   const { FACTS, REST_ROW, DRIFT, RECOVERY, MATRIX } = factsModule;
   const {
     shootFull, rtxShootFull, rtxShootRaw, rtxProbe, rtxProbeRaw, board, mx, mxRaw, pkg, modelConfig, stageProfile, compactTok,
-    qwenShipDrift, qwenOldDrift, gemmaDrift, gemmaTrain, gemmaLive, readmeText, gpuProbeSrc,
+    qwenShipDrift, qwenOldDrift, gemmaDrift, gemmaTrain, gemmaLive, readmeText, gpuProbeSrc, mtp, mtpRaw,
   } = receipts;
 
   const shoot = shootFull.summary;
@@ -105,8 +109,8 @@ export function checkFacts(factsModule, receipts) {
   if (rtxCfg.youxaiWeightsSha256 !== modelConfig.weightsSha256) {
     fail.push(`RTX receipt weights ${rtxCfg.youxaiWeightsSha256} != model.ts ${modelConfig.weightsSha256}`);
   }
-  if (rtxCfg.youxaiEagleSha256 !== modelConfig.drafterSha256) {
-    fail.push(`RTX receipt drafter ${rtxCfg.youxaiEagleSha256} != model.ts ${modelConfig.drafterSha256}`);
+  if (rtxCfg.youxaiEagleSha256 !== modelConfig.eagleSha256) {
+    fail.push(`RTX receipt drafter ${rtxCfg.youxaiEagleSha256} != model.ts eagleSha256 ${modelConfig.eagleSha256}`);
   }
   if (rtxShoot.exactness.youxaiEagleVsD0.sha256Matches !== rtxShoot.exactness.youxaiEagleVsD0.pairs || rtxShoot.exactness.youxaiEagleVsD0.pairs !== 12) {
     fail.push(`RTX receipt exactness expected 12/12, got ${rtxShoot.exactness.youxaiEagleVsD0.sha256Matches}/${rtxShoot.exactness.youxaiEagleVsD0.pairs}`);
@@ -205,14 +209,18 @@ export function checkFacts(factsModule, receipts) {
   same('probe.download', 0);
   same('runtime.deps', Object.keys(pkg.dependencies ?? {}).length);
 
-  // ------------------------------------------------------------------ 3. Model & download facts (9 facts)
-  if (modelConfig.drafterSha256 !== shootCfg.youxaiEagleSha256) {
-    fail.push(`model.ts drafter ${modelConfig.drafterSha256} is not the receipt's drafter ${shootCfg.youxaiEagleSha256}`);
+  // ------------------------------------------------------------------ 3. Model & download facts (11 facts)
+  // The page's drafter is the native MTP head (Lane 50A receipt); the Wave 0 receipts above were measured with the EAGL1 drafter.
+  if (modelConfig.eagleSha256 !== shootCfg.youxaiEagleSha256) {
+    fail.push(`model.ts eagleSha256 ${modelConfig.eagleSha256} is not the Wave 0 receipt's drafter ${shootCfg.youxaiEagleSha256}`);
   }
+  if (modelConfig.drafterSha256 !== mtp.config.mtpSha256) fail.push(`model.ts drafter ${modelConfig.drafterSha256} is not the MTP receipt's head ${mtp.config.mtpSha256}`);
+  if (modelConfig.drafterKind !== 'mtp') fail.push(`model.ts drafterKind ${modelConfig.drafterKind}, the MTP receipt measured 'mtp'`);
   if (modelConfig.weightsSha256 !== shootCfg.youxaiWeightsSha256) {
     fail.push(`model.ts weights ${modelConfig.weightsSha256} are not the receipt's weights ${shootCfg.youxaiWeightsSha256}`);
   }
-  same('drafter.sha', shootCfg.youxaiEagleSha256);
+  same('drafter.sha', mtp.config.mtpSha256);
+  same('eagle.sha', shootCfg.youxaiEagleSha256);
   same('weights.sha', shootCfg.youxaiWeightsSha256);
 
   if (modelConfig.weightsBytes !== shootCfg.youxaiWeightsBytes) {
@@ -221,13 +229,15 @@ export function checkFacts(factsModule, receipts) {
   if (modelConfig.tokenizerBytes !== compactTok.shippedBytes) {
     fail.push(`model.ts tokenizerBytes ${modelConfig.tokenizerBytes} != receipt ${compactTok.shippedBytes}`);
   }
-  if (modelConfig.drafterBytes !== stageProfile.eagleBytes) {
-    fail.push(`model.ts drafterBytes ${modelConfig.drafterBytes} != receipt ${stageProfile.eagleBytes}`);
+  if (modelConfig.eagleBytes !== stageProfile.eagleBytes) {
+    fail.push(`model.ts eagleBytes ${modelConfig.eagleBytes} != receipt ${stageProfile.eagleBytes}`);
   }
+  if (modelConfig.drafterBytes !== mtp.config.mtpBytes) fail.push(`model.ts drafterBytes ${modelConfig.drafterBytes} != MTP receipt ${mtp.config.mtpBytes}`);
   same('download.weights', shootCfg.youxaiWeightsBytes);
   same('download.tokenizer', compactTok.shippedBytes);
-  same('download.drafter', stageProfile.eagleBytes);
-  same('download.total', shootCfg.youxaiWeightsBytes + compactTok.shippedBytes + stageProfile.eagleBytes);
+  same('download.drafter', mtp.config.mtpBytes);
+  same('download.eagle', stageProfile.eagleBytes);
+  same('download.total', shootCfg.youxaiWeightsBytes + compactTok.shippedBytes + mtp.config.mtpBytes);
 
   const aboutVocab = /(\d[\d,]*)\s+of\s+(\d[\d,]*)\s+vocab rows/.exec(shootFull.about ?? '');
   const receiptVocabKept = aboutVocab ? Number(aboutVocab[1].replace(/,/g, '')) : NaN;
@@ -243,6 +253,69 @@ export function checkFacts(factsModule, receipts) {
   const receiptK = kMatch ? Number(kMatch[1]) : NaN;
   if (modelConfig.K !== receiptK) fail.push(`model.ts K=${modelConfig.K} != receipt K=${receiptK}`);
   same('drafter.k', receiptK);
+
+  // ------------------------------------------------------------------ 3b. Native MTP head, Apple M1 (Lane 50A receipt, 12 facts)
+  {
+    const S = mtp.summary, ME = S.engines, T = ME['youxai/mtp2g2d2'], P = ME['youxai/d0'], EA = ME['youxai/eagle2g2d2'];
+    const r2 = (x) => Math.round(x * 100) / 100;
+    const meanOf = (e, k) => Object.values(e.perPrompt).reduce((a, p) => a + p[k], 0) / Object.keys(e.perPrompt).length;
+    for (const [name, e] of [['mtp', T], ['plain', P], ['eagle', EA]]) {
+      if (Object.keys(e.perPrompt).length !== 4) fail.push(`MTP receipt ${name}: expected 4 prompts`);
+      if (Math.abs(r2(meanOf(e, 'tokPerSec')) - e.meanTokPerSec) > 0.011) fail.push(`MTP receipt ${name} mean ${e.meanTokPerSec} != mean of its prompts`);
+      for (const p of Object.values(e.perPrompt)) if (p.runs !== mtp.config.rounds) fail.push(`MTP receipt ${name}: a prompt has ${p.runs} runs, not ${mtp.config.rounds}`);
+    }
+    same('mtp.m1.turbo', T.meanTokPerSec);
+    same('mtp.m1.plain', P.meanTokPerSec);
+    same('mtp.m1.eagle', EA.meanTokPerSec);
+    same('mtp.m1.speedup', S.ratios.mtpVsPlain);
+    if (Math.abs(S.ratios.mtpVsPlain - r2(T.meanTokPerSec / P.meanTokPerSec)) > 1e-9) fail.push('MTP receipt ratios.mtpVsPlain disagrees with its means');
+    if (Math.abs(S.ratios.mtpVsEagle - Math.round((T.meanTokPerSec / EA.meanTokPerSec) * 1e4) / 1e4) > 1e-9) fail.push('MTP receipt ratios.mtpVsEagle disagrees with its means');
+    same('mtp.m1.vs.eagle', S.ratios.mtpVsEagle);
+    same('mtp.m1.gain', S.ratios.mtpVsEagle);
+    same('mtp.m1.tau', T.meanTau);
+    same('mtp.m1.ttft', T.meanTtftMs);
+    const ex = S.exactness;
+    same('mtp.m1.exact', ex.mtpVsD0.sha256Matches);
+    if (ex.mtpVsD0.sha256Matches !== ex.mtpVsD0.pairs || ex.mtpVsD0.pairs !== 4 * mtp.config.rounds) fail.push(`MTP receipt exactness ${ex.mtpVsD0.sha256Matches}/${ex.mtpVsD0.pairs}, expected all of ${4 * mtp.config.rounds}`);
+    if (ex.eagleVsD0.sha256Matches !== ex.eagleVsD0.pairs) fail.push('MTP receipt: EAGL1 pairs not all exact');
+    if (ex.d0VsWave0.sha256Matches !== 4) fail.push(`MTP receipt plain streams match Wave 0 on ${ex.d0VsWave0.sha256Matches} of 4 prompts`);
+    for (const [pid, h] of Object.entries(S.outputSha256PerPrompt)) {
+      if (h.d0 !== h.mtp || h.d0 !== h.wave0 || h.wave0 !== rtxShoot.outputSha256PerPrompt?.[pid]?.d0) fail.push(`MTP receipt ${pid}: plain, MTP and Wave 0 hashes differ`);
+    }
+    const longMax = Math.max(...mtp.extra.long.map((l) => l.promptTokens));
+    same('mtp.long.tokens', longMax);
+    if (longMax <= 512) fail.push('MTP receipt: no long prompt past one 512-token prefill chunk');
+    const streams = [...mtp.extra.long.flatMap((l) => Object.values(l.modes)), ...mtp.extra.chat.flatMap((c) => Object.values(c.modes)),
+      ...mtp.extra.reuse.shared.mtp, ...mtp.extra.reuse.mixed, ...mtp.extra.reuse.plainSaved, ...mtp.extra.reuse.continuation.mtp];
+    const ok = streams.filter((x) => x.exact === true).length;
+    if (streams.length !== mtp.extra.exactStreams.checked || ok !== mtp.extra.exactStreams.sha256Matches) fail.push(`MTP receipt extra.exactStreams ${JSON.stringify(mtp.extra.exactStreams)} disagrees with its streams (${ok}/${streams.length})`);
+    if (ok !== streams.length) fail.push(`MTP receipt: ${streams.length - ok} extra stream(s) differ from plain`);
+    same('mtp.extra.exact', ok);
+    if (mtp.extra.chat.length !== 3) fail.push(`MTP receipt: chat has ${mtp.extra.chat.length} turns, expected 3`);
+    same('mtp.hot', mtp.config.mtpHot);
+    if (modelConfig.mtpHot !== mtp.config.mtpHot) fail.push(`model.ts mtpHot ${modelConfig.mtpHot} != MTP receipt ${mtp.config.mtpHot}`);
+    if (mtp.config.youxaiWeightsSha256 !== modelConfig.weightsSha256) fail.push('MTP receipt weights are not the shipped weights');
+    if (mtp.config.youxaiEagleSha256 !== modelConfig.eagleSha256) fail.push('MTP receipt EAGL1 is not model.ts eagleSha256');
+    // The M1 scoreboard row is the MTP receipt; the RTX 5070 row stays the Wave 0 EAGL1 receipt, labelled by its drafter field.
+    const m1 = board.rows.find((r) => r.id === 'apple-m1-chrome158-macos');
+    if (!m1) fail.push('scoreboard.json has no Apple M1 row');
+    else {
+      if (m1.drafter !== 'mtp') fail.push(`scoreboard M1 drafter ${m1.drafter}, expected mtp`);
+      if (m1.plainToks !== P.meanTokPerSec || m1.turboToks !== T.meanTokPerSec || m1.ttftMs !== T.meanTtftMs) fail.push('scoreboard M1 row disagrees with the MTP receipt means');
+      if (m1.speedup !== r2(T.meanTokPerSec / P.meanTokPerSec)) fail.push(`scoreboard M1 speedup ${m1.speedup} != ${r2(T.meanTokPerSec / P.meanTokPerSec)}`);
+      for (const pid of ['json', 'math', 'code', 'prose']) {
+        const pp = m1.perPrompt?.[pid];
+        if (pp?.plainToks !== P.perPrompt[pid].tokPerSec || pp?.turboToks !== T.perPrompt[pid].tokPerSec || pp?.ttftMs !== T.perPrompt[pid].ttftMs) fail.push(`scoreboard M1 perPrompt.${pid} disagrees with the MTP receipt`);
+      }
+    }
+    if (rtxRow && rtxRow.drafter !== 'eagl1') fail.push(`scoreboard RTX drafter ${rtxRow.drafter}, its receipt is EAGL1`);
+    for (const r of board.rows) if (!['mtp', 'eagl1'].includes(r.drafter)) fail.push(`scoreboard row ${r.id} has no drafter label`);
+    for (const needle of [String(T.meanTokPerSec), String(EA.meanTokPerSec), mtp.config.mtpSha256]) if (!readmeText.includes(needle)) fail.push(`README.md missing MTP receipt value "${needle}"`);
+    for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
+      ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {
+      if (re.test(mtpRaw)) fail.push(`MTP receipt leaks ${name}`);
+    }
+  }
 
   // ------------------------------------------------------------------ 4. Rewind stage profile & DeltaNet buffers (6 facts)
   same('stage.draft', stageProfile.decode?.profile?.draft);

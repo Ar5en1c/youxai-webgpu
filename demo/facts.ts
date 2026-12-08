@@ -4,6 +4,7 @@
 // template. index.html prints them through {{key}} placeholders, filled at build time, and data-fact spans, which
 // main.ts turns into receipt chips. scripts/check-demo-facts.mjs fails the build if a typed number slips back in.
 import board from './scoreboard.json';
+import mtpReceipt from './public/receipts/lane50a-m1-native-mtp-16k.summary.json';
 import { ENGINES, SHOOTOUT_META as M } from './shootout';
 import { MODEL_CONFIG, downloadBytes, bytes } from './model';
 import { MATRIX } from './multimodel';
@@ -26,6 +27,7 @@ const int = (x: number) => Math.round(x).toLocaleString('en-US');
 export const SHOOT_RECEIPT = 'receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json';
 export const RTX_SHOOT_RECEIPT = 'receipts/wave0-rtx5070-v140k-broad-w19abal.summary.json';
 export const RTX_PROBE_RECEIPT = 'receipts/rtx5070_probe_receipt.json';
+export const MTP_RECEIPT = 'receipts/lane50a-m1-native-mtp-16k.summary.json';
 const SCOREBOARD = 'scoreboard.json';
 const MODEL = 'model.ts';
 const DRIFT_DIR = 'research/quant-drift/receipts';
@@ -48,6 +50,15 @@ const kb = (b: number) => String(Math.floor(b / 1e3));
 
 const f = (value: number | string, display: string, unit: string | undefined, meta: Omit<Fact, 'value' | 'display' | 'unit'>): Fact => ({ value, display, unit, ...meta });
 
+// Native MTP head (Lane 50A): plain, EAGL1 and native MTP in one session on the Apple M1, plus the long-prompt and chat parity runs.
+export { mtpReceipt as MTP };
+const MR = mtpReceipt.summary, ME = MR.engines;
+const MTP_T = ME['youxai/mtp2g2d2'], MTP_P = ME['youxai/d0'], MTP_E = ME['youxai/eagle2g2d2'];
+const mtpMeta = { source: MTP_RECEIPT, machine: 'Apple M1', browser: mtpReceipt.chrome.replace('Google ', '').replace(/\.\d+\.\d+\.\d+$/, ''), date: mtpReceipt.finishedAt.slice(0, 10),
+  runs: `4 prompts, ${mtpReceipt.config.rounds} rounds`, exact: `${MR.exactness.mtpVsD0.sha256Matches} of ${MR.exactness.mtpVsD0.pairs}` };
+const mtpLongMax = Math.max(...mtpReceipt.extra.long.map((l) => l.promptTokens));
+const mtpExtra = mtpReceipt.extra.exactStreams;
+
 // Multi-model matrix counts, all from the generated subset of the public receipt.
 export { MATRIX };
 export const MATRIX_RECEIPT = 'receipts/nov18-multi-model-72cell.summary.json';
@@ -62,6 +73,20 @@ const mxRivalFails = MX.cells.reduce((n, c) => n + c.rows.filter((r) => r.engine
 const mx = { source: MATRIX_RECEIPT, machine: mxDevices.map((d) => MX.devices[d].label).join(' and '), date: MX.sweep.dates, runs: '3 sessions per rival, 6 YouxAI sessions per cell', exact: 'Identical token ids across all 6 YouxAI sessions in every cell' };
 
 export const FACTS: Record<string, Fact> = {
+  // Native MTP head, Apple M1, same session as plain and EAGL1 (Lane 50A).
+  'mtp.m1.turbo': f(MTP_T.meanTokPerSec, num(MTP_T.meanTokPerSec), 'tok/s', mtpMeta),
+  'mtp.m1.plain': f(MTP_P.meanTokPerSec, num(MTP_P.meanTokPerSec), 'tok/s', mtpMeta),
+  'mtp.m1.eagle': f(MTP_E.meanTokPerSec, num(MTP_E.meanTokPerSec), 'tok/s', { ...mtpMeta, runs: 'EAGL1 K=2, same session' }),
+  'mtp.m1.speedup': f(MR.ratios.mtpVsPlain, num(MR.ratios.mtpVsPlain, 2), 'x', mtpMeta),
+  'mtp.m1.vs.eagle': f(MR.ratios.mtpVsEagle, num(MR.ratios.mtpVsEagle, 2), 'x', { ...mtpMeta, runs: 'native MTP over EAGL1, same session' }),
+  'mtp.m1.gain': f(MR.ratios.mtpVsEagle, `+${num((MR.ratios.mtpVsEagle - 1) * 100, 1)}%`, undefined, { ...mtpMeta, runs: 'native MTP over EAGL1, same session' }),
+  'mtp.m1.tau': f(MTP_T.meanTau, num(MTP_T.meanTau, 2), undefined, { ...mtpMeta, runs: 'tokens per verify round, 4-prompt mean' }),
+  'mtp.m1.ttft': f(MTP_T.meanTtftMs, int(MTP_T.meanTtftMs), 'ms', { ...mtpMeta, runs: 'native MTP, 4-prompt mean' }),
+  'mtp.m1.exact': f(MR.exactness.mtpVsD0.sha256Matches, `${MR.exactness.mtpVsD0.sha256Matches} of ${MR.exactness.mtpVsD0.pairs}`, undefined, mtpMeta),
+  'mtp.long.tokens': f(mtpLongMax, int(mtpLongMax), undefined, { ...mtpMeta, runs: 'longest prompt, prefilled in 512-token chunks' }),
+  'mtp.extra.exact': f(mtpExtra.sha256Matches, `${mtpExtra.sha256Matches} of ${mtpExtra.checked}`, undefined, { ...mtpMeta, runs: 'long prompts, 3-turn chats, prefix reuse', exact: `${mtpExtra.sha256Matches} of ${mtpExtra.checked}` }),
+  'mtp.hot': f(MODEL_CONFIG.mtpHot, int(MODEL_CONFIG.mtpHot), undefined, { source: MODEL, runs: 'hot vocabulary rows gathered from the tied table' }),
+
   // Hero rest state: the verified row above.
   'rest.turbo': f(REST_ROW.turboToks, num(REST_ROW.turboToks), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, browser: REST_ROW.browser, date: M.date, runs: '4-prompt mean', exact: shoot.exact }),
   'rest.lo': f(Math.min(...restPrompts), num(Math.min(...restPrompts)), 'tok/s', { source: SCOREBOARD, machine: REST_ROW.gpu, runs: 'slowest prompt' }),
@@ -103,10 +128,12 @@ export const FACTS: Record<string, Fact> = {
   'download.total': f(downloadBytes(), bytes(downloadBytes()).split(' ')[0]!, 'GB', { source: MODEL, runs: 'weights + tokenizer + drafter' }),
   'download.weights': f(MODEL_CONFIG.weightsBytes, bytes(MODEL_CONFIG.weightsBytes).split(' ')[0]!, 'GB', { source: MODEL }),
   'download.tokenizer': f(MODEL_CONFIG.tokenizerBytes, bytes(MODEL_CONFIG.tokenizerBytes).split(' ')[0]!, 'MB', { source: MODEL }),
-  'download.drafter': f(MODEL_CONFIG.drafterBytes, bytes(MODEL_CONFIG.drafterBytes).split(' ')[0]!, 'MB', { source: MODEL }),
+  'download.drafter': f(MODEL_CONFIG.drafterBytes, bytes(MODEL_CONFIG.drafterBytes).split(' ')[0]!, 'MB', { source: MODEL, runs: 'native MTP head' }),
+  'download.eagle': f(MODEL_CONFIG.eagleBytes, bytes(MODEL_CONFIG.eagleBytes).split(' ')[0]!, 'MB', { source: MODEL, runs: 'trained EAGL1 drafter, ?drafter=' }),
   'vocab.kept': f(MODEL_CONFIG.vocabKept, int(MODEL_CONFIG.vocabKept), undefined, { source: MODEL }),
   'vocab.full': f(MODEL_CONFIG.vocabFull, int(MODEL_CONFIG.vocabFull), undefined, { source: MODEL }),
   'drafter.sha': f(MODEL_CONFIG.drafterSha256, MODEL_CONFIG.drafterSha256.slice(0, 8), undefined, { source: MODEL }),
+  'eagle.sha': f(MODEL_CONFIG.eagleSha256, MODEL_CONFIG.eagleSha256.slice(0, 8), undefined, { source: MODEL }),
   'weights.sha': f(MODEL_CONFIG.weightsSha256, MODEL_CONFIG.weightsSha256.slice(0, 8), undefined, { source: MODEL }),
   'drafter.k': f(MODEL_CONFIG.K, String(MODEL_CONFIG.K), undefined, { source: MODEL }),
 
@@ -218,7 +245,7 @@ export const DRIFT: Record<'qwen' | 'gemma', {
       { label: '4-bit', detail: 'GPTQ 4-bit g32, v140k-broad, the shipped weights', cos: 0.8463, argmax: 83.18, tone: 'ptq' },
       { label: '4-bit + LoRA', detail: 'v64k-w8e, an earlier build with a fine-tune merged', cos: 0.7967, argmax: 77.24, tone: 'ptq' },
     ],
-    note: 'bf16 barely moves the hidden states. The 4-bit weights the browser runs move them a lot, so the EAGL1 drafter was retrained on the 4-bit engine\'s own features. The earlier fine-tuned build moves them further still.',
+    note: 'bf16 barely moves the hidden states. The 4-bit weights the browser runs move them a lot, so the EAGL1 drafter was retrained on the 4-bit engine\'s own features. The earlier fine-tuned build moves them further still. Qwen3.5\'s own MTP head, exported to the same 4-bit layout, reads those 4-bit features with no training and now drafts by default.',
   },
   // gemma4-e2b-drift.json
   gemma: {

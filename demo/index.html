@@ -70,13 +70,14 @@
 
     <div class="proof" id="proof">
       <ul class="proof-grid" aria-label="Recorded results">
-        <li class="lead"><b><span class="rc" data-fact="m1.turbo.mean">{{m1.turbo.mean|v}}</span><small>tok/s</small></b><span>Turbo, on an Apple M1</span></li>
-        <li><b><span class="rc" data-fact="ratio.turbo.tjs">{{ratio.turbo.tjs}}</span></b><span>Turbo vs Transformers.js</span></li>
-        <li><b><span class="rc" data-fact="ratio.turbo.webllm">{{ratio.turbo.webllm}}</span></b><span>Turbo vs WebLLM</span></li>
+        <li class="lead"><b><span class="rc" data-fact="mtp.m1.turbo">{{mtp.m1.turbo|v}}</span><small>tok/s</small></b><span>Turbo on an Apple M1 with Qwen3.5's own MTP head</span></li>
+        <li><b><span class="rc" data-fact="mtp.m1.gain">{{mtp.m1.gain}}</span></b><span>over our trained EAGL1 drafter, with zero training</span></li>
+        <li><b><span class="rc" data-fact="ratio.turbo.tjs">{{ratio.turbo.tjs}}</span></b><span>EAGL1 Turbo vs Transformers.js</span></li>
+        <li><b><span class="rc" data-fact="ratio.turbo.webllm">{{ratio.turbo.webllm}}</span></b><span>EAGL1 Turbo vs WebLLM</span></li>
         <li><b><span class="rc" data-fact="runtime.wasm">{{runtime.wasm}}</span></b><span>of WASM</span></li>
-        <li class="wide"><b><span class="rc" data-fact="m1.exact">{{m1.exact}}</span></b><span>Turbo runs match plain decoding by SHA-256</span></li>
+        <li><b><span class="rc" data-fact="mtp.m1.exact">{{mtp.m1.exact}}</span></b><span>MTP runs match plain by SHA-256</span></li>
       </ul>
-      <p class="proof-cap">One session on one Apple M1. Click a number for its receipt.</p>
+      <p class="proof-cap">Two sessions on one Apple M1: native MTP against EAGL1 and plain in one, the rival shootout in the other. Click a number for its receipt.</p>
     </div>
 
     <div class="keys" id="keys">
@@ -129,11 +130,11 @@
       <div class="bay-top">
         <div class="bay-l">
           <h3>Load Qwen3.5-2B into this tab</h3>
-          <p class="bay-p">The first load downloads <span class="rc" data-fact="download.total">{{download.total}}</span>: <span class="rc" data-fact="download.weights">{{download.weights}}</span> of 4-bit weights, a <span class="rc" data-fact="download.tokenizer">{{download.tokenizer}}</span> tokenizer and a <span class="rc" data-fact="download.drafter">{{download.drafter}}</span> drafter. A copy stays in IndexedDB on this device, so later visits load from disk. Skip it on a metered connection.</p>
+          <p class="bay-p">The first load downloads <span class="rc" data-fact="download.total">{{download.total}}</span>: <span class="rc" data-fact="download.weights">{{download.weights}}</span> of 4-bit weights, a <span class="rc" data-fact="download.tokenizer">{{download.tokenizer}}</span> tokenizer and a <span class="rc" data-fact="download.drafter">{{download.drafter}}</span> drafter, which is Qwen3.5-2B's own 1-layer MTP head. A copy stays in IndexedDB on this device, so later visits load from disk. Skip it on a metered connection.</p>
           <dl class="files">
             <div><dt>weights</dt><dd>{{download.weights}}</dd><dd class="m">4-bit, no LoRA, SHA-256 {{weights.sha}}</dd></div>
             <div><dt>tokenizer</dt><dd>{{download.tokenizer}}</dd><dd class="m">{{vocab.kept}} of {{vocab.full}} rows</dd></div>
-            <div><dt>drafter</dt><dd>{{download.drafter}}</dd><dd class="m">EAGL1, SHA-256 {{drafter.sha}}</dd></div>
+            <div><dt>drafter</dt><dd>{{download.drafter}}</dd><dd class="m">native MTP head, SHA-256 {{drafter.sha}}</dd></div>
             <div><dt>total</dt><dd>{{download.total}}</dd><dd class="m">kept in IndexedDB</dd></div>
           </dl>
         </div>
@@ -161,7 +162,7 @@
           <label>Model base URL <input id="modelUrl" spellcheck="false"></label>
           <label>Drafter URL <input id="drafterUrl" spellcheck="false"></label>
           <label>Drafter SHA-256 <input id="drafterSha" spellcheck="false"></label>
-          <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL (for <code>huggingface.co/Ar5en1c/&lt;repo&gt;/resolve/main</code> or localhost). The drafter is checked against its SHA-256 before use.</p>
+          <p class="note">You can also pass <code>?model=</code> and <code>?drafter=</code> in the page URL (for <code>huggingface.co/Ar5en1c/&lt;repo&gt;/resolve/main</code> or localhost). The drafter is checked against its SHA-256 before use. A <code>.safetensors</code> drafter loads as a native MTP head and an <code>.eagl1</code> file as the trained EAGL1 drafter (SHA-256 {{eagle.sha}}).</p>
           <p class="note"><button id="clearCache" class="linkish" type="button">Clear cached weights</button></p>
         </div>
       </details>
@@ -220,7 +221,7 @@
             <p class="s3-m" data-k="meta"></p>
           </div>
           <div class="step3" id="laneB" data-s="idle">
-            <p class="s3-k"><i>2</i>Turbo<span class="s3-sub">EAGL1 drafter</span><span class="s3-x" data-k="x" hidden></span></p>
+            <p class="s3-k"><i>2</i>Turbo<span class="s3-sub">native MTP head</span><span class="s3-x" data-k="x" hidden></span></p>
             <p class="s3-v"><b data-k="tps"></b><span class="s3-u" data-k="unit"></span></p>
             <canvas class="tape" aria-hidden="true"></canvas>
             <p class="s3-m" data-k="meta"></p>
@@ -313,10 +314,10 @@
       </article>
       <article class="plate-card">
         <p class="pill">Ships with the playground</p>
-        <h3>EAGL1 drafter</h3>
-        <p>A <span class="rc" data-fact="download.drafter">{{download.drafter}}</span> drafter trained on the 4-bit engine's own hidden states. It proposes two tokens at a time and the engine keeps only the ones plain decoding would have produced.</p>
-        <p class="chips-row"><span class="tag">exact <span class="rc" data-fact="m1.exact">{{m1.exact}}</span></span><span class="tag">SHA-256 {{drafter.sha}}</span></p>
-        <p class="meta">Apache-2.0. Trained by YouxAI Labs.</p>
+        <h3>Native MTP drafter</h3>
+        <p>Qwen3.5-2B ships with a 1-layer MTP head. This is that head in the engine's 4-bit layout, <span class="rc" data-fact="download.drafter">{{download.drafter}}</span>, with no training. Its <span class="rc" data-fact="mtp.hot">{{mtp.hot}}</span>-token hot vocabulary is gathered from the tied weights already on the GPU. Each round it proposes two tokens on the GPU, and the engine keeps only the ones plain decoding would have produced. Our trained <span class="rc" data-fact="download.eagle">{{download.eagle}}</span> EAGL1 drafter still loads with <code>?drafter=</code>.</p>
+        <p class="chips-row"><span class="tag">exact <span class="rc" data-fact="mtp.m1.exact">{{mtp.m1.exact}}</span></span><span class="tag">vs EAGL1 <span class="rc" data-fact="mtp.m1.vs.eagle">{{mtp.m1.vs.eagle}}</span></span><span class="tag">SHA-256 {{drafter.sha}}</span></p>
+        <p class="meta">Apache-2.0. Weights by the Qwen team, 4-bit export by YouxAI Labs.</p>
         <p class="links-row"><a data-hf="drafter" href="#" target="_blank" rel="noopener">Model card</a><a data-repo-path="research/quant-drift" href="#" target="_blank" rel="noopener">Research receipts</a></p>
       </article>
       <article class="plate-card">
@@ -382,6 +383,7 @@
       <button role="tab" aria-selected="false" data-m="gemma" type="button">Gemma 4 E2B</button>
     </div>
     <div class="drift" id="driftView"></div>
+    <p class="fine">We trained the EAGL1 drafter on those 4-bit features first, and the Wave 0 shootout measured it. Later we exported the 1-layer MTP head that ships with Qwen3.5-2B into the same 4-bit layout and used it as the drafter without any training. In one session on the Apple M1 it averaged <span class="rc" data-fact="mtp.m1.turbo">{{mtp.m1.turbo}}</span> against <span class="rc" data-fact="mtp.m1.eagle">{{mtp.m1.eagle}}</span> for EAGL1 and <span class="rc" data-fact="mtp.m1.plain">{{mtp.m1.plain}}</span> plain, which is <span class="rc" data-fact="mtp.m1.gain">{{mtp.m1.gain}}</span> over EAGL1, at <span class="rc" data-fact="mtp.m1.tau">{{mtp.m1.tau}}</span> tokens per verify round. Every run matched plain decoding by SHA-256: <span class="rc" data-fact="mtp.m1.exact">{{mtp.m1.exact}}</span> on the scoreboard prompts, and <span class="rc" data-fact="mtp.extra.exact">{{mtp.extra.exact}}</span> more on prompts up to <span class="rc" data-fact="mtp.long.tokens">{{mtp.long.tokens}}</span> tokens, 3-turn chats and reused prefixes. The playground drafts with the MTP head now.</p>
   </div>
 </section>
 </div>

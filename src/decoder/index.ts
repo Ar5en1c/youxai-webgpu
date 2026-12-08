@@ -35,3 +35,9 @@ export {
   decodeEagleModel, encodeEagleModel, validateEagleModel, isEagleBinary, verifyEagleGpuParity, eagleForwardCpu, EAGLE_MAGIC, EAGLE_MAX_BYTES,
   type EagleModel, type EagleConfig, type NeuralDrafterOptions, type GpuNeuralDrafter,
 } from '../neuralDraft';
+
+// Native Qwen3.5 MTP head (src/decoder/mtpModel.ts): validate a file, attach it with Qwen3Engine.attachMtp(), generate with drafter 'mtp'.
+export {
+  decodeMtpModel, isMtpSafetensors, mtpExpectedTensors, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_ARCH, MTP_FORMAT, MTP_DEFAULT_HOT,
+  type MtpModel, type MtpShape, type MtpTensorInfo,
+} from './mtpModel';

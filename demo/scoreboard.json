@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "updated": "2026-12-06",
+  "updated": "2026-12-08",
   "rule": "A row qualifies only when the plain greedy and Turbo token id streams have the same SHA-256.",
   "submit": "https://github.com/Ar5en1c/youxai-webgpu/issues/new?template=scoreboard.yml",
   "rows": [
@@ -48,7 +48,8 @@
         "date": "2026-12-06",
         "receipt": "receipts/rtx5070_probe_receipt.json",
         "source": "NVIDIA GeForce RTX 5070 live run of the 10 second GPU test, Chrome 158, driver 610.88, 256 MiB buffer, known answer 16 of 16 rows (3/3 reps)"
-      }
+      },
+      "drafter": "eagl1"
     },
     {
       "id": "apple-m1-chrome158-macos",
@@ -57,35 +58,35 @@
       "arch": "metal-3",
       "os": "macOS",
       "browser": "Chrome 158",
-      "plainToks": 47.58,
-      "turboToks": 80.73,
-      "speedup": 1.7,
-      "ttftMs": 224.3,
+      "plainToks": 44.71,
+      "turboToks": 86.35,
+      "speedup": 1.93,
+      "ttftMs": 238.9,
       "prompt": "mean",
       "modelId": "Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU",
       "verifiedSha256": true,
-      "source": "Wave 0 same-session engine shootout receipt, v140k-broad weights (zero LoRA), qwen35-2b-w19a-bal-v8k.eagl1 drafter, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, JSON 4/4, code 7/7",
-      "note": "Battery power, Low Power Mode off, GPU-resident 2x2. receipts/wave0-m1-engine-shootout-v140k-broad-w19abal.summary.json",
+      "source": "Lane 50A same-session receipt, v140k-broad weights (zero LoRA), native Qwen3.5 MTP head mtp-q4-hot16k.safetensors (zero training, 16K hot vocabulary), K=2, GPU-resident 2x2, 4 prompts x 3 rounds, 12/12 same-session pairs SHA-256 exact, plain streams equal Wave 0 on 4/4 prompts. Same session: EAGL1 75.81 tok/s.",
+      "note": "AC power, GPU-resident 2x2, machine load average 17.78 at start. receipts/lane50a-m1-native-mtp-16k.summary.json",
       "perPrompt": {
         "json": {
-          "plainToks": 46.83,
-          "turboToks": 86.63,
-          "ttftMs": 293.2
+          "plainToks": 43.13,
+          "turboToks": 88.88,
+          "ttftMs": 308.4
         },
         "math": {
-          "plainToks": 46.81,
-          "turboToks": 95.32,
-          "ttftMs": 156.7
+          "plainToks": 45.16,
+          "turboToks": 98.54,
+          "ttftMs": 164.9
         },
         "code": {
-          "plainToks": 48.37,
-          "turboToks": 83.84,
-          "ttftMs": 292.9
+          "plainToks": 45.33,
+          "turboToks": 91.97,
+          "ttftMs": 310.5
         },
         "prose": {
-          "plainToks": 48.32,
-          "turboToks": 57.15,
-          "ttftMs": 154.2
+          "plainToks": 45.2,
+          "turboToks": 66.02,
+          "ttftMs": 171.6
         }
       },
       "probe": {
@@ -94,7 +95,8 @@
         "date": "2026-12-06",
         "receipt": "receipts/lane17b-m1-gpu-probe.json",
         "source": "Apple M1 live run of the 10 second GPU test, Chrome 158, 256 MiB buffer, known answer 16 of 16 rows"
-      }
+      },
+      "drafter": "mtp"
     }
   ],
   "wanted": [

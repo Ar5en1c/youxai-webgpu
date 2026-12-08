@@ -13,6 +13,7 @@ import {
 } from '../../demo/loader';
 import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from '../../demo/model';
 import { calibration, project } from '../../demo/gpuProbe';
+import board from '../../demo/scoreboard.json';
 
 let failed = 0, passed = 0;
 async function check(name: string, fn: () => void | Promise<void>): Promise<void> {
@@ -258,12 +259,14 @@ export async function main(_args: string[] = []): Promise<number> {
     const cal = calibration();
     assert(cal.length === 2, `expected 2 calibrated machines, got ${cal.length}`);
     const sorted = [...cal].sort((a, b) => a.gbs - b.gbs);
-    assert(Math.abs(sorted[0]!.gbs - 51.3) < 1e-6 && Math.abs(sorted[0]!.tps - 47.58) < 1e-6, `unexpected M1 cal point: ${JSON.stringify(sorted[0])}`);
+    // The M1 point is the scoreboard row's plain mean (Lane 50A same-session receipt since the MTP switch; Wave 0 had 47.58).
+    const M1 = board.rows.find((r) => r.id === 'apple-m1-chrome158-macos')!.plainToks;
+    assert(Math.abs(sorted[0]!.gbs - 51.3) < 1e-6 && Math.abs(sorted[0]!.tps - M1) < 1e-6, `unexpected M1 cal point: ${JSON.stringify(sorted[0])}`);
     assert(Math.abs(sorted[1]!.gbs - 217.25) < 1e-6 && Math.abs(sorted[1]!.tps - 364.65) < 1e-6, `unexpected RTX 5070 cal point: ${JSON.stringify(sorted[1])}`);
 
     const pM1 = project(51.3);
     assert(pM1 !== null && pM1.points === 2, 'M1 projection should be active with 2 points');
-    assert(Math.abs(pM1.mid - 47.58) < 1e-6, `M1 mid expected 47.58, got ${pM1.mid}`);
+    assert(Math.abs(pM1.mid - M1) < 1e-6, `M1 mid expected ${M1}, got ${pM1.mid}`);
     assert(Math.abs(pM1.lo / pM1.mid - 0.8) < 1e-6 && Math.abs(pM1.hi / pM1.mid - 1.2) < 1e-6, 'M1 band should be +-20%');
 
     const pRtx = project(217.25);
@@ -273,7 +276,7 @@ export async function main(_args: string[] = []): Promise<number> {
 
     const pMid = project(120);
     assert(pMid !== null && pMid.points === 2, '120 GB/s projection should be active with 2 points');
-    assert(pMid.mid > 47.58 && pMid.mid < 364.65, `120 GB/s projection should lie strictly between M1 and RTX: ${pMid.mid}`);
+    assert(pMid.mid > M1 && pMid.mid < 364.65, `120 GB/s projection should lie strictly between M1 and RTX: ${pMid.mid}`);
     assert(pMid.lo < pMid.mid && pMid.mid < pMid.hi, `120 GB/s band invalid: ${JSON.stringify(pMid)}`);
 
     const pHigh = project(500);

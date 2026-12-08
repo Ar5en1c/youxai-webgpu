@@ -31,6 +31,7 @@ const AJV_FREE = new Set([
   'wave14a-gpuresident-spec',
   'wave14a-compact-tokenizer',
   'demo-security-hardware',
+  'mtp-native',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

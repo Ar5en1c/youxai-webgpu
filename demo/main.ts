@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // YouxAI WebGPU demo. The first screen is a bench instrument: Path 1 measures the visitor's GPU in 10 seconds with no
-// download; Path 2 loads Qwen3.5-2B and its EAGL1 drafter into this tab for a chat and a SHA-256 verify race. A small
+// download; Path 2 loads Qwen3.5-2B and its native MTP drafter head into this tab for a chat and a SHA-256 verify race. A small
 // state machine (rest, probing, probed, loading, ready) drives the two hero keys. Every number comes from facts.ts.
-import { loadDecoder, decodeEagleModel, type DecoderEngine } from '../src/decoder';
+import { loadDecoder, decodeEagleModel, isMtpSafetensors, type DecoderEngine } from '../src/decoder';
 import { BRAND, REPO_URL, repoPath, BUILD } from './config';
 import { MODEL_CONFIG, DEFAULT_MODEL, DEFAULT_DRAFTER } from './model';
 import { FACTS, factText, COPY, num } from './facts';
@@ -104,16 +104,15 @@ for await (const chunk of engine.generate(
 )) {
   output.textContent = chunk.text;
 }`;
-const SNIPPET_TURBO = `import { loadDecoder, decodeEagleModel } from 'youxai-webgpu/decoder';
+const SNIPPET_TURBO = `import { loadDecoder } from 'youxai-webgpu/decoder';
 
-const engine = await loadDecoder('${DEFAULT_MODEL}');
-const bytes = new Uint8Array(await (await fetch('${DEFAULT_DRAFTER}')).arrayBuffer());
-engine.attachEagle(decodeEagleModel(bytes), { initialK: ${K}, minK: ${K}, maxK: ${K}, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
-await engine.eagleDrafter?.ready;
+const engine = await loadDecoder('${DEFAULT_MODEL}', { maxContext: 4096 });
+// Qwen3.5-2B's own 1-layer MTP head: no training, its hot vocabulary is gathered from the tied weights.
+await engine.attachMtp('${DEFAULT_DRAFTER}');
 
 for await (const chunk of engine.generate(
   [{ role: 'user', content: 'Explain a write-ahead log in two sentences.' }],
-  { maxNewTokens: 128, drafter: 'eagle', draft: ${K} },
+  { maxNewTokens: 128, drafter: 'mtp', draft: ${K} },
 )) {
   output.textContent = chunk.text;
 }`;
@@ -288,9 +287,14 @@ async function doLoad(): Promise<void> {
     const bytes = await readWithProgress(res, (_l, t) => { if (Number.isFinite(t)) drafterTotal = t; }, ac.signal);
     const got = await sha256Hex(bytes);
     if (got !== want) throw Error(`drafter SHA-256 mismatch: got ${got}, expected ${want}`);
-    eng.attachEagle(decodeEagleModel(bytes), { initialK: K, minK: K, maxK: K, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
-    await eng.eagleDrafter?.ready;
-    phase('drafter', 'ok', custom ? `${got.slice(0, 8)} matched` : `${got.slice(0, 8)} verified`);
+    // The default drafter is the native MTP head (safetensors); an EAGL1 file from ?drafter= still attaches as before.
+    const kind = isMtpSafetensors(bytes) ? 'mtp' as const : 'eagle' as const;
+    if (kind === 'mtp') await eng.attachMtp(bytes, MODEL_CONFIG.mtpHot);
+    else {
+      eng.attachEagle(decodeEagleModel(bytes), { initialK: K, minK: K, maxK: K, missCooldownThreshold: 1e9, cooldownSteps: 0, reuseHidden: true });
+      await eng.eagleDrafter?.ready;
+    }
+    phase('drafter', 'ok', `${kind === 'mtp' ? 'MTP head' : 'EAGL1'}, ${got.slice(0, 8)} ${custom ? 'matched' : 'verified'}`);
 
     current = 'compile'; phase('compile', 'run'); meter.stop();
     btn.disabled = true;
@@ -305,7 +309,7 @@ async function doLoad(): Promise<void> {
     $('#bay').hidden = true;
     $('#console').hidden = false;
     conState('ready', 'Ready');
-    pg.ready(eng, { modelId: modelIdOf(base), drafterSha: got });
+    pg.ready(eng, { modelId: modelIdOf(base), drafterSha: got, drafterKind: kind });
     pg.tab('chat');
   } catch (e) {
     if (eng && eng !== engine) { try { eng.dispose(); } catch { /* device already lost */ } }

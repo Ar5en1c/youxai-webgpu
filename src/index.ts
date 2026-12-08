@@ -4,7 +4,8 @@
 //
 //   Gemma4Mobile           Gemma 4 E2B (the original engine, unchanged API, still the default export).
 //   loadDecoder and co.    the decoder engine for Llama style and hybrid models such as Qwen3.5-2B
-//                          (Gated DeltaNet + attention), with the EAGL1 speculative drafter.
+//                          (Gated DeltaNet + attention), with two exact speculative drafters: Qwen3.5's native
+//                          1-layer MTP head (drafter 'mtp', zero training) and the trained EAGL1 drafter.
 //
 // Everything below comes from the module that owns it (./engine and ./decoder). The decoder surface is also
 // importable on its own as `youxai-webgpu/decoder`.
@@ -26,5 +27,5 @@ export type {
   Gemma4DeviceInfo,
 } from './engine';
 
-// Decoder engine (Qwen3.5-2B hybrid, Qwen3, Llama 3.2, Phi-4-mini, SmolLM3) and the EAGL1 drafter.
+// Decoder engine (Qwen3.5-2B hybrid, Qwen3, Llama 3.2, Phi-4-mini, SmolLM3), the native MTP drafter and the EAGL1 drafter.
 export * from './decoder';

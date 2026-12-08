@@ -1,0 +1,717 @@
+{
+ "about": "Lane 50A: Qwen3.5-2B's native 1-layer MTP head (zero training, 16,384-row hot vocabulary head gathered from the tied 4-bit embedding table) as the exact speculative drafter of the youxai-webgpu engine, against plain greedy and the trained EAGL1 drafter in the same session. 3 rounds x 4 prompts in fresh headed Chrome profiles, K=2, GPU-resident 2x2, maxContext 4096, prefillChunk 512. tok/s = (n - 1) / (t_last - t_first).",
+ "lane": "50A",
+ "startedAt": "2026-12-08T17:00:23.269Z",
+ "finishedAt": "2026-12-08T17:02:28.702Z",
+ "chrome": "Google Chrome 158.0.8127.108",
+ "os": "macOS",
+ "hw": "Apple M1 (8-core GPU, 16 GB)",
+ "power": "Now drawing from 'AC Power'",
+ "config": {
+  "rounds": 3,
+  "modes": [
+   "youxai/d0",
+   "youxai/eagle2g2d2",
+   "youxai/mtp2g2d2"
+  ],
+  "K": 2,
+  "gpuResident": 2,
+  "gpuResidentDepth": 2,
+  "maxContext": 4096,
+  "prefillChunk": 512,
+  "youxaiWeights": "qwen3.5-2b-g32-d8-v140k-broad",
+  "youxaiWeightsSha256": "b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535",
+  "mtpFile": "mtp-q4-hot16k.safetensors",
+  "mtpSha256": "034563b4ec7dfcc89040cf872722b9231e0f74e39f2b31791c93feb1ff8e6590",
+  "mtpBytes": 34516792,
+  "mtpHot": 16384,
+  "mtpVramBytes": 66128064,
+  "youxaiEagle": "qwen35-2b-w19a-bal-v8k.eagl1",
+  "youxaiEagleSha256": "a06293c2b03649ee64e758351d952243117b16e9a10f31195751877a33aec624"
+ },
+ "adapter": {
+  "vendor": "apple",
+  "architecture": "metal-3"
+ },
+ "summary": {
+  "engines": {
+   "youxai/d0": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 43.13,
+      "tokPerSecSd": 2.75,
+      "ttftMs": 298.5,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 45.16,
+      "tokPerSecSd": 1.41,
+      "ttftMs": 157.5,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "stop": [
+       "length"
+      ],
+      "sha256": [
+       "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 45.33,
+      "tokPerSecSd": 0.92,
+      "ttftMs": 292.6,
+      "nTokens": [
+       76,
+       76,
+       76
+      ],
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 45.2,
+      "tokPerSecSd": 1.6,
+      "ttftMs": 155.5,
+      "nTokens": [
+       156,
+       156,
+       156
+      ],
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839"
+      ]
+     }
+    },
+    "meanTokPerSec": 44.71,
+    "meanTtftMs": 226
+   },
+   "youxai/eagle2g2d2": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 77.92,
+      "tokPerSecSd": 6.02,
+      "ttftMs": 303.4,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "tau": 2.1818,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 91.76,
+      "tokPerSecSd": 1.93,
+      "ttftMs": 157.2,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "tau": 2.381,
+      "stop": [
+       "length"
+      ],
+      "sha256": [
+       "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 79,
+      "tokPerSecSd": 2.46,
+      "ttftMs": 293.1,
+      "nTokens": [
+       76,
+       76,
+       76
+      ],
+      "tau": 2.1111,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 54.55,
+      "tokPerSecSd": 1.33,
+      "ttftMs": 154.1,
+      "nTokens": [
+       156,
+       156,
+       156
+      ],
+      "tau": 1.4312,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839"
+      ]
+     }
+    },
+    "meanTokPerSec": 75.81,
+    "meanTtftMs": 227,
+    "meanTau": 2.0263
+   },
+   "youxai/mtp2g2d2": {
+    "perPrompt": {
+     "json": {
+      "runs": 3,
+      "tokPerSec": 88.88,
+      "tokPerSecSd": 6.28,
+      "ttftMs": 308.4,
+      "nTokens": [
+       96,
+       96,
+       96
+      ],
+      "tau": 2.5263,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11"
+      ]
+     },
+     "math": {
+      "runs": 3,
+      "tokPerSec": 98.54,
+      "tokPerSecSd": 1.35,
+      "ttftMs": 164.9,
+      "nTokens": [
+       200,
+       200,
+       200
+      ],
+      "tau": 2.7027,
+      "stop": [
+       "length"
+      ],
+      "sha256": [
+       "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4"
+      ]
+     },
+     "code": {
+      "runs": 3,
+      "tokPerSec": 91.97,
+      "tokPerSecSd": 2.12,
+      "ttftMs": 310.5,
+      "nTokens": [
+       76,
+       76,
+       76
+      ],
+      "tau": 2.6207,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106"
+      ]
+     },
+     "prose": {
+      "runs": 3,
+      "tokPerSec": 66.02,
+      "tokPerSecSd": 1.04,
+      "ttftMs": 171.6,
+      "nTokens": [
+       156,
+       156,
+       156
+      ],
+      "tau": 1.8353,
+      "stop": [
+       "eos"
+      ],
+      "sha256": [
+       "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839"
+      ]
+     }
+    },
+    "meanTokPerSec": 86.35,
+    "meanTtftMs": 238.9,
+    "meanTau": 2.4213
+   }
+  },
+  "ratios": {
+   "mtpVsPlain": 1.93,
+   "mtpVsEagle": 1.139,
+   "eagleVsPlain": 1.7
+  },
+  "exactness": {
+   "mtpVsD0": {
+    "pairs": 12,
+    "sha256Matches": 12,
+    "mismatches": []
+   },
+   "eagleVsD0": {
+    "pairs": 12,
+    "sha256Matches": 12,
+    "mismatches": []
+   },
+   "d0VsWave0": {
+    "prompts": 4,
+    "sha256Matches": 4
+   }
+  },
+  "outputSha256PerPrompt": {
+   "json": {
+    "d0": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+    "mtp": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11",
+    "wave0": "047166611a7eb1281c255804c962128219695a8e8cf7c939b2b5f44add124e11"
+   },
+   "math": {
+    "d0": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+    "mtp": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4",
+    "wave0": "cfa313ab8c7916bb0bb8640b4ec87d8a538e50e2aa0d8096ff7d4daf4bbd72c4"
+   },
+   "code": {
+    "d0": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+    "mtp": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106",
+    "wave0": "c1f6d5715bc5e2ba4b2fbfb458fe2a530c1d85708600533a56c6c4b89542f106"
+   },
+   "prose": {
+    "d0": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+    "mtp": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839",
+    "wave0": "8eda5c56a8dfe5a967d1afe2a26a274eb18a3299bf030b4b087203e61de61839"
+   }
+  }
+ },
+ "extra": {
+  "long": [
+   {
+    "id": "long-2chunk",
+    "promptTokens": 686,
+    "nTokens": 200,
+    "sha256": "4417127f77bb6f4232f7571a2a84ed0dadf564cebeea997fae3a5a1b471986c5",
+    "modes": {
+     "d0": {
+      "tokPerSec": 47.77,
+      "ttftMs": 1458.8,
+      "tau": null,
+      "exact": true
+     },
+     "mtp": {
+      "tokPerSec": 78.72,
+      "ttftMs": 1573,
+      "tau": 2.0833,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 685,
+       "fallback": null
+      }
+     },
+     "eagle": {
+      "tokPerSec": 60.85,
+      "ttftMs": 1457.9,
+      "tau": 1.5152,
+      "exact": true
+     }
+    }
+   },
+   {
+    "id": "long-6chunk",
+    "promptTokens": 2566,
+    "nTokens": 158,
+    "sha256": "f26e5940cae5632238d6db087d0a84569b79c82a30a37150946bd915971972f3",
+    "modes": {
+     "d0": {
+      "tokPerSec": 43.57,
+      "ttftMs": 5595.9,
+      "tau": null,
+      "exact": true
+     },
+     "mtp": {
+      "tokPerSec": 70.55,
+      "ttftMs": 6063.8,
+      "tau": 2.1067,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 2565,
+       "fallback": null
+      }
+     },
+     "eagle": {
+      "tokPerSec": 59.88,
+      "ttftMs": 5607.9,
+      "tau": 1.6458,
+      "exact": true
+     }
+    }
+   }
+  ],
+  "chat": [
+   {
+    "turn": 1,
+    "promptTokens": 44,
+    "nTokens": 512,
+    "sha256": "969ef2a900ad9707e7599c5913bbc663396b28983bd3c7959f6c671986fa589a",
+    "modes": {
+     "d0": {
+      "tokPerSec": 44.73,
+      "ttftMs": 157.2,
+      "tau": null,
+      "exact": true
+     },
+     "mtp": {
+      "tokPerSec": 70.08,
+      "ttftMs": 165.1,
+      "tau": 1.9176,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 43,
+       "fallback": null
+      }
+     },
+     "eagle": {
+      "tokPerSec": 64.14,
+      "ttftMs": 156.7,
+      "tau": 1.595,
+      "exact": true
+     }
+    }
+   },
+   {
+    "turn": 2,
+    "promptTokens": 585,
+    "nTokens": 512,
+    "sha256": "c9cf2a16eba97df4c9a256b83ee6dd18839e3f30140aa06f02735d67c53ac1ff",
+    "modes": {
+     "d0": {
+      "tokPerSec": 44.64,
+      "ttftMs": 1332.2,
+      "tau": null,
+      "exact": true
+     },
+     "mtp": {
+      "tokPerSec": 77.1,
+      "ttftMs": 1420.7,
+      "tau": 2.1245,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 584,
+       "fallback": null
+      }
+     },
+     "eagle": {
+      "tokPerSec": 66.97,
+      "ttftMs": 1330.2,
+      "tau": 1.6678,
+      "exact": true
+     }
+    }
+   },
+   {
+    "turn": 3,
+    "promptTokens": 1128,
+    "nTokens": 229,
+    "sha256": "266770fcbcabc50b04825c5144a516af0ccc9cf1beb411d5630cddf498ae415d",
+    "modes": {
+     "d0": {
+      "tokPerSec": 44.43,
+      "ttftMs": 2414.7,
+      "tau": null,
+      "exact": true
+     },
+     "mtp": {
+      "tokPerSec": 73.99,
+      "ttftMs": 2596.8,
+      "tau": 2.0818,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 1127,
+       "fallback": null
+      }
+     },
+     "eagle": {
+      "tokPerSec": 69.02,
+      "ttftMs": 2406.4,
+      "tau": 1.7481,
+      "exact": true
+     }
+    }
+   }
+  ],
+  "reuse": {
+   "systemTokens": 653,
+   "snapshotAt": 649,
+   "shared": {
+    "d0": [
+     {
+      "q": 1,
+      "mode": "d0",
+      "promptTokens": 673,
+      "reusedTokens": 0,
+      "nTokens": 160,
+      "tokPerSec": 44.91,
+      "ttftMs": 1606.6,
+      "tau": null,
+      "exact": true
+     },
+     {
+      "q": 2,
+      "mode": "d0",
+      "promptTokens": 671,
+      "reusedTokens": 649,
+      "nTokens": 116,
+      "tokPerSec": 44.87,
+      "ttftMs": 162.7,
+      "tau": null,
+      "exact": true
+     },
+     {
+      "q": 3,
+      "mode": "d0",
+      "promptTokens": 668,
+      "reusedTokens": 649,
+      "nTokens": 72,
+      "tokPerSec": 45.19,
+      "ttftMs": 159.4,
+      "tau": null,
+      "exact": true
+     }
+    ],
+    "mtp": [
+     {
+      "q": 1,
+      "mode": "mtp",
+      "promptTokens": 673,
+      "reusedTokens": 0,
+      "nTokens": 160,
+      "tokPerSec": 76.49,
+      "ttftMs": 1726,
+      "tau": 2.1622,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 672,
+       "fallback": null
+      }
+     },
+     {
+      "q": 2,
+      "mode": "mtp",
+      "promptTokens": 671,
+      "reusedTokens": 649,
+      "nTokens": 116,
+      "tokPerSec": 79.06,
+      "ttftMs": 167.1,
+      "tau": 2.2308,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 649,
+       "boundaryRow": true,
+       "promptRows": 22,
+       "fallback": null
+      }
+     },
+     {
+      "q": 3,
+      "mode": "mtp",
+      "promptTokens": 668,
+      "reusedTokens": 649,
+      "nTokens": 72,
+      "tokPerSec": 65.76,
+      "ttftMs": 166.6,
+      "tau": 1.8947,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 649,
+       "boundaryRow": true,
+       "promptRows": 19,
+       "fallback": null
+      }
+     }
+    ]
+   },
+   "mixed": [
+    {
+     "q": 1,
+     "mode": "mtp",
+     "promptTokens": 673,
+     "reusedTokens": 0,
+     "nTokens": 160,
+     "tokPerSec": 77.69,
+     "ttftMs": 1715.7,
+     "tau": 2.1622,
+     "exact": true,
+     "mtpInfo": {
+      "reusedTokens": 0,
+      "boundaryRow": false,
+      "promptRows": 672,
+      "fallback": null
+     }
+    },
+    {
+     "q": 2,
+     "mode": "d0",
+     "promptTokens": 671,
+     "reusedTokens": 649,
+     "nTokens": 116,
+     "tokPerSec": 44.54,
+     "ttftMs": 158.6,
+     "tau": null,
+     "exact": true
+    },
+    {
+     "q": 3,
+     "mode": "mtp",
+     "promptTokens": 668,
+     "reusedTokens": 649,
+     "nTokens": 72,
+     "tokPerSec": 66.83,
+     "ttftMs": 164.9,
+     "tau": 1.8947,
+     "exact": true,
+     "mtpInfo": {
+      "reusedTokens": 649,
+      "boundaryRow": true,
+      "promptRows": 19,
+      "fallback": null
+     }
+    }
+   ],
+   "plainSaved": [
+    {
+     "q": 1,
+     "mode": "d0",
+     "promptTokens": 673,
+     "reusedTokens": 0,
+     "nTokens": 160,
+     "tokPerSec": 44.43,
+     "ttftMs": 1608.5,
+     "tau": null,
+     "exact": true
+    },
+    {
+     "q": 2,
+     "mode": "mtp",
+     "promptTokens": 671,
+     "reusedTokens": 649,
+     "nTokens": 116,
+     "tokPerSec": 44.19,
+     "ttftMs": 158.6,
+     "tau": null,
+     "exact": true,
+     "mtpInfo": {
+      "reusedTokens": 649,
+      "boundaryRow": false,
+      "promptRows": 0,
+      "fallback": "the MTP rows of the 649 reused prompt tokens are not known exact for this prompt; decoded plain"
+     }
+    },
+    {
+     "q": 3,
+     "mode": "mtp",
+     "promptTokens": 668,
+     "reusedTokens": 649,
+     "nTokens": 72,
+     "tokPerSec": 43.36,
+     "ttftMs": 158.2,
+     "tau": null,
+     "exact": true,
+     "mtpInfo": {
+      "reusedTokens": 649,
+      "boundaryRow": false,
+      "promptRows": 0,
+      "fallback": "the MTP rows of the 649 reused prompt tokens are not known exact for this prompt; decoded plain"
+     }
+    }
+   ],
+   "continuation": {
+    "d0": [
+     {
+      "promptTokens": 673,
+      "reusedTokens": 0,
+      "nTokens": 96,
+      "sha256": "66eee0d9fa14b73bac85fc989dfe3ea9e9ff153f397e95c568a411aa8bcd6c7d"
+     },
+     {
+      "promptTokens": 789,
+      "reusedTokens": 768,
+      "nTokens": 96,
+      "sha256": "1e9d1f50afae34e9e2e047233b85c3cf30ead0e5b2417b33bd69da984a7ac498"
+     }
+    ],
+    "mtp": [
+     {
+      "promptTokens": 673,
+      "reusedTokens": 0,
+      "nTokens": 96,
+      "tokPerSec": 80.78,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 0,
+       "boundaryRow": false,
+       "promptRows": 672,
+       "fallback": null
+      }
+     },
+     {
+      "promptTokens": 789,
+      "reusedTokens": 768,
+      "nTokens": 96,
+      "tokPerSec": 60.75,
+      "exact": true,
+      "mtpInfo": {
+       "reusedTokens": 768,
+       "boundaryRow": true,
+       "promptRows": 21,
+       "fallback": null
+      }
+     }
+    ]
+   }
+  },
+  "exactStreams": {
+   "checked": 26,
+   "sha256Matches": 26
+  }
+ }
+}

@@ -2,11 +2,33 @@
 
 A zero-dependency WebGPU inference runtime that runs quantized language models inside the browser. There's no server, no WASM runtime and no ONNX. It fetches 4-bit weights, caches them in IndexedDB and runs every kernel as a plain WGSL compute shader.
 
-It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention, with an exact EAGL1 speculative drafter) and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
+It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs in the shootout below, 0 mismatches. It isn't on npm yet and the API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet and the API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## Native MTP drafter (Apple M1, Chrome 158)
+
+Qwen3.5-2B ships with a 1-layer multi-token prediction (MTP) head. The engine runs it as the drafter with no training: the head's 15 `mtp.*` tensors are exported to the engine's 4-bit g32 layout in `mtp-q4-hot16k.safetensors` (34,516,792 bytes), and its 16,384-row hot vocabulary head is gathered on the GPU from the tied embedding table the weights already hold. It runs through the engine's own GEMV and attention kernels as one more attention layer with its own KV cache, inside the same GPU-resident draft, verify and accept loop as EAGL1. The verify pass is the shipped kernel, so every token is still a plain greedy argmax.
+
+Same session, same 4 prompts, 3 rounds in fresh headed Chrome 158 profiles on an Apple M1, K=2, GPU-resident 2x2:
+
+| mode | JSON | Math | Code | Prose | mean tok/s | tokens per round | TTFT | SHA-256 = plain |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| plain greedy | 43.13 | 45.16 | 45.33 | 45.20 | **44.71** | | 226 ms | |
+| EAGL1 (trained) | 77.92 | 91.76 | 79.00 | 54.55 | **75.81** | 2.03 | 227 ms | 12 of 12 |
+| native MTP, 16K hot head | 88.88 | 98.54 | 91.97 | 66.02 | **86.35** | 2.42 | 239 ms | 12 of 12 |
+
+Native MTP is 1.14x EAGL1 and 1.93x plain here. All 4 plain streams match the Wave 0 hashes. The machine was busy during this run (load average 17.8 at the start and 19.8 at the end, from system indexing and Neural Engine compile jobs), and plain ran at 44.71 tok/s against 47.58 in Wave 0, so compare the rows with each other, not with the Wave 0 table. In the cleaner Lab 48B session the same head measured 91.20 tok/s against 81.07 for EAGL1.
+
+The prompt's MTP KV rows are filled during prefill, chunk by chunk, so prompts of any length up to `maxContext` work. That adds about 6% to time to first token on the scoreboard prompts and about 8% on a 2,566-token prompt. A second live run checked 26 more streams against plain greedy, and all 26 matched by SHA-256:
+
+- a 686-token prompt (2 prefill chunks) and a 2,566-token prompt (6 chunks): MTP 78.72 and 70.55 tok/s, plain 47.77 and 43.57
+- a 3-turn Playground chat (prompts of 44, 585 and 1,128 tokens, up to 512 reply tokens each): MTP 70.08, 77.10 and 73.99 tok/s, plain about 44.6
+- prefix reuse with `prefixCache` on: a 649-token shared system prompt restored from a snapshot, drafters mixed MTP, plain, MTP on one live state, and a `generateIds` continuation that reuses 768 live tokens
+
+A reused prefix keeps its MTP rows, and the engine recomputes the one row that depends on the next prompt token from a saved boundary row. When it can't prove the reused MTP rows are exact (a snapshot saved by a plain request, for example), that request decodes plain and says why in `lastMtpInfo.fallback`. The output never changes, only the speed. Receipt: [`demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json`](demo/public/receipts/lane50a-m1-native-mtp-16k.summary.json). The RTX 5070 row below is still the EAGL1 receipt.
 
 ## Same-session engine shootout (Apple M1, Chrome 158)
 
@@ -104,14 +126,15 @@ Gemma 4 E2B has subgroup and workgroup versions of every reduction kernel, so it
 
 The [YouxAI Labs playground](https://ar5en1c.github.io/youxai-webgpu/demo/) opens with a 10 second, 0 MB GPU test that works in any WebGPU browser (no subgroups or `shader-f16` required). On supported GPUs it also runs a local Qwen3.5-2B chat and races plain greedy decode against Turbo, checking token-for-token parity with SHA-256 and generating a 2x shareable receipt card. Without a 32-lane subgroup GPU it still runs the 10 second probe and shows the recorded Apple M1 shootout and receipts.
 
-First load is about 1.13 GB, cached in IndexedDB afterwards:
+First load is about 1.13 GB with the default MTP drafter, cached in IndexedDB afterwards:
 
 | file | bytes |
 |---|---:|
 | `model.safetensors` (`qwen3.5-2b-g32-d8-v140k-broad`) | 1,086,869,400 (1.09 GB) |
 | `tokenizer.json`, full | 12,807,982 (12.8 MB) |
 | `tokenizer.compact.json`, 140K list | 3,948,245 (3.95 MB) |
-| `qwen35-2b-w19a-bal-v8k.eagl1` drafter | 27,190,992 (27.2 MB) |
+| `mtp-q4-hot16k.safetensors` native MTP drafter (default) | 34,516,792 (34.5 MB) |
+| `qwen35-2b-w19a-bal-v8k.eagl1` EAGL1 drafter (with `?drafter=`) | 27,190,992 (27.2 MB) |
 
 The engine reads `tokenizer.json`; the compact file is exact on the 140K list and can ship under that name.
 
@@ -141,9 +164,13 @@ A trimmed model doesn't need the full 248K `tokenizer.json`. `scripts/compact-to
 
 The drafter only works this well because it was trained on the hidden states of the 4-bit weights the engine actually runs. On CPU, over the same 2,021 positions from 24 public prompts, bf16 and fp32 hidden states agree at 0.9992 cosine and 98.17% argmax. The shipped 4-bit weights (`v140k-broad`) drop to 0.8463 cosine and 83.18% argmax against fp32. An earlier build with a fine-tune merged in (`v64k-w8e`) drops further, to 0.7967 and 77.24%. The 0.8667 figure this README used to quote came from that earlier fine-tuned build on a larger prompt set, not from the shipped weights. On the exact 30 prompts behind the old 0.8667 figure, the shipped weights give 0.9261 cosine and 86.60% argmax against fp32 ([Wave 22D receipt](research/quant-drift/receipts/w22d-drift-v140k-broad-gpu.json)). On GSM8K (200 problems) and HumanEval (164 problems) in the same PyTorch 4-bit simulator, the shipped weights score 134/200 flex and 87/164 against 136/200 and 88/164 in fp32 ([Wave 22D benchmark receipt](research/quant-drift/receipts/w22d-scores-gsm8k-humaneval-3way.json); full diagnosis in [research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md](research/quant-drift/QUALITY_DIAGNOSIS_SUMMARY.md)). The same check on Gemma 4 E2B gives 0.9008 cosine for plain 4-bit and 0.4896 for Google's QAT mobile checkpoint. A Gemma drafter trained this way raised offline tau at K=4 from 1.252 to 2.048, but it doesn't speed Gemma up yet: the Gemma verify pass costs about 2x to 3.5x a plain step, so wall clock went down to 0.39x to 0.80x. Scripts and receipts are in [research/quant-drift](research/quant-drift/README.md).
 
+The MTP head came after EAGL1. It reads the same 4-bit hidden states, but it comes from the Qwen team's full-precision checkpoint, and the engine uses it as exported with no retraining. On the Apple M1 it still drafts better than EAGL1: 2.42 tokens per verify round against 2.03, and 86.35 against 75.81 tok/s in the same session (see the native MTP table above).
+
 | what | where |
 |---|---|
 | decoder engine, DeltaNet kernels, rewind | `src/decoder/`, `src/decoder/kernels/deltanet.ts` |
+| native MTP drafter (file format, KV row tracking, GPU chain) | `src/decoder/mtpModel.ts`, `src/decoder/kernels/mtp.ts`, `src/decoder/engine.ts` (`attachMtp`) |
+| live MTP checks in Chrome | `bench/mtp/` |
 | EAGL1 format and WGSL drafter | `src/neuralDraft.ts`, `src/draft.ts` |
 | weight export and vocabulary trim | `tools/export_g32.py`, `scripts/*.py`, see [tools/README.md](tools/README.md) |
 | drift reproducer and drafter training | `research/quant-drift/` |
@@ -157,7 +184,8 @@ Model files (on Hugging Face, not in git):
 | file | bytes | SHA-256 |
 |---|---:|---|
 | `qwen3.5-2b-g32-d8-v140k-broad/model.safetensors` | 1,086,869,400 | `b86b8277eb9265c00a392b26a0e6351196b72c42fb9ad7baf7027c4b0b5af535` |
-| `qwen35-2b-w19a-bal-v8k.eagl1` (default drafter) | 27,190,992 | `a06293c2b03649ee64e758351d952243117b16e9a10f31195751877a33aec624` |
+| `mtp-q4-hot16k.safetensors` (default drafter, native MTP head, model repo) | 34,516,792 | `034563b4ec7dfcc89040cf872722b9231e0f74e39f2b31791c93feb1ff8e6590` |
+| `qwen35-2b-w19a-bal-v8k.eagl1` (EAGL1 drafter of the Wave 0 receipts) | 27,190,992 | `a06293c2b03649ee64e758351d952243117b16e9a10f31195751877a33aec624` |
 | `qwen35-2b-eagle-w12a-v8k.eagl1` (earlier drafter, same repo) | 27,190,992 | `81eea10cc3c1f8ca9e61036d9536a5f447b57ecd83de2fa3aba085712dc3dca3` |
 | `gemma4-e2b-eagle-w13b-v8k.eagl1` | 22,171,328 | `db684b5ff2c3ade37d987a1823946822f38df39695cc286a5674ee3c96becf25` |
 
@@ -169,7 +197,26 @@ Install directly from GitHub (the package is not on npm yet):
 npm install github:Ar5en1c/youxai-webgpu
 ```
 
-Qwen3.5-2B with the drafter (same options as the shootout table above):
+Qwen3.5-2B with the native MTP drafter (same options as the MTP table above):
+
+```ts
+import { loadDecoder } from 'youxai-webgpu';
+
+const engine = await loadDecoder('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main', { maxContext: 4096 });
+await engine.attachMtp('https://huggingface.co/Ar5en1c/YouxAI-Qwen3.5-2B-WebGPU/resolve/main/mtp-q4-hot16k.safetensors');
+await engine.warmup();
+
+for await (const chunk of engine.generate(
+  [{ role: 'user', content: 'Explain cache invalidation in two sentences.' }],
+  { maxNewTokens: 128, drafter: 'mtp', draft: 2 },
+)) {
+  console.log(chunk.text);
+}
+```
+
+`attachMtp` also takes the file's bytes, so you can check its SHA-256 first. Drafter `'mtp'` always runs GPU-resident (`gpuResident` and `gpuResidentDepth` default to 2 for it).
+
+With the trained EAGL1 drafter (same options as the shootout table below):
 
 ```ts
 import { loadDecoder, decodeEagleModel } from 'youxai-webgpu';

@@ -55,7 +55,8 @@ function lineOf(row: Row, view: View): Line | null {
   const plain = pp ? pp.plainToks : row.plainToks;
   const spread = Object.values(row.perPrompt).map((p) => p.turboToks).filter((v): v is number => typeof v === 'number');
   return {
-    key: row.id, gpu: row.gpu, meta: `${row.os}, ${row.browser}`,
+    // The drafter that made the row's Turbo number: the native MTP head, or EAGL1 on rows not re-run since the switch.
+    key: row.id, gpu: row.gpu, meta: `${row.os}, ${row.browser}, ${row.drafter === 'mtp' ? 'native MTP' : 'EAGL1'} Turbo`,
     turbo, plain: typeof plain === 'number' ? plain : null,
     speedup: typeof plain === 'number' ? turbo / plain : view === 'mean' ? row.speedup : null,
     ttft: pp ? pp.ttftMs : row.ttftMs, live: false, current: isCurrent(row), note: row.note,

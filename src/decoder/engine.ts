@@ -28,6 +28,8 @@ import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256Prefil
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
+import { MTP_FUSE_WGSL, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
+import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
 import {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
   type DecoderKvQuant, type DecoderKvQuantGroup,
@@ -268,8 +270,11 @@ export interface DecoderGenerateOptions extends DecoderPrefixRequest {
    * Wave 11A, off by default. Which drafter feeds the exact greedy verify when `draft` > 0: 'lookup' (default, prompt lookup, the Wave 10C loop),
    * 'eagle' (the neural drafter attached with attachEagle, `draft` tokens per pass, at most its maxDraftSteps), or 'hybrid' (a prompt lookup match
    * of 2 or more tokens proposes up to `lookupDraft` tokens, otherwise the neural drafter does). The reply equals plain greedy in every mode.
+   * 'mtp' (hybrid models, needs attachMtp): Qwen3.5's own 1-layer MTP head drafts `draft` tokens per round (2 is the measured best), always
+   * GPU-resident (gpuResident defaults to 2 and gpuResidentDepth to 2 for it). Its KV rows are filled during the prefill (any prompt length up
+   * to maxContext, chunked) and carried across reused prefixes; a request whose reused prefix it cannot make exact decodes plain (lastMtpInfo).
    */
-  drafter?: 'lookup' | 'eagle' | 'hybrid';
+  drafter?: 'lookup' | 'eagle' | 'hybrid' | 'mtp';
   /** Wave 11A, with drafter 'hybrid': the most prompt lookup tokens per verify pass (default 7). */
   lookupDraft?: number;
   /**
@@ -396,6 +401,23 @@ interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer,
 type HybridLayerW = DeltaLayerW | AttnLayerW;
 type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
 /** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
+/** The native MTP head on the GPU: matrices in the engine's 4-bit g32 layout, its hot head (gathered from the tied table), its own f16 KV cache, scratch. */
+interface MtpState {
+  fc: [GPUBuffer, GPUBuffer]; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer];
+  inNorm: GPUBuffer; postNorm: GPUBuffer; qkNorm: GPUBuffer; norm: GPUBuffer; ne: GPUBuffer; nh: GPUBuffer;
+  hot: [GPUBuffer, GPUBuffer]; hotRows: GPUBuffer; hotN: number;
+  k: GPUBuffer; v: GPUBuffer;
+  /** tok: the input token per column; draft: the K drafted engine ids; idx: the hot argmax; e / hid / fuse / z / logits: per-column scratch. */
+  tok: GPUBuffer; draft: GPUBuffer; idx: GPUBuffer; e: GPUBuffer; hid: GPUBuffer; fuse: GPUBuffer; z: GPUBuffer; logits: GPUBuffer;
+  /** promptH: f32 final-norm rows of one prefill chunk; promptTok: the prompt's ids (row t reads id t + 1); boundH: H_{n-1} at the boundary. */
+  promptH: GPUBuffer; promptTok: GPUBuffer; boundH: GPUBuffer;
+  owned: { b: GPUBuffer; cat: DecoderVramCategory; size: number }[];
+  weightBytes: number; fileBytes: number;
+}
+
+/** A prefix snapshot's MTP half: MTP K / V rows 0..at-1 (head-major, K then V) and the boundary row H_{at-1}. */
+interface MtpSnap { at: number; kv: GPUBuffer; h: GPUBuffer; bytes: number }
+
 interface GresState {
   drafter: GpuNeuralDrafter; K: number; cfg: SpecConfig;
   spec: GPUBuffer; dyn: GPUBuffer; t2d: GPUBuffer; reads: GPUBuffer[]; readNext: number; owned: { b: GPUBuffer; size: number }[];
@@ -621,6 +643,17 @@ export class Qwen3Engine {
   /** Wave 14A: set while recording the GPU-resident verify pass: its position uniforms go to slots of one GPU-writable buffer. */
   private gresRec: { dyn: GPUBuffer; slot0: number; cols: { grid: [number, number, number]; t: number }[] } | null = null;
   private featBuf: GPUBuffer | null = null;
+  /** The native MTP head (attachMtp), its GPU-resident drafter face, the recorded chain for the current GPU-resident state, and which of its KV rows are exact. */
+  private mtp: MtpState | null = null;
+  private mtpDrafter: GpuNeuralDrafter | null = null;
+  private mtpChain: { spec: GPUBuffer; K: number; ops: RecOp[]; syncOps: number } | null = null;
+  private readonly mtpTrack = new MtpRowTracker();
+  /** Set around the prefill of an MTP request: the full prompt ids, and the final chunk (filled after the feature copy). */
+  private mtpFill: { ids: number[]; last: { pos0: number; T: number } | null } | null = null;
+  private pendingMtp: MtpSnap | null = null;
+  private readonly mtpSnaps = new Map<number, MtpSnap>();
+  /** What the last generate() with drafter 'mtp' did with the MTP KV rows: tokens reused, rows filled in the prefill, and why it fell back to plain decoding (null: it did not). */
+  lastMtpInfo: { reusedTokens: number; boundaryRow: boolean; promptRows: number; fallback: string | null } | null = null;
   /** Wave 11A: encode the feature copy after every verify pass (only inside a neural drafting generate()). */
   private featOn = false;
   /** Wave 11A: drafting statistics of the last neural generate(). */
@@ -1214,6 +1247,11 @@ export class Qwen3Engine {
       if (shallow || (last && xo.taps)) this.encodeHybrid(enc, part.length, this.pos, withHead && last, { ...(shallow ? { layers: [0, xo.stopAt!] as [number, number] } : {}), ...(last && xo.taps ? { taps: xo.taps } : {}) });
       else this.encodeHybrid(enc, part.length, this.pos, withHead && last);
       this.pos += part.length;
+      // Native MTP drafting: every chunk but the last fills its MTP rows now, before the next chunk reuses the scratch (encodeMtpChunk).
+      if (this.mtpFill && withHead && xo.stopAt === undefined && !xo.taps) {
+        if (last) this.mtpFill.last = { pos0: this.pos - part.length, T: part.length };
+        else this.encodeMtpChunk(enc, this.pos - part.length, part.length, false);
+      }
       if (snap && this.pos === snap.at) this.encodeDeltaCopy(enc, snap.buf, false);
       s = e;
     }
@@ -1410,27 +1448,40 @@ export class Qwen3Engine {
     const bytes = hybridSnapshotStateBytes(this.cfg);
     const buf = this.buf('prefix', { label: 'delta-snapshot', size: bytes, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
     this.pendingDelta = { at: n, buf };
+    // An MTP request's snapshot also keeps its MTP rows and boundary row, so a later MTP request that restores it drafts with exact rows.
+    if (this.mtpFill && this.mtp) this.pendingMtp = this.allocMtpSnap(n);
     return this.pendingDelta;
   }
 
   private discardPendingDelta() {
+    this.discardPendingMtp();
     const p = this.pendingDelta; this.pendingDelta = null;
     if (p) { this.vram.sub('prefix', hybridSnapshotStateBytes(this.cfg)); p.buf.destroy(); }
   }
 
   /** Free the recurrent halves of every slot the cache no longer holds (evicted, superseded, invalidated, cleared). */
   private reconcileDeltaSnaps() {
-    if (this.deltaSnaps.size === 0) return;
+    if (this.deltaSnaps.size === 0 && this.mtpSnaps.size === 0) return;
     const live = new Set(this.prefixCache?.slotInfo().map((s) => s.slotId) ?? []);
+    for (const [id, s] of [...this.mtpSnaps]) if (!live.has(id)) { this.mtpSnaps.delete(id); s.kv.destroy(); s.h.destroy(); this.vram.sub('prefix', s.bytes); }
     for (const [id, buf] of [...this.deltaSnaps]) if (!live.has(id)) { this.deltaSnaps.delete(id); this.vram.sub('prefix', hybridSnapshotStateBytes(this.cfg)); buf.destroy(); }
   }
 
   /** After a hybrid snapshot's KV was offered to the cache: keep its recurrent half when the slot was saved at exactly the planned position. */
   private finishDeltaSnap(res: PrefixSaveResult | null) {
     const p = this.pendingDelta;
-    if (!p) return;
-    if (res && res.saved && res.tokens === p.at) { this.pendingDelta = null; this.deltaSnaps.set(res.slotId, p.buf); }
-    else this.discardPendingDelta();
+    if (!p) { this.discardPendingMtp(); return; }
+    if (res && res.saved && res.tokens === p.at) {
+      this.pendingDelta = null; this.deltaSnaps.set(res.slotId, p.buf);
+      const m = this.pendingMtp;
+      if (m && m.at === p.at) {
+        this.pendingMtp = null;
+        const old = this.mtpSnaps.get(res.slotId);
+        if (old) { old.kv.destroy(); old.h.destroy(); this.vram.sub('prefix', old.bytes); }
+        this.mtpSnaps.set(res.slotId, m);
+      }
+    } else this.discardPendingDelta();
+    this.discardPendingMtp();
     this.reconcileDeltaSnaps();
   }
 
@@ -1444,6 +1495,7 @@ export class Qwen3Engine {
     if (!hit || hit.reuseTokens <= floor) return 0;
     const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
     this.restoreDeltaState(hit.slotId);
+    this.restoreMtpSnap(hit.slotId, restored.restored, restored.tokens);
     this.pos = restored.restored; this.deltaPos = restored.restored; this.cached = restored.tokens;
     return restored.restored;
   }
@@ -1836,6 +1888,306 @@ export class Qwen3Engine {
   detachEagle(): void { this.releaseGres(); this.eagle?.dispose(); this.eagle = null; }
   get eagleDrafter(): GpuNeuralDrafter | null { return this.eagle; }
 
+  // ------------------------------------------------------------------------------------ native MTP head drafter
+  /**
+   * Attach Qwen3.5's native MTP head (tools/export_mtp_head.py: a qwen3_5_mtp safetensors file, given as a URL or its bytes) as the drafter for
+   * `drafter: 'mtp'`. Its hot head is the first `hotN` rows of the file's hot ranking, gathered on the GPU from the engine's own tied 4-bit table
+   * (no extra download). The head runs through the engine's own GEMV and attention kernels as one more full-attention layer with its own f16 KV
+   * cache. Hybrid models only. Attaching again replaces the previous head. Nothing changes for a generate() that does not ask for drafter 'mtp'.
+   */
+  async attachMtp(source: string | ArrayBuffer | Uint8Array, hotN = MTP_DEFAULT_HOT): Promise<{ fileBytes: number; weightBytes: number; vramBytes: number; hotN: number }> {
+    if (!this.hy) throw Error('mtp: the native MTP head drafts for hybrid (Qwen3.5) models only');
+    if (this.generating) throw Error('mtp: attachMtp() cannot run while generate() is active');
+    const d = this.device, c = this.cfg, H = c.hidden, qd = c.heads * c.headDim;
+    let bytes: Uint8Array;
+    if (typeof source === 'string') {
+      const fetchFn = this.opts.fetch ?? globalThis.fetch.bind(globalThis);
+      const r = await fetchFn(source);
+      if (!r.ok) throw Error(`mtp: HTTP ${r.status} for ${source}`);
+      bytes = new Uint8Array(await r.arrayBuffer());
+    } else bytes = source instanceof Uint8Array ? source : new Uint8Array(source);
+    const model = decodeMtpModel(bytes, { hidden: H, intermediate: c.intermediate, qkvRows: a256QkvRows(c.heads, c.kvHeads), attnDim: qd, headDim: c.headDim, vocab: c.vocab });
+    if (!Number.isInteger(hotN) || hotN < 1 || hotN > model.hotRows.length) throw Error(`mtp: hotN ${hotN} outside 1..${model.hotRows.length}`);
+    if (H % 64 !== 0) throw Error(`mtp: hidden ${H} is not a multiple of 64`);
+    this.detachMtp();
+    const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+    const owned: MtpState['owned'] = [];
+    let weightBytes = 0;
+    const mk = (label: string, size: number, cat: DecoderVramCategory = 'weight', usage = SU) => {
+      const s = Math.max(16, Math.ceil(size / 16) * 16);
+      const b = this.buf(cat, { label, size: s, usage });
+      owned.push({ b, cat, size: s });
+      if (cat === 'weight') weightBytes += s;
+      return b;
+    };
+    const up = (n: string) => { const b = model.tensor(n); const g = mk(n, b.byteLength); d.queue.writeBuffer(g, 0, b); return g; };
+    const pair = (n: string): [GPUBuffer, GPUBuffer] => [up(n + '.qweight'), up(n + '.scales')];
+    const qn = model.tensor('mtp.q_norm'), kn = model.tensor('mtp.k_norm');
+    const qkNorm = mk('mtp.qk_norm', qn.byteLength + kn.byteLength);
+    d.queue.writeBuffer(qkNorm, 0, qn); d.queue.writeBuffer(qkNorm, qn.byteLength, kn);
+    const hotRows = mk('mtp.hot_rows', hotN * 4); d.queue.writeBuffer(hotRows, 0, model.hotRows.slice(0, hotN));
+    const Wq = H / 8, Ws = H / 64; // u32 words per row: 4-bit codes, f16 scales (one per 32)
+    const hotQ = mk('mtp.hot.qweight', hotN * Wq * 4), hotS = mk('mtp.hot.scales', hotN * Ws * 4);
+    {
+      const enc = d.createCommandEncoder({ label: 'mtp-hot-gather' }), pass = enc.beginComputePass({ label: 'mtp-hot-gather' });
+      const g = this.pipe('mtp-gather', () => MTP_GATHER_WGSL);
+      for (const [src, dst, W] of [[this.embed[0], hotQ, Wq], [this.embed[1], hotS, Ws]] as [GPUBuffer, GPUBuffer, number][]) {
+        const groups = Math.min(65535, Math.ceil((W * hotN) / 256));
+        this.dispatch(pass, g, [src, hotRows, dst, this.uniform(new Uint32Array([W, hotN, groups * 256, 0]).buffer)], [groups, 1, 1]);
+      }
+      pass.end(); d.queue.submit([enc.finish()]); this.uniUsed = 0;
+    }
+    const kvB = c.kvHeads * this.maxContext * c.headDim * 2;
+    const A: DecoderVramCategory = 'activation';
+    this.mtp = {
+      fc: pair('mtp.fc'), qkv: pair('mtp.qkv'), o: pair('mtp.o'), gateUp: pair('mtp.gate_up'), down: pair('mtp.down'),
+      inNorm: up('mtp.input_norm'), postNorm: up('mtp.post_norm'), qkNorm, norm: up('mtp.norm'), ne: up('mtp.ne'), nh: up('mtp.nh'),
+      hot: [hotQ, hotS], hotRows, hotN,
+      k: mk('mtp.k', kvB, 'kv'), v: mk('mtp.v', kvB, 'kv'),
+      tok: mk('mtp.tok', 64, A), draft: mk('mtp.draft', 64, A), idx: mk('mtp.idx', 64, A),
+      e: mk('mtp.e', PREFILL_GEMV_COLS * H * 4, A), hid: mk('mtp.hid', PREFILL_GEMV_COLS * H * 4, A), fuse: mk('mtp.fuse', PREFILL_GEMV_COLS * 2 * H * 2, A),
+      z: mk('mtp.z', PREFILL_GEMV_COLS * H * 4, A), logits: mk('mtp.logits', hotN * 4, A),
+      promptH: mk('mtp.promptH', this.maxCols * H * 4, A), promptTok: mk('mtp.promptTok', this.maxContext * 4, A), boundH: mk('mtp.boundH', H * 4, A),
+      owned, weightBytes: 0, fileBytes: bytes.byteLength,
+    };
+    this.mtp.weightBytes = weightBytes;
+    this.mtpDrafter = this.makeMtpDrafter();
+    if (!this.featBuf) this.featBuf = this.buf('activation', { label: 'eagle-features', size: PREFILL_GEMV_COLS * c.hidden * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    await d.queue.onSubmittedWorkDone();
+    return { fileBytes: bytes.byteLength, weightBytes, vramBytes: owned.reduce((a, o) => a + o.size, 0), hotN };
+  }
+
+  /** Free the MTP head, its KV cache and the MTP halves of every prefix snapshot. generate() with drafter 'mtp' then throws until attachMtp() again. */
+  detachMtp(): void {
+    if (this.gres && this.gres.drafter === this.mtpDrafter) this.releaseGres();
+    this.discardPendingMtp();
+    for (const s of this.mtpSnaps.values()) { s.kv.destroy(); s.h.destroy(); this.vram.sub('prefix', s.bytes); }
+    this.mtpSnaps.clear();
+    if (this.mtp) for (const o of this.mtp.owned) { o.b.destroy(); this.vram.sub(o.cat, o.size); }
+    this.mtp = null; this.mtpDrafter = null; this.mtpChain = null; this.mtpFill = null;
+    this.mtpTrack.invalidate();
+  }
+
+  /** The attached MTP head: hot head rows and bytes (null when none is attached). */
+  get mtpHead(): { hotN: number; fileBytes: number; weightBytes: number } | null {
+    return this.mtp ? { hotN: this.mtp.hotN, fileBytes: this.mtp.fileBytes, weightBytes: this.mtp.weightBytes } : null;
+  }
+
+  /** The GPU-resident face of the MTP head: what ensureGres / encodeGresRound call on a drafter (the Wave 14A loop, unchanged). */
+  private makeMtpDrafter(): GpuNeuralDrafter {
+    const m = this.mtp!;
+    const self = this;
+    const d = {
+      ready: Promise.resolve(), vramBytes: 0,
+      embedRowTable: (vocab: number) => new Uint32Array(vocab),
+      // spec-begin copies featBuf[FEAT] (H_{pos-1}) into `hidden` at the start of every round: that is the boundary row the next request needs.
+      gpuResidentIO: () => ({ hidden: m.boundH, tok: m.idx, out: m.draft }),
+      setTargetFeature: () => {}, onOutcome: () => {}, dispose: () => {},
+      propose: async () => { throw Error('mtp: the native MTP drafter runs GPU-resident only'); },
+      encodeChain: (pass: GPUComputePassEncoder, K: number) => {
+        const ch = self.mtpChain;
+        if (!ch || ch.K !== K || ch.spec !== self.gres?.spec) throw Error('mtp: chain not built for this GPU-resident state');
+        for (const o of ch.ops) { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); }
+      },
+    };
+    return d as unknown as GpuNeuralDrafter;
+  }
+
+  /**
+   * Record the GPU-resident MTP chain for K drafts against the GPU-resident state `g` (called from ensureGres). A one-thread kernel writes the
+   * MTP uniform slots from SpecState (POS, FEAT = k - 1). The sync pass runs K + 1 columns over rows pos-k..pos-k+K: its first k columns are the
+   * last verify's kept columns (their final-norm rows in featBuf and the argmax that followed each in ids), which writes their true MTP rows and
+   * gives draft 1 from column k - 1; columns past k - 1 write rows that later passes overwrite before any read. Steps 2..K feed mtp.norm(y) and
+   * their own draft back in at rows pos, pos + 1, and so on. Its attention grids join g.attnGrids (sized per batch by the host).
+   */
+  private buildMtpChain(g: GresState) {
+    const m = this.mtp!, c = this.cfg, B = this.bufs, H = c.hidden, qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), K = g.K, CS = K + 1;
+    const nSlots = CS + 1 + 2 * (K - 1), W = 64;
+    const dyn = this.buf('activation', { label: 'mtp-dyn-uniforms', size: nSlots * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    g.owned.push({ b: dyn, size: nSlots * 256 });
+    const data = new ArrayBuffer(nSlots * 256), u = new Uint32Array(data), f = new Float32Array(data);
+    const pro = (sl: number) => { u[sl * W] = c.heads; u[sl * W + 1] = c.kvHeads; u[sl * W + 3] = this.maxContext; f[sl * W + 4] = c.eps; u[sl * W + 5] = qkvRows; };
+    const att = (sl: number) => { u[sl * W] = c.heads; u[sl * W + 1] = this.maxContext; u[sl * W + 3] = this.attnChunk; u[sl * W + 4] = this.maxChunks; f[sl * W + 5] = 1 / Math.sqrt(c.headDim); };
+    pro(0); for (let t = 0; t < CS; t++) att(1 + t);
+    for (let s = 1; s < K; s++) { pro(CS + 2 * s - 1); att(CS + 2 * s); }
+    this.device.queue.writeBuffer(dyn, 0, data);
+    const slot = (i: number): GPUBufferBinding => ({ buffer: dyn, offset: i * 256, size: 32 });
+    const zLast = this.buf('activation', { label: 'mtp-zlast', size: H * 4, usage: GPUBufferUsage.STORAGE });
+    g.owned.push({ b: zLast, size: H * 4 });
+    const prol = this.pipe('a256-prologue', () => attn256PrologueWgsl());
+    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4)), mrg = this.pipe('a256-merge', attn256MergeWgsl);
+    const layer = (C: number, tok: GPUBufferBinding, hid: GPUBufferBinding, proSlot: number, attSlot0: number, pick: boolean, draftSlot: number) => {
+      this.dispatch(null, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
+      const fu = new ArrayBuffer(16); { const uu = new Uint32Array(fu), ff = new Float32Array(fu); uu[0] = H; uu[1] = C; ff[2] = c.eps; }
+      this.dispatch(null, this.pipe('mtp-fuse', () => MTP_FUSE_WGSL), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
+      this.gemv(null, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
+      this.castNorm(null, { buffer: m.z }, H, C, m.inNorm);
+      this.gemv(null, 'qkv', 'store', m.qkv, { buffer: B.x16 }, { buffer: B.proj }, qkvRows, H, C);
+      this.dispatch(null, prol, [B.proj, B.q, B.gate, m.k, m.v, this.rope, m.qkNorm, slot(proSlot)], [c.heads + 2 * c.kvHeads, C, 1]);
+      for (let t = 0; t < C; t++) {
+        const grid: [number, number, number] = [this.maxChunks, c.kvHeads, 1];
+        g.attnGrids.push(grid);
+        this.dispatch(null, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, m.k, m.v, B.part, slot(attSlot0 + t)], grid);
+        this.dispatch(null, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * 2, size: qd * 2 }, slot(attSlot0 + t)], [c.heads, 1, 1]);
+      }
+      this.gemv(null, 'o', 'add', m.o, { buffer: B.a16 }, { buffer: m.z }, H, qd, C);
+      this.castNorm(null, { buffer: m.z }, H, C, m.postNorm);
+      this.gemv(null, 'gateUp', 'swiglu', m.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, H, C, true);
+      this.gemv(null, 'down', 'add', m.down, { buffer: B.h16 }, { buffer: m.z }, H, c.intermediate, C);
+      if (pick) {
+        this.dispatch(null, this.pipe(`mtp-pick-h${H}`, () => mtpPickWgsl(H, SPEC.FEAT)), [g.spec, m.z, zLast], [Math.ceil(H / 256), 1, 1]);
+        this.castNorm(null, { buffer: zLast }, H, 1, m.norm);
+      } else this.castNorm(null, { buffer: m.z, offset: 0, size: H * 4 }, H, 1, m.norm);
+      this.dispatch(null, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, m.hid, this.uniform(new Uint32Array([H / 2, 0, 0, 0]).buffer)], [Math.ceil(H / 2 / 64), 1, 1]);
+      this.gemv(null, 'head', 'store', m.hot, { buffer: B.x16 }, { buffer: m.logits }, m.hotN, H, 1);
+      const parts = Math.ceil(m.hotN / (256 * ARGMAX_PER));
+      const au = this.uniform(new Uint32Array([m.hotN, 1, m.hotN, parts]).buffer);
+      this.dispatch(null, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [m.logits, B.argPart, au], [parts, 1, 1]);
+      this.dispatch(null, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, m.idx, au], [1, 1, 1]);
+      this.dispatch(null, this.pipe('mtp-map', () => MTP_MAP_WGSL), [m.idx, m.hotRows, m.draft, m.tok, this.uniform(new Uint32Array([draftSlot, 0, 0, 0]).buffer)], [1, 1, 1]);
+    };
+    const saved = this.rec;
+    this.rec = [];
+    try {
+      this.dispatch(null, this.pipe(`mtp-pos-k${K}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT)), [g.spec, dyn], [1, 1, 1]);
+      // Sync pass: tokens = the last verify's argmaxes (B.ids), hiddens = its final-norm rows (featBuf); only the first k = FEAT + 1 columns are real.
+      layer(CS, { buffer: B.ids }, { buffer: this.featBuf! }, 0, 1, true, 0);
+      const syncOps = this.rec.length;
+      for (let s = 1; s < K; s++) layer(1, { buffer: m.tok }, { buffer: m.hid }, CS + 2 * s - 1, CS + 2 * s, false, s);
+      this.mtpChain = { spec: g.spec, K, ops: this.rec, syncOps };
+    } finally { this.rec = saved; }
+  }
+
+  /**
+   * After a GPU-resident MTP generate whose last round was live: run that round's successor's first part (spec-begin and the MTP sync pass) so
+   * the MTP rows of the last kept tokens are written and the boundary buffer holds H_{pos-1}. A round after an end token already did both.
+   */
+  private mtpFinalSync(g: GresState) {
+    const ch = this.mtpChain;
+    if (!ch || ch.spec !== g.spec) throw Error('mtp: no chain for this GPU-resident state');
+    const e = this.device.createCommandEncoder({ label: 'mtp-final-sync' }), pass = e.beginComputePass({ label: 'mtp-final-sync' });
+    const run = (o: RecOp) => { pass.setPipeline(o.p); pass.setBindGroup(0, o.bg); pass.dispatchWorkgroups(...o.grid); };
+    run(g.begin);
+    for (let i = 0; i < ch.syncOps; i++) run(ch.ops[i]);
+    pass.end();
+    this.device.queue.submit([e.finish()]);
+  }
+
+  /**
+   * The K / V half of one MTP layer pass over C (<= 8) columns at MTP rows p0..p0+C-1: column c reads the token in mtp.tok[c] (embedded from the
+   * engine's table) and row c of `hid` (target final-norm rows, f32), and the prologue stores its K / V rows. Prompt and boundary rows need no more.
+   */
+  private encodeMtpLayer(pass: GPUComputePassEncoder, C: number, p0: number, hid: GPUBufferBinding) {
+    const m = this.mtp!, c = this.cfg, B = this.bufs, H = c.hidden, qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads);
+    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], m.tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
+    const fu = new ArrayBuffer(16); { const u = new Uint32Array(fu), f = new Float32Array(fu); u[0] = H; u[1] = C; f[2] = c.eps; }
+    this.dispatch(pass, this.pipe('mtp-fuse', () => MTP_FUSE_WGSL), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
+    this.gemv(pass, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
+    this.castNorm(pass, { buffer: m.z }, H, C, m.inNorm);
+    this.gemv(pass, 'qkv', 'store', m.qkv, { buffer: B.x16 }, { buffer: B.proj }, qkvRows, H, C);
+    const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = p0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = 0; u[7] = 0; }
+    this.dispatch(pass, this.pipe('a256-prologue', () => attn256PrologueWgsl()), [B.proj, B.q, B.gate, m.k, m.v, this.rope, m.qkNorm, this.uniform(proU)], [c.heads + 2 * c.kvHeads, C, 1]);
+    // A row's K / V depend on its own input only (the prologue writes them); its attention, o and MLP only feed the head, so prompt rows stop here.
+  }
+
+  /**
+   * The last layer's attention, o and MLP over all T columns of a prefill chunk whose last layer was pruned (only its K / V and q were computed):
+   * the arithmetic of the unpruned GEMM chunk, run after the chunk so the trunk's own kernels and results are untouched. Column T - 1 of the final
+   * chunk was already finished by the pruned path, so it ends up with garbage here; it is never read (its hidden row comes from the feature copy).
+   */
+  private encodeLastLayerTail(pass: GPUComputePassEncoder, T: number, pos0: number) {
+    const c = this.cfg, B = this.bufs, L = this.hl[this.hl.length - 1] as AttnLayerW, qd = c.heads * c.headDim, BQ = 8;
+    const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = T; f[5] = 1 / Math.sqrt(c.headDim); }
+    this.dispatch(pass, this.pipe(`a256-prefill-bq${BQ}`, () => attn256PrefillWgsl(BQ)), [B.q, L.k, L.v, B.gate, B.a16, this.uniform(attU)], [Math.ceil(T / BQ), c.kvHeads, 1]);
+    this.gemm(pass, 'add', L.o, B.a16, B.x, c.hidden, qd, T, undefined, true);
+    this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h16, c.intermediate, c.hidden, T, L.postNorm, false, true);
+    this.gemm(pass, 'add', L.down, B.h16, B.x, c.hidden, c.intermediate, T, undefined, true);
+  }
+
+  /**
+   * MTP rows of one prefill chunk at positions [pos0, pos0 + T) (encodePrefillHybrid calls this after every non-final chunk; the final chunk is
+   * filled by encodeMtpPromptEnd after the feature copy). Finishes the pruned last layer over the chunk (encodeLastLayerTail), takes every column's
+   * final-norm row, keeps the snapshot boundary row when the chunk ends at a pending snapshot, then runs the MTP layer over rows
+   * [pos0, min(pos0 + T, P - 1)) in passes of 8 columns. Row t reads the prompt id at t + 1.
+   */
+  private encodeMtpChunk(enc: GPUCommandEncoder, pos0: number, T: number, final: boolean) {
+    const m = this.mtp!, f = this.mtpFill!, B = this.bufs, H = this.cfg.hidden;
+    const [from, to] = mtpChunkRows(pos0, T, f.ids.length);
+    const snap = !final && this.pendingMtp && this.pendingMtp.at === pos0 + T ? this.pendingMtp : null;
+    if (to <= from && !snap) return;
+    const pass = enc.beginComputePass({ label: 'mtp-prompt-h' });
+    if (mtpTailNeeded(T, this.opts.pruneLastLayer, this.hl[this.hl.length - 1].kind !== 'delta')) this.encodeLastLayerTail(pass, T, pos0);
+    this.castNorm(pass, { buffer: B.x }, H, T, this.finalNorm);
+    const words = (T * H) / 2;
+    this.dispatch(pass, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, m.promptH, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
+    pass.end();
+    if (snap) enc.copyBufferToBuffer(m.promptH, (T - 1) * H * 4, snap.h, 0, H * 4);
+    for (const { p0, C } of mtpRowPasses(from, to, PREFILL_GEMV_COLS)) {
+      enc.copyBufferToBuffer(m.promptTok, (p0 + 1) * 4, m.tok, 0, C * 4);
+      const pp = enc.beginComputePass({ label: 'mtp-prompt-kv' });
+      this.encodeMtpLayer(pp, C, p0, { buffer: m.promptH, offset: (p0 - pos0) * H * 4, size: C * H * 4 });
+      pp.end();
+    }
+  }
+
+  /** After the prefill's feature copy (featBuf row 0 = H_{P-1}): the final chunk's MTP rows, the boundary row, and a pending snapshot's MTP half. */
+  private encodeMtpPromptEnd(enc: GPUCommandEncoder) {
+    const f = this.mtpFill!, m = this.mtp!, H = this.cfg.hidden, P = f.ids.length;
+    if (f.last) this.encodeMtpChunk(enc, f.last.pos0, f.last.T, true);
+    enc.copyBufferToBuffer(this.featBuf!, 0, m.boundH, 0, H * 4);
+    const s = this.pendingMtp;
+    if (s) {
+      if (s.at === P) enc.copyBufferToBuffer(this.featBuf!, 0, s.h, 0, H * 4);
+      this.encodeMtpSnapCopy(enc, s, false);
+    }
+    this.mtpFill = null;
+  }
+
+  /** Copy MTP K / V rows 0..at-1 between the live MTP cache and a snapshot (head-major, K half then V half). */
+  private encodeMtpSnapCopy(enc: GPUCommandEncoder, s: MtpSnap, toLive: boolean) {
+    const m = this.mtp!, c = this.cfg, rowH = c.headDim * 2, n = s.at;
+    for (let h = 0; h < c.kvHeads; h++) for (const [live, half] of [[m.k, 0], [m.v, 1]] as [GPUBuffer, number][]) {
+      const liveOff = h * this.maxContext * rowH, snapOff = (half * c.kvHeads + h) * n * rowH;
+      if (toLive) enc.copyBufferToBuffer(s.kv, snapOff, live, liveOff, n * rowH);
+      else enc.copyBufferToBuffer(live, liveOff, s.kv, snapOff, n * rowH);
+    }
+  }
+
+  private allocMtpSnap(at: number): MtpSnap {
+    const c = this.cfg, kvBytes = 2 * c.kvHeads * at * c.headDim * 2, hBytes = c.hidden * 4, U = GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    const kv = this.buf('prefix', { label: 'mtp-snapshot-kv', size: Math.max(16, kvBytes), usage: U });
+    const h = this.buf('prefix', { label: 'mtp-snapshot-h', size: hBytes, usage: U });
+    return { at, kv, h, bytes: Math.max(16, kvBytes) + hBytes };
+  }
+
+  private discardPendingMtp() {
+    const s = this.pendingMtp; this.pendingMtp = null;
+    if (s) { s.kv.destroy(); s.h.destroy(); this.vram.sub('prefix', s.bytes); }
+  }
+
+  /** After a snapshot restore of n tokens: its MTP half (when it has one) goes back into the live MTP cache and the boundary buffer. */
+  private restoreMtpSnap(slotId: number, n: number, tokens: readonly number[]) {
+    const s = this.mtpSnaps.get(slotId), m = this.mtp;
+    if (!s || !m || s.at !== n || tokens.length < n) return;
+    const enc = this.device.createCommandEncoder({ label: 'mtp-snapshot restore' });
+    this.encodeMtpSnapCopy(enc, s, true);
+    enc.copyBufferToBuffer(s.h, 0, m.boundH, 0, this.cfg.hidden * 4);
+    this.device.queue.submit([enc.finish()]);
+    this.mtpTrack.exactTo(tokens.slice(0, n));
+  }
+
+  /** After a GPU-resident MTP generate (drained): sync the last kept rows when needed and record which MTP rows are exact. */
+  private mtpDecodeEnd(g: GresState, noopRounds: number, promptIds: readonly number[]) {
+    try {
+      if (this.deltaPos === this.pos && this.pos > 0 && this.cached.length >= this.pos) {
+        if (noopRounds === 0) this.mtpFinalSync(g);
+        const toks = this.cached.slice(0, this.pos);
+        if (toks.some((t) => t < 0)) { this.mtpTrack.decodeLost(promptIds); return; }
+        this.mtpTrack.exactTo(toks);
+      } else this.mtpTrack.decodeLost(promptIds);
+    } catch { this.mtpTrack.invalidate(); }
+  }
+
   /** featBuf[0..C) = f32 of the C final-norm rows the head just read (x16, f16): the target features a neural drafter starts from. */
   private encodeFeatureCopy(enc: GPUCommandEncoder, C: number) {
     const words = (C * this.cfg.hidden) / 2;
@@ -1990,6 +2342,7 @@ export class Qwen3Engine {
       di++;
     }
     this.gres = { drafter, K, cfg, spec, dyn, t2d, reads, readNext: 0, owned, begin, ids, accept, feat, verify, replay, commit, attnGrids };
+    if (drafter === this.mtpDrafter) this.buildMtpChain(this.gres);
     return this.gres;
   }
 
@@ -2189,14 +2542,18 @@ export class Qwen3Engine {
     // Drafting (exact greedy verify). Wave 10C: a hybrid (Gated DeltaNet) model drafts too, through the rewindable verify; it stays off with
     // the options that change its decode step (the end-token mask, the teleport, the repetition penalty) and with a pruned prefill.
     const hyNoDraft = this.hy && (maskOn || tp !== null || prune !== null || (o.repetitionPenalty ?? 1) > 1);
-    const draft = hyNoDraft ? 0 : Math.min(PREFILL_GEMV_COLS - 1, o.draft ?? this.opts.draft ?? 0);
+    let draft = hyNoDraft ? 0 : Math.min(PREFILL_GEMV_COLS - 1, o.draft ?? this.opts.draft ?? 0);
     const promptIds = openToks.length ? ids.concat(openToks) : ids;
+    // Native MTP drafting (drafter 'mtp', needs attachMtp): always GPU-resident, on the same Wave 14A loop as EAGL1.
+    const useMtp = o.drafter === 'mtp' && draft > 0;
+    if (useMtp && (!this.hy || !this.mtpDrafter)) throw Error("decoder: drafter 'mtp' needs attachMtp() first (hybrid models only)");
     // Wave 11A: neural drafting (opt-in per request, needs attachEagle); 'lookup' or absent keeps the loops below exactly as they were.
-    const neural = draft > 0 && (o.drafter === 'eagle' || o.drafter === 'hybrid') ? this.eagle : null;
+    let neural = useMtp ? this.mtpDrafter : draft > 0 && (o.drafter === 'eagle' || o.drafter === 'hybrid') ? this.eagle : null;
     if ((o.drafter === 'eagle' || o.drafter === 'hybrid') && draft > 0 && !this.eagle) throw Error(`decoder: drafter '${o.drafter}' needs attachEagle() first`);
     const lookupMax = neural && o.drafter === 'hybrid' ? Math.max(1, Math.min(PREFILL_GEMV_COLS - 1, o.lookupDraft ?? 7)) : 0;
-    // Wave 14A: GPU-resident rounds (eagle drafter, hybrid model only; anything else keeps the loops below).
-    const gB = neural && this.hy && o.drafter === 'eagle' ? Math.max(0, Math.min(SPEC.MAX_ROUNDS, Math.floor(o.gpuResident ?? 0))) : 0;
+    // Wave 14A: GPU-resident rounds (eagle drafter, hybrid model only; anything else keeps the loops below). MTP: at least 1, default 2.
+    let gB = neural && this.hy && o.drafter === 'eagle' ? Math.max(0, Math.min(SPEC.MAX_ROUNDS, Math.floor(o.gpuResident ?? 0)))
+      : useMtp ? Math.max(1, Math.min(SPEC.MAX_ROUNDS, Math.floor(o.gpuResident || 2))) : 0;
     if (promptIds.length + n + Math.max(draft, lookupMax) + 2 >= this.maxContext) throw Error(`context ${promptIds.length + n} exceeds ${this.maxContext}`);
     const out: number[] = [];
     let knownPrefix: number | null = null; // a pruned prefill: rows past this are compacted, their ids unknown
@@ -2260,6 +2617,26 @@ export class Qwen3Engine {
       this.lastReusedTokens = this.prefixCache ? this.reusePrompt(promptIds) : 0;
       const enc = this.device.createCommandEncoder();
       this.uniUsed = 0;
+      if (useMtp) {
+        // The MTP rows this request reads must be exact: rows 0..R-2 of a reused prefix from earlier MTP work, row R-1 recomputed here from the
+        // boundary row H_{R-1} and this prompt's id at R, the rest filled by the prefill. If the reused rows are not known exact, decode plain.
+        const R = this.lastReusedTokens, m = this.mtp!;
+        const ok = this.mtpTrack.canReuse(promptIds, R);
+        this.lastMtpInfo = { reusedTokens: R, boundaryRow: ok && R > 0, promptRows: ok ? Math.max(0, promptIds.length - 1 - Math.max(0, R - 1)) : 0,
+          fallback: ok ? null : `the MTP rows of the ${R} reused prompt tokens are not known exact for this prompt; decoded plain` };
+        this.mtpTrack.invalidate(); // rewritten below; set again once the prefill is read back
+        if (!ok) { neural = null; draft = 0; gB = 0; }
+        else {
+          this.mtpFill = { ids: promptIds, last: null };
+          this.device.queue.writeBuffer(m.promptTok, 0, new Uint32Array(promptIds));
+          if (R > 0) {
+            enc.copyBufferToBuffer(m.promptTok, R * 4, m.tok, 0, 4);
+            const pass = enc.beginComputePass({ label: 'mtp-boundary' });
+            this.encodeMtpLayer(pass, 1, R - 1, { buffer: m.boundH, offset: 0, size: this.cfg.hidden * 4 });
+            pass.end();
+          }
+        }
+      }
       let firstRead: Promise<number> | null = null;
       if (prune) {
         const r = await this.prefillPruned(promptIds, prune, this.planDeltaSnap(promptIds, o));
@@ -2281,10 +2658,12 @@ export class Qwen3Engine {
         this.featOn = true;
         try {
           this.encodeFeatureCopy(enc, 1); // the prefill's head left the last prompt column's final-norm row in x16[0]
+          if (useMtp) this.encodeMtpPromptEnd(enc);
           const first = this.submitWithRead(enc);
           prefilled = true;
           this.savePromptPrefix(ids, o);
           let last = await first;
+          if (useMtp) this.mtpTrack.promptFilled(promptIds);
           neural.setTargetFeature(this.featBuf!, 0);
           out.push(last); st.tokens++;
           yield { token: last, text: textOf() };
@@ -2299,7 +2678,8 @@ export class Qwen3Engine {
             const C = K + 1;
             const g = this.ensureGres(neural, K);
             await neural.ready;
-            const depth = Math.max(1, Math.min(2, Math.floor(o.gpuResidentDepth ?? 1)));
+            const depth = Math.max(1, Math.min(2, Math.floor(o.gpuResidentDepth ?? (useMtp ? 2 : 1))));
+            if (useMtp) this.mtpTrack.decodeLost(promptIds); // the rounds rewrite the boundary buffer; mtpDecodeEnd records the end state
             st.gpuResident = gB; st.gpuResidentDepth = depth; st.batches = 0; st.noopRounds = 0; st.overshootTokens = 0; st.kHist = new Array(C + 1).fill(0);
             st.encodeMs = 0; st.waitMs = 0; st.drainMs = 0;
             const init = new Uint32Array(16);
@@ -2359,7 +2739,7 @@ export class Qwen3Engine {
               for (const k of r.roundK) {
                 if (k === 0) continue;
                 st.passes++; st.eaglePasses++; st.eagleDrafted += K; st.eagleAccepted += k - 1; st.byC[C]++; st.accByC[C] += k - 1; st.kHist![k]++;
-                neural.onOutcome(K, k - 1);
+                neural!.onOutcome(K, k - 1);
               }
               return r;
             };
@@ -2389,6 +2769,7 @@ export class Qwen3Engine {
               const t0 = performance.now();
               while (pending.length) { const r = await take(); liveRounds += r.live; st.overshootTokens! += r.all.length; }
               st.drainMs! += performance.now() - t0;
+              if (useMtp) this.mtpDecodeEnd(g, noopTotal, promptIds);
             }
             return;
           }
@@ -2611,10 +2992,12 @@ export class Qwen3Engine {
     } catch (e) {
       this.cached.length = 0;
       prefilled = false;
+      if (useMtp) this.mtpTrack.invalidate();
       throw e;
     } finally {
       this.generating = false;
       this.maskEos = false;
+      this.mtpFill = null;
       // Positions 0..ids.length + out.length - 2 hold the prompt and every reply token that was fed back;
       // the last reply token never was. Rows past that (a stop token's wasted step) are not claimed.
       // A pruned prefill compacted the rows after `knownPrefix`: only that prefix is known.
@@ -2714,6 +3097,7 @@ export class Qwen3Engine {
     this.disposed = true;
     this.discardPendingDelta();
     this.eagle?.dispose(); this.eagle = null;
+    this.detachMtp();
     this.prefixCache?.dispose();
     this.prefixCache = null;
     for (const b of this.deltaSnaps.values()) b.destroy();
@@ -2751,6 +3135,12 @@ export class Qwen3Engine {
       const buf = this.buf('prefix', { label: 'delta-snapshot', size: hybridSnapshotStateBytes(this.cfg), usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
       const enc = this.device.createCommandEncoder({ label: 'delta-state save' });
       this.encodeDeltaCopy(enc, buf, false);
+      // With exact MTP rows for these n tokens, the snapshot keeps its MTP half too (rows 0..n-1 and the boundary H_{n-1}).
+      if (this.mtp && this.mtpTrack.canReuse(live, n)) {
+        this.pendingMtp = this.allocMtpSnap(n);
+        this.encodeMtpSnapCopy(enc, this.pendingMtp, false);
+        enc.copyBufferToBuffer(this.mtp.boundH, 0, this.pendingMtp.h, 0, this.cfg.hidden * 4);
+      }
       this.device.queue.submit([enc.finish()]);
       this.pendingDelta = { at: n, buf };
       const res = this.saveTokens(live.slice(0, n), options);

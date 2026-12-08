@@ -11,7 +11,7 @@ import { mountReadout, readoutText } from './matrix';
 import { mountRail, type RailMark } from './rail';
 import { drawPlate } from './plate';
 import { fitCanvas, token } from './matrix';
-import { FACTS, factText, isCurrent, num } from './facts';
+import { FACTS, factText, isCurrent, num, REST_ROW } from './facts';
 import type { HW } from './hardware';
 import { statusLine } from './hardware';
 import type { ProbeResult } from './gpuProbe';
@@ -73,7 +73,7 @@ export function mountHero() {
   function rest(): void {
     root.dataset.state = 'rest';
     mode('Recorded Turbo speed', 'tok/s');
-    slot('slotRead', 'mode', 'Turbo, 4-prompt mean');
+    slot('slotRead', 'mode', `${REST_ROW.drafter === 'mtp' ? 'MTP' : 'EAGL1'}, 4-prompt mean`);
     slot('slotMach', 'hardware', FACTS['rest.machine']!.display);
     slot('slotSrc', 'proof', `${FACTS['m1.exact']!.display} SHA-256 exact`);
     $('#slotSrc').dataset.fact = 'rest.turbo';

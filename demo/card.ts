@@ -12,12 +12,12 @@ import { projBasis } from './gpuProbe';
 
 export type CardData =
   | { kind: 'verified'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
-      plainTps: number; turboTps: number; plainTimes: number[]; turboTimes: number[]; sha256: string; date: string }
+      plainTps: number; turboTps: number; plainTimes: number[]; turboTimes: number[]; sha256: string; date: string; drafter?: string }
   | { kind: 'probe'; gpu: string; browser: string; os: string; streamGBs: number; computeGFlops: number;
       projLo: number | null; projHi: number | null; projPoints?: number | null;
       caps: { webgpu: boolean; f16: boolean; sg32: boolean; maxBufferMiB: number }; date: string }
   | { kind: 'recorded'; gpu: string; browser: string; os: string; prompt: string; tokens: number;
-      plainTps: number; turboTps: number; plainTtftMs: number; turboTtftMs: number; sha256?: string; date: string; receipt: string };
+      plainTps: number; turboTps: number; plainTtftMs: number; turboTtftMs: number; sha256?: string; date: string; receipt: string; drafter?: string };
 
 export const W = 1200, H = 675;
 type Pal = { bg: string; ink: string; ink2: string; ink3: string; off: string; signal: string; signalInk: string; ok: string; well: string };
@@ -132,7 +132,8 @@ export async function drawCard(d: CardData, theme: 'dark' | 'light', scale: 1 | 
   drawTape(c, turboT, 150, 574 + dy, { width: 700, height: 22, tMax, ink: verified ? p.signal : p.ink, lane: p.well });
   c.textAlign = 'right'; c.font = `600 26px ${SANS}`; c.fillStyle = p.ink;
   c.fillText(`${r1(d.plainTps)} tok/s`, 1144, 560 + dy);
-  c.fillText(`${(d.turboTps / d.plainTps + 1e-9).toFixed(2)}x with EAGL1`, 1144, 594 + dy);
+  // The drafter that made the Turbo run: the native MTP head by default, EAGL1 on the Wave 0 receipts and with ?drafter=.
+  c.fillText(`${(d.turboTps / d.plainTps + 1e-9).toFixed(2)}x with ${d.drafter ?? 'EAGL1'}`, 1144, 594 + dy);
   c.textAlign = 'left';
   if (!verified) { c.font = `400 22px ${SANS}`; c.fillStyle = p.ink3; c.textAlign = 'right'; c.fillText('tapes paced from the measured rate', 1144, 646 + dy); c.textAlign = 'left'; }
   cta(c, p, 646 + dy);
