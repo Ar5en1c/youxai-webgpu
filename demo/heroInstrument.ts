@@ -18,10 +18,13 @@ const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document) => r
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Rail marks for verified machines on the shipped weights, with their prompt spread. */
-export function recordedMarks(): RailMark[] {
+export function recordedMarks(mode: 'turbo' | 'plain' = 'turbo'): RailMark[] {
   return board.rows.filter(isCurrent).map((r, i) => {
-    const pp = Object.values(r.perPrompt).map((p) => p.turboToks).filter((v): v is number => typeof v === 'number');
-    return { id: r.id, label: r.gpu, value: r.turboToks, lo: Math.min(...pp), hi: Math.max(...pp), kind: 'recorded' as const, emphasis: i === 0 };
+    const pp = Object.values(r.perPrompt)
+      .map((p) => (mode === 'plain' ? p.plainToks : p.turboToks))
+      .filter((v): v is number => typeof v === 'number');
+    const val = mode === 'plain' ? r.plainToks : r.turboToks;
+    return { id: r.id, label: r.gpu, value: val, lo: Math.min(...pp), hi: Math.max(...pp), kind: 'recorded' as const, emphasis: i === 0 };
   });
 }
 
@@ -56,7 +59,7 @@ export function mountHero() {
     slot('slotSrc', 'source', `recorded ${FACTS['rest.date']!.display}, ${FACTS['m1.exact']!.display} exact`);
     $('#slotSrc').dataset.fact = 'rest.turbo';
     plate.hidden = true;
-    rail.set(recordedMarks());
+    rail.set(recordedMarks('turbo'), 'tok/s');
     foot('specs');
   }
 
@@ -91,7 +94,7 @@ export function mountHero() {
     probed(r: Extract<ProbeResult, { ok: true }>, hw: HW): void {
       root.dataset.state = 'probed';
       status.textContent = hw.name;
-      const marks = recordedMarks();
+      const marks = recordedMarks(r.proj ? 'plain' : 'turbo');
       if (r.proj) {
         readout.set(readoutText(r.proj.mid, '~'), 'ink', 'hollow', 'sweep');
         slot('slotRead', 'reading', `${projBasis(r.proj.points)}, plain decode`);
@@ -102,7 +105,7 @@ export function mountHero() {
       }
       slot('slotMach', 'measured', `${num(r.streamGBs)} GB/s, ${num(r.computeGFlops, 0)} GFLOPS`);
       slot('slotSrc', 'verdict', hw.ok ? 'runs Qwen3.5-2B' : 'the test runs, Qwen3.5-2B doesn\'t yet');
-      rail.set(marks);
+      rail.set(marks, r.proj ? 'tok/s plain' : 'tok/s');
       foot('note');
       $('#instNote').textContent = r.proj
         ? `Your ${hw.name} streams ${num(r.streamGBs)} GB/s. That projects to about ${Math.round(r.proj.lo)} to ${Math.round(r.proj.hi)} tok/s for Qwen3.5-2B, an ${projBasis(r.proj.points)}, not a measurement. Launch the model to measure it, and submit your run to tighten the fit.`
@@ -122,7 +125,7 @@ export function mountHero() {
       slot('slotSrc', 'source', `measured in this tab, SHA-256 exact, ${run.tokens} tokens`);
       delete $('#slotSrc').dataset.fact;
       plateHex = run.outputSha256; plate.hidden = false; drawMini();
-      rail.set([...recordedMarks(), { id: 'live', label: 'you', value: run.turboToks, kind: 'measured' }]);
+      rail.set([...recordedMarks('turbo'), { id: 'live', label: 'you', value: run.turboToks, kind: 'measured' }], 'tok/s');
       foot('note');
       $('#instNote').textContent = `${num(run.plainToks)} tok/s plain, ${num(run.speedup, 2)}x with EAGL1. Same SHA-256 on both runs. Recorded reference: ${factText('rest.turbo')} on ${FACTS['rest.machine']!.display}.`;
     },

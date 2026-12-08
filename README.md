@@ -218,7 +218,7 @@ for await (const chunk of engine.generate(
 
 ## Gemma 4 E2B notes
 
-The Gemma 4 E2B and E4B speeds in the multi-model matrix above come from the Nov 15 to 18 sweep on a pre-release branch, and LiteRT-LM leads first token on both on the RTX 5070. Older Gemma figures from before that sweep are withdrawn. To measure this build on your own hardware, open the [bench page](https://ar5en1c.github.io/youxai-webgpu/) and choose **Profile this device**, then **Run benchmark**, and use **Copy result JSON** to save the build, GPU details, generated text and timings. It profiles your GPU first, with no download, and only fetches weights if you ask it to.
+The Gemma 4 E2B and E4B speeds in the multi-model matrix above come from the Nov 15 to 18 sweep on a pre-release branch, and LiteRT-LM leads first token on both on the RTX 5070. Older Gemma figures from before that sweep are withdrawn. To measure this build on your own hardware, open the [bench page](https://ar5en1c.github.io/youxai-webgpu/legacy-bench/) and choose **Profile this device**, then **Run benchmark**, and use **Copy result JSON** to save the build, GPU details, generated text and timings. It profiles your GPU first, with no download, and only fetches weights if you ask it to.
 
 ```bash
 npm install

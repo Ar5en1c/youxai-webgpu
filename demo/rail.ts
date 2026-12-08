@@ -22,7 +22,7 @@ export function mountRail(cv: HTMLCanvasElement, o: { unit?: string } = {}) {
     let lo = 10, hi = 1000;
     while (vals.some((v) => v < lo)) lo /= 10;
     while (vals.some((v) => v > hi)) hi *= 10;
-    const L = 12, R = 12, axisY = Math.round(h * 0.56) + 0.5;
+    const L = 12, R = 12, axisY = Math.round(h - 22) + 0.5;
     const X = (v: number) => L + ((Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))) * (w - L - R);
     c.font = '500 12px "Geist Mono", ui-monospace, monospace';
     c.textBaseline = 'alphabetic';
@@ -38,29 +38,44 @@ export function mountRail(cv: HTMLCanvasElement, o: { unit?: string } = {}) {
       c.textAlign = t === lo ? 'left' : t === hi ? 'right' : 'center';
       c.fillText(t.toLocaleString('en-US'), x, h - 4);
     }
+    const unitText = `${unit}, log`;
+    const unitW = c.measureText(unitText).width;
     c.textAlign = 'right';
-    c.fillText(`${unit}, log`, w - R, 13);
-    // Marks: brackets under the axis, ticks through it.
-    const labelled = [...marks].sort((a, b) => PRIORITY(a) - PRIORITY(b)).slice(0, 4).map((m) => m.id);
-    let above = true;
+    c.fillText(unitText, w - R, 12);
+    // Marks: brackets under the axis, ticks through it, labels stacked cleanly above the axis.
+    const labelled = new Set([...marks].sort((a, b) => PRIORITY(a) - PRIORITY(b)).slice(0, 4).map((m) => m.id));
     for (const m of [...marks].sort((a, b) => PRIORITY(b) - PRIORITY(a))) {
       const col = m.kind === 'recorded' ? (m.faint ? ink3 : ink) : signal;
       const x = Math.round(X(m.value));
       if (m.lo && m.hi) {
-        const x0 = X(m.lo), x1 = X(m.hi), by = axisY + 9;
+        const x0 = X(m.lo), x1 = X(m.hi), by = axisY + 7;
         c.strokeStyle = col; c.lineWidth = 2;
-        if (m.kind === 'projected') { c.strokeRect(x0, axisY - 7, Math.max(4, x1 - x0), 14); }
+        if (m.kind === 'projected') { c.strokeRect(x0, axisY - 6, Math.max(4, x1 - x0), 12); }
         else { c.beginPath(); c.moveTo(x0, by - 4); c.lineTo(x0, by); c.lineTo(x1, by); c.lineTo(x1, by - 4); c.stroke(); }
       }
-      if (m.kind !== 'projected') { c.fillStyle = col; c.fillRect(x - 1, axisY - 8, 2 + (m.kind === 'measured' ? 2 : 0), 16); }
-      if (!labelled.includes(m.id)) continue;
-      c.fillStyle = m.kind === 'recorded' ? (m.faint ? ink3 : ink2) : token('--signal-ink');
-      c.font = `${m.kind === 'recorded' ? 500 : 600} 12px "Geist", ui-sans-serif, system-ui, sans-serif`;
-      c.textAlign = x < 60 ? 'left' : x > w - 60 ? 'right' : 'center';
-      c.fillText(m.label, x, above ? axisY - 14 : axisY + 26);
-      above = !above;
+      if (m.kind !== 'projected') { c.fillStyle = col; c.fillRect(x - 1, axisY - 7, 2 + (m.kind === 'measured' ? 2 : 0), 14); }
     }
-    const what = unit === 'tok/s' ? 'tokens per second' : unit;
+    const rowBoxes: [number, number][][] = [[], []];
+    const rowY = [axisY - 13, axisY - 29];
+    const pad = 8;
+    const fits = (row: number, left: number, right: number) => {
+      if (row === 1 && rowY[1] <= 24 && right > w - R - unitW - pad) return false;
+      return rowBoxes[row]!.every(([a, b]) => right + pad <= a || left >= b + pad);
+    };
+    for (const m of [...marks].sort((a, b) => PRIORITY(a) - PRIORITY(b))) {
+      if (!labelled.has(m.id)) continue;
+      c.font = `${m.kind === 'recorded' ? 500 : 600} 12px "Geist", ui-sans-serif, system-ui, sans-serif`;
+      const tw = c.measureText(m.label).width;
+      const cx = Math.max(L + tw / 2, Math.min(w - R - tw / 2, Math.round(X(m.value))));
+      const left = cx - tw / 2, right = cx + tw / 2;
+      const row = fits(0, left, right) ? 0 : fits(1, left, right) ? 1 : -1;
+      if (row < 0) continue;
+      rowBoxes[row]!.push([left, right]);
+      c.fillStyle = m.kind === 'recorded' ? (m.faint ? ink3 : ink2) : token('--signal-ink');
+      c.textAlign = 'center';
+      c.fillText(m.label, cx, rowY[row]!);
+    }
+    const what = unit === 'tok/s' ? 'tokens per second' : unit === 'tok/s plain' ? 'plain decode tokens per second' : unit;
     cv.setAttribute('aria-label', marks.length ? `Log rail of ${what}: ${marks.map((m) => `${m.label} ${m.value.toFixed(1)}${m.kind === 'projected' ? ' projected' : ''}`).join(', ')}` : `Log rail of ${what}`);
   };
   cv.setAttribute('role', 'img');
