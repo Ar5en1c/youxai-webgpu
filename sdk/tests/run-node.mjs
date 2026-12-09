@@ -26,6 +26,7 @@ const AJV_FREE = new Set([
   'wave4-eagle3-feature',
   'wave7a-deltanet',
   'wave7b-qwen35-engine',
+  'wave9d-score-head',
   'wave10c-rewind-deltanet',
   'wave11a-eagle-q08',
   'wave14a-gpuresident-spec',

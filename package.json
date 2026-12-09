@@ -47,7 +47,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "node sdk/tests/run-node.mjs wave2-neural-draft && node sdk/tests/run-node.mjs wave4-eagle3-feature && node sdk/tests/run-node.mjs wave7a-deltanet && node sdk/tests/run-node.mjs wave7b-qwen35-engine && node sdk/tests/run-node.mjs wave10c-rewind-deltanet && node sdk/tests/run-node.mjs wave11a-eagle-q08 && node sdk/tests/run-node.mjs wave14a-gpuresident-spec && node sdk/tests/run-node.mjs wave14a-compact-tokenizer && node sdk/tests/run-node.mjs demo-security-hardware && node sdk/tests/run-node.mjs mtp-native",
+    "test": "node sdk/tests/run-node.mjs wave2-neural-draft && node sdk/tests/run-node.mjs wave4-eagle3-feature && node sdk/tests/run-node.mjs wave7a-deltanet && node sdk/tests/run-node.mjs wave7b-qwen35-engine && node sdk/tests/run-node.mjs wave9d-score-head && node sdk/tests/run-node.mjs wave10c-rewind-deltanet && node sdk/tests/run-node.mjs wave11a-eagle-q08 && node sdk/tests/run-node.mjs wave14a-gpuresident-spec && node sdk/tests/run-node.mjs wave14a-compact-tokenizer && node sdk/tests/run-node.mjs demo-security-hardware && node sdk/tests/run-node.mjs mtp-native",
     "dev": "vite --port 5300 --strictPort",
     "dev:demo": "vite --config demo/vite.config.mjs --port 5310 --strictPort",
     "build": "tsc --noEmit && vite build",

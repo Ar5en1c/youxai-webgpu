@@ -41,3 +41,9 @@ export {
   decodeMtpModel, isMtpSafetensors, mtpExpectedTensors, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_ARCH, MTP_FORMAT, MTP_DEFAULT_HOT,
   type MtpModel, type MtpShape, type MtpTensorInfo,
 } from './mtpModel';
+
+// Zero-decode linear and MLP scoring heads (src/decoder/scoreHead.ts): parse a head JSON, score via Qwen3Engine.scoreHead().
+export {
+  parseScoreHead, applyScoreHead, f16ToF32,
+  type LinearScoreHead,
+} from './scoreHead';

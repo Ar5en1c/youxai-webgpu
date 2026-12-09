@@ -26,6 +26,7 @@ import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/at
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
+import { applyScoreHead, type LinearScoreHead } from './scoreHead';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import { MTP_FUSE_WGSL, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
@@ -3064,6 +3065,17 @@ export class Qwen3Engine {
       // Layers past stopAt did not see the uncached part: no live position is reusable. A snapshot restore or a reset comes next.
       this.pos = 0; this.cached.length = 0; this.ropeOff = 0; this.deltaPos = -1; this.deltaZero = false;
     }
+  }
+
+  /** Hybrid (Qwen3.5) models only: score `ids` with a linear or 1-hidden-layer MLP head on one or more layers' last-token residual state, zero decode steps. */
+  async scoreHead(ids: number[], head: LinearScoreHead, o: DecoderPrefixRequest & { stopAtLayer?: number; prefillPrune?: DecoderGenerateOptions['prefillPrune'] } = {}): Promise<Record<string, number>> {
+    const taps = head.layers ?? [head.layer];
+    if (head.dim !== this.cfg.hidden * taps.length) throw Error(`decoder: the score head is for hidden ${head.dim / taps.length}, the model has ${this.cfg.hidden}`);
+    const hs = await this.prefillHidden(ids, { ...o, taps, stopAtLayer: o.stopAtLayer ?? head.layer });
+    if (hs.length === 1) return applyScoreHead(head, hs[0]);
+    const h = new Float32Array(head.dim);
+    hs.forEach((x, i) => h.set(x, i * this.cfg.hidden));
+    return applyScoreHead(head, h);
   }
 
   /** Compile every pipeline a real request uses: the GEMM prefill path (> 8 tokens), the GEMV

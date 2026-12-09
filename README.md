@@ -247,6 +247,22 @@ for await (const chunk of engine.generate(
 
 `loadDecoder` also takes a URL to a local copy of the weight folder, which is how the shootout above was served. The decoder API is importable on its own from `youxai-webgpu/decoder`.
 
+Zero-decode scoring with a linear or MLP score head (`linear-score-head-v1` / `mlp-score-head-v1`), such as `YouxAI-Labs/youxai-fit-0.8b-webgpu-q4f16`:
+
+```ts
+import { loadDecoder, parseScoreHead } from 'youxai-webgpu';
+
+const base = 'https://huggingface.co/YouxAI-Labs/youxai-fit-0.8b-webgpu-q4f16/resolve/main';
+const engine = await loadDecoder(base, { maxContext: 4096, prefillPrecision: 'hmul' });
+const head = parseScoreHead(await (await fetch(`${base}/score-head-w11a-B-ridge.json`)).json());
+const messages = [
+  { role: 'system', content: systemPrompt },
+  { role: 'user', content: `Context:\n${candidateProfileAndJobDescription}` },
+  { role: 'user', content: scoringPrompt },
+];
+const scores = await engine.scoreHead(engine.encodePrompt(messages), head, { stopAtLayer: 16 });
+```
+
 Gemma 4 E2B:
 
 ```ts
