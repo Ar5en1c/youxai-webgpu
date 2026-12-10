@@ -45,6 +45,8 @@ YouxAI runs the zero-LoRA clean base export `qwen3.5-2b-g32-d8-v140k-broad` (GPT
 
 *As served over the network (JS + other runtime + WASM; `runtimeTotalBytes` in the receipt is 27.4 MB).
 
+The 249 KB in the YouxAI rows is the build measured in this session. Bundled on its own at commit `e3c2f7e` (esbuild, minified), the Qwen engine entry `youxai-webgpu/decoder` is 279,793 bytes today, about 280 kB.
+
 Read the two YouxAI rows separately:
 
 - Plain vs plain is the engine comparison: 2.01x Transformers.js and 3.23x WebLLM, with no drafter anywhere.
