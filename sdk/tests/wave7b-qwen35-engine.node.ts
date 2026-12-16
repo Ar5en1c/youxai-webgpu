@@ -398,8 +398,23 @@ async function run_(): Promise<number> {
     equal([wg.eng.reducePolicy(), wg.eng.adapterInfo.tier, wg.eng.adapterInfo.precision], ['workgroup', 'portable-wg-f16', 'f16'], 'portable-wg-f16 tier');
     wg.eng.dispose();
     const f32 = await loadEngine({ precision: 'f32' });
-    equal([f32.eng.reducePolicy(), f32.eng.adapterInfo.tier, f32.eng.adapterInfo.precision], ['workgroup', 'portable-wg-f32', 'f32'], 'portable-wg-f32 tier');
+    equal([f32.eng.reducePolicy(), f32.eng.adapterInfo.tier, f32.eng.adapterInfo.precision, f32.eng.adapterInfo.portablePrefillSubmitChunk], ['workgroup', 'portable-wg-f32', 'f32', '64'], 'portable-wg-f32 tier');
     f32.eng.dispose();
+
+    // WDDM 2s TDR prefill splitting: fast-sg32-f16 submits 1 command buffer; portable tiers split per <= portablePrefillSubmitChunk tokens.
+    const countSubmits = async (opts: Record<string, unknown>, nTok: number) => {
+      const { eng: e, fake } = await loadEngine({ prefillChunk: 128, maxContext: 256, ...opts });
+      let submits = 0;
+      const origSubmit = fake.device.queue.submit;
+      fake.device.queue.submit = (cbs: any[]) => { submits += 1; return origSubmit(cbs); };
+      await e.prefill(range(nTok));
+      e.dispose();
+      return submits;
+    };
+    equal(await countSubmits({}, 100), 1, 'fast-sg32-f16 keeps single-submit prefill untouched');
+    equal(await countSubmits({ reduce: 'workgroup', portablePrefillSubmitChunk: 32 }, 100), 4, 'portable-wg-f16 splits 100 tokens into 4 x <=32-token submits');
+    equal(await countSubmits({ precision: 'f32' }, 100), 2, 'portable-wg-f32 defaults to 64-token submits (100 -> 2 submits)');
+
     const { eng } = await loadEngine({});
     const c = eng.cfg;
     equal([c.family, eng.reducePolicy(), eng.adapterInfo.tier, c.hybrid?.layerTypes.join(',')], ['qwen3_5_text', 'subgroup', 'fast-sg32-f16', 'delta,delta,delta,attn'], 'engine');

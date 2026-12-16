@@ -1,12 +1,12 @@
 {
-  "measuredAt": "2026-12-16T05:06:40.155Z",
+  "measuredAt": "2026-12-16T17:52:23.417Z",
   "envInfo": {
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
     "hwAdapter": null
   },
   "hw": {
     "fast-sg32-f16": {
-      "loadMs": 7733,
+      "loadMs": 7561.6,
       "adapterInfo": {
         "vendor": "nvidia",
         "architecture": "blackwell",
@@ -70,9 +70,9 @@
             37415
           ],
           "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-          "ttftMs": 36.2,
-          "decodeMs": 141.4,
-          "decodeToks": 219.24,
+          "ttftMs": 30.5,
+          "decodeMs": 80.7,
+          "decodeToks": 384.14,
           "sha": "4fff28607fc7484a"
         },
         {
@@ -113,9 +113,9 @@
             321
           ],
           "text": "I diagnosed a race condition in the data pipeline where concurrent reads caused inconsistent state. I fixed it by adding a lock around the critical section, ensuring atomicity and",
-          "ttftMs": 34.6,
-          "decodeMs": 108.1,
-          "decodeToks": 286.77,
+          "ttftMs": 29.8,
+          "decodeMs": 83.3,
+          "decodeToks": 372.15,
           "sha": "9910f9361ee7eb27"
         },
         {
@@ -156,9 +156,9 @@
             44254
           ],
           "text": "WebGPU compute shaders allow you to execute parallel, data-dependent calculations directly on the GPU without the overhead of a CPU, enabling tasks like image processing, physics simulations",
-          "ttftMs": 34.6,
-          "decodeMs": 101.8,
-          "decodeToks": 304.52,
+          "ttftMs": 29.5,
+          "decodeMs": 81.4,
+          "decodeToks": 380.84,
           "sha": "49767005ac25fc3d"
         }
       ],
@@ -199,8 +199,8 @@
           37415
         ],
         "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-        "ttftMs": 37.5,
-        "decodeToks": 366.43,
+        "ttftMs": 32.2,
+        "decodeToks": 457.23,
         "stats": {
           "eaglePasses": 15,
           "lookupPasses": 0,
@@ -245,8 +245,8 @@
             6,
             5
           ],
-          "encodeMs": 1.0999999642372131,
-          "waitMs": 83.09999996423721,
+          "encodeMs": 0.7000000476837158,
+          "waitMs": 66.09999996423721,
           "drainMs": 0
         },
         "mtpInfo": {
@@ -260,7 +260,7 @@
       "warpRef": null
     },
     "portable-wg-f16": {
-      "loadMs": 2187,
+      "loadMs": 2030.9,
       "adapterInfo": {
         "vendor": "nvidia",
         "architecture": "blackwell",
@@ -270,7 +270,8 @@
         "reduceReason": "forced",
         "precision": "f16",
         "precisionReason": "shader-f16 granted",
-        "tier": "portable-wg-f16"
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1140070272,
@@ -324,9 +325,9 @@
             37415
           ],
           "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-          "ttftMs": 35.2,
-          "decodeMs": 103.1,
-          "decodeToks": 300.68,
+          "ttftMs": 28.3,
+          "decodeMs": 86.2,
+          "decodeToks": 359.63,
           "sha": "4fff28607fc7484a"
         },
         {
@@ -367,9 +368,9 @@
             321
           ],
           "text": "I diagnosed a race condition in the data pipeline where concurrent reads caused inconsistent state. I fixed it by adding a lock around the critical section, ensuring atomicity and",
-          "ttftMs": 37.1,
-          "decodeMs": 100.5,
-          "decodeToks": 308.46,
+          "ttftMs": 29.1,
+          "decodeMs": 89.5,
+          "decodeToks": 346.37,
           "sha": "9910f9361ee7eb27"
         },
         {
@@ -410,9 +411,9 @@
             44254
           ],
           "text": "WebGPU compute shaders allow you to execute parallel, data-dependent calculations directly on the GPU without the overhead of a CPU, enabling tasks like image processing, physics simulations",
-          "ttftMs": 32.5,
-          "decodeMs": 115.1,
-          "decodeToks": 269.33,
+          "ttftMs": 30.2,
+          "decodeMs": 86,
+          "decodeToks": 360.47,
           "sha": "49767005ac25fc3d"
         }
       ],
@@ -453,8 +454,8 @@
           37415
         ],
         "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-        "ttftMs": 32.3,
-        "decodeToks": 406.29,
+        "ttftMs": 34,
+        "decodeToks": 417.79,
         "stats": {
           "eaglePasses": 15,
           "lookupPasses": 0,
@@ -499,8 +500,8 @@
             6,
             5
           ],
-          "encodeMs": 1.199999988079071,
-          "waitMs": 74.19999998807907,
+          "encodeMs": 1.3000001311302185,
+          "waitMs": 72.59999990463257,
           "drainMs": 0
         },
         "mtpInfo": {
@@ -514,7 +515,7 @@
       "warpRef": null
     },
     "portable-wg-f32": {
-      "loadMs": 2001.7,
+      "loadMs": 1895.1,
       "adapterInfo": {
         "vendor": "nvidia",
         "architecture": "blackwell",
@@ -524,7 +525,8 @@
         "reduceReason": "f32 portable tier",
         "precision": "f32",
         "precisionReason": "forced f32",
-        "tier": "portable-wg-f32"
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1140070272,
@@ -578,9 +580,9 @@
             37415
           ],
           "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-          "ttftMs": 23.2,
-          "decodeMs": 91.5,
-          "decodeToks": 338.8,
+          "ttftMs": 23.1,
+          "decodeMs": 89.9,
+          "decodeToks": 344.83,
           "sha": "4fff28607fc7484a"
         },
         {
@@ -621,9 +623,9 @@
             321
           ],
           "text": "I diagnosed a race condition in the data pipeline where concurrent reads caused inconsistent state. I fixed it by adding a lock around the critical section, ensuring atomicity and",
-          "ttftMs": 22.2,
-          "decodeMs": 91.6,
-          "decodeToks": 338.43,
+          "ttftMs": 22,
+          "decodeMs": 88.9,
+          "decodeToks": 348.71,
           "sha": "9910f9361ee7eb27"
         },
         {
@@ -664,9 +666,9 @@
             44254
           ],
           "text": "WebGPU compute shaders allow you to execute parallel, data-dependent calculations directly on the GPU without the overhead of a CPU, enabling tasks like image processing, physics simulations",
-          "ttftMs": 24.1,
-          "decodeMs": 90.9,
-          "decodeToks": 341.03,
+          "ttftMs": 22.1,
+          "decodeMs": 87.9,
+          "decodeToks": 352.67,
           "sha": "49767005ac25fc3d"
         }
       ],
@@ -707,8 +709,8 @@
           37415
         ],
         "text": "Local on-device AI ensures that sensitive user data remains private and never leaves the browser, eliminating the need to transmit information to external servers. This approach significantly reduces latency",
-        "ttftMs": 23.9,
-        "decodeToks": 389.94,
+        "ttftMs": 23.8,
+        "decodeToks": 373.49,
         "stats": {
           "eaglePasses": 15,
           "lookupPasses": 0,
@@ -753,8 +755,8 @@
             6,
             5
           ],
-          "encodeMs": 1.0999999642372131,
-          "waitMs": 77.80000019073486,
+          "encodeMs": 1.0999998450279236,
+          "waitMs": 81.50000023841858,
           "drainMs": 0
         },
         "mtpInfo": {
@@ -771,7 +773,7 @@
           140165
         ],
         "text": "=",
-        "totalMs": 103,
+        "totalMs": 95.3,
         "deviceErrors": {
           "lostReason": null,
           "errors": []
@@ -785,7 +787,8 @@
           "reduceReason": "f32 portable tier",
           "precision": "f32",
           "precisionReason": "forced f32",
-          "tier": "portable-wg-f32"
+          "tier": "portable-wg-f32",
+          "portablePrefillSubmitChunk": "64"
         }
       }
     }

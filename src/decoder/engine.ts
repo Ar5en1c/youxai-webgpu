@@ -367,6 +367,10 @@ export interface EngineOptions {
    * pure core WebGPU 1.0 f32 portable kernels (zero shader-f16, zero subgroups) on hybrid qwen3_5_text models.
    * 'f32' forces the portable f32 kernel tier even on shader-f16 adapters (testing and validation). */
   precision?: 'auto' | 'f32';
+  /** Maximum prefill tokens submitted per GPU command buffer on portable tiers (`portable-wg-f16` and
+   * `portable-wg-f32`). Prevents Windows WDDM 2-second TDR device loss on slow integrated GPUs while leaving
+   * `fast-sg32-f16` completely untouched. Default 64 (min 8). */
+  portablePrefillSubmitChunk?: number;
   /** Fetch used for every model file (config, tokenizer, weights); default the global fetch. The SDK
    * passes an OPFS-backed one so a second load reads from disk. Host side only. */
   fetch?: typeof fetch;
@@ -638,6 +642,12 @@ export class Qwen3Engine {
   private rollOps = new Map<number, { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[]>();
   private passColDyn = new Map<number, Qwen3Engine['colDyn']>();
   private get hy(): boolean { return this.cfg.hybrid !== undefined; }
+  private get isPortableTier(): boolean { return this.reduce === 'workgroup' || !this.hasF16; }
+  /** Max prefill tokens per GPU queue.submit() on portable tiers (default 64, prevents Windows 2s WDDM TDR). */
+  private portableSubmitChunk(): number {
+    const raw = this.opts.portablePrefillSubmitChunk ?? 64;
+    return Math.max(8, Math.floor(raw));
+  }
   /** Why the last generate() ended: 'json' (stopOnJsonComplete saw the object close), 'eos', 'length' (the token budget) or 'aborted' (the consumer stopped reading). Null before the first. */
   lastStopReason: 'json' | 'eos' | 'length' | 'aborted' | 'loop' | null = null;
   /** Prompt tokens the last generate() / prefillPrompt() did not prefill because the live cache or a prefix snapshot already held them (0 on a cold prompt). */
@@ -775,6 +785,7 @@ export class Qwen3Engine {
       e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
       e.adapterInfo.precision = hasF16 ? 'f16' : 'f32'; e.adapterInfo.precisionReason = precisionWhy;
       e.adapterInfo.tier = tier;
+      if (e.isPortableTier) e.adapterInfo.portablePrefillSubmitChunk = String(e.portableSubmitChunk());
       await e.loadWeights(`${root}/model.safetensors`);
       e.allocate();
       e.initPrefixCache();
@@ -1127,10 +1138,10 @@ export class Qwen3Engine {
     this.dispatch(pass, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [1, 1, 1]);
   }
 
-  /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. */
-  private encodePrefill(enc: GPUCommandEncoder, ids: number[], snap: { at: number; buf: GPUBuffer } | null = null) {
+  /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. Returns the active encoder (unchanged on fast-sg32-f16; per-chunk submitted on portable hybrid tiers). */
+  private encodePrefill(enc: GPUCommandEncoder, ids: number[], snap: { at: number; buf: GPUBuffer } | null = null): GPUCommandEncoder {
     const step = this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS;
-    if (this.hy) { this.encodePrefillHybrid(enc, ids, step, snap); return; }
+    if (this.hy) return this.encodePrefillHybrid(enc, ids, step, snap);
     for (let s = 0; s < ids.length; s += step) {
       const part = ids.slice(s, s + step);
       // ids for this chunk go in through a copy so the encoder stays ordered with earlier chunks.
@@ -1145,6 +1156,7 @@ export class Qwen3Engine {
       else this.encodeGemvColumns(enc, part.length, this.pos, last);
       this.pos += part.length;
     }
+    return enc;
   }
 
   // ------------------------------------------------------------------------------------ Qwen3.5 (hybrid)
@@ -1292,11 +1304,15 @@ export class Qwen3Engine {
   }
 
   /** The hybrid prefill loop: chunks of `step`, cut at `snap.at` (so the recurrent state exists at exactly that position) where the snapshot copy is encoded.
+   *  On portable tiers (`portable-wg-f16`, `portable-wg-f32`), caps chunk size to `portablePrefillSubmitChunk` (default 64) and flushes each non-final
+   *  chunk via `device.queue.submit()` to stay well under Windows WDDM's 2-second TDR limit; `fast-sg32-f16` stays untouched in one encoder.
    *  Tap `xo` (absent = as before): chunks from position `fullTo` on run only layers [0, stopAt); the last chunk carries `taps`. */
   private encodePrefillHybrid(enc: GPUCommandEncoder, ids: number[], step: number, snap: { at: number; buf: GPUBuffer } | null, withHead = true,
-    xo: { stopAt?: number; fullTo?: number; taps?: { after: number; row: number }[] } = {}) {
+    xo: { stopAt?: number; fullTo?: number; taps?: { after: number; row: number }[] } = {}): GPUCommandEncoder {
+    const splitPortable = this.isPortableTier;
+    const effStep = splitPortable ? Math.min(step, this.portableSubmitChunk()) : step;
     for (let s = 0; s < ids.length;) {
-      let e = Math.min(s + step, ids.length);
+      let e = Math.min(s + effStep, ids.length);
       if (snap && this.pos < snap.at && this.pos + (e - s) > snap.at) e = s + (snap.at - this.pos);
       const part = ids.slice(s, e);
       const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
@@ -1313,8 +1329,14 @@ export class Qwen3Engine {
         else this.encodeMtpChunk(enc, this.pos - part.length, part.length, false);
       }
       if (snap && this.pos === snap.at) this.encodeDeltaCopy(enc, snap.buf, false);
+      if (splitPortable && !last) {
+        this.device.queue.submit([enc.finish()]);
+        this.uniUsed = 0;
+        enc = this.device.createCommandEncoder();
+      }
       s = e;
     }
+    return enc;
   }
 
   // ------------------------------------------------------------------------------------ Wave 9A: pruned prefill
@@ -1354,10 +1376,10 @@ export class Qwen3Engine {
     const keep = Math.max(0, Math.min(1, P.keep));
     if (e1 - e0 < 64) {
       this.lastPruneStats = { region: N - P0, eligible: Math.max(0, e1 - e0), dropped: 0, kept: N - P0, layer, queries: Qn, fallback: true };
-      const enc = d.createCommandEncoder();
+      let enc = d.createCommandEncoder();
       this.uniUsed = 0;
-      if (xo.taps) this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: xo.taps });
-      else this.encodePrefill(enc, ids.slice(this.pos), snap);
+      if (xo.taps) enc = this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: xo.taps });
+      else enc = this.encodePrefill(enc, ids.slice(this.pos), snap);
       this.markPos();
       this.cached = ids.slice();
       return { enc, known: null };
@@ -1366,9 +1388,9 @@ export class Qwen3Engine {
     const gather = this.pipe('prune-gather', gatherRowsWgsl);
     // Phase 0 + A: the shared part normally, then layers 0..layer over [P0, N), stashing each chunk's hidden states. Chunks are aligned to the
     // end so the last one (whose layer-`layer` queries score the keys) is a full chunk.
-    const enc = d.createCommandEncoder();
+    let enc = d.createCommandEncoder();
     this.uniUsed = 0;
-    if (P0 > this.pos) this.encodePrefillHybrid(enc, ids.slice(this.pos, P0), step, snap, false);
+    if (P0 > this.pos) enc = this.encodePrefillHybrid(enc, ids.slice(this.pos, P0), step, snap, false);
     const M = N - P0, par0 = this.convPar;
     let lastT = 0;
     for (let s = 0; s < M;) {
@@ -1689,9 +1711,9 @@ export class Qwen3Engine {
     if (this.hy && this.deltaPos !== this.pos) throw Error(`decoder: the DeltaNet state holds ${this.deltaPos} tokens but the write position is ${this.pos}; reset() first`);
     this.markPos();
     const start = this.pos;
-    const enc = this.device.createCommandEncoder();
+    let enc = this.device.createCommandEncoder();
     this.uniUsed = 0;
-    this.encodePrefill(enc, ids, snap);
+    enc = this.encodePrefill(enc, ids, snap);
     this.markPos();
     for (let i = 0; i < ids.length; i++) this.cached[start + i] = ids[i];
     return this.submitAndReadId(enc);
@@ -2677,7 +2699,7 @@ export class Qwen3Engine {
     }
     try {
       this.lastReusedTokens = this.prefixCache ? this.reusePrompt(promptIds) : 0;
-      const enc = this.device.createCommandEncoder();
+      let enc = this.device.createCommandEncoder();
       this.uniUsed = 0;
       if (useMtp) {
         // The MTP rows this request reads must be exact: rows 0..R-2 of a reused prefix from earlier MTP work, row R-1 recomputed here from the
@@ -2704,7 +2726,7 @@ export class Qwen3Engine {
         const r = await this.prefillPruned(promptIds, prune, this.planDeltaSnap(promptIds, o));
         firstRead = this.submitWithRead(r.enc); knownPrefix = r.known;
       } else {
-        this.encodePrefill(enc, promptIds.slice(this.pos), this.hy ? this.planDeltaSnap(promptIds, o) : null);
+        enc = this.encodePrefill(enc, promptIds.slice(this.pos), this.hy ? this.planDeltaSnap(promptIds, o) : null);
         this.markPos();
         this.cached = promptIds.slice();
       }
@@ -3107,7 +3129,7 @@ export class Qwen3Engine {
       else {
         enc = this.device.createCommandEncoder();
         this.uniUsed = 0;
-        this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: tapRows });
+        enc = this.encodePrefillHybrid(enc, ids.slice(this.pos), this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS, snap, false, { stopAt, fullTo: snap?.at, taps: tapRows });
       }
       const bytes = taps.length * hid * 4;
       enc.copyBufferToBuffer(tb.taps, 0, tb.read, 0, bytes);

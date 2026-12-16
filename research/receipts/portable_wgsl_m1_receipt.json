@@ -1,5 +1,5 @@
 {
-  "measuredAt": "2026-12-16T04:24:06.432Z",
+  "measuredAt": "2026-12-16T17:50:23.669Z",
   "machine": "Apple M1 (macOS)",
   "envInfo": {
     "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -47,7 +47,7 @@
   },
   "apply2b": {
     "fast-sg32-f16": {
-      "loadMs": 2034.800000011921,
+      "loadMs": 4188.800000011921,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -126,9 +126,9 @@
             21610
           ],
           "text": "I am eager to join your team to contribute to the design and scaling of distributed systems, where I can apply my expertise in high-concurrency environments. My background in [your specific skill] aligns perfectly with the challenges you face in ensuring",
-          "ttftMs": 154.7000000178814,
-          "decodeMs": 939.0999999940395,
-          "decodeToks": 50.04791821988958,
+          "ttftMs": 154.5,
+          "decodeMs": 1124.800000011921,
+          "decodeToks": 41.785206258447616,
           "stopReason": "length",
           "sha": "650feeab71ed3c49"
         },
@@ -186,9 +186,9 @@
             25015
           ],
           "text": "I diagnosed a latency bug where a slow database query caused cascading failures in a microservice chain. I fixed it by adding circuit breakers and caching results, reducing response time from 200ms to 15ms and preventing",
-          "ttftMs": 157.09999999403954,
-          "decodeMs": 943.5,
-          "decodeToks": 49.8145204027557,
+          "ttftMs": 164.59999999403954,
+          "decodeMs": 1079.4000000059605,
+          "decodeToks": 43.54270891211827,
           "stopReason": "length",
           "sha": "a283e247bd0c0d7c"
         },
@@ -246,9 +246,9 @@
             264
           ],
           "text": "I guide junior engineers through code reviews by first highlighting specific, actionable improvements to their logic and structure, then providing clear examples of how to refactor those changes to meet best practices. This approach ensures they learn not just the \"what\" of a",
-          "ttftMs": 158.40000000596046,
-          "decodeMs": 939,
-          "decodeToks": 50.053248136315226,
+          "ttftMs": 160.7999999821186,
+          "decodeMs": 1013.7000000178814,
+          "decodeToks": 46.364802208908884,
           "stopReason": "length",
           "sha": "4dd39e933c9b86d3"
         },
@@ -306,9 +306,9 @@
             82949
           ],
           "text": "I have extensive experience working with **TypeScript** and **WebGPU compute shaders** in the context of building high-performance, type-safe graphics applications. Here is a brief overview of my approach and key insights:\n\n### 1. TypeScript",
-          "ttftMs": 156.80000001192093,
-          "decodeMs": 941.3000000119209,
-          "decodeToks": 49.93094656263123,
+          "ttftMs": 159.30000001192093,
+          "decodeMs": 1029,
+          "decodeToks": 45.6754130223518,
           "stopReason": "length",
           "sha": "15c95495e46073af"
         },
@@ -366,9 +366,9 @@
             271
           ],
           "text": "Building developer tools for local AI inference is a fascinating intersection of hardware optimization, privacy, and practical utility. What truly interests me about this space is how these tools bridge the gap between **high-performance local execution** and **developer accessibility**.\n\n",
-          "ttftMs": 151.69999998807907,
-          "decodeMs": 946.6999999880791,
-          "decodeToks": 49.64613922107513,
+          "ttftMs": 160,
+          "decodeMs": 1007.8000000119209,
+          "decodeToks": 46.63623734812865,
           "stopReason": "length",
           "sha": "0b1647dab6bcd8ec"
         },
@@ -426,9 +426,9 @@
             16
           ],
           "text": "As a project lead for the **Q3 Supply Chain Optimization Initiative**, I led a cross-functional team comprising supply chain engineers, logistics planners, data scientists, and regulatory compliance officers. Our primary goal was to reduce delivery lead times by 1",
-          "ttftMs": 157.69999998807907,
-          "decodeMs": 939.6999999880791,
-          "decodeToks": 50.01596254187106,
+          "ttftMs": 160.5,
+          "decodeMs": 1019,
+          "decodeToks": 46.123650637880274,
           "stopReason": "length",
           "sha": "f255da6f325b371b"
         },
@@ -486,9 +486,9 @@
             13
           ],
           "text": "Prioritizing conflicting feature requests from enterprise customers requires a structured approach that balances immediate business impact, strategic alignment, and customer satisfaction. Here’s a step-by-step framework to help you make data-driven decisions:\n\n---\n\n### **1.",
-          "ttftMs": 157.5,
-          "decodeMs": 953.2999999821186,
-          "decodeToks": 49.302423162573795,
+          "ttftMs": 159.40000000596046,
+          "decodeMs": 1011.5999999940395,
+          "decodeToks": 46.46105179940385,
           "stopReason": "length",
           "sha": "fdbb03ece2202795"
         },
@@ -546,9 +546,9 @@
             19
           ],
           "text": "**Vague Problem:** \"Our app is too slow for users.\"\n\n**Measurable Metric:** \"Reduce page load time from 4.5 seconds to under 2.0 seconds for 95% of users on 4",
-          "ttftMs": 157,
-          "decodeMs": 938,
-          "decodeToks": 50.10660980810235,
+          "ttftMs": 158.69999998807907,
+          "decodeMs": 1028.2000000178814,
+          "decodeToks": 45.710951176018895,
           "stopReason": "length",
           "sha": "76a4c62af7c22ce2"
         },
@@ -606,9 +606,9 @@
             8873
           ],
           "text": "Testing numerical precision when quantizing neural network weights is a critical process to ensure that the quantization does not degrade the model's performance or introduce instability. The goal is to find the optimal quantization level (e.g., 4-bit INT",
-          "ttftMs": 158.09999999403954,
-          "decodeMs": 938.1999999880791,
-          "decodeToks": 50.09592837411766,
+          "ttftMs": 160.7999999821186,
+          "decodeMs": 1037,
+          "decodeToks": 45.32304725168756,
           "stopReason": "length",
           "sha": "f583fb52afac34d4"
         },
@@ -666,9 +666,9 @@
             220
           ],
           "text": "Privacy-preserving on-device execution is critical for browser assistants because it addresses the fundamental conflict between the need for powerful AI capabilities and the strict security requirements of modern browsers. Here is a detailed breakdown of why this approach is essential:\n\n### ",
-          "ttftMs": 158.19999998807907,
-          "decodeMs": 951.5,
-          "decodeToks": 49.395691014188124,
+          "ttftMs": 160.2999999821186,
+          "decodeMs": 1034.5999999940395,
+          "decodeToks": 45.42818480598373,
           "stopReason": "length",
           "sha": "5e71188c1af784f6"
         }
@@ -727,9 +727,9 @@
             303,
             21610
           ],
-          "ttftMs": 163.19999998807907,
-          "decodeMs": 571.2000000178814,
-          "decodeToks": 82.28291316269025,
+          "ttftMs": 169.30000001192093,
+          "decodeMs": 608.5,
+          "decodeToks": 77.2391125718981,
           "stats": {
             "eaglePasses": 22,
             "lookupPasses": 0,
@@ -774,8 +774,8 @@
               6,
               10
             ],
-            "encodeMs": 9.300000011920929,
-            "waitMs": 557.6999999582767,
+            "encodeMs": 8.200000017881393,
+            "waitMs": 597.1000000238419,
             "drainMs": 0
           },
           "mtpInfo": {
@@ -839,9 +839,9 @@
             321,
             25015
           ],
-          "ttftMs": 172.7999999821186,
-          "decodeMs": 675,
-          "decodeToks": 69.62962962962963,
+          "ttftMs": 174.30000001192093,
+          "decodeMs": 735.9000000059605,
+          "decodeToks": 63.86737328389635,
           "stats": {
             "eaglePasses": 26,
             "lookupPasses": 0,
@@ -886,8 +886,8 @@
               6,
               8
             ],
-            "encodeMs": 11.099999994039536,
-            "waitMs": 660.0999999940395,
+            "encodeMs": 6.600000023841858,
+            "waitMs": 727.4999999701977,
             "drainMs": 0
           },
           "mtpInfo": {
@@ -951,9 +951,9 @@
             314,
             264
           ],
-          "ttftMs": 170.89999997615814,
-          "decodeMs": 852,
-          "decodeToks": 55.16431924882629,
+          "ttftMs": 164.2999999821186,
+          "decodeMs": 925.5999999940395,
+          "decodeToks": 50.77787381190866,
           "stats": {
             "eaglePasses": 33,
             "lookupPasses": 0,
@@ -998,9 +998,9 @@
               7,
               4
             ],
-            "encodeMs": 11.799999982118607,
-            "waitMs": 836.8000000119209,
-            "drainMs": 25.400000005960464
+            "encodeMs": 9.200000017881393,
+            "waitMs": 912.5999999940395,
+            "drainMs": 28.599999994039536
           },
           "mtpInfo": {
             "reusedTokens": 0,
@@ -1016,17 +1016,17 @@
         "tier": "fast-sg32-f16",
         "reduce": "subgroup",
         "precision": "f16",
-        "loadMs": 2034.8,
-        "meanDecodeToks": 49.84,
-        "meanTtftMs": 156.7,
+        "loadMs": 4188.8,
+        "meanDecodeToks": 45.31,
+        "meanTtftMs": 159.9,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
-        "mtpMeanDecodeToks": 69.03
+        "mtpMeanDecodeToks": 63.96
       }
     },
     "portable-wg-f16": {
-      "loadMs": 1878.9000000059605,
+      "loadMs": 2006.800000011921,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -1036,7 +1036,8 @@
         "reduceReason": "forced",
         "precision": "f16",
         "precisionReason": "shader-f16 granted",
-        "tier": "portable-wg-f16"
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1140070272,
@@ -1105,9 +1106,9 @@
             21610
           ],
           "text": "I am eager to join your team to contribute to the design and scaling of distributed systems, where I can apply my expertise in high-concurrency environments. My background in [your specific skill] aligns perfectly with the challenges you face in ensuring",
-          "ttftMs": 153.59999999403954,
-          "decodeMs": 988.5,
-          "decodeToks": 47.5467880627213,
+          "ttftMs": 159.90000000596046,
+          "decodeMs": 1132.4000000059605,
+          "decodeToks": 41.50476863277341,
           "stopReason": "length",
           "sha": "650feeab71ed3c49"
         },
@@ -1165,9 +1166,9 @@
             25015
           ],
           "text": "I diagnosed a latency bug where a slow database query caused cascading failures in a microservice chain. I fixed it by adding circuit breakers and caching results, reducing response time from 200ms to 15ms and preventing",
-          "ttftMs": 158.2000000178814,
-          "decodeMs": 976.0999999940395,
-          "decodeToks": 48.15080422117304,
+          "ttftMs": 156.19999998807907,
+          "decodeMs": 1088.5,
+          "decodeToks": 43.17868626550299,
           "stopReason": "length",
           "sha": "a283e247bd0c0d7c"
         },
@@ -1225,9 +1226,9 @@
             264
           ],
           "text": "I guide junior engineers through code reviews by first highlighting specific, actionable improvements to their logic and structure, then providing clear examples of how to refactor those changes to meet best practices. This approach ensures they learn not just the \"what\" of a",
-          "ttftMs": 158.7000000178814,
-          "decodeMs": 976.0999999940395,
-          "decodeToks": 48.15080422117304,
+          "ttftMs": 154.7000000178814,
+          "decodeMs": 1082.5999999940395,
+          "decodeToks": 43.41400332556694,
           "stopReason": "length",
           "sha": "4dd39e933c9b86d3"
         },
@@ -1285,9 +1286,9 @@
             82949
           ],
           "text": "I have extensive experience working with **TypeScript** and **WebGPU compute shaders** in the context of building high-performance, type-safe graphics applications. Here is a brief overview of my approach and key insights:\n\n### 1. TypeScript",
-          "ttftMs": 152.40000000596046,
-          "decodeMs": 979,
-          "decodeToks": 48.00817160367722,
+          "ttftMs": 160.09999999403954,
+          "decodeMs": 1043.5,
+          "decodeToks": 45.040728318160035,
           "stopReason": "length",
           "sha": "15c95495e46073af"
         },
@@ -1345,9 +1346,9 @@
             271
           ],
           "text": "Building developer tools for local AI inference is a fascinating intersection of hardware optimization, privacy, and practical utility. What truly interests me about this space is how these tools bridge the gap between **high-performance local execution** and **developer accessibility**.\n\n",
-          "ttftMs": 158.7999999821186,
-          "decodeMs": 975.6000000238419,
-          "decodeToks": 48.17548175364023,
+          "ttftMs": 158.39999997615814,
+          "decodeMs": 1080.2000000178814,
+          "decodeToks": 43.510461025015715,
           "stopReason": "length",
           "sha": "0b1647dab6bcd8ec"
         },
@@ -1405,9 +1406,9 @@
             16
           ],
           "text": "As a project lead for the **Q3 Supply Chain Optimization Initiative**, I led a cross-functional team comprising supply chain engineers, logistics planners, data scientists, and regulatory compliance officers. Our primary goal was to reduce delivery lead times by 1",
-          "ttftMs": 158.09999999403954,
-          "decodeMs": 978.8000000119209,
-          "decodeToks": 48.017981200886375,
+          "ttftMs": 158.5,
+          "decodeMs": 1074.300000011921,
+          "decodeToks": 43.749418225336,
           "stopReason": "length",
           "sha": "f255da6f325b371b"
         },
@@ -1465,9 +1466,9 @@
             13
           ],
           "text": "Prioritizing conflicting feature requests from enterprise customers requires a structured approach that balances immediate business impact, strategic alignment, and customer satisfaction. Here’s a step-by-step framework to help you make data-driven decisions:\n\n---\n\n### **1.",
-          "ttftMs": 158.19999998807907,
-          "decodeMs": 976.0999999940395,
-          "decodeToks": 48.15080422117304,
+          "ttftMs": 161.69999998807907,
+          "decodeMs": 1101.9000000059605,
+          "decodeToks": 42.653598329926275,
           "stopReason": "length",
           "sha": "fdbb03ece2202795"
         },
@@ -1525,9 +1526,9 @@
             19
           ],
           "text": "**Vague Problem:** \"Our app is too slow for users.\"\n\n**Measurable Metric:** \"Reduce page load time from 4.5 seconds to under 2.0 seconds for 95% of users on 4",
-          "ttftMs": 158.90000000596046,
-          "decodeMs": 977,
-          "decodeToks": 48.106448311156605,
+          "ttftMs": 163.09999999403954,
+          "decodeMs": 1078.300000011921,
+          "decodeToks": 43.58712788600612,
           "stopReason": "length",
           "sha": "76a4c62af7c22ce2"
         },
@@ -1585,9 +1586,9 @@
             8873
           ],
           "text": "Testing numerical precision when quantizing neural network weights is a critical process to ensure that the quantization does not degrade the model's performance or introduce instability. The goal is to find the optimal quantization level (e.g., 4-bit INT",
-          "ttftMs": 158.2999999821186,
-          "decodeMs": 981.4000000059605,
-          "decodeToks": 47.890768289906816,
+          "ttftMs": 160.10000002384186,
+          "decodeMs": 1092.2999999821186,
+          "decodeToks": 43.02847203219757,
           "stopReason": "length",
           "sha": "f583fb52afac34d4"
         },
@@ -1645,9 +1646,9 @@
             220
           ],
           "text": "Privacy-preserving on-device execution is critical for browser assistants because it addresses the fundamental conflict between the need for powerful AI capabilities and the strict security requirements of modern browsers. Here is a detailed breakdown of why this approach is essential:\n\n### ",
-          "ttftMs": 156.89999997615814,
-          "decodeMs": 978.4000000059605,
-          "decodeToks": 48.03761242816197,
+          "ttftMs": 157,
+          "decodeMs": 1109.5,
+          "decodeToks": 42.361424064894095,
           "stopReason": "length",
           "sha": "5e71188c1af784f6"
         }
@@ -1706,9 +1707,9 @@
             303,
             21610
           ],
-          "ttftMs": 172.59999999403954,
-          "decodeMs": 793.9000000059605,
-          "decodeToks": 59.20141075657782,
+          "ttftMs": 173,
+          "decodeMs": 860.1999999880791,
+          "decodeToks": 54.638456173740224,
           "stats": {
             "eaglePasses": 22,
             "lookupPasses": 0,
@@ -1753,8 +1754,8 @@
               6,
               10
             ],
-            "encodeMs": 6.800000011920929,
-            "waitMs": 784.8999999761581,
+            "encodeMs": 5.099999964237213,
+            "waitMs": 852.8000000119209,
             "drainMs": 0
           },
           "mtpInfo": {
@@ -1818,9 +1819,9 @@
             321,
             25015
           ],
-          "ttftMs": 178.59999999403954,
-          "decodeMs": 935.9000000059605,
-          "decodeToks": 50.21904049545963,
+          "ttftMs": 184,
+          "decodeMs": 994.2999999821186,
+          "decodeToks": 47.26943578481871,
           "stats": {
             "eaglePasses": 26,
             "lookupPasses": 0,
@@ -1865,8 +1866,8 @@
               6,
               8
             ],
-            "encodeMs": 8.90000006556511,
-            "waitMs": 923.5,
+            "encodeMs": 6.600000083446503,
+            "waitMs": 984.7000000178814,
             "drainMs": 0
           },
           "mtpInfo": {
@@ -1930,9 +1931,9 @@
             314,
             264
           ],
-          "ttftMs": 174.69999998807907,
-          "decodeMs": 1187,
-          "decodeToks": 39.59561920808762,
+          "ttftMs": 185.5,
+          "decodeMs": 1265.5,
+          "decodeToks": 37.13947056499407,
           "stats": {
             "eaglePasses": 33,
             "lookupPasses": 0,
@@ -1977,9 +1978,9 @@
               7,
               4
             ],
-            "encodeMs": 12.099999964237213,
-            "waitMs": 1170.7999999821186,
-            "drainMs": 35.79999998211861
+            "encodeMs": 4.800000011920929,
+            "waitMs": 1258.3000000417233,
+            "drainMs": 37
           },
           "mtpInfo": {
             "reusedTokens": 0,
@@ -1995,17 +1996,17 @@
         "tier": "portable-wg-f16",
         "reduce": "workgroup",
         "precision": "f16",
-        "loadMs": 1878.9,
-        "meanDecodeToks": 48.02,
-        "meanTtftMs": 157.2,
+        "loadMs": 2006.8,
+        "meanDecodeToks": 43.2,
+        "meanTtftMs": 159,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
-        "mtpMeanDecodeToks": 49.67
+        "mtpMeanDecodeToks": 46.35
       }
     },
     "portable-wg-f32": {
-      "loadMs": 2115.9000000059605,
+      "loadMs": 1999.300000011921,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -2015,7 +2016,8 @@
         "reduceReason": "f32 portable tier",
         "precision": "f32",
         "precisionReason": "forced f32",
-        "tier": "portable-wg-f32"
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1140070272,
@@ -2032,7 +2034,7 @@
       "runs": [
         {
           "i": 0,
-          "tokens": 46,
+          "tokens": 48,
           "ids": [
             40,
             1042,
@@ -2051,13 +2053,25 @@
             314,
             4069,
             5711,
+            11,
+            1328,
+            353,
+            626,
+            3642,
+            819,
+            17961,
+            303,
+            1488,
+            14291,
+            15346,
+            20815,
             13,
             2902,
             3843,
             303,
             497,
             20810,
-            9389,
+            3029,
             9571,
             60,
             5080,
@@ -2069,24 +2083,14 @@
             487,
             3435,
             303,
-            21610,
-            1488,
-            17318,
-            321,
-            4872,
-            3781,
-            6102,
-            45840,
-            43878,
-            13,
-            140158
+            21610
           ],
-          "text": "I am eager to join your team to contribute to the design and scaling of distributed systems. My background in [your relevant skill] aligns perfectly with the challenges you face in ensuring high availability and performance across complex infrastructures.",
-          "ttftMs": 212.5,
-          "decodeMs": 1018.7000000178814,
-          "decodeToks": 44.17394718681664,
-          "stopReason": "eos",
-          "sha": "59813f34c6f13cde"
+          "text": "I am eager to join your team to contribute to the design and scaling of distributed systems, where I can apply my expertise in high-concurrency environments. My background in [your specific skill] aligns perfectly with the challenges you face in ensuring",
+          "ttftMs": 229.40000000596046,
+          "decodeMs": 1105.0999999940395,
+          "decodeToks": 42.530087775091395,
+          "stopReason": "length",
+          "sha": "650feeab71ed3c49"
         },
         {
           "i": 1,
@@ -2142,9 +2146,9 @@
             25015
           ],
           "text": "I diagnosed a latency bug where a slow database query caused cascading failures in a microservice chain. I fixed it by adding circuit breakers and caching results, reducing response time from 200ms to 15ms and preventing",
-          "ttftMs": 223,
-          "decodeMs": 978.7000000178814,
-          "decodeToks": 48.022887502954205,
+          "ttftMs": 223.40000000596046,
+          "decodeMs": 1062.7000000178814,
+          "decodeToks": 44.22696904037749,
           "stopReason": "length",
           "sha": "a283e247bd0c0d7c"
         },
@@ -2202,9 +2206,9 @@
             264
           ],
           "text": "I guide junior engineers through code reviews by first highlighting specific, actionable improvements to their logic and structure, then providing clear examples of how to refactor those changes to meet best practices. This approach ensures they learn not just the \"what\" of a",
-          "ttftMs": 222.30000001192093,
-          "decodeMs": 979.0999999940395,
-          "decodeToks": 48.00326830792169,
+          "ttftMs": 223.40000000596046,
+          "decodeMs": 1125.8999999761581,
+          "decodeToks": 41.744382272844184,
           "stopReason": "length",
           "sha": "4dd39e933c9b86d3"
         },
@@ -2262,9 +2266,9 @@
             82949
           ],
           "text": "I have extensive experience working with **TypeScript** and **WebGPU compute shaders** in the context of building high-performance, type-safe graphics applications. Here is a brief overview of my approach and key insights:\n\n### 1. TypeScript",
-          "ttftMs": 222.60000002384186,
-          "decodeMs": 978.8999999761581,
-          "decodeToks": 48.01307590269151,
+          "ttftMs": 228.5,
+          "decodeMs": 1068.9000000059605,
+          "decodeToks": 43.97043689750016,
           "stopReason": "length",
           "sha": "15c95495e46073af"
         },
@@ -2322,9 +2326,9 @@
             271
           ],
           "text": "Building developer tools for local AI inference is a fascinating intersection of hardware optimization, privacy, and practical utility. What truly interests me about this space is how these tools bridge the gap between **high-performance local execution** and **developer accessibility**.\n\n",
-          "ttftMs": 221.2999999821186,
-          "decodeMs": 975.8000000119209,
-          "decodeToks": 48.16560770590881,
+          "ttftMs": 224,
+          "decodeMs": 1085.300000011921,
+          "decodeToks": 43.30599834099673,
           "stopReason": "length",
           "sha": "0b1647dab6bcd8ec"
         },
@@ -2382,9 +2386,9 @@
             16
           ],
           "text": "As a project lead for the **Q3 Supply Chain Optimization Initiative**, I led a cross-functional team comprising supply chain engineers, logistics planners, data scientists, and regulatory compliance officers. Our primary goal was to reduce delivery lead times by 1",
-          "ttftMs": 221.09999999403954,
-          "decodeMs": 978.2000000178814,
-          "decodeToks": 48.04743406168559,
+          "ttftMs": 220.90000000596046,
+          "decodeMs": 1212,
+          "decodeToks": 38.77887788778878,
           "stopReason": "length",
           "sha": "f255da6f325b371b"
         },
@@ -2442,9 +2446,9 @@
             13
           ],
           "text": "Prioritizing conflicting feature requests from enterprise customers requires a structured approach that balances immediate business impact, strategic alignment, and customer satisfaction. Here’s a step-by-step framework to help you make data-driven decisions:\n\n---\n\n### **1.",
-          "ttftMs": 220.90000000596046,
-          "decodeMs": 977.6999999880791,
-          "decodeToks": 48.07200572831447,
+          "ttftMs": 218.19999998807907,
+          "decodeMs": 1047.2000000178814,
+          "decodeToks": 44.88158899846969,
           "stopReason": "length",
           "sha": "fdbb03ece2202795"
         },
@@ -2502,9 +2506,9 @@
             19
           ],
           "text": "**Vague Problem:** \"Our app is too slow for users.\"\n\n**Measurable Metric:** \"Reduce page load time from 4.5 seconds to under 2.0 seconds for 95% of users on 4",
-          "ttftMs": 222.7000000178814,
-          "decodeMs": 984,
-          "decodeToks": 47.764227642276424,
+          "ttftMs": 225.19999998807907,
+          "decodeMs": 1066.300000011921,
+          "decodeToks": 44.07765169227661,
           "stopReason": "length",
           "sha": "76a4c62af7c22ce2"
         },
@@ -2562,9 +2566,9 @@
             8873
           ],
           "text": "Testing numerical precision when quantizing neural network weights is a critical process to ensure that the quantization does not degrade the model's performance or introduce instability. The goal is to find the optimal quantization level (e.g., 4-bit INT",
-          "ttftMs": 221.40000000596046,
-          "decodeMs": 982.0999999940395,
-          "decodeToks": 47.85663374430837,
+          "ttftMs": 221.30000001192093,
+          "decodeMs": 1056.699999988079,
+          "decodeToks": 44.47809217425023,
           "stopReason": "length",
           "sha": "f583fb52afac34d4"
         },
@@ -2622,9 +2626,9 @@
             220
           ],
           "text": "Privacy-preserving on-device execution is critical for browser assistants because it addresses the fundamental conflict between the need for powerful AI capabilities and the strict security requirements of modern browsers. Here is a detailed breakdown of why this approach is essential:\n\n### ",
-          "ttftMs": 222,
-          "decodeMs": 976.2000000178814,
-          "decodeToks": 48.1458717467108,
+          "ttftMs": 224.10000002384186,
+          "decodeMs": 1038.3999999761581,
+          "decodeToks": 45.26194144942135,
           "stopReason": "length",
           "sha": "5e71188c1af784f6"
         }
@@ -2681,9 +2685,9 @@
             13,
             140158
           ],
-          "ttftMs": 240.19999998807907,
-          "decodeMs": 837.6000000238419,
-          "decodeToks": 53.72492836523293,
+          "ttftMs": 245.09999999403954,
+          "decodeMs": 866.8000000119209,
+          "decodeToks": 51.915089985441995,
           "stats": {
             "eaglePasses": 21,
             "lookupPasses": 0,
@@ -2728,9 +2732,9 @@
               8,
               8
             ],
-            "encodeMs": 7.699999958276749,
-            "waitMs": 826.6999999880791,
-            "drainMs": 0.09999999403953552
+            "encodeMs": 7.4000000059604645,
+            "waitMs": 856.9000000059605,
+            "drainMs": 0
           },
           "mtpInfo": {
             "reusedTokens": 0,
@@ -2793,9 +2797,9 @@
             321,
             25015
           ],
-          "ttftMs": 248.5,
-          "decodeMs": 983.5,
-          "decodeToks": 47.78851042196238,
+          "ttftMs": 252.90000000596046,
+          "decodeMs": 1018.1999999880791,
+          "decodeToks": 46.15989000250468,
           "stats": {
             "eaglePasses": 26,
             "lookupPasses": 0,
@@ -2840,8 +2844,8 @@
               6,
               8
             ],
-            "encodeMs": 9.900000005960464,
-            "waitMs": 969.7999999821186,
+            "encodeMs": 7.499999970197678,
+            "waitMs": 1006.8000000417233,
             "drainMs": 0
           },
           "mtpInfo": {
@@ -2905,9 +2909,9 @@
             314,
             264
           ],
-          "ttftMs": 242.80000001192093,
-          "decodeMs": 1241.3999999761581,
-          "decodeToks": 37.86048010383653,
+          "ttftMs": 245.09999999403954,
+          "decodeMs": 1352.699999988079,
+          "decodeToks": 34.74532416678805,
           "stats": {
             "eaglePasses": 33,
             "lookupPasses": 0,
@@ -2952,9 +2956,9 @@
               7,
               4
             ],
-            "encodeMs": 11.100000023841858,
-            "waitMs": 1226.599999934435,
-            "drainMs": 38
+            "encodeMs": 8.899999976158142,
+            "waitMs": 1340.3000000417233,
+            "drainMs": 40.70000001788139
           },
           "mtpInfo": {
             "reusedTokens": 0,
@@ -2970,19 +2974,19 @@
         "tier": "portable-wg-f32",
         "reduce": "workgroup",
         "precision": "f32",
-        "loadMs": 2115.9,
-        "meanDecodeToks": 47.63,
-        "meanTtftMs": 221,
+        "loadMs": 1999.3,
+        "meanDecodeToks": 43.33,
+        "meanTtftMs": 223.8,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
-        "mtpMeanDecodeToks": 46.46
+        "mtpMeanDecodeToks": 44.27
       }
     }
   },
   "fit08b": {
     "fast-sg32-f16": {
-      "loadMs": 680.5,
+      "loadMs": 699.1999999880791,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -3010,7 +3014,7 @@
         {
           "i": 0,
           "promptTokens": 45,
-          "ms": 45.6,
+          "ms": 46.5,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3020,7 +3024,7 @@
         {
           "i": 1,
           "promptTokens": 42,
-          "ms": 46,
+          "ms": 45.8,
           "scores": {
             "roleFit": 96,
             "skillsFit": 0,
@@ -3030,7 +3034,7 @@
         {
           "i": 2,
           "promptTokens": 43,
-          "ms": 46.9,
+          "ms": 47.3,
           "scores": {
             "roleFit": 24,
             "skillsFit": 0,
@@ -3040,7 +3044,7 @@
         {
           "i": 3,
           "promptTokens": 45,
-          "ms": 45.3,
+          "ms": 49.3,
           "scores": {
             "roleFit": 100,
             "skillsFit": 16,
@@ -3050,7 +3054,7 @@
         {
           "i": 4,
           "promptTokens": 51,
-          "ms": 47.6,
+          "ms": 49.7,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3060,7 +3064,7 @@
         {
           "i": 5,
           "promptTokens": 45,
-          "ms": 48.5,
+          "ms": 50,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3070,7 +3074,7 @@
         {
           "i": 6,
           "promptTokens": 45,
-          "ms": 51.2,
+          "ms": 51.5,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3080,7 +3084,7 @@
         {
           "i": 7,
           "promptTokens": 45,
-          "ms": 52.2,
+          "ms": 51.8,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3090,7 +3094,7 @@
         {
           "i": 8,
           "promptTokens": 49,
-          "ms": 51.2,
+          "ms": 51.7,
           "scores": {
             "roleFit": 21,
             "skillsFit": 0,
@@ -3100,7 +3104,7 @@
         {
           "i": 9,
           "promptTokens": 42,
-          "ms": 50.6,
+          "ms": 51.3,
           "scores": {
             "roleFit": 100,
             "skillsFit": 4,
@@ -3139,7 +3143,7 @@
             58237
           ],
           "text": "encieservice://yjuaninuxilialects://wwwwww://wwwetyieldsheets://yjuanicious://yjuan",
-          "decodeToks": 172.67,
+          "decodeToks": 168.75,
           "sha": "531a61c68547e6ef"
         },
         {
@@ -3172,7 +3176,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 174.64,
+          "decodeToks": 167.27,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3205,7 +3209,7 @@
             88
           ],
           "text": "encieskalaupesecaturaisksperseintogetherintogetherintogetherintogetherintogether intoesiamywardselfy",
-          "decodeToks": 173.58,
+          "decodeToks": 167.27,
           "sha": "20930a3dae16fa4b"
         },
         {
@@ -3238,7 +3242,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 174.24,
+          "decodeToks": 168.13,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3271,7 +3275,7 @@
             737
           ],
           "text": "encieservice://irroring://irroring:///idENTITYelectlectreme://irroring:///idOLElectlectlect",
-          "decodeToks": 173.32,
+          "decodeToks": 164.17,
           "sha": "7bff3545d499d37c"
         }
       ],
@@ -3282,16 +3286,16 @@
         "tier": "fast-sg32-f16",
         "reduce": "subgroup",
         "precision": "f16",
-        "loadMs": 680.5,
-        "meanScoreMs": 48.51,
-        "meanDecodeToks": 173.69,
+        "loadMs": 699.2,
+        "meanScoreMs": 49.49,
+        "meanDecodeToks": 167.12,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 1
       }
     },
     "portable-wg-f16": {
-      "loadMs": 698.7000000178814,
+      "loadMs": 704.4000000059605,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -3301,7 +3305,8 @@
         "reduceReason": "forced",
         "precision": "f16",
         "precisionReason": "shader-f16 granted",
-        "tier": "portable-wg-f16"
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 254184960,
@@ -3319,7 +3324,7 @@
         {
           "i": 0,
           "promptTokens": 45,
-          "ms": 46.4,
+          "ms": 47.1,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3329,7 +3334,7 @@
         {
           "i": 1,
           "promptTokens": 42,
-          "ms": 46.5,
+          "ms": 46.6,
           "scores": {
             "roleFit": 96,
             "skillsFit": 0,
@@ -3339,7 +3344,7 @@
         {
           "i": 2,
           "promptTokens": 43,
-          "ms": 47.4,
+          "ms": 49.3,
           "scores": {
             "roleFit": 24,
             "skillsFit": 0,
@@ -3349,7 +3354,7 @@
         {
           "i": 3,
           "promptTokens": 45,
-          "ms": 48.6,
+          "ms": 49.2,
           "scores": {
             "roleFit": 100,
             "skillsFit": 16,
@@ -3359,7 +3364,7 @@
         {
           "i": 4,
           "promptTokens": 51,
-          "ms": 52.1,
+          "ms": 52.3,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3369,7 +3374,7 @@
         {
           "i": 5,
           "promptTokens": 45,
-          "ms": 51.7,
+          "ms": 50.9,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3379,7 +3384,7 @@
         {
           "i": 6,
           "promptTokens": 45,
-          "ms": 52.5,
+          "ms": 51.5,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3389,7 +3394,7 @@
         {
           "i": 7,
           "promptTokens": 45,
-          "ms": 51.6,
+          "ms": 52.8,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3399,7 +3404,7 @@
         {
           "i": 8,
           "promptTokens": 49,
-          "ms": 51.8,
+          "ms": 51.5,
           "scores": {
             "roleFit": 21,
             "skillsFit": 0,
@@ -3409,7 +3414,7 @@
         {
           "i": 9,
           "promptTokens": 42,
-          "ms": 52.1,
+          "ms": 52.4,
           "scores": {
             "roleFit": 100,
             "skillsFit": 4,
@@ -3448,7 +3453,7 @@
             58237
           ],
           "text": "encieservice://yjuaninuxilialects://wwwwww://wwwetyieldsheets://yjuanicious://yjuan",
-          "decodeToks": 152.72,
+          "decodeToks": 151.12,
           "sha": "531a61c68547e6ef"
         },
         {
@@ -3481,7 +3486,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 151.52,
+          "decodeToks": 150.43,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3514,7 +3519,7 @@
             88
           ],
           "text": "encieskalaupesecaturaisksperseintogetherintogetherintogetherintogetherintogether intoesiamywardselfy",
-          "decodeToks": 151.42,
+          "decodeToks": 152.62,
           "sha": "20930a3dae16fa4b"
         },
         {
@@ -3547,7 +3552,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 151.32,
+          "decodeToks": 152.22,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3580,7 +3585,7 @@
             737
           ],
           "text": "encieservice://irroring://irroring:///idENTITYelectlectreme://irroring:///idOLElectlectlect",
-          "decodeToks": 150.92,
+          "decodeToks": 152.12,
           "sha": "7bff3545d499d37c"
         }
       ],
@@ -3591,16 +3596,16 @@
         "tier": "portable-wg-f16",
         "reduce": "workgroup",
         "precision": "f16",
-        "loadMs": 698.7,
-        "meanScoreMs": 50.07,
-        "meanDecodeToks": 151.58,
+        "loadMs": 704.4,
+        "meanScoreMs": 50.36,
+        "meanDecodeToks": 151.7,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 1
       }
     },
     "portable-wg-f32": {
-      "loadMs": 645.6999999880791,
+      "loadMs": 664,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -3610,7 +3615,8 @@
         "reduceReason": "f32 portable tier",
         "precision": "f32",
         "precisionReason": "forced f32",
-        "tier": "portable-wg-f32"
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 254184960,
@@ -3628,7 +3634,7 @@
         {
           "i": 0,
           "promptTokens": 45,
-          "ms": 58.5,
+          "ms": 59.8,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3638,7 +3644,7 @@
         {
           "i": 1,
           "promptTokens": 42,
-          "ms": 58.5,
+          "ms": 59.6,
           "scores": {
             "roleFit": 96,
             "skillsFit": 0,
@@ -3648,7 +3654,7 @@
         {
           "i": 2,
           "promptTokens": 43,
-          "ms": 60.1,
+          "ms": 60.9,
           "scores": {
             "roleFit": 24,
             "skillsFit": 0,
@@ -3658,7 +3664,7 @@
         {
           "i": 3,
           "promptTokens": 45,
-          "ms": 63.1,
+          "ms": 62.5,
           "scores": {
             "roleFit": 100,
             "skillsFit": 16,
@@ -3668,7 +3674,7 @@
         {
           "i": 4,
           "promptTokens": 51,
-          "ms": 63.8,
+          "ms": 63.5,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3678,7 +3684,7 @@
         {
           "i": 5,
           "promptTokens": 45,
-          "ms": 63.4,
+          "ms": 64.2,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3688,7 +3694,7 @@
         {
           "i": 6,
           "promptTokens": 45,
-          "ms": 63.6,
+          "ms": 63.3,
           "scores": {
             "roleFit": 0,
             "skillsFit": 0,
@@ -3698,7 +3704,7 @@
         {
           "i": 7,
           "promptTokens": 45,
-          "ms": 62.8,
+          "ms": 64.8,
           "scores": {
             "roleFit": 100,
             "skillsFit": 0,
@@ -3708,7 +3714,7 @@
         {
           "i": 8,
           "promptTokens": 49,
-          "ms": 63.5,
+          "ms": 65,
           "scores": {
             "roleFit": 21,
             "skillsFit": 0,
@@ -3718,10 +3724,10 @@
         {
           "i": 9,
           "promptTokens": 42,
-          "ms": 64,
+          "ms": 63.7,
           "scores": {
             "roleFit": 100,
-            "skillsFit": 3,
+            "skillsFit": 4,
             "seniorityFit": 100
           }
         }
@@ -3757,7 +3763,7 @@
             58237
           ],
           "text": "encieservice://yjuaninuxilialects://wwwwww://wwwetyieldsheets://yjuanicious://yjuan",
-          "decodeToks": 153.95,
+          "decodeToks": 150.23,
           "sha": "531a61c68547e6ef"
         },
         {
@@ -3790,7 +3796,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 153.64,
+          "decodeToks": 149.84,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3823,7 +3829,7 @@
             88
           ],
           "text": "encieskalaupesecaturaisksperseintogetherintogetherintogetherintogetherintogether intoesiamywardselfy",
-          "decodeToks": 153.54,
+          "decodeToks": 147.81,
           "sha": "20930a3dae16fa4b"
         },
         {
@@ -3856,7 +3862,7 @@
             4064
           ],
           "text": "encieservice://irbaneesysiamiamiamiamiamiamiamiamiamadametesiammediagoguideiammedi",
-          "decodeToks": 149.64,
+          "decodeToks": 147.63,
           "sha": "d6495a09ba2dac41"
         },
         {
@@ -3889,7 +3895,7 @@
             737
           ],
           "text": "encieservice://irroring://irroring:///idENTITYelectlectreme://irroring:///idOLElectlectlect",
-          "decodeToks": 153.85,
+          "decodeToks": 148.39,
           "sha": "7bff3545d499d37c"
         }
       ],
@@ -3900,9 +3906,9 @@
         "tier": "portable-wg-f32",
         "reduce": "workgroup",
         "precision": "f32",
-        "loadMs": 645.7,
-        "meanScoreMs": 62.13,
-        "meanDecodeToks": 152.92,
+        "loadMs": 664,
+        "meanScoreMs": 62.73,
+        "meanDecodeToks": 148.78,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 1
@@ -3911,7 +3917,7 @@
   },
   "dom2b": {
     "fast-sg32-f16": {
-      "loadMs": 1905.199999988079,
+      "loadMs": 1927.9000000059605,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -3974,9 +3980,9 @@
             761
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target\": [\n    {\n      \"type\": \"button\",\n      \"button_text\":",
-          "ttftMs": 154.30000001192093,
-          "decodeMs": 620.1999999880791,
-          "decodeToks": 49.9838761699385,
+          "ttftMs": 154.39999997615814,
+          "decodeMs": 675.7000000178814,
+          "decodeToks": 45.87834837824424,
           "stopReason": "length",
           "sha": "cbecfca8cd476571"
         },
@@ -4018,9 +4024,9 @@
             60
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target_id\": \"1\",\n  \"coordinates\": [320, 59]",
-          "ttftMs": 289.90000000596046,
-          "decodeMs": 621.8999999761581,
-          "decodeToks": 49.84724232382771,
+          "ttftMs": 286,
+          "decodeMs": 655.7000000178814,
+          "decodeToks": 47.27771846752266,
           "stopReason": "length",
           "sha": "4bbb37e3061abe52"
         },
@@ -4050,9 +4056,9 @@
             140158
           ],
           "text": "{\n  \"action\": \"output\",\n  \"text\": \"Hello!\"\n}",
-          "ttftMs": 161.40000000596046,
-          "decodeMs": 420,
-          "decodeToks": 45.23809523809524,
+          "ttftMs": 160.90000000596046,
+          "decodeMs": 449.90000000596046,
+          "decodeToks": 42.23160702322356,
           "stopReason": "eos",
           "sha": "e74283de87f116a7"
         }
@@ -4063,9 +4069,9 @@
         "tier": "fast-sg32-f16",
         "reduce": "subgroup",
         "precision": "f16",
-        "loadMs": 1905.2,
-        "meanDecodeToks": 48.36,
-        "meanTtftMs": 201.9,
+        "loadMs": 1927.9,
+        "meanDecodeToks": 45.13,
+        "meanTtftMs": 200.4,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
@@ -4073,7 +4079,7 @@
       }
     },
     "portable-wg-f16": {
-      "loadMs": 1879,
+      "loadMs": 1875.800000011921,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -4083,7 +4089,8 @@
         "reduceReason": "forced",
         "precision": "f16",
         "precisionReason": "shader-f16 granted",
-        "tier": "portable-wg-f16"
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1086877568,
@@ -4136,9 +4143,9 @@
             761
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target\": [\n    {\n      \"type\": \"button\",\n      \"button_text\":",
-          "ttftMs": 158.59999999403954,
-          "decodeMs": 680.4000000059605,
-          "decodeToks": 45.561434449924214,
+          "ttftMs": 156.19999998807907,
+          "decodeMs": 750,
+          "decodeToks": 41.333333333333336,
           "stopReason": "length",
           "sha": "cbecfca8cd476571"
         },
@@ -4180,9 +4187,9 @@
             60
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target_id\": \"1\",\n  \"coordinates\": [320, 59]",
-          "ttftMs": 288.59999999403954,
-          "decodeMs": 651.6000000238419,
-          "decodeToks": 47.575199507160406,
+          "ttftMs": 181.40000000596046,
+          "decodeMs": 755.7000000178814,
+          "decodeToks": 41.02156940487823,
           "stopReason": "length",
           "sha": "4bbb37e3061abe52"
         },
@@ -4212,9 +4219,9 @@
             140158
           ],
           "text": "{\n  \"action\": \"output\",\n  \"text\": \"Hello!\"\n}",
-          "ttftMs": 158,
-          "decodeMs": 437.59999999403954,
-          "decodeToks": 43.41864716695337,
+          "ttftMs": 155.19999998807907,
+          "decodeMs": 488.30000001192093,
+          "decodeToks": 38.91050583562595,
           "stopReason": "eos",
           "sha": "e74283de87f116a7"
         }
@@ -4225,9 +4232,9 @@
         "tier": "portable-wg-f16",
         "reduce": "workgroup",
         "precision": "f16",
-        "loadMs": 1879,
-        "meanDecodeToks": 45.52,
-        "meanTtftMs": 201.7,
+        "loadMs": 1875.8,
+        "meanDecodeToks": 40.42,
+        "meanTtftMs": 164.3,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
@@ -4235,7 +4242,7 @@
       }
     },
     "portable-wg-f32": {
-      "loadMs": 1817.5,
+      "loadMs": 1879.2000000178814,
       "adapterInfo": {
         "vendor": "apple",
         "architecture": "metal-3",
@@ -4245,7 +4252,8 @@
         "reduceReason": "f32 portable tier",
         "precision": "f32",
         "precisionReason": "forced f32",
-        "tier": "portable-wg-f32"
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
       },
       "vram": {
         "weightBytes": 1086877568,
@@ -4298,9 +4306,9 @@
             761
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target\": [\n    {\n      \"type\": \"button\",\n      \"button_text\":",
-          "ttftMs": 224.2000000178814,
-          "decodeMs": 650.5,
-          "decodeToks": 47.65564950038432,
+          "ttftMs": 221.90000000596046,
+          "decodeMs": 742.0999999940395,
+          "decodeToks": 41.7733459105902,
           "stopReason": "length",
           "sha": "cbecfca8cd476571"
         },
@@ -4342,9 +4350,9 @@
             60
           ],
           "text": "{\n  \"action\": \"click\",\n  \"target_id\": \"1\",\n  \"coordinates\": [320, 59]",
-          "ttftMs": 423.5,
-          "decodeMs": 650.5999999940395,
-          "decodeToks": 47.64832462386106,
+          "ttftMs": 243.7000000178814,
+          "decodeMs": 727.1999999880791,
+          "decodeToks": 42.629262926991444,
           "stopReason": "length",
           "sha": "4bbb37e3061abe52"
         },
@@ -4374,9 +4382,9 @@
             140158
           ],
           "text": "{\n  \"action\": \"output\",\n  \"text\": \"Hello!\"\n}",
-          "ttftMs": 225.10000002384186,
-          "decodeMs": 438.09999999403954,
-          "decodeToks": 43.36909381478772,
+          "ttftMs": 221.19999998807907,
+          "decodeMs": 486.80000001192093,
+          "decodeToks": 39.030402628460806,
           "stopReason": "eos",
           "sha": "e74283de87f116a7"
         }
@@ -4387,9 +4395,9 @@
         "tier": "portable-wg-f32",
         "reduce": "workgroup",
         "precision": "f32",
-        "loadMs": 1817.5,
-        "meanDecodeToks": 46.22,
-        "meanTtftMs": 290.9,
+        "loadMs": 1879.2,
+        "meanDecodeToks": 41.14,
+        "meanTtftMs": 228.9,
         "deviceErrorCount": 0,
         "deviceLostReason": null,
         "consoleErrorCount": 0,
@@ -4406,20 +4414,11 @@
       "diffs": []
     },
     "apply2b_wgF32_vs_fast": {
-      "exactPrompts": 9,
+      "exactPrompts": 10,
       "totalPrompts": 10,
-      "exactTokens": 449,
+      "exactTokens": 480,
       "totalTokens": 480,
-      "diffs": [
-        {
-          "prompt": 0,
-          "firstDiffToken": 17,
-          "refLen": 48,
-          "candLen": 46,
-          "refText": "I am eager to join your team to contribute to the design and scaling of distributed systems, where I can apply my expert",
-          "candText": "I am eager to join your team to contribute to the design and scaling of distributed systems. My background in [your rele"
-        }
-      ]
+      "diffs": []
     },
     "apply2b_mtp_parity": {
       "fast-sg32-f16": {
@@ -4431,7 +4430,7 @@
         "totalPrompts": 3
       },
       "portable-wg-f32": {
-        "exactPrompts": 3,
+        "exactPrompts": 2,
         "totalPrompts": 3
       }
     },
@@ -4583,8 +4582,8 @@
       ]
     },
     "fit08b_wgF32_vs_fast": {
-      "maxAbsScoreDiff": 1,
-      "exactRoundedScores": "29/30",
+      "maxAbsScoreDiff": 0,
+      "exactRoundedScores": "30/30",
       "exactDecodePrompts": "5/5",
       "perPrompt": [
         {
@@ -4715,7 +4714,7 @@
         },
         {
           "i": 9,
-          "maxAbsDiff": 1,
+          "maxAbsDiff": 0,
           "ref": {
             "roleFit": 100,
             "skillsFit": 4,
@@ -4723,7 +4722,7 @@
           },
           "cand": {
             "roleFit": 100,
-            "skillsFit": 3,
+            "skillsFit": 4,
             "seniorityFit": 100
           }
         }
