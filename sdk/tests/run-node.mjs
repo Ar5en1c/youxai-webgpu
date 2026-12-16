@@ -33,6 +33,7 @@ const AJV_FREE = new Set([
   'wave14a-compact-tokenizer',
   'demo-security-hardware',
   'mtp-native',
+  'portable-wgsl-tier',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

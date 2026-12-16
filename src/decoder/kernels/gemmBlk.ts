@@ -46,7 +46,7 @@ export function blkName(o: BlkOpts): string {
 
 export function blkTile(o: BlkOpts) { return { BN: 4 * o.NX * o.RQ, BM: 4 * o.NY * o.TQ, threads: o.NX * o.NY }; }
 
-export function blkWgsl(o: BlkOpts): string {
+export function blkWgsl(o: BlkOpts, f16 = true): string {
   const { RQ, TQ, NX, NY, mode } = o;
   const { BN, BM, threads: TH } = blkTile(o);
   const SW = mode === 'swiglu' ? 2 : 1;
@@ -55,18 +55,22 @@ export function blkWgsl(o: BlkOpts): string {
   const XB = 2 * BM;             // x staging blocks: (BM / 4) token quads x 8 k quads
   const WB = WR;                 // w staging blocks: (WR / 4) row quads x 4 words
   const U = o.U ?? 1;
+  const out16 = f16 && !!o.out16;
+  const hmul = f16 && !!o.hmul;
+  const hacc = f16 ? o.hacc : false;
+  const vT = f16 ? 'vec4<f16>' : 'vec4<f32>';
   if (32 % U) throw Error('blk: U must divide 32');
-  if (o.out16 && mode === 'add') throw Error('blk: add mode accumulates into the f32 residual');
+  if (out16 && mode === 'add') throw Error('blk: add mode accumulates into the f32 residual');
   const L: string[] = [];
-  L.push('enable f16;');
+  if (f16) L.push('enable f16;');
   L.push('struct P { numRows: u32, K: u32, T: u32, nGroups: u32 }');
   L.push(`@group(0) @binding(0) var<storage, read> wq: array<${o.w8 ? 'vec2<u32>' : 'vec4<u32>'}>;`);
   L.push('@group(0) @binding(1) var<storage, read> sc: array<u32>;');
-  L.push('@group(0) @binding(2) var<storage, read> x: array<vec4<f16>>;');
-  L.push(`@group(0) @binding(3) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
+  L.push(`@group(0) @binding(2) var<storage, read> x: array<${vT}>;`);
+  L.push(`@group(0) @binding(3) var<storage, read_write> dst: array<${out16 ? 'f16' : 'f32'}>;`);
   L.push('@group(0) @binding(4) var<uniform> params: P;');
-  L.push(`var<workgroup> xs: array<vec4<f16>, ${32 * XQ}>;`);
-  L.push(`var<workgroup> ws: array<vec4<f16>, ${32 * WQ}>;`);
+  L.push(`var<workgroup> xs: array<${vT}, ${32 * XQ}>;`);
+  L.push(`var<workgroup> ws: array<${vT}, ${32 * WQ}>;`);
   if (o.w8) L.push(SB4_WGSL);
   L.push('fn scaleAt(i: u32) -> f32 { let p = unpack2x16float(sc[i >> 1u]); return select(p.x, p.y, (i & 1u) == 1u); }');
   L.push(`@compute @workgroup_size(${TH})`);
@@ -86,7 +90,7 @@ export function blkWgsl(o: BlkOpts): string {
     L.push(`    { let b = lid + ${s * TH}u;${guard ? ` if (b < ${XB}u) {` : ''}`);
     L.push('      let tq = b / 8u; let kq = b % 8u; let t0 = tok0 + tq * 4u; let xo = g * 8u + kq;');
     for (let i = 0; i < 4; i++) L.push(`      let x${i} = x[min(t0 + ${i}u, tLast) * kv4 + xo];`);
-    for (let c = 0; c < 4; c++) L.push(`      xs[(kq * 4u + ${c}u) * ${XQ}u + tq] = vec4<f16>(x0[${c}], x1[${c}], x2[${c}], x3[${c}]);`);
+    for (let c = 0; c < 4; c++) L.push(`      xs[(kq * 4u + ${c}u) * ${XQ}u + tq] = ${vT}(x0[${c}], x1[${c}], x2[${c}], x3[${c}]);`);
     L.push(`    }${guard ? ' }' : ''}`);
   }
   // w staging: block b -> row quad b / 4, word b % 4 (k 8 kw .. 8 kw + 7)
@@ -99,25 +103,25 @@ export function blkWgsl(o: BlkOpts): string {
       const gr = SW === 2 ? `select(row0 + ${lr}, row0 + ${lr} - ${BN}u + params.numRows, ${lr} >= ${BN}u)` : `row0 + ${lr}`;
       if (o.w8) {
         L.push(`      let rr${i} = min(${gr}, rLast); let w${i} = wq[(rr${i} * params.nGroups + g) * 4u + kw]; let s${i} = scaleAt(rr${i} * params.nGroups + g);`);
-        L.push(`      let lo${i} = vec4<f16>(sb4(w${i}.x) * s${i});`);
-        L.push(`      let hi${i} = vec4<f16>(sb4(w${i}.y) * s${i});`);
+        L.push(`      let lo${i} = ${f16 ? `vec4<f16>(sb4(w${i}.x) * s${i})` : `sb4(w${i}.x) * s${i}`};`);
+        L.push(`      let hi${i} = ${f16 ? `vec4<f16>(sb4(w${i}.y) * s${i})` : `sb4(w${i}.y) * s${i}`};`);
       } else {
         L.push(`      let rr${i} = min(${gr}, rLast); let w${i} = wq[rr${i} * params.nGroups + g][kw]; let s${i} = scaleAt(rr${i} * params.nGroups + g);`);
-        L.push(`      let lo${i} = vec4<f16>((vec4<f32>((vec4<u32>(w${i}) >> vec4<u32>(0u, 4u, 8u, 12u)) & vec4<u32>(15u)) - vec4<f32>(8.0)) * s${i});`);
-        L.push(`      let hi${i} = vec4<f16>((vec4<f32>((vec4<u32>(w${i}) >> vec4<u32>(16u, 20u, 24u, 28u)) & vec4<u32>(15u)) - vec4<f32>(8.0)) * s${i});`);
+        L.push(`      let lo${i} = ${f16 ? 'vec4<f16>(' : ''}(vec4<f32>((vec4<u32>(w${i}) >> vec4<u32>(0u, 4u, 8u, 12u)) & vec4<u32>(15u)) - vec4<f32>(8.0)) * s${i}${f16 ? ')' : ''};`);
+        L.push(`      let hi${i} = ${f16 ? 'vec4<f16>(' : ''}(vec4<f32>((vec4<u32>(w${i}) >> vec4<u32>(16u, 20u, 24u, 28u)) & vec4<u32>(15u)) - vec4<f32>(8.0)) * s${i}${f16 ? ')' : ''};`);
       }
     }
     for (let j = 0; j < 8; j++) {
       const src = j < 4 ? 'lo' : 'hi', cc = j % 4;
-      L.push(`      ws[(kw * 8u + ${j}u) * ${WQ}u + rq] = vec4<f16>(${src}0[${cc}], ${src}1[${cc}], ${src}2[${cc}], ${src}3[${cc}]);`);
+      L.push(`      ws[(kw * 8u + ${j}u) * ${WQ}u + rq] = ${vT}(${src}0[${cc}], ${src}1[${cc}], ${src}2[${cc}], ${src}3[${cc}]);`);
     }
     L.push(`    }${guard ? ' }' : ''}`);
   }
   L.push('    workgroupBarrier();');
-  if (o.hacc) {
-    const HK = o.hacc === true ? 32 : o.hacc;
+  if (hacc) {
+    const HK = hacc === true ? 32 : hacc;
     if (![8, 16, 32].includes(HK) || HK % U) throw Error('blk: hacc must be 8, 16 or 32 and a multiple of U');
-    if (o.pg || o.d4 || o.hmul) throw Error('blk: hacc excludes pg, d4 and hmul');
+    if (o.pg || o.d4 || hmul) throw Error('blk: hacc excludes pg, d4 and hmul');
     L.push(`    for (var kh = 0u; kh < 32u; kh = kh + ${HK}u) {`);
     for (let t = 0; t < TQ; t++) for (let c = 0; c < 4; c++) for (let r = 0; r < RR; r++) L.push(`      var p${t}_${c}_${r} = vec4<f16>(0.0h);`);
     L.push(`      for (var k1 = 0u; k1 < ${HK}u; k1 = k1 + ${U}u) {`);
@@ -144,19 +148,19 @@ export function blkWgsl(o: BlkOpts): string {
     for (let t = 0; t < TQ; t++) L.push(`      let x${u}_${t} = xs[${kk} * ${XQ}u + ty + ${NY * t}u];`);
     for (let r = 0; r < RR; r++) {
       const col = r < RQ ? `tx + ${NX * r}u` : `tx + ${BN / 4 + NX * (r - RQ)}u`;
-      L.push(`      let q${u}_${r} = ${o.hmul ? '' : 'vec4<f32>('}ws[${kk} * ${WQ}u + ${col}]${o.hmul ? '' : ')'};`);
+      L.push(`      let q${u}_${r} = ${hmul || !f16 ? '' : 'vec4<f32>('}ws[${kk} * ${WQ}u + ${col}]${hmul || !f16 ? '' : ')'};`);
     }
     if (o.d4) {
       if (u % 4 !== 3) continue;
       const b = u - 3;
-      const X = (uu: number, t: number, c: number) => `vec4<f32>(f32(x${uu}_${t}[${c}]))`;
+      const X = (uu: number, t: number, c: number) => (f16 ? `vec4<f32>(f32(x${uu}_${t}[${c}]))` : `vec4<f32>(x${uu}_${t}[${c}])`);
       for (let t = 0; t < TQ; t++) for (let c = 0; c < 4; c++) for (let r = 0; r < RR; r++)
         L.push(`      ${A}${t}_${c}_${r} = ${A}${t}_${c}_${r} + fma(${X(b + 3, t, c)}, q${b + 3}_${r}, fma(${X(b + 2, t, c)}, q${b + 2}_${r}, fma(${X(b + 1, t, c)}, q${b + 1}_${r}, ${X(b, t, c)} * q${b}_${r})));`);
       continue;
     }
     for (let t = 0; t < TQ; t++) for (let c = 0; c < 4; c++) for (let r = 0; r < RR; r++) {
-      if (o.hmul) L.push(`      ${A}${t}_${c}_${r} = ${A}${t}_${c}_${r} + vec4<f32>(x${u}_${t}[${c}] * q${u}_${r});`);
-      else L.push(`      ${A}${t}_${c}_${r} = fma(vec4<f32>(f32(x${u}_${t}[${c}])), q${u}_${r}, ${A}${t}_${c}_${r});`);
+      if (hmul) L.push(`      ${A}${t}_${c}_${r} = ${A}${t}_${c}_${r} + vec4<f32>(x${u}_${t}[${c}] * q${u}_${r});`);
+      else L.push(`      ${A}${t}_${c}_${r} = fma(${f16 ? `vec4<f32>(f32(x${u}_${t}[${c}]))` : `vec4<f32>(x${u}_${t}[${c}])`}, q${u}_${r}, ${A}${t}_${c}_${r});`);
     }
   }
   L.push('    }');
@@ -165,7 +169,7 @@ export function blkWgsl(o: BlkOpts): string {
   L.push('    workgroupBarrier();');
   L.push('  }');
   // epilogue
-  const cv = (e: string) => (o.out16 ? `f16(${e})` : e);
+  const cv = (e: string) => (out16 ? `f16(${e})` : e);
   for (let t = 0; t < TQ; t++) for (let c = 0; c < 4; c++) {
     L.push(`  { let tk = tok0 + (ty + ${NY * t}u) * 4u + ${c}u; if (tk < params.T) {`);
     for (let r = 0; r < RQ; r++) {

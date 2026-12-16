@@ -8,22 +8,25 @@
 // KV cache per layer: [kvHead][maxCtx][256] f16, K and V in separate buffers. The output gate multiplies the merged attention
 // output: out = attn * sigmoid(gate), f16, ready for the o-projection.
 
+import { wgReduce32, type ReduceMode } from './misc';
+
 export const A256 = { D: 256, NQ: 8, NKV: 2, G: 4, ROT: 64 } as const;
 export const a256QkvRows = (nq: number = A256.NQ, nkv: number = A256.NKV) => nq * 2 * A256.D + 2 * nkv * A256.D;
 
+const UNPACK4_WGSL = 'fn unpack4(u: vec2<u32>) -> vec4<f32> { return vec4<f32>(unpack2x16float(u.x), unpack2x16float(u.y)); }';
+
 /** QK-norm (RMSNorm with weight), partial rotate-half RoPE on the first 64 dims, K/V stores. Grid (nq + 2 nkv, T), 256 threads.
- *  Bindings: 0 qkv, 1 qOut [T][nq][256], 2 gOut [T][nq][256], 3 kc (f16), 4 vc (f16), 5 rope [maxCtx][32] vec2 (cos, sin), 6 nw [q 256 | k 256], 7 params. */
-export function attn256PrologueWgsl(posBuf = false): string {
+ *  Bindings: 0 qkv, 1 qOut [T][nq][256], 2 gOut [T][nq][256], 3 kc (f16 or packed u32), 4 vc (f16 or packed u32), 5 rope [maxCtx][32] vec2 (cos, sin), 6 nw [q 256 | k 256], 7 params. */
+export function attn256PrologueWgsl(posBuf = false, f16 = true): string {
   // Wave 9A: the RoPE position is pos0 + t + params.p0 (p0 = rope offset, 0 unless a pruned prefill moved the rows), or with posBuf the
   // original position posIdx[params.p1 + t] of a compacted column. K and V always go to row pos0 + t.
   return /* wgsl */ `
-enable f16;
-struct P { nq: u32, nkv: u32, pos0: u32, maxCtx: u32, eps: f32, stride: u32, p0: u32, p1: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, nkv: u32, pos0: u32, maxCtx: u32, eps: f32, stride: u32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> qkv: array<f32>;
 @group(0) @binding(1) var<storage, read_write> qOut: array<f32>;
 @group(0) @binding(2) var<storage, read_write> gOut: array<f32>;
-@group(0) @binding(3) var<storage, read_write> kc: array<f16>;
-@group(0) @binding(4) var<storage, read_write> vc: array<f16>;
+@group(0) @binding(3) var<storage, read_write> kc: array<${f16 ? 'f16' : 'u32'}>;
+@group(0) @binding(4) var<storage, read_write> vc: array<${f16 ? 'f16' : 'u32'}>;
 @group(0) @binding(5) var<storage, read> rope: array<vec2<f32>>;
 @group(0) @binding(6) var<storage, read> nw: array<f32>;
 @group(0) @binding(7) var<uniform> params: P;
@@ -67,13 +70,23 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
       v = vals[d] * cs.x + vals[d - 32u] * cs.y;
     }
   }
-  if (isQ) {
+  ${f16 ? `if (isQ) {
     qOut[(t * nq + slot) * 256u + d] = v;
   } else if (isK) {
     kc[((slot - nq) * params.maxCtx + pos) * 256u + d] = f16(v);
   } else {
     vc[((slot - nq - nkv) * params.maxCtx + pos) * 256u + d] = f16(v);
-  }
+  }` : `if (isQ) {
+    qOut[(t * nq + slot) * 256u + d] = v;
+  } else {
+    vals[d] = v;
+    workgroupBarrier();
+    if (d < 128u) {
+      let pk = pack2x16float(vec2<f32>(vals[2u * d], vals[2u * d + 1u]));
+      if (isK) { kc[((slot - nq) * params.maxCtx + pos) * 128u + d] = pk; }
+      else { vc[((slot - nq - nkv) * params.maxCtx + pos) * 128u + d] = pk; }
+    }
+  }`}
 }
 `;
 }
@@ -89,19 +102,21 @@ export function attn256RopeTable(maxCtx: number, theta = 10000000): Float32Array
 }
 
 /** Flash-decoding partials for one query token. Grid (chunks, kvHeads), 32 lanes, a lane owns dims 8 lane .. 8 lane + 7.
- *  Bindings: 0 q (vec4<f32> [nq][256]), 1 kc (vec4<f16>), 2 vc, 3 part (vec4<f32>, 65 per (head, chunk)), 4 params. */
-export function attn256DecodeWgsl(U = 4): string {
+ *  Bindings: 0 q (vec4<f32> [nq][256]), 1 kc (vec4<f16> or vec2<u32>), 2 vc, 3 part (vec4<f32>, 65 per (head, chunk)), 4 params. */
+export function attn256DecodeWgsl(U = 4, reduce: ReduceMode = 'subgroup', f16 = true): string {
   const G = A256.G;
   const gs = Array.from({ length: G }, (_, i) => i), us = Array.from({ length: U }, (_, i) => i);
+  const wgr = reduce === 'workgroup';
+  const ld = (buf: string, idx: string) => (f16 ? `vec4<f32>(${buf}[${idx}])` : `unpack4(${buf}[${idx}])`);
   return /* wgsl */ `
-enable f16;
-enable subgroups;
-struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
+${f16 ? 'enable f16;\n' : ''}${wgr ? '' : 'enable subgroups;\n'}struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> q: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read> kc: array<vec4<f16>>;
-@group(0) @binding(2) var<storage, read> vc: array<vec4<f16>>;
+@group(0) @binding(1) var<storage, read> kc: array<${f16 ? 'vec4<f16>' : 'vec2<u32>'}>;
+@group(0) @binding(2) var<storage, read> vc: array<${f16 ? 'vec4<f16>' : 'vec2<u32>'}>;
 @group(0) @binding(3) var<storage, read_write> part: array<vec4<f32>>;
 @group(0) @binding(4) var<uniform> params: P;
+${wgr ? `var<workgroup> wred: array<f32, ${U * 32}>;` : ''}
+${f16 ? '' : UNPACK4_WGSL}
 @compute @workgroup_size(32)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
   let chunk = wid.x; let kvh = wid.y;
@@ -113,10 +128,12 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let base = kvh * params.maxCtx;
   var p = p0;
   for (; p + ${U}u <= p1; p = p + ${U}u) {
-    ${us.map(u => `let ka${u} = vec4<f32>(kc[(base + p + ${u}u) * 64u + lane * 2u]); let kb${u} = vec4<f32>(kc[(base + p + ${u}u) * 64u + lane * 2u + 1u]);
-    let va${u} = vec4<f32>(vc[(base + p + ${u}u) * 64u + lane * 2u]); let vb${u} = vec4<f32>(vc[(base + p + ${u}u) * 64u + lane * 2u + 1u]);`).join('\n    ')}
+    ${us.map(u => `let ka${u} = ${ld('kc', `(base + p + ${u}u) * 64u + lane * 2u`)}; let kb${u} = ${ld('kc', `(base + p + ${u}u) * 64u + lane * 2u + 1u`)};
+    let va${u} = ${ld('vc', `(base + p + ${u}u) * 64u + lane * 2u`)}; let vb${u} = ${ld('vc', `(base + p + ${u}u) * 64u + lane * 2u + 1u`)};`).join('\n    ')}
     ${gs.map(g => `{
-      ${us.map(u => `let s${u} = subgroupAdd(dot(qa${g}, ka${u}) + dot(qb${g}, kb${u}));`).join(' ')}
+      ${wgr
+        ? wgReduce32(32, U, us.map(u => `dot(qa${g}, ka${u}) + dot(qb${g}, kb${u})`), us.map(u => `s${u}`), 'sum', '      ', 'lane', 'lane').join('\n')
+        : us.map(u => `let s${u} = subgroupAdd(dot(qa${g}, ka${u}) + dot(qb${g}, kb${u}));`).join(' ')}
       let mx = max(m${g}, ${us.map(u => `s${u}`).reduce((a, b) => `max(${a}, ${b})`)});
       let cr = exp(m${g} - mx);
       ${us.map(u => `let e${u} = exp(s${u} - mx);`).join(' ')}
@@ -127,10 +144,12 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     }`).join('\n    ')}
   }
   for (; p < p1; p = p + 1u) {
-    let ka = vec4<f32>(kc[(base + p) * 64u + lane * 2u]); let kb = vec4<f32>(kc[(base + p) * 64u + lane * 2u + 1u]);
-    let va = vec4<f32>(vc[(base + p) * 64u + lane * 2u]); let vb = vec4<f32>(vc[(base + p) * 64u + lane * 2u + 1u]);
+    let ka = ${ld('kc', '(base + p) * 64u + lane * 2u')}; let kb = ${ld('kc', '(base + p) * 64u + lane * 2u + 1u')};
+    let va = ${ld('vc', '(base + p) * 64u + lane * 2u')}; let vb = ${ld('vc', '(base + p) * 64u + lane * 2u + 1u')};
     ${gs.map(g => `{
-      let s0 = subgroupAdd(dot(qa${g}, ka) + dot(qb${g}, kb));
+      ${wgr
+        ? wgReduce32(32, U, [`dot(qa${g}, ka) + dot(qb${g}, kb)`], ['s0'], 'sum', '      ', 'lane', 'lane').join('\n')
+        : `let s0 = subgroupAdd(dot(qa${g}, ka) + dot(qb${g}, kb));`}
       let mx = max(m${g}, s0);
       let cr = exp(m${g} - mx); let e0 = exp(s0 - mx);
       l${g} = l${g} * cr + e0; a${g} = a${g} * cr + e0 * va; b${g} = b${g} * cr + e0 * vb; m${g} = mx;
@@ -145,14 +164,13 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
 `;
 }
 
-/** Fold the chunk partials and apply the output gate. Grid (nq, 1), 32 lanes. Bindings: 0 part, 1 gate (vec4<f32> [nq][256]), 2 out (vec4<f16> [nq][256]), 3 params. */
-export function attn256MergeWgsl(): string {
+/** Fold the chunk partials and apply the output gate. Grid (nq, 1), 32 lanes. Bindings: 0 part, 1 gate (vec4<f32> [nq][256]), 2 out (vec4<f16> or vec4<f32> [nq][256]), 3 params. */
+export function attn256MergeWgsl(f16 = true): string {
   return /* wgsl */ `
-enable f16;
-struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> part: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> gate: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read_write> outv: array<vec4<f16>>;
+@group(0) @binding(2) var<storage, read_write> outv: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;
 @group(0) @binding(3) var<uniform> params: P;
 @compute @workgroup_size(32)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
@@ -171,37 +189,47 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     b = b + part[(rec0 + i) * 65u + lane * 2u + 1u] * w;
   }
   let ga = gate[h * 64u + lane * 2u]; let gb = gate[h * 64u + lane * 2u + 1u];
-  outv[h * 64u + lane * 2u] = vec4<f16>(a / L / (vec4<f32>(1.0) + exp(-ga)));
-  outv[h * 64u + lane * 2u + 1u] = vec4<f16>(b / L / (vec4<f32>(1.0) + exp(-gb)));
+  let oa = a / L / (vec4<f32>(1.0) + exp(-ga));
+  let ob = b / L / (vec4<f32>(1.0) + exp(-gb));
+  outv[h * 64u + lane * 2u] = ${f16 ? 'vec4<f16>(oa)' : 'oa'};
+  outv[h * 64u + lane * 2u + 1u] = ${f16 ? 'vec4<f16>(ob)' : 'ob'};
 }
 `;
 }
 
 /** Bytes of var<workgroup> the prefill kernel declares. */
-export const attn256PrefillStorageBytes = (BK = 32) => BK * 65 * 8;
+export const attn256PrefillStorageBytes = (BK = 32, reduce: ReduceMode = 'subgroup', BQ = 8) =>
+  BK * 65 * 8 + (reduce === 'workgroup' ? (128 + BQ * 128) * 4 : 0);
 
 /**
  * Causal GQA prefill attention, head_dim 256, G = 4, with the output gate (general schedule of kernels/attnPrefill.ts).
- * One workgroup of 128 threads (4 x 32-lane subgroups) per (block of BQ query tokens, KV head); the subgroups split the BQ * 4 rows.
- * Keys in blocks of 32 staged in workgroup memory (16,640 B). Bindings: 0 q (vec4<f32> [T][nq][256]), 1 kc, 2 vc (vec4<f16>),
- * 3 gate (vec4<f32> same layout as q), 4 out (f16 [T][nq * 256]), 5 params {nq, maxCtx, pos0, T, scale}. Grid (ceil(T / BQ), nkv).
+ * One workgroup of 128 threads (4 x 32-lane groups) per (block of BQ query tokens, KV head); the groups split the BQ * 4 rows.
+ * Keys in blocks of BK (32 or 16) staged in workgroup memory (vec4<f16> or packed vec2<u32>, always 8 B per vec4).
+ * Bindings: 0 q (vec4<f32> [T][nq][256]), 1 kc, 2 vc (vec4<f16> or vec2<u32>),
+ * 3 gate (vec4<f32> same layout as q), 4 out (f16 or f32 [T][nq * 256]), 5 params {nq, maxCtx, pos0, T, scale}. Grid (ceil(T / BQ), nkv).
  */
-export function attn256PrefillWgsl(BQ = 8): string {
+export function attn256PrefillWgsl(BQ = 8, reduce: ReduceMode = 'subgroup', f16 = true, BK = 32): string {
   const G = A256.G, ROWS = BQ * G;
   if (ROWS % 4) throw Error('attn256 prefill: BQ * 4 must be a multiple of 4');
-  const RPS = ROWS / 4, BK = 32, D4 = 64;
+  if (BK !== 32 && BK !== 16) throw Error('attn256 prefill: BK must be 32 or 16');
+  const RPS = ROWS / 4, D4 = 64;
   const rs = Array.from({ length: RPS }, (_, i) => i);
+  const wgr = reduce === 'workgroup';
+  const kType = f16 ? 'vec4<f16>' : 'vec2<u32>';
+  const kZero = f16 ? 'vec4<f16>(0.0h)' : 'vec2<u32>(0u)';
+  const ld = (expr: string) => (f16 ? `vec4<f32>(${expr})` : `unpack4(${expr})`);
+  const cv = (expr: string) => (f16 ? `f16(${expr})` : expr);
   return /* wgsl */ `
-enable f16;
-enable subgroups;
-struct P { nq: u32, maxCtx: u32, pos0: u32, T: u32, p4: u32, scale: f32, p6: u32, p7: u32 }
+${f16 ? 'enable f16;\n' : ''}${wgr ? '' : 'enable subgroups;\n'}struct P { nq: u32, maxCtx: u32, pos0: u32, T: u32, p4: u32, scale: f32, p6: u32, p7: u32 }
 @group(0) @binding(0) var<storage, read> q: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read> kc: array<vec4<f16>>;
-@group(0) @binding(2) var<storage, read> vc: array<vec4<f16>>;
+@group(0) @binding(1) var<storage, read> kc: array<${kType}>;
+@group(0) @binding(2) var<storage, read> vc: array<${kType}>;
 @group(0) @binding(3) var<storage, read> gate: array<vec4<f32>>;
-@group(0) @binding(4) var<storage, read_write> outv: array<f16>;
+@group(0) @binding(4) var<storage, read_write> outv: array<${f16 ? 'f16' : 'f32'}>;
 @group(0) @binding(5) var<uniform> params: P;
-var<workgroup> ksh: array<vec4<f16>, ${BK * (D4 + 1)}>;
+var<workgroup> ksh: array<${kType}, ${BK * (D4 + 1)}>;
+${wgr ? `var<workgroup> wred: array<f32, 128>;\nvar<workgroup> psh: array<f32, ${RPS * 128}>;` : ''}
+${f16 ? '' : UNPACK4_WGSL}
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
   let kvh = wid.y;
@@ -217,30 +245,38 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     workgroupBarrier();
     for (var i = t; i < ${BK * D4}u; i = i + 128u) {
       let kk = kb + i / ${D4}u;
-      var kv = vec4<f16>(0.0h);
+      var kv = ${kZero};
       if (kk < nKeys) { kv = kc[(base + kk) * ${D4}u + i % ${D4}u]; }
       ksh[(i / ${D4}u) * ${D4 + 1}u + i % ${D4}u] = kv;
     }
     workgroupBarrier();
     ${rs.map(r => `var s${r} = 0.0;`).join(' ')}
+    ${BK < 32 ? `if (lane < ${BK}u) {` : ''}
     for (var i = 0u; i < ${D4}u; i = i + 1u) {
-      let kv = vec4<f32>(ksh[lane * ${D4 + 1}u + i]);
+      let kv = ${ld(`ksh[${BK < 32 ? `min(lane, ${BK - 1}u)` : 'lane'} * ${D4 + 1}u + i]`)};
       ${rs.map(r => `s${r} = s${r} + dot(q[qb${r} + i], kv);`).join('\n      ')}
     }
+    ${BK < 32 ? '}' : ''}
     let key = kb + lane;
     ${rs.map(r => `{
-      let sv = select(-3.0e38, s${r} * params.scale, key <= lim${r});
-      let mx = max(m${r}, subgroupMax(sv));
+      let sv = select(-3.0e38, s${r} * params.scale, ${BK < 32 ? `lane < ${BK}u && ` : ''}key <= lim${r});
+      ${wgr
+        ? wgReduce32(128, 1, ['sv'], ['rmx'], 'max', '      ', 't', 'lane').join('\n') +
+          `\n      let mx = max(m${r}, rmx);\n      let cr = exp(m${r} - mx);\n      s${r} = select(0.0, exp(sv - mx), ${BK < 32 ? `lane < ${BK}u && ` : ''}key <= lim${r});\n` +
+          wgReduce32(128, 1, [`s${r}`], ['rsum'], 'sum', '      ', 't', 'lane').join('\n') +
+          `\n      l${r} = l${r} * cr + rsum;\n      psh[${r * 128}u + t] = s${r};`
+        : `let mx = max(m${r}, subgroupMax(sv));
       let cr = exp(m${r} - mx);
-      s${r} = exp(sv - mx);
-      l${r} = l${r} * cr + subgroupAdd(s${r});
+      s${r} = select(0.0, exp(sv - mx), ${BK < 32 ? `lane < ${BK}u && ` : ''}key <= lim${r});
+      l${r} = l${r} * cr + subgroupAdd(s${r});`}
       a${r} = a${r} * cr; b${r} = b${r} * cr;
       m${r} = mx;
     }`).join('\n    ')}
-    for (var j = 0u; j < 32u; j = j + 1u) {
+    ${wgr ? 'workgroupBarrier();' : ''}
+    for (var j = 0u; j < ${BK}u; j = j + 1u) {
       let vp = (base + min(kb + j, nKeys - 1u)) * ${D4}u + lane * 2u;
-      let va = vec4<f32>(vc[vp]); let vb = vec4<f32>(vc[vp + 1u]);
-      ${rs.map(r => `{ let pj = subgroupShuffle(s${r}, j); a${r} = a${r} + pj * va; b${r} = b${r} + pj * vb; }`).join('\n      ')}
+      let va = ${ld('vc[vp]')}; let vb = ${ld('vc[vp + 1u]')};
+      ${rs.map(r => `{ let pj = ${wgr ? `psh[${r * 128}u + sg * 32u + j]` : `subgroupShuffle(s${r}, j)`}; a${r} = a${r} + pj * va; b${r} = b${r} + pj * vb; }`).join('\n      ')}
     }
   }
   ${rs.map(r => `{
@@ -249,8 +285,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
       let gi = (tk * params.nq + h) * ${D4}u + lane * 2u;
       let oa = a${r} / l${r} / (vec4<f32>(1.0) + exp(-gate[gi])); let ob = b${r} / l${r} / (vec4<f32>(1.0) + exp(-gate[gi + 1u]));
       let o = (tk * params.nq + h) * 256u + lane * 8u;
-      outv[o] = f16(oa.x); outv[o + 1u] = f16(oa.y); outv[o + 2u] = f16(oa.z); outv[o + 3u] = f16(oa.w);
-      outv[o + 4u] = f16(ob.x); outv[o + 5u] = f16(ob.y); outv[o + 6u] = f16(ob.z); outv[o + 7u] = f16(ob.w);
+      outv[o] = ${cv('oa.x')}; outv[o + 1u] = ${cv('oa.y')}; outv[o + 2u] = ${cv('oa.z')}; outv[o + 3u] = ${cv('oa.w')};
+      outv[o + 4u] = ${cv('ob.x')}; outv[o + 5u] = ${cv('ob.y')}; outv[o + 6u] = ${cv('ob.z')}; outv[o + 7u] = ${cv('ob.w')};
     }
   }`).join('\n  ')}
 }

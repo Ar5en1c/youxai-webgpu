@@ -79,8 +79,8 @@ function makeAdapter(opts: {
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36';
 
 export async function main(_args: string[] = []): Promise<number> {
-  await check('subgroups: Intel 8..32 is rejected by both engine rule and demo detect()', async () => {
-    assert(isSubgroupSizeSupported(8, 32) === false, 'engine should reject 8..32');
+  await check('subgroups: Intel 8..32 routes to portable-wg-f16 tier in both engine rule and demo detect()', async () => {
+    assert(isSubgroupSizeSupported(8, 32) === false, 'engine should reject 8..32 for fast sg32 path');
     const adapter = makeAdapter({ vendor: 'intel', architecture: 'gen-12lp', subgroupMinSize: 8, subgroupMaxSize: 32 });
     const hw = await withNavigator(
       { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter } },
@@ -88,13 +88,14 @@ export async function main(_args: string[] = []): Promise<number> {
     );
     assert(hw.adapterOk === true, 'adapterOk');
     assert(hw.sg32 === false, `expected sg32=false, got ${hw.sg32}`);
-    assert(hw.ok === false, `expected ok=false for Intel, got ${hw.ok}`);
+    assert(hw.ok === true, `expected ok=true for Intel portable tier, got ${hw.ok}`);
+    assert(hw.tier === 'portable-wg-f16', `expected portable-wg-f16 tier for Intel, got ${hw.tier}`);
     assert(hw.sgText === 'sg8-32', `expected sg8-32, got ${hw.sgText}`);
-    assert(hw.why.includes('variable 8 to 32 lane subgroups') && hw.why.includes('exactly 32'), `unexpected why: ${hw.why}`);
-    assert(statusLine(hw) === "Intel (Gen 12lp). The 10 s test works here. Qwen3.5-2B doesn't yet.", `unexpected statusLine: ${statusLine(hw)}`);
+    assert(hw.why.includes('portable workgroup f16') && hw.why.includes('variable 8 to 32 lane subgroups'), `unexpected why: ${hw.why}`);
+    assert(statusLine(hw) === 'Intel (Gen 12lp). Ready for Qwen3.5-2B.', `unexpected statusLine: ${statusLine(hw)}`);
   });
 
-  await check('subgroups: Apple/NVIDIA 32..32 is accepted and AMD 64..64 is rejected', async () => {
+  await check('subgroups: Apple/NVIDIA 32..32 picks fast-sg32-f16, AMD 64..64 picks portable-wg-f16, no-f16 picks portable-wg-f32', async () => {
     assert(isSubgroupSizeSupported(32, 32) === true, '32..32 should pass');
     assert(isSubgroupSizeSupported(64, 64) === false, '64..64 should fail');
     const nv = makeAdapter({ vendor: 'nvidia', architecture: 'blackwell', subgroupMinSize: 32, subgroupMaxSize: 32 });
@@ -102,7 +103,7 @@ export async function main(_args: string[] = []): Promise<number> {
       { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => nv } },
       () => detect(),
     );
-    assert(hwNv.ok === true && hwNv.sg32 === true, 'NVIDIA 32..32 should be ok');
+    assert(hwNv.ok === true && hwNv.sg32 === true && hwNv.tier === 'fast-sg32-f16', 'NVIDIA 32..32 should be fast-sg32-f16');
     assert(statusLine(hwNv) === 'NVIDIA (Blackwell). Ready for Qwen3.5-2B.', `statusLine: ${statusLine(hwNv)}`);
 
     const amd = makeAdapter({ vendor: 'amd', architecture: 'rdna-3', subgroupMinSize: 64, subgroupMaxSize: 64 });
@@ -110,8 +111,15 @@ export async function main(_args: string[] = []): Promise<number> {
       { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => amd } },
       () => detect(),
     );
-    assert(hwAmd.ok === false && hwAmd.sg32 === false, 'AMD 64..64 should be rejected');
+    assert(hwAmd.ok === true && hwAmd.sg32 === false && hwAmd.tier === 'portable-wg-f16', 'AMD 64..64 should route to portable-wg-f16');
     assert(hwAmd.why.includes('64-lane subgroups'), `unexpected AMD why: ${hwAmd.why}`);
+
+    const noF16 = makeAdapter({ vendor: 'intel', architecture: 'gen-11', features: [] });
+    const hwNoF16 = await withNavigator(
+      { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => noF16 } },
+      () => detect(),
+    );
+    assert(hwNoF16.ok === true && hwNoF16.f16 === false && hwNoF16.tier === 'portable-wg-f32', 'adapter without shader-f16 should route to portable-wg-f32');
   });
 
   await check('subgroups: demo detect() agrees with engine isSubgroupSizeSupported() across ranges', async () => {
@@ -121,17 +129,18 @@ export async function main(_args: string[] = []): Promise<number> {
       [8, 32, false],
       [16, 32, false],
       [32, 32, true],
-      [32, 64, true],
+      [32, 64, false],
       [64, 64, false],
     ];
-    for (const [min, max, expectOk] of cases) {
-      assert(isSubgroupSizeSupported(min, max) === expectOk, `engine rule mismatch for ${min}..${max}`);
+    for (const [min, max, expectSg32] of cases) {
+      assert(isSubgroupSizeSupported(min, max) === expectSg32, `engine rule mismatch for ${min}..${max}`);
       const adapter = makeAdapter({ vendor: 'nvidia', subgroupMinSize: min, subgroupMaxSize: max });
       const hw = await withNavigator(
         { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => adapter } },
         () => detect(),
       );
-      assert(hw.sg32 === expectOk && hw.ok === expectOk, `demo mismatch for ${min}..${max}: sg32=${hw.sg32} ok=${hw.ok}`);
+      const expectTier = expectSg32 ? 'fast-sg32-f16' : 'portable-wg-f16';
+      assert(hw.sg32 === expectSg32 && hw.ok === true && hw.tier === expectTier, `demo mismatch for ${min}..${max}: sg32=${hw.sg32} ok=${hw.ok} tier=${hw.tier}`);
     }
     // Unreported subgroup bounds stay null in demo (deferred to engine runtime self-test).
     assert(isSubgroupSizeSupported(undefined, undefined) === true, 'unreported sgMin defers to self-test');
@@ -140,7 +149,7 @@ export async function main(_args: string[] = []): Promise<number> {
       { userAgent: CHROME_UA, maxTouchPoints: 0, gpu: { requestAdapter: async () => unknownAdapter } },
       () => detect(),
     );
-    assert(hwUnknown.sg32 === null && hwUnknown.ok === true, 'unreported bounds should defer to self-test');
+    assert(hwUnknown.sg32 === null && hwUnknown.ok === true && hwUnknown.tier === 'fast-sg32-f16', 'unreported bounds should defer to self-test');
   });
 
   await check('urls: allowlist accepts /Ar5en1c/<repo>/resolve/main and loopback, rejects third-party HF repos, PR SHAs, refs/pr, and traversal', () => {
@@ -316,7 +325,7 @@ export async function main(_args: string[] = []): Promise<number> {
     assert(err1 instanceof DOMException && err1.name === 'AbortError', `expected AbortError, got ${String(err1)}`);
     assert(destroyed === 1, `expected device.destroy() once on abort, got ${destroyed}`);
 
-    // Case 2: hybrid config on Intel 8..32 adapter fails after config + tokenizer load and must destroy device.
+    // Case 2: non-hybrid config on adapter lacking shader-f16 fails after config + tokenizer load and must destroy device.
     let destroyed2 = 0;
     const mockDevice2 = {
       features: { has: () => false },
@@ -324,18 +333,13 @@ export async function main(_args: string[] = []): Promise<number> {
       lost: new Promise(() => {}),
       destroy: () => { destroyed2 += 1; },
     };
-    const adapter2 = makeAdapter({ vendor: 'intel', subgroupMinSize: 8, subgroupMaxSize: 32, device: mockDevice2 });
-    const hybridCfg = {
-      model_type: 'qwen3_5',
-      text_config: {
-        model_type: 'qwen3_5_text', hidden_size: 1024, intermediate_size: 3584, num_hidden_layers: 4,
-        num_attention_heads: 8, num_key_value_heads: 2, head_dim: 256, vocab_size: 16,
-        rms_norm_eps: 1e-6, tie_word_embeddings: true, attn_output_gate: true, hidden_act: 'silu',
-        linear_conv_kernel_dim: 4, linear_key_head_dim: 128, linear_value_head_dim: 128,
-        linear_num_key_heads: 16, linear_num_value_heads: 16,
-        rope_parameters: { rope_type: 'default', rope_theta: 10000000, partial_rotary_factor: 0.25 },
-        layer_types: ['linear_attention', 'linear_attention', 'linear_attention', 'full_attention'],
-      },
+    const adapter2 = makeAdapter({ vendor: 'intel', features: [], subgroupMinSize: 8, subgroupMaxSize: 32, device: mockDevice2 });
+    const denseCfg = {
+      model_type: 'qwen3',
+      hidden_size: 1024, intermediate_size: 3072, num_hidden_layers: 2,
+      num_attention_heads: 8, num_key_value_heads: 4, head_dim: 128, vocab_size: 16,
+      rms_norm_eps: 1e-6, tie_word_embeddings: true, hidden_act: 'silu',
+      rope_theta: 1000000,
     };
     const minTok = {
       model: { type: 'BPE', vocab: { a: 0, b: 1 }, merges: [] },
@@ -344,7 +348,7 @@ export async function main(_args: string[] = []): Promise<number> {
       added_tokens: [],
     };
     const minTokCfg = {
-      chat_template: '<|im_start|>enable_thinking render_content<|im_end|>',
+      chat_template: '<|im_start|>render_content<|im_end|>',
       eos_token: '<|im_end|>',
     };
     let err2: unknown = null;
@@ -354,7 +358,7 @@ export async function main(_args: string[] = []): Promise<number> {
         () => Qwen3Engine.load('http://127.0.0.1:9999/model', {
           fetch: async (input) => {
             const url = String(input);
-            if (url.endsWith('/config.json')) return new Response(JSON.stringify(hybridCfg), { status: 200 });
+            if (url.endsWith('/config.json')) return new Response(JSON.stringify(denseCfg), { status: 200 });
             if (url.endsWith('/tokenizer.json')) return new Response(JSON.stringify(minTok), { status: 200 });
             if (url.endsWith('/tokenizer_config.json')) return new Response(JSON.stringify(minTokCfg), { status: 200 });
             return new Response(null, { status: 404 });
@@ -364,8 +368,8 @@ export async function main(_args: string[] = []): Promise<number> {
     } catch (e) {
       err2 = e;
     }
-    assert(err2 instanceof Error && /needs the subgroups feature/i.test(err2.message), `expected subgroups error, got ${String(err2)}`);
-    assert(destroyed2 === 1, `expected device.destroy() once on hybrid reject, got ${destroyed2}`);
+    assert(err2 instanceof Error && /adapter lacks shader-f16/i.test(err2.message), `expected shader-f16 error for non-hybrid model, got ${String(err2)}`);
+    assert(destroyed2 === 1, `expected device.destroy() once on non-hybrid f32 reject, got ${destroyed2}`);
   });
 
   console.log(`\ndemo-security-hardware: ${passed} passed, ${failed} failed`);

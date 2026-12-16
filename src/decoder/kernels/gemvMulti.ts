@@ -123,21 +123,21 @@ export function multiDispatch(o: MultiOpts, rows: number): [number, number, numb
 export interface WordOpts { wg: number; R: number; C: number; mode: GemvMode; out16?: boolean }
 export function wordName(o: WordOpts) { return `g32-gemvw-${o.mode}${o.out16 ? '-o16' : ''}-c${o.C}-w${o.wg}r${o.R}`; }
 
-export function wordWgsl(o: WordOpts, reduce: ReduceMode = 'subgroup'): string {
+export function wordWgsl(o: WordOpts, reduce: ReduceMode = 'subgroup', f16 = true): string {
   const { wg, R, C, mode } = o;
-  const out16 = !!o.out16;
+  const out16 = f16 && !!o.out16;
   const slots = wgRedSlots(wg, (mode === 'swiglu' ? 2 * R : R) * C);
   if (out16 && mode === 'add') throw Error('gemvw: add accumulates into the f32 residual');
   const NR = mode === 'swiglu' ? 2 * R : R;
   const rows = Array.from({ length: NR }, (_, i) => i), cols = Array.from({ length: C }, (_, i) => i);
   const rowIdx = (i: number) => (mode === 'swiglu' ? (i < R ? `(rowBase + ${i}u)` : `(rowBase + ${i - R}u + params.numRows)`) : `(rowBase + ${i}u)`);
   const L: string[] = [];
-  L.push('enable f16;');
+  if (f16) L.push('enable f16;');
   if (reduce === 'subgroup') L.push('enable subgroups;');
   L.push('struct P { numRows: u32, nGroups: u32, kVec4: u32, eps: f32, dstStride: u32, xStride: u32, p0: u32, p1: u32 }');
   L.push('@group(0) @binding(0) var<storage, read> wq: array<u32>;');
   L.push('@group(0) @binding(1) var<storage, read> sc: array<u32>;');
-  L.push('@group(0) @binding(2) var<storage, read> x: array<vec4<f16>>;');
+  L.push(`@group(0) @binding(2) var<storage, read> x: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(3) var<storage, read_write> dst: array<${out16 ? 'f16' : 'f32'}>;`);
   L.push('@group(0) @binding(4) var<uniform> params: P;');
   if (reduce === 'workgroup') L.push(`var<workgroup> wred: array<f32, ${slots * wg}>;`);
@@ -154,7 +154,7 @@ export function wordWgsl(o: WordOpts, reduce: ReduceMode = 'subgroup'): string {
   for (const i of rows) for (const c of cols) L.push(`  var a${i}_${c} = 0.0;`);
   L.push('  for (var wi = lane; wi < kWords; wi = wi + 32u) {');
   for (const c of cols) {
-    L.push(`    let xa${c} = vec4<f32>(x[${c}u * params.xStride + wi * 2u]); let xb${c} = vec4<f32>(x[${c}u * params.xStride + wi * 2u + 1u]);`);
+    L.push(`    let xa${c} = ${f16 ? `vec4<f32>(x[${c}u * params.xStride + wi * 2u])` : `x[${c}u * params.xStride + wi * 2u]`}; let xb${c} = ${f16 ? `vec4<f32>(x[${c}u * params.xStride + wi * 2u + 1u])` : `x[${c}u * params.xStride + wi * 2u + 1u]`};`);
     L.push(`    let xs${c} = 8.0 * dot(xa${c} + xb${c}, vec4<f32>(1.0));`);
   }
   for (const i of rows) {

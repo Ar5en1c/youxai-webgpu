@@ -47,8 +47,8 @@ export function gemmName(o: GemmOpts): string { if (o.blk) return blkName(asBlk(
 
 const PAD_W = 4;   // f32 pad per staged weight row (32 + 4)
 
-export function gemmWgsl(o: GemmOpts): string {
-  if (o.blk) return blkWgsl(asBlk(o));
+export function gemmWgsl(o: GemmOpts, f16 = true): string {
+  if (o.blk) return blkWgsl(asBlk(o), f16);
   const { TM, TN, mode } = o;
   const xs32 = !!o.xs32, pf = !!o.pf, wfmt = o.wfmt ?? 'f32', hdot = !!o.hdot;
   if (hdot && (xs32 || wfmt === 'f32')) throw Error('gemm: hdot needs f16 x and f16 w');
@@ -162,13 +162,12 @@ export function gemmParams(rows: number, K: number, T: number): ArrayBuffer {
   return new Uint32Array([rows, K, T, K / 32, 0, 0, 0, 0]).buffer;
 }
 
-/** Cast T rows of K f32 to f16, optionally through RMSNorm with weight nw. One workgroup per row. */
-export function CAST_F16_WGSL(norm: boolean): string {
+/** Cast T rows of K f32 to f16 (default) or f32, optionally through RMSNorm with weight nw. One workgroup per row. */
+export function CAST_F16_WGSL(norm: boolean, f16 = true): string {
   return /* wgsl */ `
-enable f16;
-struct P { K: u32, T: u32, eps: f32, p0: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { K: u32, T: u32, eps: f32, p0: u32 }
 @group(0) @binding(0) var<storage, read> x: array<vec4<f32>>;
-@group(0) @binding(1) var<storage, read_write> y: array<vec4<f16>>;
+@group(0) @binding(1) var<storage, read_write> y: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;
 @group(0) @binding(2) var<uniform> params: P;
 ${norm ? '@group(0) @binding(3) var<storage, read> nw: array<vec4<f32>>;' : ''}
 var<workgroup> red: array<f32, 256>;
@@ -182,7 +181,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   workgroupBarrier();
   for (var s = 128u; s > 0u; s = s >> 1u) { if (t < s) { red[t] = red[t] + red[t + s]; } workgroupBarrier(); }
   rn = inverseSqrt(red[0] / f32(params.K) + params.eps);` : ''}
-  for (var i = t; i < n; i = i + 256u) { y[base + i] = vec4<f16>(x[base + i] * rn${norm ? ' * nw[i]' : ''}); }
+  for (var i = t; i < n; i = i + 256u) { let outv = x[base + i] * rn${norm ? ' * nw[i]' : ''}; y[base + i] = ${f16 ? 'vec4<f16>(outv)' : 'outv'}; }
 }
 `;
 }

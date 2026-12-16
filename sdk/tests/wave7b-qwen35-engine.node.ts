@@ -391,13 +391,18 @@ async function run_(): Promise<number> {
   });
 
   // ============================================================ 6. the real engine on the fake device
-  await check('load: a qwen3_5_text config needs a qwen3_5_text export, subgroups, an f16 KV cache; VRAM and KV bytes', async () => {
+  await check('load: a qwen3_5_text config needs a qwen3_5_text export and an f16 KV cache; supports all 3 tiers; VRAM and KV bytes', async () => {
     await rejects(loadEngine({}, TINY, 'something-else'), /needs a qwen3_5_text export/, 'wrong export arch');
-    await rejects(loadEngine({ reduce: 'workgroup' }), /needs the subgroups feature/, 'workgroup reduce policy');
     await rejects(loadEngine({ kvQuant: 'q8_0' }), /lossless f16 KV cache/, 'q8_0 KV');
+    const wg = await loadEngine({ reduce: 'workgroup' });
+    equal([wg.eng.reducePolicy(), wg.eng.adapterInfo.tier, wg.eng.adapterInfo.precision], ['workgroup', 'portable-wg-f16', 'f16'], 'portable-wg-f16 tier');
+    wg.eng.dispose();
+    const f32 = await loadEngine({ precision: 'f32' });
+    equal([f32.eng.reducePolicy(), f32.eng.adapterInfo.tier, f32.eng.adapterInfo.precision], ['workgroup', 'portable-wg-f32', 'f32'], 'portable-wg-f32 tier');
+    f32.eng.dispose();
     const { eng } = await loadEngine({});
     const c = eng.cfg;
-    equal([c.family, eng.reducePolicy(), c.hybrid?.layerTypes.join(',')], ['qwen3_5_text', 'subgroup', 'delta,delta,delta,attn'], 'engine');
+    equal([c.family, eng.reducePolicy(), eng.adapterInfo.tier, c.hybrid?.layerTypes.join(',')], ['qwen3_5_text', 'subgroup', 'fast-sg32-f16', 'delta,delta,delta,attn'], 'engine');
     const v = eng.vramReport();
     const delta = deltaLayerStateBytes(c);
     // one attention layer: K and V of 1 KV head x 128 positions x 256 x f16; three DeltaNet layers: state + 2 conv rings

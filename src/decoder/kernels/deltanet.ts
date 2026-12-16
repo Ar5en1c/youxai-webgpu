@@ -26,6 +26,8 @@
 // State layout on the GPU (internal): [head][vblock 4][i 32][tid 128], tid = j * 4 + ks, k index = ks * 32 + i, v column
 // = vblock * 32 + j. deltaStateToGpu / deltaStateFromGpu convert to and from the canonical [head][k][v].
 
+import type { ReduceMode } from './misc';
+
 export const DN = { DK: 128, DV: 128, KCONV: 4, CHUNK: 32, VB: 32, WG: 128 } as const;
 export const DELTA_L2_EPS = 1e-6;
 export const DELTA_NORM_EPS = 1e-6;
@@ -109,17 +111,17 @@ ${sec.map(s => `  var y${s} = 0.0;
  * split (Wave 10C, the rewindable verify): the final state goes to binding 5 `stOut` instead of back to `st`, which the pass then leaves as it
  * was (a free snapshot). The loop and every expression are unchanged, so the state and outputs are the same bits.
  */
-export function deltaRecWgsl(split = false, guard = false): string {
+export function deltaRecWgsl(split = false, guard = false, reduce: ReduceMode = 'subgroup'): string {
   const rows = f32s(32), g8 = f32s(8);
+  const wgr = reduce === 'workgroup';
   return /* wgsl */ `
-enable subgroups;
-struct P { T: u32, H: u32, p0: u32, p1: u32 }
+${wgr ? '' : 'enable subgroups;\n'}struct P { T: u32, H: u32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> cv: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> gb: array<f32>;
 @group(0) @binding(2) var<storage, read_write> st: array<f32>;
 @group(0) @binding(3) var<storage, read_write> oraw: array<f32>;
 @group(0) @binding(4) var<uniform> params: P;${split ? '\n@group(0) @binding(5) var<storage, read_write> stOut: array<f32>;' : ''}
-fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }
+${wgr ? 'var<workgroup> qsh: array<vec3<f32>, 128>;' : 'fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }'}
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) tid: u32) {${guard ? '\n  if (params.T == 0u) { return; } // Wave 14A replay: T = 0 when this round commits or does nothing' : ''}
   let vb = wid.x; let h = wid.y;
@@ -143,7 +145,12 @@ ${g8.map(m => `    {
       let s4 = vec4<f32>(s${4 * m}, s${4 * m + 1}, s${4 * m + 2}, s${4 * m + 3});
       a = a + dot(s4, k4); b = b + dot(s4, q4); c = c + dot(k4, q4);
     }`).join('\n')}
-    a = quad(a); b = quad(b); c = quad(c);
+    ${wgr ? `qsh[tid] = vec3<f32>(a, b, c);
+    workgroupBarrier();
+    let qb0 = tid & 0xfffffffcu;
+    let qsum = (qsh[qb0] + qsh[qb0 + 1u]) + (qsh[qb0 + 2u] + qsh[qb0 + 3u]);
+    a = qsum.x; b = qsum.y; c = qsum.z;
+    workgroupBarrier();` : 'a = quad(a); b = quad(b); c = quad(c);'}
     let delta = beta * (vv - g * a);
     let o = g * b + delta * c;
 ${g8.map(m => `    {
@@ -158,15 +165,14 @@ ${rows.map(i => `  ${split ? 'stOut' : 'st'}[sb + ${i * 128}u] = s${i};`).join('
 `;
 }
 
-/** Gated RMSNorm per head: out16[t][h*128 + d] = f16(o * rsqrt(mean(o^2) + eps) * w[d] * silu(z)). Bindings: 0 oRaw, 1 proj, 2 w [128], 3 out (f16), 4 params. Grid (H, T). */
-export function deltaGnormWgsl(): string {
+/** Gated RMSNorm per head: out[t][h*128 + d] = (o * rsqrt(mean(o^2) + eps) * w[d] * silu(z)) as f16 (default) or f32. Bindings: 0 oRaw, 1 proj, 2 w [128], 3 out, 4 params. Grid (H, T). */
+export function deltaGnormWgsl(f16 = true): string {
   return /* wgsl */ `
-enable f16;
-struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, p1: u32, p2: u32, p3: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, p1: u32, p2: u32, p3: u32 }
 @group(0) @binding(0) var<storage, read> oraw: array<f32>;
 @group(0) @binding(1) var<storage, read> proj: array<f32>;
 @group(0) @binding(2) var<storage, read> nw: array<f32>;
-@group(0) @binding(3) var<storage, read_write> outv: array<f16>;
+@group(0) @binding(3) var<storage, read_write> outv: array<${f16 ? 'f16' : 'f32'}>;
 @group(0) @binding(4) var<uniform> params: P;
 var<workgroup> red: array<f32, 128>;
 @compute @workgroup_size(128)
@@ -182,7 +188,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   }
   let rn = inverseSqrt(red[0] / 128.0 + params.eps);
   let z = proj[t * params.ps + 3u * HD + h * 128u + d];
-  outv[t * HD + h * 128u + d] = f16(o * rn * nw[d] * (z / (1.0 + exp(-z))));
+  let res = o * rn * nw[d] * (z / (1.0 + exp(-z)));
+  outv[t * HD + h * 128u + d] = ${f16 ? 'f16(res)' : 'res'};
 }
 `;
 }
@@ -274,11 +281,11 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
  * Chunked WY recurrence over the chunks, chunk 32, state in registers like deltaRecWgsl (same state layout and bindings of state/oRaw).
  * Bindings: 0 cv, 1 value, 2 kcd, 3 aq, 4 gcum, 5 state, 6 oRaw, 7 params. Grid (4 v blocks, H).
  */
-export function deltaChunkRecWgsl(): string {
+export function deltaChunkRecWgsl(reduce: ReduceMode = 'subgroup'): string {
   const rows = f32s(32), g8 = f32s(8), is = f32s(32);
+  const wgr = reduce === 'workgroup';
   return /* wgsl */ `
-enable subgroups;
-struct P { T: u32, H: u32, nChunks: u32, p0: u32 }
+${wgr ? '' : 'enable subgroups;\n'}struct P { T: u32, H: u32, nChunks: u32, p0: u32 }
 @group(0) @binding(0) var<storage, read> cv: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> value: array<f32>;
 @group(0) @binding(2) var<storage, read> kcd: array<vec4<f32>>;
@@ -287,7 +294,7 @@ struct P { T: u32, H: u32, nChunks: u32, p0: u32 }
 @group(0) @binding(5) var<storage, read_write> st: array<f32>;
 @group(0) @binding(6) var<storage, read_write> oraw: array<f32>;
 @group(0) @binding(7) var<uniform> params: P;
-fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }
+${wgr ? 'var<workgroup> qsh: array<vec2<f32>, 128>;' : 'fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }'}
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) tid: u32) {
   let vb = wid.x; let h = wid.y;
@@ -315,7 +322,12 @@ ${g8.map(m => `      {
         let s4 = vec4<f32>(s${4 * m}, s${4 * m + 1}, s${4 * m + 2}, s${4 * m + 3});
         vp = vp + dot(s4, kc4); it = it + dot(s4, q4);
       }`).join('\n')}
-      vp = quad(vp); it = quad(it);
+      ${wgr ? `qsh[tid] = vec2<f32>(vp, it);
+      workgroupBarrier();
+      let qb0 = tid & 0xfffffffcu;
+      let qsum = (qsh[qb0] + qsh[qb0 + 1u]) + (qsh[qb0 + 2u] + qsh[qb0 + 3u]);
+      vp = qsum.x; it = qsum.y;
+      workgroupBarrier();` : 'vp = quad(vp); it = quad(it);'}
       vn${i} = value[ti * HD + h * 128u + vcol] - vp;
       var o = egc * it;
 ${f32s(i + 1).map(m => `      o = o + aq[aqb + ${i * 32 + m}u] * vn${m};`).join('\n')}

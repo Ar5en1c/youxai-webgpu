@@ -24,12 +24,12 @@ import { gemmWgsl, gemmName, gemmDispatch, gemmParams, GEMM_DEFAULT, type GemmOp
 import { attnPrefillWgsl, attnPrefillStorageBytes, ATTN_PREFILL_DEFAULT } from './kernels/attnPrefill';
 import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/attnTile';
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
-import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, a256QkvRows } from './kernels/attn256';
+import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
-import { MTP_FUSE_WGSL, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
+import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
 import {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
@@ -104,14 +104,14 @@ export function decoderPrefixLayout(c: KvShape, maxContext: number, kvQuant: Dec
 }
 
 /** Sizes (bytes, 16 byte granular) of the engine's named scratch buffers for `maxCols` columns. */
-export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64): Record<string, number> {
-  if (c.hybrid) return hybridScratchBytes(c, maxContext, maxCols, attnChunk);
+export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64, actBytes = 2): Record<string, number> {
+  if (c.hybrid) return hybridScratchBytes(c, maxContext, maxCols, attnChunk, actBytes);
   const C = maxCols, qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, maxChunks = Math.ceil(maxContext / attnChunk);
   const raw: Record<string, number> = {
     x: C * c.hidden * 4, qkv: C * (qd + 2 * kvd) * 4, q: C * qd * 4, attn: C * qd * 4, h: C * c.intermediate * 4,
     logits: 8 * c.vocab * 4, ids: C * 4, part: PREFILL_GEMV_COLS * c.heads * maxChunks * partStride(c.headDim) * 4,
     argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8,
-    x16: C * Math.max(c.hidden, c.intermediate, qd) * 2, a16: C * qd * 2, h16: C * c.intermediate * 2,
+    x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes, a16: C * qd * actBytes, h16: C * c.intermediate * actBytes,
   };
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
@@ -121,14 +121,14 @@ export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols:
 /**
  * Qwen3.5 (`qwen3_5_text`) scratch for `maxCols` columns. `proj` holds the DeltaNet in-projection rows (q | k | v | z | b | a = 8,224 f32 a token) or the
  * full-attention rows ([q | gate] per head, k, v = 5,120); `q` and `gate` the attention prologue's outputs; `part` the flash-decode partials of the one
- * decode column. Only the C = 1 decode step and the f16 GEMM chunk use them; nothing here is a Llama-form buffer.
+ * decode column. Only the C = 1 decode step and the f16/f32 GEMM chunk use them; nothing here is a Llama-form buffer.
  */
-export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64): Record<string, number> {
+export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64, actBytes = 2): Record<string, number> {
   const C = maxCols, H = c.hybrid!.deltaHeads, qd = c.heads * c.headDim, maxChunks = Math.ceil(maxContext / attnChunk);
   const raw: Record<string, number> = {
     x: C * c.hidden * 4, proj: C * Math.max(deltaProjStride(H), a256QkvRows(c.heads, c.kvHeads)) * 4, cv: C * deltaConvCh(H) * 4, gb: C * 2 * H * 4,
-    oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * 2, x16: C * Math.max(c.hidden, c.intermediate, qd) * 2,
-    h16: C * c.intermediate * 2, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
+    oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * actBytes, x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes,
+    h16: C * c.intermediate * actBytes, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
   };
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
@@ -359,9 +359,14 @@ export interface EngineOptions {
   onProgress?: (p: { phase: string; loaded?: number; total?: number }) => void;
   timestamps?: boolean;
   /** Reduction policy. 'auto' (default): subgroup kernels when the device grants the subgroups feature, its
-   * subgroup size range includes 32 and the known-answer self test passes; otherwise the portable
-   * workgroup-memory kernels. 'workgroup' forces the portable kernels (testing, or a driver you distrust). */
+   * subgroup size range is fixed at 32 (32..32) and the known-answer self test passes; otherwise the portable
+   * workgroup-memory kernels (works on Intel 8..32, AMD 64..64, Safari, and adapters without subgroups).
+   * 'workgroup' forces the portable kernels (testing, or a driver you distrust). */
   reduce?: 'auto' | 'workgroup';
+  /** Activation shader precision policy. 'auto' (default): uses shader-f16 when available, or falls back to
+   * pure core WebGPU 1.0 f32 portable kernels (zero shader-f16, zero subgroups) on hybrid qwen3_5_text models.
+   * 'f32' forces the portable f32 kernel tier even on shader-f16 adapters (testing and validation). */
+  precision?: 'auto' | 'f32';
   /** Fetch used for every model file (config, tokenizer, weights); default the global fetch. The SDK
    * passes an OPFS-backed one so a second load reads from disk. Host side only. */
   fetch?: typeof fetch;
@@ -545,9 +550,23 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 `;
 
-/** True when the adapter's subgroup range guarantees at least 32 lanes (or is unreported and left to the runtime self-test). */
+/** Portable f32 equivalent of FEAT_F16_TO_F32_WGSL: copies vec2<f32> pairs from x16 (stored as f32) to f32 dst. */
+const FEAT_F32_COPY_WGSL = /* wgsl */ `
+struct P { n: u32, p1: u32, p2: u32, p3: u32 }
+@group(0) @binding(0) var<storage, read> src: array<vec2<f32>>;
+@group(0) @binding(1) var<storage, read_write> dst: array<vec2<f32>>;
+@group(0) @binding(2) var<uniform> params: P;
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  if (i >= params.n) { return; }
+  dst[i] = src[i];
+}
+`;
+
+/** True when the adapter's subgroup range guarantees exactly 32 lanes (or is unreported and left to the runtime self-test). */
 export function isSubgroupSizeSupported(sgMin: number | undefined, sgMax: number | undefined): boolean {
-  return sgMin === undefined || (sgMin === 32 && (sgMax ?? 0) >= 32);
+  return sgMin === undefined || (sgMin === 32 && sgMax === 32);
 }
 
 export class Qwen3Engine {
@@ -565,6 +584,8 @@ export class Qwen3Engine {
   private readonly layerKv: readonly number[];
   /** Which reduction kernels this device runs: subgroup builtins, or the portable workgroup-memory trees. */
   private readonly reduce: ReduceMode;
+  /** True when shader-f16 activations are active; false runs pure core WebGPU 1.0 f32 activations and packed u32 KV. */
+  private readonly hasF16: boolean;
   private opts: EngineOptions;
   private layers: LayerW[] = [];
   /** `qwen3_5_text` only: every layer, in order (this.layers stays empty). */
@@ -669,9 +690,18 @@ export class Qwen3Engine {
   private generating = false;
   private disposed = false;
 
-  private constructor(device: GPUDevice, cfg: ModelConfig, tok: BpeTokenizer, opts: EngineOptions, reduce: ReduceMode) {
-    this.device = device; this.cfg = cfg; this.tok = tok; this.opts = opts; this.reduce = reduce;
-    this.gemmBase = resolveGemmOptions(opts);
+  private constructor(device: GPUDevice, cfg: ModelConfig, tok: BpeTokenizer, opts: EngineOptions, reduce: ReduceMode, hasF16 = true) {
+    this.device = device; this.cfg = cfg; this.tok = tok; this.opts = opts; this.reduce = reduce; this.hasF16 = hasF16;
+    const baseGemm = resolveGemmOptions(opts);
+    if (!hasF16 && !opts.gemm?.blk) {
+      // Pure f32 blocked GEMM stages vec4<f32> (2x bytes vs vec4<f16>). Pick the largest tile whose SwiGLU staging fits the device limit:
+      // r1t2x16y8 needs 24,576 B (fits 32 KiB devices); r1t1x8y8 needs 12,288 B (fits the 16 KiB WebGPU minimum).
+      const lim = device.limits?.maxComputeWorkgroupStorageSize ?? 16384;
+      const f32Blk = lim >= 24576 ? { RQ: 1, TQ: 2, NX: 16, NY: 8, U: 4 } : { RQ: 1, TQ: 1, NX: 8, NY: 8, U: 4 };
+      this.gemmBase = { ...baseGemm, blk: f32Blk };
+    } else {
+      this.gemmBase = baseGemm;
+    }
     this.kvQuant = resolveKvQuant(opts.kvQuant);
     if (cfg.hybrid && this.kvQuant !== 'f16') throw Error(`decoder: ${cfg.family} keeps a lossless f16 KV cache for its full-attention layers; kvQuant '${this.kvQuant}' is not supported`);
     if (this.kvQuant === 'q8_0' && cfg.headDim !== 64 && cfg.headDim !== 128) {
@@ -695,20 +725,25 @@ export class Qwen3Engine {
     normalizeKvQuantF16Layers(opts.kvQuantF16Layers);
     const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw Error('no WebGPU adapter');
-    if (!adapter.features.has('shader-f16')) throw Error('adapter lacks shader-f16');
+    if (opts.precision !== undefined && opts.precision !== 'auto' && opts.precision !== 'f32') {
+      throw Error(`decoder: precision must be 'auto' or 'f32', got ${String(opts.precision)}`);
+    }
+    const adapterHasF16 = adapter.features.has('shader-f16');
+    const wantF16 = opts.precision !== 'f32' && adapterHasF16;
     // NVIDIA lane (Nov 18 2026): per-device default. The unrolled merge is bit-identical (same fold order);
     // on the RTX 5070 it cuts the 8K decode merge from 1.11 to 0.13 ms a step (d2). Other vendors keep 1.
     if (((adapter as any).info?.vendor ?? '').toLowerCase() === 'nvidia') {
       if (opts.mergeUnroll === undefined) opts = { ...opts, mergeUnroll: 8 };
     }
-    // Subgroups are optional. The kernels assume every subgroup is at least 32 lanes wide; variable
-    // width adapters that can pick SIMD8/16 under register pressure (sgMin < 32, e.g. Intel) or
-    // adapters without subgroups (Safari, iOS, 64-wide-only GPUs) take the portable workgroup-memory
-    // kernels instead.
+    // Three-tier portable routing:
+    //   1. fast-sg32-f16:   shader-f16 + fixed 32-lane subgroups + self-test passed (Apple Silicon, NVIDIA RTX)
+    //   2. portable-wg-f16: shader-f16 + workgroup-memory tree reductions (Intel 8..32, AMD 64..64, Safari, forced 'workgroup')
+    //   3. portable-wg-f32: core WebGPU 1.0 (zero shader-f16, zero subgroups) when shader-f16 is absent or precision='f32'
     const sgMin = (adapter.info as any)?.subgroupMinSize, sgMax = (adapter.info as any)?.subgroupMaxSize;
     const sgSizeOk = isSubgroupSizeSupported(sgMin, sgMax);
-    const wantSubgroups = opts.reduce !== 'workgroup' && adapter.features.has('subgroups') && sgSizeOk;
-    const features: GPUFeatureName[] = ['shader-f16'];
+    const wantSubgroups = wantF16 && opts.reduce !== 'workgroup' && adapter.features.has('subgroups') && sgSizeOk;
+    const features: GPUFeatureName[] = [];
+    if (wantF16) features.push('shader-f16');
     if (wantSubgroups) features.push('subgroups' as GPUFeatureName);
     if (opts.timestamps && adapter.features.has('timestamp-query')) features.push('timestamp-query');
     const L = adapter.limits;
@@ -719,18 +754,27 @@ export class Qwen3Engine {
         maxComputeInvocationsPerWorkgroup: L.maxComputeInvocationsPerWorkgroup, maxComputeWorkgroupSizeX: L.maxComputeWorkgroupSizeX },
     });
     try {
-      let reduce: ReduceMode = 'workgroup', reduceWhy = opts.reduce === 'workgroup' ? 'forced' : !adapter.features.has('subgroups') ? 'no subgroups feature'
-        : !sgSizeOk ? `subgroup size ${sgMin}..${sgMax} excludes 32` : 'subgroups not granted';
-      if (wantSubgroups && device.features.has('subgroups' as GPUFeatureName)) {
+      const hasF16 = wantF16 && device.features.has('shader-f16');
+      const precisionWhy = opts.precision === 'f32' ? 'forced f32'
+        : !adapterHasF16 ? 'no shader-f16 feature'
+        : hasF16 ? 'shader-f16 granted' : 'shader-f16 not granted';
+      let reduce: ReduceMode = 'workgroup', reduceWhy = !hasF16 ? 'f32 portable tier'
+        : opts.reduce === 'workgroup' ? 'forced'
+        : !adapter.features.has('subgroups') ? 'no subgroups feature'
+        : !sgSizeOk ? `subgroup size ${sgMin}..${sgMax} is not fixed 32` : 'subgroups not granted';
+      if (wantSubgroups && hasF16 && device.features.has('subgroups' as GPUFeatureName)) {
         if (await runSubgroupSelfTest(device)) { reduce = 'subgroup'; reduceWhy = 'self test passed'; } else reduceWhy = 'subgroup self test failed';
       }
       const get = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
       const [cfgJson, tok] = await Promise.all([get(`${root}/config.json`).then(r => r.json()), BpeTokenizer.load(root, get)]);
       const cfg = readConfig(cfgJson);
-      if (cfg.hybrid && reduce !== 'subgroup') throw Error(`decoder: ${cfg.family} needs the subgroups feature (the DeltaNet recurrence and the head_dim 256 attention use subgroup shuffles); reduce policy is '${reduce}' (${reduceWhy})`);
-      const e = new Qwen3Engine(device, cfg, tok, opts, reduce);
+      if (!cfg.hybrid && !hasF16) throw Error(`adapter lacks shader-f16 (f32 portable fallback is supported for hybrid qwen3_5_text models; precision is 'f32': ${precisionWhy})`);
+      const tier = !hasF16 ? 'portable-wg-f32' : reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
+      const e = new Qwen3Engine(device, cfg, tok, opts, reduce, hasF16);
       for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
       e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
+      e.adapterInfo.precision = hasF16 ? 'f16' : 'f32'; e.adapterInfo.precisionReason = precisionWhy;
+      e.adapterInfo.tier = tier;
       await e.loadWeights(`${root}/model.safetensors`);
       e.allocate();
       e.initPrefixCache();
@@ -880,7 +924,7 @@ export class Qwen3Engine {
 
   private allocate(): void {
     const d = this.device, c = this.cfg;
-    for (const [name, size] of Object.entries(decoderScratchBytes(c, this.maxContext, this.maxCols, this.attnChunk))) {
+    for (const [name, size] of Object.entries(decoderScratchBytes(c, this.maxContext, this.maxCols, this.attnChunk, this.hasF16 ? 2 : 4))) {
       this.bufs[name] = this.buf('activation', { label: name, size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
     }
     if (this.opts.repetitionControl) {
@@ -942,9 +986,23 @@ export class Qwen3Engine {
     });
   }
 
+  /** Head-dim 256 prefill tile geometry (BQ, BK) that fits the device's workgroup storage limit. */
+  private attn256PrefillGeom(): { BQ: number; BK: number } {
+    const lim = this.device.limits?.maxComputeWorkgroupStorageSize ?? 16384;
+    for (const [BQ, BK] of [[8, 32], [8, 16], [4, 16]] as [number, number][]) {
+      if (attn256PrefillStorageBytes(BK, this.reduce, BQ) <= lim) return { BQ, BK };
+    }
+    throw Error(`decoder: attn256 prefill exceeds maxComputeWorkgroupStorageSize ${lim} (reduce ${this.reduce})`);
+  }
+
+  /** Final-norm feature copy pipeline: unpack f16 pairs to f32, or copy f32 pairs directly on the f32 tier. */
+  private featPipe(): GPUComputePipeline {
+    return this.pipe('eagle-feat', () => (this.hasF16 ? FEAT_F16_TO_F32_WGSL : FEAT_F32_COPY_WGSL));
+  }
+
   private pipe(name: string, code: () => string): GPUComputePipeline {
-    // The workgroup policy is part of the key (and the label), so the two builds of a kernel never share an entry.
-    const key = this.reduce === 'workgroup' ? name + '-wg' : name;
+    // The workgroup policy and f32 precision are part of the key (and label), so distinct builds never share an entry.
+    const key = `${name}${this.reduce === 'workgroup' ? '-wg' : ''}${this.hasF16 ? '' : '-f32'}`;
     let p = this.pipes.get(key);
     if (!p) {
       p = this.device.createComputePipeline({ label: key, layout: 'auto', compute: { module: this.device.createShaderModule({ label: key, code: code() }), entryPoint: 'main' } });
@@ -984,17 +1042,17 @@ export class Qwen3Engine {
     if (this.w8.has(w[0])) {
       if (mode === 'swiglu' || out16) throw Error('decoder: an 8 bit matrix is only used by the down projection (store / add)');
       const o8: Word8Opts = { ...wordGeom(role, C), ...(this.opts.gemv?.[role] ?? {}), C, mode };
-      this.dispatch(pass, this.pipe(word8Name(o8), () => word8Wgsl(o8, this.reduce)), [w[0], w[1], x, dst, u], word8Dispatch(o8, rows));
+      this.dispatch(pass, this.pipe(word8Name(o8), () => word8Wgsl(o8, this.reduce, this.hasF16)), [w[0], w[1], x, dst, u], word8Dispatch(o8, rows));
       return;
     }
     const o: WordOpts = { ...wordGeom(role, C), ...(this.opts.gemv?.[role] ?? {}), C, mode, out16 };
-    const p = this.pipe(wordName(o), () => wordWgsl(o, this.reduce));
+    const p = this.pipe(wordName(o), () => wordWgsl(o, this.reduce, this.hasF16));
     this.dispatch(pass, p, [w[0], w[1], x, dst, u], multiDispatch(o as any, rows));
   }
 
-  /** x16[c] = f16(rmsnorm(x[c]) * w) for C rows of K (or a plain cast without w). */
+  /** x16[c] = f16/f32(rmsnorm(x[c]) * w) for C rows of K (or a plain cast without w). */
   private castNorm(pass: GPUComputePassEncoder | null, x: GPUBufferBinding, K: number, C: number, normW?: GPUBuffer) {
-    const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW));
+    const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW, this.hasF16));
     const cu = new ArrayBuffer(32); { const u = new Uint32Array(cu), f = new Float32Array(cu); u[0] = K; u[1] = C; f[2] = this.cfg.eps; }
     const u = this.uniform(cu);
     this.dispatch(pass, cast, normW ? [x, this.bufs.x16, u, normW] : [x, this.bufs.x16, u], [C, 1, 1]);
@@ -1127,7 +1185,8 @@ export class Qwen3Engine {
       [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = this.ropeOff; u[7] = xo.posOff ?? 0; }
     const proUni = this.gresRec ? this.gresSlot(0, proU) : this.uniform(proU);
-    const BQ = 8;
+    const { BQ, BK } = this.attn256PrefillGeom();
+    const actB = this.hasF16 ? 2 : 4;
     const attU = new ArrayBuffer(32); {
       const u = new Uint32Array(attU), f = new Float32Array(attU);
       u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; f[5] = 1 / Math.sqrt(c.headDim);
@@ -1136,10 +1195,10 @@ export class Qwen3Engine {
     const attUni = this.uniform(attU);
     const attGrid: [number, number, number] = gemmPath ? [Math.ceil(T / BQ), c.kvHeads, 1] : [Math.ceil((pos0 + 1) / this.attnChunk), c.kvHeads, 1];
     if (this.rec && !this.gresRec) this.decodeDyn = { proU: proUni as GPUBuffer, pro: proU, attU: attUni, att: attU, grid: attGrid };
-    const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', deltaRecWgsl), gnorm = this.pipe('delta-gnorm', deltaGnormWgsl);
-    const prol = xo.posIdx ? this.pipe('a256-prologue-pos', () => attn256PrologueWgsl(true)) : this.pipe('a256-prologue', () => attn256PrologueWgsl());
-    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4)), mrg = this.pipe('a256-merge', attn256MergeWgsl);
-    const pre = this.pipe(`a256-prefill-bq${BQ}`, () => attn256PrefillWgsl(BQ));
+    const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', () => deltaRecWgsl(false, false, this.reduce)), gnorm = this.pipe('delta-gnorm', () => deltaGnormWgsl(this.hasF16));
+    const prol = xo.posIdx ? this.pipe('a256-prologue-pos', () => attn256PrologueWgsl(true, this.hasF16)) : this.pipe('a256-prologue', () => attn256PrologueWgsl(false, this.hasF16));
+    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4, this.reduce, this.hasF16)), mrg = this.pipe('a256-merge', () => attn256MergeWgsl(this.hasF16));
+    const pre = this.pipe(`a256-prefill-bq${BQ}${BK !== 32 ? '-bk' + BK : ''}`, () => attn256PrefillWgsl(BQ, this.reduce, this.hasF16, BK));
     // x16 = norm(x) then a GEMV, or the GEMM that casts (with the norm) itself.
     const proj = (w: [GPUBuffer, GPUBuffer], norm: GPUBuffer, rows: number) => {
       if (gemmPath) this.gemm(pass, 'store', w, B.x, B.proj, rows, c.hidden, T, norm);
@@ -1173,7 +1232,7 @@ export class Qwen3Engine {
         this.dispatch(pass, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(T, H))], [H, T, 1]);
         if (vf) {
           const { state } = deltaLayerStateBytes(c);
-          this.dispatch(pass, this.pipe('delta-rec-split', () => deltaRecWgsl(true)), [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H)), { buffer: vf.sOut, offset: di * state, size: state }], [4, H, 1]);
+          this.dispatch(pass, this.pipe('delta-rec-split', () => deltaRecWgsl(true, false, this.reduce)), [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H)), { buffer: vf.sOut, offset: di * state, size: state }], [4, H, 1]);
         } else this.dispatch(pass, rec, [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H))], [4, H, 1]);
         this.dispatch(pass, gnorm, [B.oraw, pj, L.gnw, B.a16, this.uniform(deltaGnormParams(T, H))], [H, T, 1]);
         outProj(L.o, H * 128);
@@ -1211,7 +1270,7 @@ export class Qwen3Engine {
             if (this.gresRec) this.gresRec.cols.push({ grid: g, t });
             else if (this.rec) this.colDyn.push({ u: dUni as GPUBuffer, a: dU, t, grid: g });
             this.dispatch(pass, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], g);
-            this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * 2, size: qd * 2 }, dUni], [c.heads, 1, 1]);
+            this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * actB, size: qd * actB }, dUni], [c.heads, 1, 1]);
           }
         }
         outProj(L.o, qd);
@@ -1327,7 +1386,7 @@ export class Qwen3Engine {
     const iu = new ArrayBuffer(32); { const u = new Uint32Array(iu), f = new Float32Array(iu); u[0] = c.heads; u[1] = this.maxContext; u[2] = lastT - Qn; u[3] = N - Qn; u[4] = N; u[5] = N; f[6] = 1 / Math.sqrt(c.headDim); u[7] = c.heads / c.kvHeads; }
     {
       const pass = enc.beginComputePass();
-      this.dispatch(pass, this.pipe('prune-importance', attnImportanceWgsl), [B.q, LA.k, pb.score, this.uniform(iu)], [c.heads, Qn, 1]);
+      this.dispatch(pass, this.pipe('prune-importance', () => attnImportanceWgsl(this.hasF16)), [B.q, LA.k, pb.score, this.uniform(iu)], [c.heads, Qn, 1]);
       pass.end();
     }
     const scoreBytes = Qn * c.heads * N * 4;
@@ -1573,13 +1632,13 @@ export class Qwen3Engine {
     const o: GemmOpts = { ...this.gemmBase, mode, norm: !!normW, out16, w8: this.w8.has(w[0]) };
     let xin = x;
     if (!xIs16) {
-      const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW));
+      const cast = this.pipe(`cast-f16${normW ? '-norm' : ''}`, () => CAST_F16_WGSL(!!normW, this.hasF16));
       const cu = new ArrayBuffer(32); { const u = new Uint32Array(cu), f = new Float32Array(cu); u[0] = K; u[1] = T; f[2] = this.cfg.eps; }
       this.dispatch(pass, cast, normW ? [x, this.bufs.x16, this.uniform(cu), normW] : [x, this.bufs.x16, this.uniform(cu)], [T, 1, 1]);
       xin = this.bufs.x16;
     }
     if (o.w8 && !o.blk) throw Error('decoder: 8 bit weights need the blocked GEMM (gemm.blk)');
-    const p = this.pipe(gemmName(o), () => gemmWgsl(o));
+    const p = this.pipe(gemmName(o), () => gemmWgsl(o, this.hasF16));
     this.dispatch(pass, p, [w[0], w[1], xin, dst, this.uniform(gemmParams(rows, K, T))], gemmDispatch(o, rows, T));
   }
 
@@ -1851,7 +1910,7 @@ export class Qwen3Engine {
     let ops = this.rollOps.get(key);
     if (!ops) {
       this.rec = [];
-      const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', deltaRecWgsl);
+      const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', () => deltaRecWgsl(false, false, this.reduce));
       let di = 0;
       for (const L of this.hl) {
         if (L.kind !== 'delta') continue;
@@ -1946,7 +2005,7 @@ export class Qwen3Engine {
       hot: [hotQ, hotS], hotRows, hotN,
       k: mk('mtp.k', kvB, 'kv'), v: mk('mtp.v', kvB, 'kv'),
       tok: mk('mtp.tok', 64, A), draft: mk('mtp.draft', 64, A), idx: mk('mtp.idx', 64, A),
-      e: mk('mtp.e', PREFILL_GEMV_COLS * H * 4, A), hid: mk('mtp.hid', PREFILL_GEMV_COLS * H * 4, A), fuse: mk('mtp.fuse', PREFILL_GEMV_COLS * 2 * H * 2, A),
+      e: mk('mtp.e', PREFILL_GEMV_COLS * H * 4, A), hid: mk('mtp.hid', PREFILL_GEMV_COLS * H * 4, A), fuse: mk('mtp.fuse', PREFILL_GEMV_COLS * 2 * H * (this.hasF16 ? 2 : 4), A),
       z: mk('mtp.z', PREFILL_GEMV_COLS * H * 4, A), logits: mk('mtp.logits', hotN * 4, A),
       promptH: mk('mtp.promptH', this.maxCols * H * 4, A), promptTok: mk('mtp.promptTok', this.maxContext * 4, A), boundH: mk('mtp.boundH', H * 4, A),
       owned, weightBytes: 0, fileBytes: bytes.byteLength,
@@ -2015,12 +2074,13 @@ export class Qwen3Engine {
     const slot = (i: number): GPUBufferBinding => ({ buffer: dyn, offset: i * 256, size: 32 });
     const zLast = this.buf('activation', { label: 'mtp-zlast', size: H * 4, usage: GPUBufferUsage.STORAGE });
     g.owned.push({ b: zLast, size: H * 4 });
-    const prol = this.pipe('a256-prologue', () => attn256PrologueWgsl());
-    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4)), mrg = this.pipe('a256-merge', attn256MergeWgsl);
+    const actB = this.hasF16 ? 2 : 4;
+    const prol = this.pipe('a256-prologue', () => attn256PrologueWgsl(false, this.hasF16));
+    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4, this.reduce, this.hasF16)), mrg = this.pipe('a256-merge', () => attn256MergeWgsl(this.hasF16));
     const layer = (C: number, tok: GPUBufferBinding, hid: GPUBufferBinding, proSlot: number, attSlot0: number, pick: boolean, draftSlot: number) => {
       this.dispatch(null, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
       const fu = new ArrayBuffer(16); { const uu = new Uint32Array(fu), ff = new Float32Array(fu); uu[0] = H; uu[1] = C; ff[2] = c.eps; }
-      this.dispatch(null, this.pipe('mtp-fuse', () => MTP_FUSE_WGSL), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
+      this.dispatch(null, this.pipe('mtp-fuse', () => mtpFuseWgsl(this.hasF16)), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
       this.gemv(null, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
       this.castNorm(null, { buffer: m.z }, H, C, m.inNorm);
       this.gemv(null, 'qkv', 'store', m.qkv, { buffer: B.x16 }, { buffer: B.proj }, qkvRows, H, C);
@@ -2029,7 +2089,7 @@ export class Qwen3Engine {
         const grid: [number, number, number] = [this.maxChunks, c.kvHeads, 1];
         g.attnGrids.push(grid);
         this.dispatch(null, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, m.k, m.v, B.part, slot(attSlot0 + t)], grid);
-        this.dispatch(null, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * 2, size: qd * 2 }, slot(attSlot0 + t)], [c.heads, 1, 1]);
+        this.dispatch(null, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * actB, size: qd * actB }, slot(attSlot0 + t)], [c.heads, 1, 1]);
       }
       this.gemv(null, 'o', 'add', m.o, { buffer: B.a16 }, { buffer: m.z }, H, qd, C);
       this.castNorm(null, { buffer: m.z }, H, C, m.postNorm);
@@ -2039,7 +2099,7 @@ export class Qwen3Engine {
         this.dispatch(null, this.pipe(`mtp-pick-h${H}`, () => mtpPickWgsl(H, SPEC.FEAT)), [g.spec, m.z, zLast], [Math.ceil(H / 256), 1, 1]);
         this.castNorm(null, { buffer: zLast }, H, 1, m.norm);
       } else this.castNorm(null, { buffer: m.z, offset: 0, size: H * 4 }, H, 1, m.norm);
-      this.dispatch(null, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, m.hid, this.uniform(new Uint32Array([H / 2, 0, 0, 0]).buffer)], [Math.ceil(H / 2 / 64), 1, 1]);
+      this.dispatch(null, this.featPipe(), [B.x16, m.hid, this.uniform(new Uint32Array([H / 2, 0, 0, 0]).buffer)], [Math.ceil(H / 2 / 64), 1, 1]);
       this.gemv(null, 'head', 'store', m.hot, { buffer: B.x16 }, { buffer: m.logits }, m.hotN, H, 1);
       const parts = Math.ceil(m.hotN / (256 * ARGMAX_PER));
       const au = this.uniform(new Uint32Array([m.hotN, 1, m.hotN, parts]).buffer);
@@ -2082,12 +2142,12 @@ export class Qwen3Engine {
     const m = this.mtp!, c = this.cfg, B = this.bufs, H = c.hidden, qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads);
     this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], m.tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
     const fu = new ArrayBuffer(16); { const u = new Uint32Array(fu), f = new Float32Array(fu); u[0] = H; u[1] = C; f[2] = c.eps; }
-    this.dispatch(pass, this.pipe('mtp-fuse', () => MTP_FUSE_WGSL), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
+    this.dispatch(pass, this.pipe('mtp-fuse', () => mtpFuseWgsl(this.hasF16)), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
     this.gemv(pass, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
     this.castNorm(pass, { buffer: m.z }, H, C, m.inNorm);
     this.gemv(pass, 'qkv', 'store', m.qkv, { buffer: B.x16 }, { buffer: B.proj }, qkvRows, H, C);
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = p0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = 0; u[7] = 0; }
-    this.dispatch(pass, this.pipe('a256-prologue', () => attn256PrologueWgsl()), [B.proj, B.q, B.gate, m.k, m.v, this.rope, m.qkNorm, this.uniform(proU)], [c.heads + 2 * c.kvHeads, C, 1]);
+    this.dispatch(pass, this.pipe('a256-prologue', () => attn256PrologueWgsl(false, this.hasF16)), [B.proj, B.q, B.gate, m.k, m.v, this.rope, m.qkNorm, this.uniform(proU)], [c.heads + 2 * c.kvHeads, C, 1]);
     // A row's K / V depend on its own input only (the prologue writes them); its attention, o and MLP only feed the head, so prompt rows stop here.
   }
 
@@ -2097,9 +2157,10 @@ export class Qwen3Engine {
    * chunk was already finished by the pruned path, so it ends up with garbage here; it is never read (its hidden row comes from the feature copy).
    */
   private encodeLastLayerTail(pass: GPUComputePassEncoder, T: number, pos0: number) {
-    const c = this.cfg, B = this.bufs, L = this.hl[this.hl.length - 1] as AttnLayerW, qd = c.heads * c.headDim, BQ = 8;
+    const c = this.cfg, B = this.bufs, L = this.hl[this.hl.length - 1] as AttnLayerW, qd = c.heads * c.headDim;
+    const { BQ, BK } = this.attn256PrefillGeom();
     const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = T; f[5] = 1 / Math.sqrt(c.headDim); }
-    this.dispatch(pass, this.pipe(`a256-prefill-bq${BQ}`, () => attn256PrefillWgsl(BQ)), [B.q, L.k, L.v, B.gate, B.a16, this.uniform(attU)], [Math.ceil(T / BQ), c.kvHeads, 1]);
+    this.dispatch(pass, this.pipe(`a256-prefill-bq${BQ}${BK !== 32 ? '-bk' + BK : ''}`, () => attn256PrefillWgsl(BQ, this.reduce, this.hasF16, BK)), [B.q, L.k, L.v, B.gate, B.a16, this.uniform(attU)], [Math.ceil(T / BQ), c.kvHeads, 1]);
     this.gemm(pass, 'add', L.o, B.a16, B.x, c.hidden, qd, T, undefined, true);
     this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h16, c.intermediate, c.hidden, T, L.postNorm, false, true);
     this.gemm(pass, 'add', L.down, B.h16, B.x, c.hidden, c.intermediate, T, undefined, true);
@@ -2120,7 +2181,7 @@ export class Qwen3Engine {
     if (mtpTailNeeded(T, this.opts.pruneLastLayer, this.hl[this.hl.length - 1].kind !== 'delta')) this.encodeLastLayerTail(pass, T, pos0);
     this.castNorm(pass, { buffer: B.x }, H, T, this.finalNorm);
     const words = (T * H) / 2;
-    this.dispatch(pass, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, m.promptH, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
+    this.dispatch(pass, this.featPipe(), [B.x16, m.promptH, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
     pass.end();
     if (snap) enc.copyBufferToBuffer(m.promptH, (T - 1) * H * 4, snap.h, 0, H * 4);
     for (const { p0, C } of mtpRowPasses(from, to, PREFILL_GEMV_COLS)) {
@@ -2193,7 +2254,7 @@ export class Qwen3Engine {
   private encodeFeatureCopy(enc: GPUCommandEncoder, C: number) {
     const words = (C * this.cfg.hidden) / 2;
     const pass = enc.beginComputePass({ label: 'eagle-feature-copy' });
-    this.dispatch(pass, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [this.bufs.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)],
+    this.dispatch(pass, this.featPipe(), [this.bufs.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)],
       [Math.ceil(words / 64), 1, 1]);
     pass.end();
   }
@@ -2305,7 +2366,7 @@ export class Qwen3Engine {
     // Recorded with dedicated uniforms (rec mode), like every recorded pass.
     this.rec = [];
     const words = (C * c.hidden) / 2;
-    this.dispatch(null, this.pipe('eagle-feat', () => FEAT_F16_TO_F32_WGSL), [B.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
+    this.dispatch(null, this.featPipe(), [B.x16, this.featBuf!, this.uniform(new Uint32Array([words, 0, 0, 0]).buffer)], [Math.ceil(words / 64), 1, 1]);
     const feat = this.rec[0]; this.rec = null;
     const par0 = this.convPar;
     const verify: [RecOp[], RecOp[]] = [[], []], replay: [RecOp[], RecOp[]] = [[], []];
@@ -2320,7 +2381,7 @@ export class Qwen3Engine {
         if (cols.length !== C * this.hl.filter((L) => L.kind !== 'delta').length || !cols.every((x) => this.rec!.some((o) => o.grid === x.grid))) throw Error('decoder: GPU-resident verify recording lost an attention dispatch');
         attnGrids.push(...cols.map((x) => x.grid));
         this.rec = null; this.gresRec = null;
-        const prep = this.pipe('delta-prep-guard', () => deltaPrepWgsl(true)), rec = this.pipe('delta-rec-guard', () => deltaRecWgsl(false, true));
+        const prep = this.pipe('delta-prep-guard', () => deltaPrepWgsl(true)), rec = this.pipe('delta-rec-guard', () => deltaRecWgsl(false, true, this.reduce));
         let di = 0;
         for (const L of this.hl) {
           if (L.kind !== 'delta') continue;

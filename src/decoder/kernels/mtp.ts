@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Lane 48B: the three small kernels the native Qwen3.5 MTP head needs on top of the engine's own attention and GEMV kernels.
 
-/** fuse[c] = [ f16(rmsnorm(e[c]) * ne) | f16(rmsnorm(h[c]) * nh) ]  (embedding first, hidden second; norms stored as 1 + w). */
-export const MTP_FUSE_WGSL = /* wgsl */ `
-enable f16;
-struct P { H: u32, cols: u32, eps: f32, p3: u32 }
+/** fuse[c] = [ rmsnorm(e[c]) * ne | rmsnorm(h[c]) * nh ] as f16 (default) or f32 (embedding first, hidden second; norms stored as 1 + w). */
+export function mtpFuseWgsl(f16 = true): string {
+  return /* wgsl */ `
+${f16 ? 'enable f16;\n' : ''}struct P { H: u32, cols: u32, eps: f32, p3: u32 }
 @group(0) @binding(0) var<storage, read> e: array<f32>;
 @group(0) @binding(1) var<storage, read> h: array<f32>;
 @group(0) @binding(2) var<storage, read> ne: array<f32>;
 @group(0) @binding(3) var<storage, read> nh: array<f32>;
-@group(0) @binding(4) var<storage, read_write> o: array<f16>;
+@group(0) @binding(4) var<storage, read_write> o: array<${f16 ? 'f16' : 'f32'}>;
 @group(0) @binding(5) var<uniform> params: P;
 var<workgroup> red: array<f32, 256>;
 @compute @workgroup_size(256)
@@ -29,11 +29,14 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   }
   let r = inverseSqrt(red[0] / f32(H) + params.eps);
   for (var i = d; i < H; i = i + 256u) {
-    if (half == 0u) { o[c * 2u * H + i] = f16(e[c * H + i] * r * ne[i]); }
-    else { o[c * 2u * H + H + i] = f16(h[c * H + i] * r * nh[i]); }
+    if (half == 0u) { let val = e[c * H + i] * r * ne[i]; o[c * 2u * H + i] = ${f16 ? 'f16(val)' : 'val'}; }
+    else { let val = h[c * H + i] * r * nh[i]; o[c * 2u * H + H + i] = ${f16 ? 'f16(val)' : 'val'}; }
   }
 }
 `;
+}
+
+export const MTP_FUSE_WGSL = mtpFuseWgsl(true);
 
 /** dst[r][w] = src[rows[r]][w] for n rows of W u32 words (gathers the hot head's 4-bit rows and scales out of the engine's tied table). */
 export const MTP_GATHER_WGSL = /* wgsl */ `

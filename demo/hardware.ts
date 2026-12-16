@@ -4,11 +4,15 @@
 import { SUBGROUP_HINT } from './loader';
 import { isSubgroupSizeSupported } from '../src/decoder/engine';
 
+export type KernelTier = 'fast-sg32-f16' | 'portable-wg-f16' | 'portable-wg-f32';
+
 export type HW = {
   webgpu: boolean; adapterOk: boolean;
   /** Best display name: "Apple M1", "NVIDIA (Blackwell)", ... */
   name: string; vendor: string; arch: string;
   f16: boolean; subgroups: boolean; sg32: boolean | null; sgText: string; maxBufferMiB: number;
+  /** Kernel tier selected for Qwen3.5-2B on this adapter. */
+  tier?: KernelTier;
   /** Qwen3.5-2B runs here. */
   ok: boolean; why: string; hint?: string;
   browser: string; os: string; phone: boolean;
@@ -65,20 +69,24 @@ export async function detect(): Promise<HW> {
       sgText: sgKnown ? (sgMin === sgMax ? `sg${sgMin}` : `sg${sgMin}-${sgMax}`) : subgroups ? 'sg' : '',
       maxBufferMiB: Math.floor(Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize) / 2 ** 20),
     };
-    if (!out.f16) return { ...out, why: 'This GPU adapter has no shader-f16, which the engine needs.', hint: SUBGROUP_HINT };
     // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet.
     const ua = navigator.userAgent;
     if (a.os === 'iOS' || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
       return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
     }
-    if (!subgroups) return { ...out, why: 'This GPU adapter has no WebGPU subgroups, which the hybrid Qwen3.5 kernels need.', hint: SUBGROUP_HINT };
+    if (!out.f16) {
+      return { ...out, ok: true, tier: 'portable-wg-f32', why: 'WebGPU is ready (portable f32 kernel tier; no shader-f16).' };
+    }
+    if (!subgroups) {
+      return { ...out, ok: true, tier: 'portable-wg-f16', why: 'WebGPU is ready (portable workgroup f16 kernel tier; no subgroups).' };
+    }
     if (sg32 === false) {
       const lanes = sgKnown && sgMin !== sgMax
         ? `variable ${sgMin} to ${sgMax} lane`
         : `${out.sgText.replace('sg', '')}-lane`;
-      return { ...out, why: `This GPU runs ${lanes} subgroups, and the hybrid Qwen3.5 kernels need exactly 32.`, hint: SUBGROUP_HINT };
+      return { ...out, ok: true, tier: 'portable-wg-f16', why: `WebGPU is ready (portable workgroup f16 kernel tier for ${lanes} subgroups).` };
     }
-    return { ...out, ok: true, why: 'WebGPU with shader-f16 and subgroups is ready.' };
+    return { ...out, ok: true, tier: 'fast-sg32-f16', why: 'WebGPU with shader-f16 and subgroups is ready.' };
   } catch {
     return { ...base, name: 'No GPU adapter', why: 'Could not read WebGPU adapter capabilities.', hint: NO_WEBGPU_HINT };
   }

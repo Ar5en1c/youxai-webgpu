@@ -9,16 +9,16 @@
 /** Attention probabilities of Qn query columns over key rows 0..row(q). Grid (nq, Qn), 256 threads, head_dim 256, G query heads per KV head.
  *  Bindings: 0 q (f32 [T][nq][256], RoPE applied), 1 kc (vec4<f16> [kvHead][maxCtx][64]), 2 out (f32 [Qn][nq][stride]), 3 params
  *  {nq, maxCtx, qCol0, qRow0, nKeys, stride, scale, G}. A key row after the query's own row gets 0. */
-export function attnImportanceWgsl(): string {
+export function attnImportanceWgsl(f16 = true): string {
   return /* wgsl */ `
-enable f16;
-struct P { nq: u32, maxCtx: u32, qCol0: u32, qRow0: u32, nKeys: u32, stride: u32, scale: f32, G: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, maxCtx: u32, qCol0: u32, qRow0: u32, nKeys: u32, stride: u32, scale: f32, G: u32 }
 @group(0) @binding(0) var<storage, read> q: array<f32>;
-@group(0) @binding(1) var<storage, read> kc: array<vec4<f16>>;
+@group(0) @binding(1) var<storage, read> kc: array<${f16 ? 'vec4<f16>' : 'vec2<u32>'}>;
 @group(0) @binding(2) var<storage, read_write> outp: array<f32>;
 @group(0) @binding(3) var<uniform> params: P;
 var<workgroup> qs: array<vec4<f32>, 64>;
 var<workgroup> red: array<f32, 256>;
+${f16 ? '' : 'fn unpack4(u: vec2<u32>) -> vec4<f32> { return vec4<f32>(unpack2x16float(u.x), unpack2x16float(u.y)); }'}
 @compute @workgroup_size(256)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
   let h = wid.x; let qi = wid.y; let kvh = h / params.G;
@@ -34,7 +34,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   for (var j = lid; j < nK; j = j + 256u) {
     var s = 0.0;
     let kb = (kvh * params.maxCtx + j) * 64u;
-    for (var i = 0u; i < 64u; i = i + 1u) { s = s + dot(qs[i], vec4<f32>(kc[kb + i])); }
+    for (var i = 0u; i < 64u; i = i + 1u) { s = s + dot(qs[i], ${f16 ? 'vec4<f32>(kc[kb + i])' : 'unpack4(kc[kb + i])'}); }
     s = s * params.scale;
     outp[ob + j] = s;
     mx = max(mx, s);

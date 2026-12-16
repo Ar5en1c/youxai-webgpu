@@ -15,18 +15,18 @@ export const word8RowsPerWg = (o: Word8Opts) => (o.wg / 32) * o.R;
 /** Signed bytes of a u32 as four f32, byte 0 first: sign extension by shifting up then arithmetic shifting down. */
 export const SB4_WGSL = 'fn sb4(w: u32) -> vec4<f32> { return vec4<f32>(vec4<i32>(bitcast<i32>(w << 24u) >> 24u, bitcast<i32>(w << 16u) >> 24u, bitcast<i32>(w << 8u) >> 24u, bitcast<i32>(w) >> 24u)); }';
 
-export function word8Wgsl(o: Word8Opts, reduce: ReduceMode = 'subgroup'): string {
+export function word8Wgsl(o: Word8Opts, reduce: ReduceMode = 'subgroup', f16 = true): string {
   const { wg, R, C, mode } = o;
   if (wg % 32 || wg > 256 || R < 1 || R > 16 || C < 1 || C > 8) throw Error('gemvw8: bad geometry ' + JSON.stringify(o));
   const slots = wgRedSlots(wg, R * C);
   const rows = Array.from({ length: R }, (_, i) => i), cols = Array.from({ length: C }, (_, i) => i);
   const L: string[] = [];
-  L.push('enable f16;');
+  if (f16) L.push('enable f16;');
   if (reduce === 'subgroup') L.push('enable subgroups;');
   L.push('struct P { numRows: u32, nGroups: u32, kVec4: u32, eps: f32, dstStride: u32, xStride: u32, p0: u32, p1: u32 }');
   L.push('@group(0) @binding(0) var<storage, read> wq: array<vec2<u32>>;');
   L.push('@group(0) @binding(1) var<storage, read> sc: array<u32>;');
-  L.push('@group(0) @binding(2) var<storage, read> x: array<vec4<f16>>;');
+  L.push(`@group(0) @binding(2) var<storage, read> x: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push('@group(0) @binding(3) var<storage, read_write> dst: array<f32>;');
   L.push('@group(0) @binding(4) var<uniform> params: P;');
   if (reduce === 'workgroup') L.push(`var<workgroup> wred: array<f32, ${slots * wg}>;`);
@@ -41,7 +41,7 @@ export function word8Wgsl(o: Word8Opts, reduce: ReduceMode = 'subgroup'): string
   for (const i of rows) L.push(`  let rr${i} = min(rowBase + ${i}u, params.numRows - 1u);`);
   for (const i of rows) for (const c of cols) L.push(`  var a${i}_${c} = 0.0;`);
   L.push('  for (var wi = lane; wi < kPairs; wi = wi + 32u) {');
-  for (const c of cols) L.push(`    let xa${c} = vec4<f32>(x[${c}u * params.xStride + wi * 2u]); let xb${c} = vec4<f32>(x[${c}u * params.xStride + wi * 2u + 1u]);`);
+  for (const c of cols) L.push(`    let xa${c} = ${f16 ? `vec4<f32>(x[${c}u * params.xStride + wi * 2u])` : `x[${c}u * params.xStride + wi * 2u]`}; let xb${c} = ${f16 ? `vec4<f32>(x[${c}u * params.xStride + wi * 2u + 1u])` : `x[${c}u * params.xStride + wi * 2u + 1u]`};`);
   for (const i of rows) {
     L.push('    {');
     L.push(`      let w = wq[rr${i} * kPairs + wi]; let s = scaleAt(rr${i} * params.nGroups + wi / 4u);`);
