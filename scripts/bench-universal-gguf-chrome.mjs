@@ -98,7 +98,7 @@ for (const tier of TIERS) {
     const runs = [];
     const one = async (text, keep) => {
       eng.reset();
-      const ids = eng.tok.encode(text);
+      const ids = eng.tok.encodeRawPrompt(text); // BOS first when the GGUF says add_bos_token (Llama 3.x), as llama.cpp does
       const s0 = performance.now(); let tFirst = 0; const out = [];
       for await (const ch of eng.generateIds(ids, { maxNewTokens: n })) { if (!out.length) tFirst = performance.now(); out.push(ch.token); }
       const tEnd = performance.now();
@@ -108,9 +108,18 @@ for (const tier of TIERS) {
     for (const p of prompts) await one(p, true);
     // long prompt: exercises the per-chunk submit split on portable tiers
     const long = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
-    eng.reset(); const lids = eng.tok.encode(long); const l0 = performance.now(); let lt = 0; const lout = [];
+    eng.reset(); const lids = eng.tok.encodeRawPrompt(long); const l0 = performance.now(); let lt = 0; const lout = [];
     for await (const ch of eng.generateIds(lids, { maxNewTokens: 8 })) { if (!lout.length) lt = performance.now(); lout.push(ch.token); }
     const longRun = { promptTokens: lids.length, ttftMs: lt - l0, ids: lout };
+    // Same prompt through the old GEMV columns (8 tokens a pass) in the same session: prefillChunk 0 turns the GEMM prefill off at run time.
+    const timeLong = async () => { eng.reset(); const a = performance.now(); let f = 0; const o = []; for await (const ch of eng.generateIds(lids, { maxNewTokens: 8 })) { if (!o.length) f = performance.now(); o.push(ch.token); } return { ttftMs: f - a, ids: o }; };
+    const gemmTrials = []; for (let i = 0; i < 3; i++) gemmTrials.push(await timeLong());
+    const keep = eng.opts.prefillChunk; eng.opts.prefillChunk = 0;
+    const gemvTrials = []; for (let i = 0; i < 3; i++) gemvTrials.push(await timeLong());
+    eng.opts.prefillChunk = keep;
+    const med = (a) => [...a].sort((x, y) => x - y)[1];
+    longRun.gemm = { ttftMsAll: gemmTrials.map((t) => t.ttftMs), ttftMsMedian: med(gemmTrials.map((t) => t.ttftMs)) };
+    longRun.gemv = { ttftMsAll: gemvTrials.map((t) => t.ttftMs), ttftMsMedian: med(gemvTrials.map((t) => t.ttftMs)), idsEqualGemm: gemvTrials.every((t) => t.ids.join() === lout.join()) && gemmTrials.every((t) => t.ids.join() === lout.join()) };
     const info = { ...eng.adapterInfo }, errs = eng.deviceErrors(), vram = eng.vramReport(), gg = eng.ggufInfo, loadReported = eng.loadMs;
     eng.dispose();
     return { loadMs, loadReported, info, errs, vram, gg, runs, longRun, selftest, valErrors, scopeErr: scopeErr ? scopeErr.message : null, wasm: window.__wasm };

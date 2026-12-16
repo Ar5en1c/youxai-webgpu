@@ -1,0 +1,489 @@
+{
+  "when": "2026-12-16T23:46:16.748Z",
+  "machine": "Apple M1",
+  "prompt": "The quick brown fox jumps over the lazy dog.  x 14",
+  "newTokens": 64,
+  "trials": 3,
+  "rows": [
+    {
+      "key": "qwen3-0.6b",
+      "label": "Qwen3-0.6B",
+      "ours": {
+        "engine": "youxai-webgpu loadGguf",
+        "file": "Qwen3-0.6B-Q4_K_M.gguf",
+        "fileBytes": 396705472,
+        "quant": {
+          "Q6_K": 29,
+          "Q4_K": 168
+        },
+        "tier": "fast-sg32-f16",
+        "loadMs": 1609,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 206.5,
+        "ttftMsAll": [
+          227,
+          207,
+          205
+        ],
+        "decodeToksMedian": 102.42237034231516,
+        "decodeToksAll": [
+          102.8,
+          102.4,
+          101.8
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 0,
+        "wasmBytes": 0,
+        "dawnErrors": 0,
+        "deviceLost": null,
+        "consoleErrors": 0,
+        "pageErrors": 0
+      },
+      "webllm": {
+        "engine": "@mlc-ai/web-llm 0.2.89",
+        "model": "Qwen3-0.6B-q4f16_1-MLC",
+        "modelFiles": {
+          "repo": "mlc-ai/Qwen3-0.6B-q4f16_1-MLC",
+          "bytes": 346936084
+        },
+        "cold": {
+          "loadMs": 12957,
+          "bytesTransferred": 6770922
+        },
+        "loadMsWarm": 1055,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 198.89999997615814,
+        "ttftMsAll": [
+          205,
+          198,
+          199
+        ],
+        "decodeToksMedian": 52.77707966878542,
+        "decodeToksAll": [
+          53.6,
+          52.8,
+          52.3
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 2,
+        "wasmBytes": 10040898,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "engineReported": {
+          "e2e_latency_s": 1.379,
+          "prefill_tokens_per_s": 690.1615271256615,
+          "decode_tokens_per_s": 54.016976758052614,
+          "time_to_first_token_s": 0.20430000001192092,
+          "time_per_output_token_s": 0.01851269841477984
+        }
+      },
+      "tjs": {
+        "engine": "@huggingface/transformers 4.3.2 (webgpu)",
+        "model": "onnx-community/Qwen3-0.6B-ONNX",
+        "dtype": "q4f16",
+        "modelFiles": {
+          "repo": "onnx-community/Qwen3-0.6B-ONNX",
+          "bytes": 613215170,
+          "files": [
+            "config.json 912",
+            "generation_config.json 219",
+            "onnx/model_q4f16.onnx 569789750",
+            "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/config.json 8957",
+            "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/tokenizer.json 11422648",
+            "onnxruntime/cpu_and_mobile/cpu-int4-kld-block-128/tokenizer_config.json 663",
+            "onnxruntime/cuda/cuda-int4-kld-block-128/config.json 8957",
+            "onnxruntime/cuda/cuda-int4-kld-block-128/tokenizer.json 11422648",
+            "onnxruntime/cuda/cuda-int4-kld-block-128/tokenizer_config.json 663",
+            "onnxruntime/webgpu/webgpu-int4-kld-block-32/config.json 9033",
+            "onnxruntime/webgpu/webgpu-int4-kld-block-32/tokenizer.json 11422648",
+            "onnxruntime/webgpu/webgpu-int4-kld-block-32/tokenizer_config.json 663",
+            "tokenizer.json 9117040",
+            "tokenizer_config.json 10369"
+          ]
+        },
+        "cold": {
+          "loadMs": 21447
+        },
+        "loadMsWarm": 2690,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 361.39999997615814,
+        "ttftMsAll": [
+          435,
+          361,
+          350
+        ],
+        "decodeToksMedian": 34.53379378369146,
+        "decodeToksAll": [
+          34.5,
+          34.1,
+          34.5
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 1,
+        "wasmBytes": 26861777,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "key": "llama-3.2-1b",
+      "label": "Llama-3.2-1B-Instruct",
+      "ours": {
+        "engine": "youxai-webgpu loadGguf",
+        "file": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+        "fileBytes": 807694368,
+        "quant": {
+          "Q6_K": 17,
+          "Q4_K": 96
+        },
+        "tier": "fast-sg32-f16",
+        "loadMs": 2421,
+        "promptTokens": 142,
+        "newTokens": 64,
+        "ttftMsMedian": 379,
+        "ttftMsAll": [
+          419,
+          379,
+          371
+        ],
+        "decodeToksMedian": 61.782877313968775,
+        "decodeToksAll": [
+          61.8,
+          61.2,
+          61.8
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 0,
+        "wasmBytes": 0,
+        "dawnErrors": 0,
+        "deviceLost": null,
+        "consoleErrors": 0,
+        "pageErrors": 0
+      },
+      "webllm": {
+        "engine": "@mlc-ai/web-llm 0.2.89",
+        "model": "Llama-3.2-1B-Instruct-q4f16_1-MLC",
+        "modelFiles": {
+          "repo": "mlc-ai/Llama-3.2-1B-Instruct-q4f16_1-MLC",
+          "bytes": 704452347
+        },
+        "cold": {
+          "loadMs": 23539,
+          "bytesTransferred": 6770922
+        },
+        "loadMsWarm": 1284,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 349,
+        "ttftMsAll": [
+          353,
+          349,
+          348
+        ],
+        "decodeToksMedian": 47.98172124904798,
+        "decodeToksAll": [
+          49,
+          48,
+          45.8
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 2,
+        "wasmBytes": 9774706,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "engineReported": {
+          "e2e_latency_s": 1.637,
+          "prefill_tokens_per_s": 400.340715448354,
+          "decode_tokens_per_s": 49.50106072356969,
+          "time_to_first_token_s": 0.3522000000476837,
+          "time_per_output_token_s": 0.020201587307074713
+        }
+      },
+      "tjs": {
+        "engine": "@huggingface/transformers 4.3.2 (webgpu)",
+        "model": "onnx-community/Llama-3.2-1B-Instruct-ONNX",
+        "dtype": "q4f16",
+        "modelFiles": {
+          "repo": "onnx-community/Llama-3.2-1B-Instruct-ONNX",
+          "bytes": 1101386715,
+          "files": [
+            "config.json 1161",
+            "generation_config.json 188",
+            "onnx/model_q4f16.onnx 149790",
+            "onnx/model_q4f16.onnx_data 1089605632",
+            "tokenizer.json 11574638",
+            "tokenizer_config.json 55306"
+          ]
+        },
+        "cold": {
+          "loadMs": 37834
+        },
+        "loadMsWarm": 3710,
+        "promptTokens": 142,
+        "newTokens": 64,
+        "ttftMsMedian": 473.5,
+        "ttftMsAll": [
+          509,
+          474,
+          454
+        ],
+        "decodeToksMedian": 22.881632949452378,
+        "decodeToksAll": [
+          23.8,
+          22.8,
+          22.9
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog.  The quick brown fox jumps over th",
+        "wasmCalls": 1,
+        "wasmBytes": 26861777,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "key": "smollm2-360m",
+      "label": "SmolLM2-360M-Instruct",
+      "ours": {
+        "engine": "youxai-webgpu loadGguf",
+        "file": "SmolLM2-360M-Instruct-Q4_K_M.gguf",
+        "fileBytes": 270590560,
+        "quant": {
+          "Q8_0": 17,
+          "Q5_0": 176,
+          "Q6_K": 16,
+          "Q4_K": 16
+        },
+        "tier": "fast-sg32-f16",
+        "loadMs": 1479,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 160,
+        "ttftMsAll": [
+          183,
+          160,
+          159
+        ],
+        "decodeToksMedian": 135.95166163841463,
+        "decodeToksAll": [
+          136,
+          135,
+          136.2
+        ],
+        "textHead": "\nThe quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 0,
+        "wasmBytes": 0,
+        "dawnErrors": 0,
+        "deviceLost": null,
+        "consoleErrors": 0,
+        "pageErrors": 0
+      },
+      "webllm": {
+        "engine": "@mlc-ai/web-llm 0.2.89",
+        "model": "SmolLM2-360M-Instruct-q4f16_1-MLC",
+        "modelFiles": {
+          "repo": "mlc-ai/SmolLM2-360M-Instruct-q4f16_1-MLC",
+          "bytes": 205848651
+        },
+        "cold": {
+          "loadMs": 8904,
+          "bytesTransferred": 6770922
+        },
+        "loadMsWarm": 469,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 139.10000002384186,
+        "ttftMsAll": [
+          152,
+          139,
+          139
+        ],
+        "decodeToksMedian": 76.66098807384537,
+        "decodeToksAll": [
+          76.7,
+          75.2,
+          77.1
+        ],
+        "textHead": "\nThe quick brown fox jumps over the lazy dog. \nThe quick brown fox jumps over th",
+        "wasmCalls": 2,
+        "wasmBytes": 10091756,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "engineReported": {
+          "e2e_latency_s": 0.973,
+          "prefill_tokens_per_s": 935.0132625255555,
+          "decode_tokens_per_s": 77.49077489638672,
+          "time_to_first_token_s": 0.15080000001192093,
+          "time_per_output_token_s": 0.01290476190665411
+        }
+      },
+      "tjs": {
+        "engine": "@huggingface/transformers 4.3.2 (webgpu)",
+        "model": "HuggingFaceTB/SmolLM2-360M-Instruct",
+        "dtype": "q4f16",
+        "modelFiles": {
+          "repo": "HuggingFaceTB/SmolLM2-360M-Instruct",
+          "bytes": 274846573,
+          "files": [
+            "config.json 846",
+            "generation_config.json 132",
+            "onnx/model_q4f16.onnx 272737275",
+            "tokenizer.json 2104556",
+            "tokenizer_config.json 3764"
+          ]
+        },
+        "cold": {
+          "loadMs": 10271
+        },
+        "loadMsWarm": 837,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 182.10000002384186,
+        "ttftMsAll": [
+          182,
+          181,
+          182
+        ],
+        "decodeToksMedian": 59.817698443517926,
+        "decodeToksAll": [
+          59.7,
+          59.8,
+          60
+        ],
+        "textHead": "\nThe quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 1,
+        "wasmBytes": 26861777,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0
+      }
+    },
+    {
+      "key": "qwen3.5-0.8b",
+      "label": "Qwen3.5-0.8B",
+      "ours": {
+        "engine": "youxai-webgpu loadGguf",
+        "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
+        "fileBytes": 532517120,
+        "quant": {
+          "Q6_K": 17,
+          "Q4_K": 98,
+          "Q5_K": 36,
+          "Q8_0": 36,
+          "F32": 18
+        },
+        "tier": "fast-sg32-f16",
+        "loadMs": 2218,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 245.39999997615814,
+        "ttftMsAll": [
+          246,
+          245,
+          245
+        ],
+        "decodeToksMedian": 73.34109429569267,
+        "decodeToksAll": [
+          73.5,
+          73,
+          73.3
+        ],
+        "textHead": " The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the",
+        "wasmCalls": 0,
+        "wasmBytes": 0,
+        "dawnErrors": 0,
+        "deviceLost": null,
+        "consoleErrors": 0,
+        "pageErrors": 0
+      },
+      "webllm": {
+        "engine": "@mlc-ai/web-llm 0.2.89",
+        "model": "Qwen3.5-0.8B-q4f16_1-MLC",
+        "modelFiles": {
+          "repo": "mlc-ai/Qwen3.5-0.8B-q4f16_1-MLC",
+          "bytes": 436764713
+        },
+        "cold": {
+          "loadMs": 15536,
+          "bytesTransferred": 6770922
+        },
+        "loadMsWarm": 1293,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 484.0999999642372,
+        "ttftMsAll": [
+          496,
+          484,
+          483
+        ],
+        "decodeToksMedian": 21.344355603567934,
+        "decodeToksAll": [
+          21.7,
+          21.3,
+          21
+        ],
+        "textHead": "1. The quick brown fox jumps over the lazy dog. 2. The quick brown fox jumps ove",
+        "wasmCalls": 2,
+        "wasmBytes": 10838219,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "engineReported": {
+          "e2e_latency_s": 3.401,
+          "prefill_tokens_per_s": 284.2741935483871,
+          "decode_tokens_per_s": 21.79101379989719,
+          "time_to_first_token_s": 0.496,
+          "time_per_output_token_s": 0.04589047619274685
+        }
+      },
+      "tjs": {
+        "engine": "@huggingface/transformers 4.3.2 (webgpu)",
+        "model": "onnx-community/Qwen3.5-0.8B-Text-ONNX",
+        "dtype": "q4f16",
+        "modelFiles": {
+          "repo": "onnx-community/Qwen3.5-0.8B-Text-ONNX",
+          "bytes": 489167657,
+          "files": [
+            "config.json 1989",
+            "generation_config.json 120",
+            "onnx/model_q4f16.onnx 597442",
+            "onnx/model_q4f16.onnx_data 469331968",
+            "tokenizer.json 19226111",
+            "tokenizer_config.json 10027"
+          ]
+        },
+        "cold": {
+          "loadMs": 17218
+        },
+        "loadMsWarm": 1279,
+        "promptTokens": 141,
+        "newTokens": 64,
+        "ttftMsMedian": 275.60000002384186,
+        "ttftMsAll": [
+          276,
+          276,
+          273
+        ],
+        "decodeToksMedian": 40.885196961865034,
+        "decodeToksAll": [
+          40.8,
+          40.9,
+          41
+        ],
+        "textHead": "1. The quick brown fox jumps over the lazy dog. 2. The quick brown fox jumps ove",
+        "wasmCalls": 1,
+        "wasmBytes": 26861777,
+        "wasmFiles": [],
+        "consoleErrors": 0,
+        "pageErrors": 0
+      }
+    }
+  ]
+}

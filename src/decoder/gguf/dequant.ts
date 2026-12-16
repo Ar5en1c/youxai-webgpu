@@ -6,8 +6,9 @@
 // in WGSL; their blocks are padded to a whole number of words at load (a copy, no re-quantization, bit-exact):
 //   Q4_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4
 //   Q8_0  34 B -> 36 B: d f16 @0, 2 pad bytes, qs int8[32] @4
+//   Q5_0  22 B -> 24 B: d f16 @0, 2 pad bytes, qh u32 @4, qs[16] @8
 //   Q6_K 210 B -> 212 B: the block, then 2 pad bytes (d f16 stays @208)
-// Q4_K (144 B), Q5_K (176 B), F16 and F32 are word aligned as stored.
+// Q4_K (144 B), Q5_K (176 B), IQ4_XS (136 B), F16 and F32 are word aligned as stored.
 import { GGML, GGML_TYPES, ggmlTypeName } from './reader';
 
 export interface GpuQuant {
@@ -26,11 +27,15 @@ export const GPU_QUANTS: Readonly<Record<number, GpuQuant>> = {
   [GGML.F32]: { id: GGML.F32, name: 'F32', blockElems: 32, fileBytes: 128, gpuWords: 32 },
   [GGML.F16]: { id: GGML.F16, name: 'F16', blockElems: 32, fileBytes: 64, gpuWords: 16 },
   [GGML.Q4_0]: { id: GGML.Q4_0, name: 'Q4_0', blockElems: 32, fileBytes: 18, gpuWords: 5 },
+  [GGML.Q5_0]: { id: GGML.Q5_0, name: 'Q5_0', blockElems: 32, fileBytes: 22, gpuWords: 6 },
   [GGML.Q8_0]: { id: GGML.Q8_0, name: 'Q8_0', blockElems: 32, fileBytes: 34, gpuWords: 9 },
   [GGML.Q4_K]: { id: GGML.Q4_K, name: 'Q4_K', blockElems: 256, fileBytes: 144, gpuWords: 36 },
   [GGML.Q5_K]: { id: GGML.Q5_K, name: 'Q5_K', blockElems: 256, fileBytes: 176, gpuWords: 44 },
   [GGML.Q6_K]: { id: GGML.Q6_K, name: 'Q6_K', blockElems: 256, fileBytes: 210, gpuWords: 53 },
+  [GGML.IQ4_XS]: { id: GGML.IQ4_XS, name: 'IQ4_XS', blockElems: 256, fileBytes: 136, gpuWords: 34 },
 };
+/** ggml's kvalues_iq4nl: the non-linear 4-bit codebook of IQ4_NL / IQ4_XS. */
+export const KVALUES_IQ4NL = [-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113] as const;
 export const SUPPORTED_GGML_TYPES = Object.values(GPU_QUANTS).map((q) => q.name);
 
 export function gpuQuant(type: number): GpuQuant {
@@ -85,7 +90,7 @@ export function f32ToF16(x: number): number {
 /** Copy blocks into their GPU layout. `raw` holds nBlocks whole blocks of `type` as the file stores them. */
 export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
   const q = gpuQuant(type);
-  if (type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K) {
+  if (type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.IQ4_XS) {
     if (raw.length % 4 === 0) return raw;
     const o = new Uint8Array(Math.ceil(raw.length / 4) * 4); o.set(raw); return o;
   }
@@ -118,6 +123,27 @@ export function dequantTensor(type: number, b: Uint8Array, n: number): Float32Ar
       for (let blk = 0; blk < n / 32; blk++) {
         const o = blk * 18, d = h16(b, o);
         for (let j = 0; j < 16; j++) { y[blk * 32 + j] = f(((b[o + 2 + j] & 15) - 8) * d); y[blk * 32 + j + 16] = f(((b[o + 2 + j] >> 4) - 8) * d); }
+      }
+      return y;
+    }
+    case GGML.Q5_0: {
+      for (let blk = 0; blk < n / 32; blk++) {
+        const o = blk * 22, d = h16(b, o), qh = (b[o + 2] | (b[o + 3] << 8) | (b[o + 4] << 16) | (b[o + 5] << 24)) >>> 0;
+        for (let j = 0; j < 16; j++) {
+          const x0 = ((b[o + 6 + j] & 15) | (((qh >>> j) << 4) & 16)) - 16, x1 = ((b[o + 6 + j] >> 4) | ((qh >>> (j + 12)) & 16)) - 16;
+          y[blk * 32 + j] = f(x0 * d); y[blk * 32 + j + 16] = f(x1 * d);
+        }
+      }
+      return y;
+    }
+    case GGML.IQ4_XS: {
+      for (let blk = 0; blk < n / 256; blk++) {
+        const o = blk * 136, d = h16(b, o), sh = b[o + 2] | (b[o + 3] << 8);
+        for (let ib = 0; ib < 8; ib++) {
+          const ls = ((b[o + 4 + (ib >> 1)] >> (4 * (ib & 1))) & 15) | (((sh >> (2 * ib)) & 3) << 4);
+          const dl = f(d * (ls - 32)), q = o + 8 + 16 * ib, yo = blk * 256 + 32 * ib;
+          for (let j = 0; j < 16; j++) { y[yo + j] = f(dl * KVALUES_IQ4NL[b[q + j] & 15]); y[yo + j + 16] = f(dl * KVALUES_IQ4NL[b[q + j] >> 4]); }
+        }
       }
       return y;
     }

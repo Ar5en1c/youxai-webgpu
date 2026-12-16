@@ -29,7 +29,7 @@ export const GGML_TYPES: Readonly<Record<number, GgmlTypeInfo>> = {
   23: { name: 'IQ4_XS', blockSize: 256, typeSize: 136 },
   30: { name: 'BF16', blockSize: 1, typeSize: 2 },
 };
-export const GGML = { F32: 0, F16: 1, Q4_0: 2, Q8_0: 8, Q4_K: 12, Q5_K: 13, Q6_K: 14, BF16: 30 } as const;
+export const GGML = { F32: 0, F16: 1, Q4_0: 2, Q5_0: 6, Q8_0: 8, Q4_K: 12, Q5_K: 13, Q6_K: 14, IQ4_XS: 23, BF16: 30 } as const;
 export const ggmlTypeName = (t: number): string => GGML_TYPES[t]?.name ?? `type${t}`;
 
 /** Bytes of one row of ne0 elements of type t. */

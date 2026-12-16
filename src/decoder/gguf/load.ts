@@ -36,9 +36,15 @@ export async function loadGgufModel(source: GgufSource, o: GgufLoadOptions = {})
     const out = new Uint8Array(t.byteLength);
     for (let at = 0; at < t.byteLength; at += READ_CHUNK) {
       const n = Math.min(READ_CHUNK, t.byteLength - at);
-      const b = await src.read(t.absOffset + at, n);
-      if (b.length !== n) throw Error(`gguf: short read of ${t.name} (${b.length} of ${n} at ${t.absOffset + at})`);
-      out.set(b, at);
+      // A Range reply may hold fewer bytes than asked for; keep asking for the rest until `n` arrive, and fail only on an empty reply (end of file).
+      let got = 0;
+      while (got < n) {
+        const b = await src.read(t.absOffset + at + got, n - got);
+        if (b.length === 0) throw Error(`gguf: short read of ${t.name} (${got} of ${n} at ${t.absOffset + at})`);
+        const take = Math.min(b.length, n - got);
+        out.set(take === b.length ? b : b.subarray(0, take), at + got);
+        got += take;
+      }
     }
     return out;
   };

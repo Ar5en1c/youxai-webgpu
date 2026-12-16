@@ -60,9 +60,10 @@ export { ggufTokenizer, preTokenizerFor } from './gguf/tokenizer';
 export { loadGgufModel, unpermuteRopeRows, type GgufModel, type GgufLoadOptions } from './gguf/load';
 export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
 export { ggmlGemvWgsl, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts } from './gguf/wgsl';
+export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, type GgmlGemmOpts } from './gguf/gemm';
 export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
 
-/** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs through the GEMV columns. */
+/** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs the tiled GGML GEMM in 64 token chunks. */
 export function loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
   return Qwen3Engine.loadGguf(source, { draft: 0, ...opts });
 }

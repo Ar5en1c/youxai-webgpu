@@ -92,6 +92,8 @@ export class BpeTokenizer {
   /** Digits pre-tokenizer with individual_digits: every digit is its own piece before the split. */
   readonly digits: boolean;
   style: ChatStyle = { kind: 'qwen3' };
+  /** Set when the model's chat_template matched no known style and `style` fell back to plain ChatML (raw prompts and generateIds still work). */
+  styleFallback?: string;
   private cache = new Map<string, number[]>();
   private controlEscaper: ((text: string) => string) | null = null;
   readonly eosIds: number[];
@@ -224,6 +226,15 @@ export class BpeTokenizer {
       for (const b of enc.encode(p)) w += this.byteEnc[b];
       for (const id of this.bpe(w)) out.push(id);
     }
+  }
+
+  /** Beginning-of-sequence id and whether a raw prompt starts with it (GGUF `tokenizer.ggml.bos_token_id` / `add_bos_token`; Llama 3.x: yes, Qwen: no). */
+  bosId?: number;
+  addBos = false;
+  /** Raw (non-chat) prompt ids the way llama.cpp tokenizes them: BOS first when the model asks for it, then `encode(text)`. */
+  encodeRawPrompt(text: string): number[] {
+    const ids = this.encode(text);
+    return this.addBos && this.bosId !== undefined ? [...this.remap([this.bosId]), ...ids] : ids;
   }
 
   /** Encode raw text, matching added tokens (longest first) before BPE, as the HF tokenizer does. */

@@ -5,6 +5,7 @@
 //   2. the direct GGUF v3 loader: synthetic file round trip (Q4_K, Q6_K, Q8_0, F16, F32), tokenizer, ModelConfig for Llama 3.2 / SmolLM2 /
 //      Qwen3 / SmolLM3 / Phi-4-mini, RoPE row un-permutation;
 //   3. the GGML WGSL kernels: forbidden-extension checks per tier and an index-math mirror of the kernels against the ggml-order dequantizer.
+import { writeGguf, f32Bytes, tinyVocab, type KV } from './fixtures/gguf-writer';
 import { attnDecodeWgsl, ATTN_MERGE_WGSL } from '../../src/decoder/kernels/attention';
 import { prologueWgsl } from '../../src/decoder/kernels/misc';
 import { attnPrefillWgsl, attnPrefillStorageBytes } from '../../src/decoder/kernels/attnPrefill';
@@ -19,7 +20,9 @@ import {
   ggufToConfig, ggufTokenizer, loadGgufModel, unpermuteRopeRows, preTokenizerFor,
   ggmlGemvWgsl, ggmlEmbedWgsl, randomBlocks, loadGguf,
 } from '../../src/decoder';
-import { ggmlGemvGrid, ggmlGemvParams, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvGrid, ggmlGemvParams, ggmlGemvName, ggmlBiasWgsl, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemmWgsl, ggmlGemmGrid, ggmlGemmSharedBytes, ggmlGemmTile, ggmlGemmName } from '../../src/decoder/gguf/gemm';
+import { KVALUES_IQ4NL } from '../../src/decoder/gguf/dequant';
 
 let passed = 0, failed = 0;
 function assert(cond: unknown, msg: string): void { if (!cond) throw new Error(msg); }
@@ -42,38 +45,6 @@ function workgroupBytes(wgsl: string): number {
   return total;
 }
 
-// ------------------------------------------------------------------------------------------------ a tiny GGUF v3 writer
-type KV = [string, number | boolean | string | (string | number)[], ('u32' | 'f32' | 'str' | 'bool' | 'arrStr' | 'arrI32' | 'arrF32' | 'u64')?][];
-function writeGguf(kvs: KV, tensors: { name: string; ne: number[]; type: number; data: Uint8Array }[], alignment = 32): Uint8Array {
-  const parts: number[] = [];
-  const u32 = (v: number) => { parts.push(v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255); };
-  const u64 = (v: number) => { u32(v >>> 0); u32(Math.floor(v / 4294967296)); };
-  const f32 = (v: number) => { const b = new Uint8Array(new Float32Array([v]).buffer); parts.push(...b); };
-  const str = (s: string) => { const b = new TextEncoder().encode(s); u64(b.length); parts.push(...b); };
-  parts.push(0x47, 0x47, 0x55, 0x46); u32(3); u64(tensors.length); u64(kvs.length);
-  for (const [k, v, t] of kvs) {
-    str(k);
-    if (t === 'arrStr') { u32(9); u32(8); u64((v as string[]).length); for (const s of v as string[]) str(s); }
-    else if (t === 'arrI32') { u32(9); u32(5); u64((v as number[]).length); for (const n of v as number[]) u32(n); }
-    else if (t === 'arrF32') { u32(9); u32(6); u64((v as number[]).length); for (const n of v as number[]) f32(n); }
-    else if (typeof v === 'string') { u32(8); str(v); }
-    else if (typeof v === 'boolean') { u32(7); parts.push(v ? 1 : 0); }
-    else if (t === 'f32') { u32(6); f32(v as number); }
-    else if (t === 'u64') { u32(10); u64(v as number); }
-    else { u32(4); u32(v as number); }
-  }
-  let off = 0; const offs: number[] = [];
-  for (const t of tensors) { offs.push(off); off += Math.ceil(t.data.length / alignment) * alignment; }
-  tensors.forEach((t, i) => { str(t.name); u32(t.ne.length); t.ne.forEach(u64); u32(t.type); u64(offs[i]); });
-  while (parts.length % alignment) parts.push(0);
-  const head = new Uint8Array(parts);
-  const out = new Uint8Array(head.length + off); out.set(head, 0);
-  tensors.forEach((t, i) => out.set(t.data, head.length + offs[i]));
-  return out;
-}
-
-const f32Bytes = (a: number[] | Float32Array) => new Uint8Array(Float32Array.from(a).buffer);
-
 /** Independent HF -> GGUF RoPE permutation (convert_hf_to_gguf.py permute) on rows of bytes. */
 function permuteRows(raw: Uint8Array, rb: number, rows: number, nHeads: number): Uint8Array {
   const out = new Uint8Array(raw.length), hd = rows / nHeads;
@@ -83,24 +54,6 @@ function permuteRows(raw: Uint8Array, rb: number, rows: number, nHeads: number):
     out.set(raw.subarray(src * rb, (src + 1) * rb), dst * rb);
   }
   return out;
-}
-
-// A tiny byte-level BPE vocabulary.
-function bytesToUnicode(): string[] {
-  const bs: number[] = []; for (let b = 33; b <= 126; b++) bs.push(b); for (let b = 161; b <= 172; b++) bs.push(b); for (let b = 174; b <= 255; b++) bs.push(b);
-  const cs = bs.slice(); let n = 0;
-  for (let b = 0; b < 256; b++) if (!bs.includes(b)) { bs.push(b); cs.push(256 + n); n++; }
-  const out = new Array<string>(256); bs.forEach((b, i) => { out[b] = String.fromCodePoint(cs[i]); }); return out;
-}
-function tinyVocab(): { tokens: string[]; types: number[]; merges: string[] } {
-  const u = bytesToUnicode();
-  const tokens = [...u]; const merges: string[] = [];
-  const add = (a: string, b: string) => { merges.push(`${a} ${b}`); tokens.push(a + b); };
-  add(u[104], u[101]); add(u[108], u[108]); add(u[104] + u[101], u[108] + u[108]); // h e, l l, he ll
-  add(u[104] + u[101] + u[108] + u[108], u[111]);                                     // hell o
-  const types = tokens.map(() => 1);
-  for (const sp of ['<|im_start|>', '<|im_end|>', '<|endoftext|>']) { tokens.push(sp); types.push(3); }
-  return { tokens, types, merges };
 }
 
 /** Header-only GgufFile for config tests (no tensor bytes needed). */
@@ -127,6 +80,8 @@ function mirrorUnit(type: number, words: Uint32Array, ub: number, j: number): Fl
       switch (type) {
         case GGML.Q4_0: { const wd = words[ub + 1 + (w & 3)]; q[k] = ((((wd >>> ((w >> 2) * 4)) >>> sh) & 15)) - 8; break; }
         case GGML.Q8_0: q[k] = si8((words[ub + 1 + w] >>> sh) & 255); break;
+        case GGML.Q5_0: q[k] = ((((words[ub + 2 + (w & 3)] >>> ((w >> 2) * 4)) >>> sh) & 15) | ((((words[ub + 1] >>> (4 * w)) >>> k) & 1) << 4)) - 16; break;
+        case GGML.IQ4_XS: q[k] = KVALUES_IQ4NL[(((words[ub + 2 + 4 * j + (w & 3)] >>> ((w >> 2) * 4)) >>> sh) & 15)]; break;
         case GGML.Q4_K: q[k] = ((words[ub + 4 + 8 * (j >> 1) + w] >>> ((j & 1) * 4)) >>> sh) & 15; break;
         case GGML.Q5_K: q[k] = (((words[ub + 12 + 8 * (j >> 1) + w] >>> ((j & 1) * 4)) >>> sh) & 15) + 16 * (((words[ub + 4 + w] >>> j) >>> sh) & 1); break;
         case GGML.Q6_K: {
@@ -137,7 +92,11 @@ function mirrorUnit(type: number, words: Uint32Array, ub: number, j: number): Fl
         case GGML.F32: { q[k] = new Float32Array(new Uint32Array([words[ub + 4 * w + k]]).buffer)[0]; break; }
       }
     }
-    if (type === GGML.Q4_0 || type === GGML.Q8_0) { a = a2 = h2(words[ub]); }
+    if (type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) { a = a2 = h2(words[ub]); }
+    else if (type === GGML.IQ4_XS) {
+      const ls = ((words[ub + 1] >>> (4 * j)) & 15) | ((((words[ub] >>> 16) >>> (2 * j)) & 3) << 4);
+      a = a2 = f(h2(words[ub]) * (ls - 32));
+    }
     else if (type === GGML.Q4_K || type === GGML.Q5_K) {
       const d = h2(words[ub]), dmin = h2hi(words[ub]);
       let sc: number, mn: number;
@@ -327,9 +286,9 @@ export async function main(): Promise<number> {
     assert(bad, 'a non-GGUF file must be rejected');
   });
 
-  await check('GGML types: block geometry and the repacked GPU layout (Q4_0 18->20, Q8_0 34->36, Q6_K 210->212 bytes, others as stored)', () => {
-    assert(GGML_TYPES[2].typeSize === 18 && GGML_TYPES[8].typeSize === 34 && GGML_TYPES[12].typeSize === 144 && GGML_TYPES[13].typeSize === 176 && GGML_TYPES[14].typeSize === 210, 'type sizes');
-    for (const [type, gw] of [[GGML.Q4_0, 5], [GGML.Q8_0, 9], [GGML.Q4_K, 36], [GGML.Q5_K, 44], [GGML.Q6_K, 53]] as const) {
+  await check('GGML types: block geometry and the repacked GPU layout (Q4_0 18->20, Q5_0 22->24, Q8_0 34->36, Q6_K 210->212 bytes, others as stored)', () => {
+    assert(GGML_TYPES[6].typeSize === 22 && GGML_TYPES[23].typeSize === 136 && GGML_TYPES[2].typeSize === 18 && GGML_TYPES[8].typeSize === 34 && GGML_TYPES[12].typeSize === 144 && GGML_TYPES[13].typeSize === 176 && GGML_TYPES[14].typeSize === 210, 'type sizes');
+    for (const [type, gw] of [[GGML.Q4_0, 5], [GGML.Q5_0, 6], [GGML.Q8_0, 9], [GGML.Q4_K, 36], [GGML.Q5_K, 44], [GGML.Q6_K, 53], [GGML.IQ4_XS, 34]] as const) {
       const q = GPU_QUANTS[type]; assert(q.gpuWords === gw, `${q.name} gpuWords`);
       const raw = randomBlocks(type, 256 * 2, 3); const rp = repackForGpu(type, raw);
       assert(rp.length === (raw.length / q.fileBytes) * gw * 4, `${q.name} repack size`);
@@ -341,7 +300,7 @@ export async function main(): Promise<number> {
   });
 
   await check('CPU dequantizer (ggml loop order) equals the kernels\' sub-block index math on the GPU layout, every type', () => {
-    for (const type of [GGML.Q4_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.F16, GGML.F32]) {
+    for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
       const q = GPU_QUANTS[type], K = 512, rows = 3;
       const raw = randomBlocks(type, rows * K, 900 + type);
       const want = dequantTensor(type, raw, rows * K);
@@ -427,7 +386,7 @@ export async function main(): Promise<number> {
     assert(threw, 'an unknown architecture is refused');
   });
 
-  await check('loadGgufModel: bytes -> ModelConfig + tokenizer + tensor reader end to end; hybrid GGUF is refused with a clear error by Qwen3Engine.loadGguf', async () => {
+  await check('loadGgufModel: bytes -> ModelConfig + tokenizer + tensor reader end to end; a qwen35 GGUF is no longer refused for its SSM tensors', async () => {
     const m = await loadGgufModel(fileBytes.buffer.slice(fileBytes.byteOffset, fileBytes.byteOffset + fileBytes.byteLength) as ArrayBuffer);
     assert(m.cfg.family === 'llama' && m.cfg.layers === layers && m.cfg.hidden === hidden && m.cfg.headDim === hd && m.cfg.heads === heads && m.cfg.kvHeads === kvh && m.cfg.vocab === Vpad, 'cfg');
     assert(m.info.arch === 'llama' && m.info.quantTypes.Q4_K === 3 * layers && m.info.quantTypes.Q6_K === 1 + 2 * layers && m.info.quantTypes.Q8_0 === layers && m.info.quantTypes.F16 === layers, 'quant histogram ' + JSON.stringify(m.info.quantTypes));
@@ -442,7 +401,7 @@ export async function main(): Promise<number> {
       ['tokenizer.ggml.eos_token_id', 0],
     ], [{ name: 'token_embd.weight', ne: [2048, 32], type: GGML.F16, data: f16t(32, 2048, 5) }]);
     let msg = ''; try { await Qwen3Engine.loadGguf(hyb); } catch (e) { msg = String(e); }
-    assert(/SSM tensors are not wired/.test(msg), 'hybrid GGUF message: ' + msg);
+    assert(!/not wired/.test(msg) && /WebGPU adapter/.test(msg), 'a hybrid GGUF now gets as far as the GPU adapter (none in Node): ' + msg);
   });
 
   await check('GGUF tokenizer: byte-level BPE from metadata encodes, decodes and renders chat templates (Llama 3, Qwen3, SmolLM3, Phi)', async () => {
@@ -485,7 +444,7 @@ export async function main(): Promise<number> {
   // ---------------------------------------------------------------------------------------- 3. GGML kernels on the three tiers
   await check('GGML kernels: portable-wg-f16 zero subgroup tokens, portable-wg-f32 zero f16 and zero subgroup tokens, fast-sg32-f16 keeps subgroups', () => {
     let n = 0;
-    for (const type of [GGML.Q4_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.F16, GGML.F32]) {
+    for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
       for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) for (const C of [1, 2, 4, 8]) {
         const w16 = ggmlGemvWgsl({ type, C, mode, xf16: true, out16: mode === 'swiglu', reduce: 'workgroup' });
         const w32 = ggmlGemvWgsl({ type, C, mode, xf16: false, reduce: 'workgroup' });
@@ -499,7 +458,7 @@ export async function main(): Promise<number> {
       }
       const emb = ggmlEmbedWgsl(type); assert(!hasSubgroup(emb) && !hasF16(emb), `${GPU_QUANTS[type].name} embed dirty`);
     }
-    assert(n === 7 * 3 * 4 * 3, 'swept ' + n);
+    assert(n === 9 * 3 * 4 * 3, 'swept ' + n);
     let threw = false; try { ggmlGemvWgsl({ type: GGML.Q4_K, C: 1, mode: 'store', xf16: false, reduce: 'subgroup' }); } catch { threw = true; }
     assert(threw, 'the subgroup build refuses f32 activations');
   });

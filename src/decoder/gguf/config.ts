@@ -3,8 +3,8 @@
 // validity rule and the rope table maths stay in one place), then applies the pieces GGUF keeps in tensors instead of metadata:
 // `rope_freqs.weight` (llama3 scaling factors) and `rope_factors_short.weight` (Phi longrope).
 //
-// Dense architectures: llama (Llama 3.x, SmolLM2), qwen2 (no attention bias only), qwen3, phi3 (Phi-3 / Phi-4-mini), smollm3.
-// Hybrid: qwen35 maps its metadata to ModelConfig.hybrid; its tensors are not wired to the engine yet (the weight loader says so).
+// Dense architectures: llama (Llama 3.x, SmolLM2), qwen2 (Qwen2.5, with its q / k / v bias tensors), qwen3, phi3 (Phi-3 / Phi-4-mini), smollm3.
+// Hybrid: qwen35 (Qwen3.5 0.8B / 2B) maps its metadata to ModelConfig.hybrid; the weight loader wires its ssm_* / gated attention tensors (Qwen3Engine.loadGgufHybridLayers).
 import { readConfig, type ModelConfig } from '../config';
 import type { GgufFile, GgufValue } from './reader';
 import { gpuQuant } from './dequant';

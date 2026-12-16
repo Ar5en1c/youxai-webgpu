@@ -27,9 +27,10 @@ import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecP
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
-import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
+import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
 import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, type GgufLoadOptions, type GgufModel } from './gguf/load';
 import { gpuQuant, repackForGpu } from './gguf/dequant';
+import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, type GgmlGemmOpts } from './gguf/gemm';
 import { type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
@@ -359,6 +360,8 @@ export interface EngineOptions {
   pruneLastLayer?: boolean;
   /** Prefill tokens per chunk (the GEMM's M). 0 = GEMV prefill in 8-token steps (reference path). */
   prefillChunk?: number;
+  /** loadGguf only: false prefills through the GEMV columns (8 tokens a pass) instead of the GGML GEMM. Default true. */
+  ggmlPrefillGemm?: boolean;
   gemm?: Partial<GemmOpts>;
   onProgress?: (p: { phase: string; loaded?: number; total?: number }) => void;
   timestamps?: boolean;
@@ -446,13 +449,15 @@ interface GresState {
   /** The verify passes' per-column attention grids: x is set per batch to the chunks of the furthest position the batch can reach. */
   attnGrids: [number, number, number][];
 }
-interface LayerW { qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer; qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
+interface LayerW { /** f32 [q | k | v] bias rows (qwen2 GGUF), added to the qkv rows before QK-norm and RoPE. */ qkvBias?: GPUBuffer; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer; qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
 
 // M1 picks from kbench-g32 out/gemv-out.json (f16 activations; Nov 14 15:14 sweep).
 const GEMV_M1: Record<string, Partial<GemvOpts>> = {
   qkv: { wg: 256, R: 1 }, o: { wg: 256, R: 1 }, gateUp: { wg: 64, R: 2 }, down: { wg: 128, R: 4 }, head: { wg: 256, R: 1 },
 };
 const PREFILL_GEMV_COLS = 8;
+/** Prefill tokens per GEMM pass of a GGUF model (one 64 token tile on the f16 tiers). */
+const GGML_PREFILL_CHUNK = 64;
 /** Wave 9A: most query columns a pruned prefill scores keys with (sizes its score buffer). */
 const PRUNE_MAX_QUERIES = 32;
 
@@ -826,16 +831,17 @@ export class Qwen3Engine {
 
   /**
    * Load a standard, unmodified Hugging Face `.gguf` with no export step: header, tokenizer and config come from the file's own metadata and the
-   * weights stay in their GGML block format on the GPU (Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
-   * (HTTP Range), an ArrayBuffer / typed array, or a Blob / File. Dense `llama`, `qwen2` (no bias), `qwen3`, `phi3` and `smollm3` GGUFs run on all three
-   * tiers. Prefill goes through the GEMV columns (8 tokens per pass); `prefillChunk` is ignored.
+   * weights stay in their GGML block format on the GPU (Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
+   * (HTTP Range), an ArrayBuffer / typed array, or a Blob / File. Dense `llama`, `qwen2` (with the q / k / v bias), `qwen3`, `phi3` and `smollm3` GGUFs and the hybrid `qwen35` (Qwen3.5) GGUF run on all three
+   * tiers. Prefill runs the tiled GGML GEMM in 64 token chunks (`prefillChunk` overrides, `ggmlPrefillGemm: false` restores the GEMV columns).
    */
   static async loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
     if (opts.prefixCache) throw Error('decoder: prefixCache is not wired for GGUF models yet');
     const t0 = performance.now();
     const model = await loadGgufModel(source, { fetch: opts.fetch });
-    if (model.cfg.hybrid) throw Error(`decoder: ${model.info.arch} GGUF metadata maps to the hybrid config, but its SSM tensors are not wired to the engine yet; use the purrview-g32 export for hybrid models`);
-    const eo: EngineOptions = { ...opts, prefillChunk: undefined };
+    // Prefill runs the GGML GEMM (gguf/gemm.ts) in chunks of 64 tokens (the portable tiers' WDDM TDR submit size too); `ggmlPrefillGemm: false` keeps the
+    // old GEMV columns (8 tokens a pass), which the tests use as the reference.
+    const eo: EngineOptions = { ...opts, prefillChunk: opts.ggmlPrefillGemm === false ? undefined : (opts.prefillChunk ?? GGML_PREFILL_CHUNK) };
     const dv = await Qwen3Engine.openDevice(eo);
     const { device, adapter, hasF16, reduce } = dv;
     try {
@@ -884,13 +890,13 @@ export class Qwen3Engine {
       return upload(name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
     };
     const pair = (g: GgmlEntry, key: GPUBuffer): [GPUBuffer, GPUBuffer] => { this.ggml.set(key, g); return [key, key]; };
-    for (const n of ['attn_q.bias', 'attn_k.bias', 'attn_v.bias', 'attn_qkv.bias']) if (T.has('blk.0.' + n)) throw Error(`gguf: attention bias (${n}) is not supported by the engine`);
     const emb = await mat('token_embd.weight', c.vocab, c.hidden);
     this.embed = pair({ kind: 'mat', m: emb }, emb.buf);
     if (c.tied) this.head = this.embed;
     else { const h = await mat('output.weight', c.vocab, c.hidden); this.head = pair({ kind: 'mat', m: h }, h.buf); }
     this.finalNorm = await vec('output_norm.weight', c.hidden);
     const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
+    if (c.hybrid) { await this.loadGgufHybridLayers(m, { mat, vec, upload, pair }); this.bytesLoaded = loaded; return; }
     const permute = m.info.arch === 'llama';
     for (let i = 0; i < c.layers; i++) {
       const p = `blk.${i}.`, lt = denseLayerTensors(file, i);
@@ -907,6 +913,17 @@ export class Qwen3Engine {
         const q = await mat(lt.qkv[0], qd, c.hidden, permute ? c.heads : 0), k = await mat(lt.qkv[1], kvd, c.hidden, permute ? c.kvHeads : 0), v = await mat(lt.qkv[2], kvd, c.hidden);
         qkv = pair({ kind: 'qkv3', parts: [q, k, v] }, q.buf);
       }
+      // qwen2 / Qwen2.5 carry a bias on q, k and v (llama.cpp stores them as attn_{q,k,v}.bias, or fused as attn_qkv.bias); no other tensor has one.
+      let qkvBias: GPUBuffer | undefined;
+      const bq = p + 'attn_q.bias', bk = p + 'attn_k.bias', bv = p + 'attn_v.bias', bf = p + 'attn_qkv.bias';
+      if (T.has(bf)) qkvBias = await vec(bf, qd + 2 * kvd);
+      else if (T.has(bq) || T.has(bk) || T.has(bv)) {
+        if (!(T.has(bq) && T.has(bk) && T.has(bv))) throw Error(`gguf: ${p} has some of attn_q / attn_k / attn_v bias but not all three`);
+        const q = await m.readF32(bq), k = await m.readF32(bk), v = await m.readF32(bv);
+        if (q.length !== qd || k.length !== kvd || v.length !== kvd) throw Error(`gguf: ${p}attn_{q,k,v}.bias lengths ${q.length}, ${k.length}, ${v.length} do not match ${qd}, ${kvd}, ${kvd}`);
+        const all = new Float32Array(qd + 2 * kvd); all.set(q, 0); all.set(k, qd); all.set(v, qd + kvd);
+        qkvBias = upload(p + 'qkv_bias', new Uint8Array(all.buffer));
+      }
       const o = await mat(p + 'attn_output.weight', c.hidden, qd);
       let gateUp: [GPUBuffer, GPUBuffer];
       if (lt.fusedGateUp) { const gu = await mat(lt.up, 2 * c.intermediate, c.hidden); gateUp = pair({ kind: 'gu2', gate: gu, up: gu, gateRow0: 0, upRow0: c.intermediate }, gu.buf); }
@@ -914,19 +931,74 @@ export class Qwen3Engine {
       const dn = await mat(p + 'ffn_down.weight', c.hidden, c.intermediate);
       const kvB = c.kvHeads * this.maxContext * c.headDim * 2;
       const kvUsage = GPUBufferUsage.STORAGE | (resolvePrefixCacheOptions(this.opts.prefixCache) ? GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST : 0);
-      this.layers.push({ qkv, o: pair({ kind: 'mat', m: o }, o.buf), gateUp, down: pair({ kind: 'mat', m: dn }, dn.buf),
+      this.layers.push({ qkv, qkvBias, o: pair({ kind: 'mat', m: o }, o.buf), gateUp, down: pair({ kind: 'mat', m: dn }, dn.buf),
         inNorm: await vec(p + 'attn_norm.weight', c.hidden), postNorm: await vec(p + 'ffn_norm.weight', c.hidden), qkNorm: qkNormBuf,
         k: this.buf('kv', { label: p + 'k', size: kvB, usage: kvUsage }), v: this.buf('kv', { label: p + 'v', size: kvB, usage: kvUsage }) });
     }
     this.bytesLoaded = loaded;
   }
 
+  /**
+   * Qwen3.5 (`qwen35`) layers from GGUF tensors (llama.cpp's names; the layouts match the purrview-g32 export, see scripts/export-qwen35-g32.py):
+   *   DeltaNet:  proj = attn_qkv (q | k | v) | attn_gate (z) | ssm_beta (b) | ssm_alpha (a), as four GGML matrices read in one store GEMV / GEMM
+   *              (they may be different GGML types); conv_w = ssm_conv1d [6144, 4]; dn_gp = A_log | dt_bias with A_log = ln(-ssm_a) (llama.cpp
+   *              stores ssm_a = -exp(A_log)); dn_norm = ssm_norm (plain); o = ssm_out.
+   *   attention: qkv = attn_q ([q | gate] per head) | attn_k | attn_v; q_norm / k_norm / every layer norm are already (1 + w) in the GGUF (the converter adds the 1).
+   *   both:      inNorm = attn_norm, postNorm = post_attention_norm, gate | up | down as in the dense layers.
+   */
+  private async loadGgufHybridLayers(m: GgufModel, h: {
+    mat: (name: string, rows: number, K: number, permHeads?: number) => Promise<GgmlMat>;
+    vec: (name: string, n: number) => Promise<GPUBuffer>;
+    upload: (label: string, bytes: Uint8Array) => GPUBuffer;
+    pair: (g: GgmlEntry, key: GPUBuffer) => [GPUBuffer, GPUBuffer];
+  }): Promise<void> {
+    const c = this.cfg, hy = c.hybrid!, H = hy.deltaHeads, HD = H * 128;
+    const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
+    const { state, conv } = deltaLayerStateBytes(c), kvB = c.kvHeads * this.maxContext * c.headDim * 2;
+    const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    for (let i = 0; i < c.layers; i++) {
+      const p = `blk.${i}.`;
+      const gate = await h.mat(p + 'ffn_gate.weight', c.intermediate, c.hidden), up = await h.mat(p + 'ffn_up.weight', c.intermediate, c.hidden);
+      const gateUp = h.pair({ kind: 'gu2', gate, up, gateRow0: 0, upRow0: 0 }, gate.buf);
+      const dn = await h.mat(p + 'ffn_down.weight', c.hidden, c.intermediate);
+      const down = h.pair({ kind: 'mat', m: dn }, dn.buf);
+      const inNorm = await h.vec(p + 'attn_norm.weight', c.hidden), postNorm = await h.vec(p + 'post_attention_norm.weight', c.hidden);
+      if (hy.layerTypes[i] === 'delta') {
+        const parts = [await h.mat(p + 'attn_qkv.weight', 3 * HD, c.hidden), await h.mat(p + 'attn_gate.weight', HD, c.hidden),
+          await h.mat(p + 'ssm_beta.weight', H, c.hidden), await h.mat(p + 'ssm_alpha.weight', H, c.hidden)];
+        const proj = h.pair({ kind: 'qkv3', parts }, parts[0].buf);
+        const o = await h.mat(p + 'ssm_out.weight', c.hidden, HD);
+        const convW = await h.vec(p + 'ssm_conv1d.weight', 3 * HD * 4);
+        const ssmA = await m.readF32(p + 'ssm_a'), dtb = await m.readF32(p + 'ssm_dt.bias'), gnw = await h.vec(p + 'ssm_norm.weight', 128);
+        if (ssmA.length !== H || dtb.length !== H) throw Error(`gguf: ${p}ssm_a / ssm_dt.bias have ${ssmA.length} / ${dtb.length} values, the layer has ${H} heads`);
+        const gp = new Float32Array(2 * H);
+        for (let k = 0; k < H; k++) { if (!(ssmA[k] < 0)) throw Error(`gguf: ${p}ssm_a[${k}] = ${ssmA[k]} is not negative (expected -exp(A_log))`); gp[k] = Math.fround(Math.log(-ssmA[k])); gp[H + k] = dtb[k]; }
+        this.hl.push({ kind: 'delta', o: h.pair({ kind: 'mat', m: o }, o.buf), gateUp, down, inNorm, postNorm, proj, convW, gp: h.upload(p + 'dn_gp', new Uint8Array(gp.buffer)), gnw,
+          S: this.buf('kv', { label: p + 'dn_state', size: state, usage: SU }),
+          conv: [this.buf('kv', { label: p + 'dn_conv0', size: conv, usage: SU }), this.buf('kv', { label: p + 'dn_conv1', size: conv, usage: SU })] });
+      } else {
+        const q = await h.mat(p + 'attn_q.weight', 2 * qd, c.hidden), k = await h.mat(p + 'attn_k.weight', kvd, c.hidden), v = await h.mat(p + 'attn_v.weight', kvd, c.hidden);
+        const qkv = h.pair({ kind: 'qkv3', parts: [q, k, v] }, q.buf);
+        const o = await h.mat(p + 'attn_output.weight', c.hidden, qd);
+        const qn = await m.readF32(p + 'attn_q_norm.weight'), kn = await m.readF32(p + 'attn_k_norm.weight');
+        if (qn.length !== c.headDim || kn.length !== c.headDim) throw Error(`gguf: ${p}attn_q_norm / attn_k_norm are not head_dim ${c.headDim} long`);
+        const both = new Float32Array(2 * c.headDim); both.set(qn, 0); both.set(kn, c.headDim);
+        const qkNorm = this.buf('weight', { label: `layers.${i}.qk_norm`, size: 2 * c.headDim * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        this.device.queue.writeBuffer(qkNorm, 0, both);
+        this.hl.push({ kind: 'attn', o: h.pair({ kind: 'mat', m: o }, o.buf), gateUp, down, inNorm, postNorm, qkv, qkNorm,
+          k: this.buf('kv', { label: p + 'k', size: kvB, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }),
+          v: this.buf('kv', { label: p + 'v', size: kvB, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }) });
+      }
+    }
+  }
+
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
   private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean) {
-    const base = (type: number, m: GgmlMode, o16: boolean): GgmlGemvOpts => ({ type, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
+    const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
-      const o = base(m.type, mode2, o16);
-      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
+      // gate and up may be stored in different GGML types (a Q4_K gate with a Q6_K or F16 up); the up matrix then has its own row stride.
+      const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
       this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, x, dst, u] : [m.buf, x, dst, u], ggmlGemvGrid(rowsN));
     };
     if (g.kind === 'mat') {
@@ -1186,12 +1258,12 @@ export class Qwen3Engine {
   /** A uniform from the per-encode arena (reset at the start of every encode). */
   private uniform(data: ArrayBuffer): GPUBuffer {
     if (this.rec) {
-      const b = this.buf('activation', { size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const b = this.buf('activation', { size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.device.queue.writeBuffer(b, 0, data);
       return b;
     }
     let b = this.uni[this.uniUsed];
-    if (!b) { b = this.buf('activation', { size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); this.uni.push(b); }
+    if (!b) { b = this.buf('activation', { size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); this.uni.push(b); }
     this.uniUsed++;
     this.device.queue.writeBuffer(b, 0, data);
     return b;
@@ -1254,6 +1326,7 @@ export class Qwen3Engine {
     for (const [li, L] of this.layers.entries()) {
       this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.inNorm);
       this.gemv(pass, 'qkv', 'store', L.qkv, { buffer: B.x16 }, { buffer: B.qkv }, qkvRows, c.hidden, C);
+      this.addQkvBias(pass, L, qkvRows, C);
       this.dispatch(pass, pros[li], [B.qkv, B.q, L.k, L.v, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, C, 1]);
       this.dispatch(pass, att(li), [B.q, L.k, L.v, B.part, attUni], attGrid);
       this.dispatch(pass, mrg, [B.part, B.a16, attUni], [c.heads, C, 1]);
@@ -1318,8 +1391,8 @@ export class Qwen3Engine {
       const last = s + effStep >= ids.length;
       // Remainders of up to 8 tokens go through the GEMV columns: one 64-token GEMM tile costs
       // several times a C <= 8 GEMV pass. The GEMV path has no last-layer pruning; it is only ever
-      // the final chunk here, and its columns all feed the head's last one anyway. GGUF models always take the GEMV columns.
-      if (this.opts.prefillChunk && part.length > PREFILL_GEMV_COLS && !this.ggml.size) this.encodeGemmColumns(enc, part.length, this.pos, last);
+      // the final chunk here, and its columns all feed the head's last one anyway.
+      if (this.opts.prefillChunk && part.length > PREFILL_GEMV_COLS) this.encodeGemmColumns(enc, part.length, this.pos, last);
       else this.encodeGemvColumns(enc, part.length, this.pos, last);
       this.pos += part.length;
       sinceSubmit += part.length;
@@ -1367,8 +1440,7 @@ export class Qwen3Engine {
     const C = T; // columns of the GEMV path (1 for a decode step, T for a teleport pass)
     const [l0, l1] = xo.layers ?? [0, this.hl.length];
     const pass = this.rec ? null : enc!.beginComputePass();
-    if (!xo.skipEmbed) this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
-      [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+    if (!xo.skipEmbed) this.encodeEmbed(pass, B.ids, B.x, T);
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = this.ropeOff; u[7] = xo.posOff ?? 0; }
     const proUni = this.gresRec ? this.gresSlot(0, proU) : this.uniform(proU);
     const { BQ, BK } = this.attn256PrefillGeom();
@@ -1788,6 +1860,7 @@ export class Qwen3Engine {
     const prune = this.opts.pruneLastLayer !== false;
     for (const [li, L] of this.layers.entries()) {
       this.gemm(pass, 'store', L.qkv, B.x, B.qkv, qkvRows, c.hidden, T, L.inNorm);
+      this.addQkvBias(pass, L, qkvRows, T);
       this.dispatch(pass, pros[li], [B.qkv, B.q, L.k, L.v, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, T, 1]);
       if (prune && li === this.layers.length - 1) {
         if (!head) continue;
@@ -1824,6 +1897,7 @@ export class Qwen3Engine {
   /** x is f32 (cast to f16 first, through RMSNorm when normW) or, with xIs16, already f16. */
   private gemm(pass: GPUComputePassEncoder | null, mode: GemvMode, w: [GPUBuffer, GPUBuffer], x: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number,
     normW?: GPUBuffer, xIs16 = false, out16 = false) {
+    const gg = this.ggml.size ? this.ggml.get(w[0]) : undefined;
     const o: GemmOpts = { ...this.gemmBase, mode, norm: !!normW, out16, w8: this.w8.has(w[0]) };
     let xin = x;
     if (!xIs16) {
@@ -1832,9 +1906,37 @@ export class Qwen3Engine {
       this.dispatch(pass, cast, normW ? [x, this.bufs.x16, this.uniform(cu), normW] : [x, this.bufs.x16, this.uniform(cu)], [T, 1, 1]);
       xin = this.bufs.x16;
     }
+    if (gg) { this.gemmGgml(pass, gg, mode, xin, dst, rows, K, T, out16); return; }
     if (o.w8 && !o.blk) throw Error('decoder: 8 bit weights need the blocked GEMM (gemm.blk)');
     const p = this.pipe(gemmName(o), () => gemmWgsl(o, this.hasF16));
     this.dispatch(pass, p, [w[0], w[1], xin, dst, this.uniform(gemmParams(rows, K, T))], gemmDispatch(o, rows, T));
+  }
+
+  /** qkv[t, r] += bias[r] for a layer that has a q | k | v bias (qwen2 GGUF); a no-op otherwise. */
+  private addQkvBias(pass: GPUComputePassEncoder | null, L: LayerW, rows: number, T: number) {
+    if (!L.qkvBias) return;
+    this.dispatch(pass, this.pipe('ggml-qkv-bias', ggmlBiasWgsl), [this.bufs.qkv, L.qkvBias, this.uniform(new Uint32Array([rows, T, 0, 0]).buffer)], [Math.ceil((rows * T) / 256), 1, 1]);
+  }
+
+  /** Prefill GEMM over GGUF weights (gguf/gemm.ts): `x16` holds T rows of K activations (f16, or f32 on the f32 tier). */
+  private gemmGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x16: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number, out16: boolean) {
+    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
+      const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16 };
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0, T }));
+      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, x16, dst, u] : [m.buf, x16, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16));
+    };
+    if (g.kind === 'mat') {
+      if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMM ${rows}x${K}`);
+      run(g.m, mode, rows, 0, false);
+    } else if (g.kind === 'qkv3') {
+      if (mode !== 'store') throw Error('decoder: the split q | k | v matrices are a store GEMM');
+      let off = 0;
+      for (const m of g.parts) { run(m, 'store', m.rows, off, false); off += m.rows; }
+      if (off !== rows) throw Error(`decoder: q | k | v rows ${off} do not match ${rows}`);
+    } else {
+      if (mode !== 'swiglu' || g.gate.K !== K) throw Error('decoder: the gate | up matrices are the swiglu GEMM');
+      run(g.gate, 'swiglu', rows, 0, out16, { m: g.up, r0: g.gateRow0, r1: g.upRow0 });
+    }
   }
 
   private async submitAndReadId(enc: GPUCommandEncoder): Promise<number> {

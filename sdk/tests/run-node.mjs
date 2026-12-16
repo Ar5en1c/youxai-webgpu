@@ -35,6 +35,7 @@ const AJV_FREE = new Set([
   'mtp-native',
   'portable-wgsl-tier',
   'universal-gguf-small-models',
+  'ggml-gemm-bias-qwen35',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

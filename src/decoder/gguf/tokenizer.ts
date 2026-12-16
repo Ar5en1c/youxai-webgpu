@@ -47,7 +47,15 @@ export function ggufTokenizer(file: GgufFile): BpeTokenizer {
   for (const k of ['tokenizer.ggml.eos_token_id', 'tokenizer.ggml.eot_token_id', 'tokenizer.ggml.eom_token_id']) { const e = kv.get(k); if (typeof e === 'number') eos.add(e); }
   for (const t of ['<|im_end|>', '<|endoftext|>', '<|eot_id|>', '<|end|>']) { const a = added.find((x) => x.content === t); if (a) eos.add(a.id); }
   const tok = new BpeTokenizer(json as never, [...eos]);
+  const bos = kv.get('tokenizer.ggml.bos_token_id');
+  if (typeof bos === 'number') tok.bosId = bos;
+  tok.addBos = kv.get('tokenizer.ggml.add_bos_token') === true && tok.bosId !== undefined;
   const tpl = kv.get('tokenizer.chat_template');
-  tok.style = typeof tpl === 'string' ? chatStyleOf(tpl) : { kind: 'chatml', defaultSystem: null };
+  // An unknown chat_template must not stop the model from loading: raw prompts and generateIds() never use it. The style falls back to plain
+  // ChatML and the reason is kept on the tokenizer for callers that format chats.
+  tok.style = { kind: 'chatml', defaultSystem: null };
+  if (typeof tpl === 'string') {
+    try { tok.style = chatStyleOf(tpl); } catch (err) { tok.styleFallback = String((err as Error).message ?? err); }
+  }
   return tok;
 }

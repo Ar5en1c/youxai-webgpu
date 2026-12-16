@@ -12,8 +12,15 @@ Hardware: Apple M1, Google Chrome (WebGPU, `shader-f16` and fixed 32-lane `subgr
    - Dense prefill on the portable tiers is cut into `portablePrefillSubmitChunk` token submits (default 64, minimum 8), one `device.queue.submit()` each, same as the hybrid path. `fast-sg32-f16` keeps one encoder.
 2. Direct GGUF v3 loader in `src/decoder/gguf/` (no dependencies, no WASM): header, tokenizer, `ModelConfig` and weights come from an unmodified `.gguf` given as a URL (HTTP Range), `ArrayBuffer` / typed array, or `Blob` / `File`.
    - API: `loadGguf(source, opts)` and `Qwen3Engine.loadGguf(source, opts)`, exported from `src/decoder/index.ts` and re-exported by `src/index.ts`.
-   - Weights stay in GGML blocks on the GPU. Q4_0 (18 to 20 B), Q8_0 (34 to 36 B) and Q6_K (210 to 212 B) blocks are padded to whole words at upload (a copy, bit exact); Q4_K, Q5_K, F16 and F32 are used as stored.
-   - Kernels: `src/decoder/gguf/wgsl.ts` (GEMV store / add / swiglu for C = 1..8 columns, embedding gather) on all three tiers.
+   - Weights stay in GGML blocks on the GPU. Q4_0 (18 to 20 B), Q5_0 (22 to 24 B), Q8_0 (34 to 36 B) and Q6_K (210 to 212 B) blocks are padded to whole words at upload (a copy, bit exact); Q4_K, Q5_K, IQ4_XS, F16 and F32 are used as stored.
+   - Kernels: `src/decoder/gguf/wgsl.ts` (GEMV store / add / swiglu for C = 1..8 columns, embedding gather, QKV bias add) and `src/decoder/gguf/gemm.ts` (tiled prefill GEMM) on all three tiers.
+
+4. Follow-up commit on the same branch (this receipt's second half):
+   - Tiled GGML prefill GEMM on all three tiers (`src/decoder/gguf/gemm.ts`): 256 invocations, 64x64 tiles on the f16 tiers and 32x32 on f32, 13,824 B of workgroup memory, 64 token chunks. `ggmlPrefillGemm: false` restores the old GEMV columns.
+   - New weight types Q5_0 and IQ4_XS. Qwen2 attention bias (`attn_{q,k,v}.bias` or fused `attn_qkv.bias`). Hybrid `qwen35` GGUF wiring (DeltaNet and attention layers, mixed quant types per part).
+   - BOS handling: `tokenizer.ggml.add_bos_token` is honored through `encodeRawPrompt`, which Llama 3.x needs to match llama.cpp.
+   - Audit fixes from ce281d87: mixed `ffn_gate` / `ffn_up` types (own decoder and row stride for up), `readRaw` short Range reads loop until all bytes arrive, `verifyGgmlKernels` frees its buffers in a finally block, and an unknown `chat_template` falls back to ChatML at load time instead of throwing.
+   - `npm run build:pkg` builds an ESM bundle plus `.d.ts` files into `dist/pkg` (exports `./pkg` and `./pkg/decoder`). The bundle has 0 bare imports and 0 WASM, and `package.json` still has zero runtime dependencies.
 
 Backward compatibility: `loadDecoder`, `Qwen3Engine.load`, `scoreHead` and every existing export are unchanged in signature. One existing test case encoded the removed throw (a dense model on an adapter without shader-f16 must fail) and was updated to the new behaviour in `demo-security-hardware.node.ts`.
 
@@ -21,19 +28,18 @@ Backward compatibility: `loadDecoder`, `Qwen3Engine.load`, `scoreHead` and every
 
 | Area | Supported |
 |---|---|
-| Architectures (weights run) | `llama` (Llama 3.x, SmolLM2), `qwen3`, `qwen2` without attention bias, `phi3` (Phi-4-mini), `smollm3` |
-| Architectures (metadata only) | `qwen35` maps to `ModelConfig.hybrid`; its SSM tensors are not wired, `loadGguf` refuses it with a clear error |
-| GGML weight types | Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16, F32 |
+| Architectures (weights run) | `llama` (Llama 3.x, SmolLM2), `qwen3`, `qwen2` (with or without attention bias), `phi3` (Phi-4-mini), `smollm3`, `qwen35` hybrid (DeltaNet needs equal key and value head counts, head_dim 128, conv kernel 4) |
+| GGML weight types | Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 |
 | Tokenizers | byte-level BPE (`tokenizer.ggml.model` = gpt2) with pre-tokenizers qwen2, qwen35, llama-bpe, gpt-4o, smollm, gpt-2 |
 | Chat templates | read from the file's `chat_template`: Qwen3, Qwen3.5, ChatML, Llama 3, Phi, SmolLM3 styles |
 | Tiers | fast-sg32-f16, portable-wg-f16, portable-wg-f32 |
 
-Not supported: Q2_0 (not implemented), Q2_K, Q3_K, Q4_1, Q5_0, Q5_1, IQ4_NL, IQ4_XS, BF16 weight matrices; SentencePiece vocabularies (Phi-3-mini, Llama 2); head_dim other than 64 or 128 (Phi-3-mini is 96); attention bias (Qwen2.5); yarn rope scaling; hybrid qwen35 tensors; prefix cache, `kvQuant: 'q8_0'` on the f32 tier, and the neural / MTP drafters on the GGUF path. Q4_K_M files of models whose hidden size is not a multiple of 256 (SmolLM2-360M, hidden 960) contain fallback types (Q5_0, Q4_0, IQ4_NL) that are not all supported; the SmolLM2 run below uses its Q8_0 file.
+Not supported: Q2_0, Q2_K, Q3_K, Q4_1, Q5_1, IQ4_NL, BF16 weight matrices; SentencePiece vocabularies (Phi-3-mini, Llama 2); head_dim other than 64 or 128 (Phi-3-mini is 96), and for hybrid models anything other than head_dim 128; yarn rope scaling; prefix cache, `kvQuant: 'q8_0'` on the f32 tier, and the neural / MTP drafters on the GGUF path.
 
 ## Offline gates
 
 - `npm run typecheck`: 0 errors.
-- `npm test`: all 12 existing suites plus the new `universal-gguf-small-models` suite pass (16 checks): dense kernel token sweeps per tier, workgroup memory under 16,384 B, per-chunk submit counts (mock device), synthetic GGUF v3 round trip from bytes, a Blob and HTTP Range (Q4_K, Q6_K, Q8_0, F16, F32), CPU dequantizer against hand computed blocks and against a mirror of the kernels' index math on the GPU layout, `ModelConfig` mapping for Llama 3.2 1B, SmolLM2 360M, Qwen3 0.6B, SmolLM3 3B and Phi-4-mini, tokenizer round trip and chat templates, RoPE row un-permutation, GGML WGSL token checks per tier.
+- `npm test`: all existing suites pass, plus `universal-gguf-small-models` (16 checks) and the new `ggml-gemm-bias-qwen35` (14 checks: GEMM text and shared memory per tier, mixed gate/up, Q5_0 and IQ4_XS blocks, short reads, ChatML fallback, buffer cleanup, BOS, chunking, Qwen2 bias, qwen35 wiring through a mock device). The first suite covers: dense kernel token sweeps per tier, workgroup memory under 16,384 B, per-chunk submit counts (mock device), synthetic GGUF v3 round trip from bytes, a Blob and HTTP Range (Q4_K, Q6_K, Q8_0, F16, F32), CPU dequantizer against hand computed blocks and against a mirror of the kernels' index math on the GPU layout, `ModelConfig` mapping for Llama 3.2 1B, SmolLM2 360M, Qwen3 0.6B, SmolLM3 3B and Phi-4-mini, tokenizer round trip and chat templates, RoPE row un-permutation, GGML WGSL token checks per tier.
 
 ## Live Apple M1 Chrome, real GGUF, 3 tiers
 
@@ -94,13 +100,26 @@ Model: Qwen3-1.7B g32 export (`apex-qwen3-1.7b-v2.1-g32`, read only), GEMM prefi
 
 Greedy ids are identical across the three tiers and identical to the baseline build on all four prompts.
 
+## Second round: GEMM prefill and 5 models live
+
+Full tables are in `SMALL_MODEL_BENCHMARK_MATRIX.md`. Short version, Apple M1 Chrome, 141 token prompt, median of 3, greedy ids equal between GEMV and GEMM in every pair:
+
+| Model | fast-sg32-f16 before / after ms | portable-wg-f16 | portable-wg-f32 |
+|---|---:|---:|---:|
+| Qwen3-0.6B | 1496 / 205 | 1526 / 200 | 1678 / 236 |
+
+The "before" values are the committed ce281d87 receipt above. In the second round's same-session A/B the GEMV column read 1471 / 1507 / 1665 ms. The other four models (Qwen3.5-0.8B, Llama-3.2-1B, SmolLM2-360M Q4_K_M, Qwen2.5-0.5B) went from 1.0 to 3.4 s down to 149 to 465 ms, with Qwen3.5 as a new capability rather than a speedup (it did not load before).
+
+Live kernel known answer test on a fresh device per tier: 105/105 on each tier, worst relative error 5.11e-4 (f16 tiers) and 6.38e-7 (f32). All five models ran on all three tiers with 0 Dawn, console, page and WASM errors. Exact match with llama.cpp Metal on all 3 prompts for Qwen3-0.6B, Qwen3.5-0.8B, Llama-3.2-1B and SmolLM2-360M, and on 2 of 3 for Qwen2.5-0.5B (the third is a 0.012 logprob near tie). Receipts: `research/receipts/small_model_*_m1_receipt.json`, `research/receipts/ggml_kernel_kat_m1_receipt.json`.
+
 ## Honest caveats
 
-- GGUF prefill goes through the GEMV columns (8 tokens per pass), not a GEMM. A 141 token prompt takes 1.1 to 1.7 s to first token on the M1; short prompts are fast. A GGML GEMM prefill kernel is the obvious next step.
+- The GEMM prefill is tiled for CUDA-core style ALU work. It is not tuned further and subgroup matrix is unavailable in stable Chrome here, so there is likely more headroom.
 - The GGML GEMV is one 32-lane workgroup per output row and is not tuned. Decode speeds above are what it does today, not a ceiling.
 - llama.cpp's CPU backend (quantized activations) diverged from every tier on one prompt (Qwen3 "Once upon a time", token 14, a near tie between "lived" and "was"). llama.cpp's Metal backend and all three tiers here agree on that prompt. Everything in the tables above is compared against the Metal reference.
 - f16 activations on the two f16 tiers and f32 activations on portable-wg-f32 produced identical ids on all 6 prompts here, but a near tie can still split them on other text.
-- Verified live with real files: `qwen3` (Q4_K, Q6_K) and `llama` (Q8_0). Not verified with a real file: `phi3` / Phi-4-mini (fused qkv, fused gate_up, longrope short factors, gpt-4o regex), `smollm3` (NoPE layers), Llama 3.2 `rope_freqs`, `qwen2`. They are covered by synthetic metadata and tensor-table unit tests only.
+- Verified live with real files: `qwen3` (Q4_K, Q6_K), `llama` (Q8_0 and Q4_K_M, Llama 3.2 and SmolLM2), `qwen2` with attention bias (Q5_0, Q8_0, Q6_K, Q4_K), and `qwen35` hybrid (Q4_K, Q5_K, Q6_K, Q8_0, F32). Not verified with a real file: `phi3` / Phi-4-mini (fused qkv, fused gate_up, longrope short factors, gpt-4o regex), `smollm3` (NoPE layers), IQ4_XS (covered by the live kernel known answer test and hand computed blocks, but no real IQ4_XS model file was run). They are covered by synthetic metadata and tensor-table unit tests only.
+- Rival engines (`@mlc-ai/web-llm`, `@huggingface/transformers`) were compared on four models in `SMALL_MODEL_BENCHMARK_MATRIX.md`. WebLLM is ahead of us on TTFT for three of the four.
 - The Windows WDDM 2 s TDR split is verified by a mock device test (submit counts and chunk sizes) and by clean live runs on the M1; no Windows machine was used in this session.
 - `loadGguf` rejects `prefixCache`; GGUF models do not use drafters.
 - The Chrome harnesses use the Playwright install under `localqa` (outside this repo, read only).
@@ -111,4 +130,6 @@ Greedy ids are identical across the three tiers and identical to the baseline bu
 npm run typecheck && npm test
 node scripts/bench-universal-gguf-chrome.mjs <model.gguf> [dir with llama.cpp ref_1.out .. ref_3.out]
 node scripts/bench-dense-g32-tiers-chrome.mjs <g32 model dir> [baseline decoder index.ts]
+node scripts/selftest-ggml-chrome.mjs
+npm run build:pkg && npm pack --dry-run
 ```
