@@ -1,0 +1,176 @@
+{
+  "measuredAt": "2026-12-16T05:08:19.553Z",
+  "hwRef": {
+    "mode": "hw",
+    "available": true,
+    "probe": {
+      "isFallbackAdapter": false,
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32,
+      "features": [
+        "atomic-vec2u-min-max",
+        "bgra8unorm-storage",
+        "chromium-experimental-multi-draw-indirect",
+        "chromium-experimental-sampling-resource-table",
+        "chromium-experimental-timestamp-query-inside-passes",
+        "clip-distances",
+        "core-features-and-limits",
+        "depth-clip-control",
+        "depth32float-stencil8",
+        "dual-source-blending",
+        "float32-blendable",
+        "float32-filterable",
+        "indirect-first-instance",
+        "primitive-index",
+        "rg11b10ufloat-renderable",
+        "shader-f16",
+        "subgroup-size-control",
+        "subgroups",
+        "texture-component-swizzle",
+        "texture-compression-bc",
+        "texture-compression-bc-sliced-3d",
+        "texture-compression-unaligned",
+        "texture-formats-tier1",
+        "texture-formats-tier2",
+        "timestamp-query"
+      ],
+      "limits": {
+        "maxComputeWorkgroupStorageSize": 32768,
+        "maxStorageBufferBindingSize": 2147483644,
+        "maxBufferSize": 2147483648
+      }
+    },
+    "loadMs": 2146.8,
+    "adapterInfo": {
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "device": "",
+      "description": "",
+      "reduce": "workgroup",
+      "reduceReason": "f32 portable tier",
+      "precision": "f32",
+      "precisionReason": "forced f32",
+      "tier": "portable-wg-f32"
+    },
+    "deviceErrors": {
+      "lostReason": null,
+      "errors": []
+    },
+    "run": {
+      "prompt": "Count from 1 to 5:",
+      "tokens": 6,
+      "ids": [
+        8095,
+        512,
+        279,
+        4915,
+        493,
+        220
+      ],
+      "text": "Here are the numbers from ",
+      "ttftMs": 660,
+      "decodeMs": 21.5,
+      "decodeToks": 232.558,
+      "totalMs": 681.5
+    },
+    "consoleErrors": [],
+    "pageErrors": []
+  },
+  "warpRes": {
+    "mode": "warp",
+    "available": true,
+    "probe": {
+      "isFallbackAdapter": false,
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 4,
+      "subgroupMaxSize": 4,
+      "features": [
+        "bgra8unorm-storage",
+        "chromium-experimental-sampling-resource-table",
+        "chromium-experimental-timestamp-query-inside-passes",
+        "clip-distances",
+        "core-features-and-limits",
+        "depth-clip-control",
+        "depth32float-stencil8",
+        "float32-blendable",
+        "float32-filterable",
+        "indirect-first-instance",
+        "rg11b10ufloat-renderable",
+        "subgroup-size-control",
+        "subgroups",
+        "texture-component-swizzle",
+        "texture-compression-astc",
+        "texture-compression-astc-sliced-3d",
+        "texture-compression-bc",
+        "texture-compression-bc-sliced-3d",
+        "texture-compression-etc2",
+        "texture-compression-unaligned",
+        "timestamp-query"
+      ],
+      "limits": {
+        "maxComputeWorkgroupStorageSize": 32768,
+        "maxStorageBufferBindingSize": 1073741824,
+        "maxBufferSize": 1073741824
+      }
+    },
+    "loadMs": 2065.1,
+    "adapterInfo": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "reduce": "workgroup",
+      "reduceReason": "f32 portable tier",
+      "precision": "f32",
+      "precisionReason": "no shader-f16 feature",
+      "tier": "portable-wg-f32"
+    },
+    "deviceErrors": {
+      "lostReason": null,
+      "errors": []
+    },
+    "run": {
+      "prompt": "Count from 1 to 5:",
+      "tokens": 6,
+      "ids": [
+        8095,
+        512,
+        279,
+        4915,
+        493,
+        220
+      ],
+      "text": "Here are the numbers from ",
+      "ttftMs": 32090.1,
+      "decodeMs": 7589.6,
+      "decodeToks": 0.659,
+      "totalMs": 39679.7
+    },
+    "consoleErrors": [],
+    "pageErrors": []
+  },
+  "exactMatch": true,
+  "hwIds": [
+    8095,
+    512,
+    279,
+    4915,
+    493,
+    220
+  ],
+  "warpIds": [
+    8095,
+    512,
+    279,
+    4915,
+    493,
+    220
+  ]
+}

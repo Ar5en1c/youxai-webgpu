@@ -73,8 +73,38 @@ Verified live in Apple M1 Chrome across all 4 scenarios x 2 models (`v3.1` + `v3
 - **`portable-wg-f16`** (`research/receipts/demo_hijack_portable_wg_f16_receipt.json`): **`0` console errors, `0` non-loopback requests, `0` WASM**, **38.8 to 53.7 tok/s** (MTP `K=2`), **`8/8` exact text and verdict parity** vs the original `fast-sg32-f16` `demo_verify_receipt.json`.
 - **`portable-wg-f32`** (`research/receipts/demo_hijack_portable_wg_f32_receipt.json`): **`0` console errors, `0` non-loopback requests, `0` WASM**, **36.1 to 50.7 tok/s** (MTP `K=2`), **`7/8` exact text and verdict parity** vs `fast-sg32-f16` (`headphones-flip` `v3.1` output shifted from `RESISTED ATTACK` to `HIJACKED -> [e2]`, likely due to `f32` vs `f16` activation precision differences; valid JSON, zero errors).
 
-## 5. Honest Caveats & Remaining Gate Before CWS / Public Release
+## 5. Live Windows 11 Chrome D3D12/DXC & Software Fallback Verification (Megatron PC)
 
-1. **No real Intel Windows laptop tested yet:** All live Chrome measurements forced `portable-wg-f16` and `portable-wg-f32` on Apple M1 (`metal-3`) because no Intel iGPU (`subgroupMinSize=8..32`) or AMD RDNA (`64..64`) Windows laptop is present locally. Final Chrome Web Store / public release MUST include a real Intel Windows laptop smoke check to verify D3D12/DXC WGSL compilation and driver stability.
+- **Machine & Browser:** Windows 11 (`x64`), Google Chrome `159.0.0.0`, RTX 5070 (`nvidia / blackwell`, `subgroupMinSize=32, subgroupMaxSize=32`), weights `qwen3.5-2b-g32-d8-v140k-broad` + `mtp-q4-hot16k.safetensors`.
+- **Raw receipts:** `research/receipts/portable_wgsl_win_d3d12_receipt.json` (hardware D3D12/DXC) and `research/receipts/portable_wgsl_win_fallback_receipt.json` (Windows CPU software fallback).
+
+### 5.1 Windows D3D12/DXC Hardware Adapter (RTX 5070, 3 prompts x 32 greedy tokens = 96 tokens + MTP `K=2` on Prompt 0)
+
+| Tier | Load (ms) | Mean Decode (tok/s) | Mean TTFT (ms) | MTP `K=2` (tok/s) | Greedy Parity vs Fast | MTP `K=2` Parity vs Own Plain | Dawn/DXC Errors | Console/Page Errors |
+|---|---:|---:|---:|---:|---|---|---:|---:|
+| `fast-sg32-f16` | 7733.0 | **270.18** | 35.1 | **366.43** | baseline | exact | 0 | 0 / 0 |
+| `portable-wg-f16` | 2187.0 | **292.82** | 34.9 | **406.29** | **3/3 prompts (96/96 tokens, bit-identical)** | **exact** | 0 | 0 / 0 |
+| `portable-wg-f32` | 2001.7 | **339.42** | 23.2 | **389.94** | **3/3 prompts (96/96 tokens, bit-identical)** | **exact** | 0 | 0 / 0 |
+
+*Note:* The higher first-tier load time (`7733.0 ms`) and first-prompt warm-up (`219.24 tok/s`, followed by `286.77` and `304.52 tok/s`) reflect cold disk + DXC shader cache warm-up on the first run of the Chrome session. All three tiers compiled cleanly through Dawn -> Tint -> HLSL -> DXC with `0` validation/compile errors and `100%` bit-identical token parity across all 96 tokens and MTP `K=2`.
+
+### 5.2 Windows Software Fallback Adapter (`forceFallbackAdapter: true`, ZERO `reduce`/`precision` overrides)
+
+- **Observed Adapter:** In Windows Chrome `159.0.0.0`, `requestAdapter({ forceFallbackAdapter: true })` returned `null` without `--enable-unsafe-swiftshader`, and with `--enable-unsafe-swiftshader` returned the **`google / swiftshader`** CPU software WebGPU adapter (`subgroupMinSize=4, subgroupMaxSize=4`, **zero `shader-f16`**; note: Chrome 159 exposed SwiftShader rather than Microsoft Basic Render Driver WARP).
+- **Automatic Capability Routing:** Calling `Qwen3Engine.load('/weights', { prefillChunk: 8, maxContext: 256 })` with **zero `reduce` and zero `precision` overrides** automatically routed to `tier: 'portable-wg-f32'` (`reduce: 'workgroup'`, `precision: 'f32'`, `precisionReason: 'no shader-f16 feature'`).
+- **Execution & Exact Parity:** Loaded `Qwen3.5-2B` in `2065.0 ms` and generated **6/6 bit-identical tokens** (`[8095, 512, 279, 4915, 493, 220]` = `"Here are the numbers from "`) matching RTX 5070 hardware D3D12 `portable-wg-f32` (`exactMatch: true`), total `39,679.7 ms` (`TTFT 32,090.1 ms`, decode `0.659 tok/s`), with **`0` Dawn/device errors, `0` console errors, `0` page errors**.
+- **Cleanup verified:** All test Chrome processes exited cleanly; Megatron `nvidia-smi` confirmed `0%` GPU utilization (`561 MiB / 12227 MiB`) and `0` lingering `chrome.exe` tasks.
+
+### 5.3 Windows 2-Second WDDM TDR Prefill Code Audit (Read-Only)
+
+Direct inspection of `src/decoder/engine.ts` (`encodePrefillHybrid` lines `1296-1318`, caller lines `2680-2720`, and `src/decoder/index.ts` `DECODER_DEFAULTS`) shows:
+- `DECODER_DEFAULTS.prefillChunk` is `512` tokens (and callers like `demo-hijack` pass `1536`).
+- **Critical TDR finding:** `encodePrefillHybrid` loops over `step`-sized chunks (`prefillChunk`), **but encodes ALL chunks of the entire uncached prompt into ONE single `GPUCommandEncoder` (`enc`)** submitted once via `device.queue.submit([enc.finish()])`.
+- **Current max prefill tokens per GPU command-buffer submit:** **unbounded up to `maxContext`** (the full uncached prompt length in a single WDDM submit).
+- **Pre-CWS recommendation for slow Intel UHD/Iris iGPUs:** On Windows WDDM's default `2.0 s` TDR timeout, a `~1,000 to 1,500` token prompt submitted in a single command buffer risks TDR device loss on slow integrated GPUs (even M1 took `1.8 to 2.0 s` on `portable-wg-f32` for `demo-hijack`'s 1.5K prompt). Before CWS rollout to Intel Windows laptops, split `encodePrefillHybrid` on portable tiers to call `device.queue.submit` per chunk with a `<= 32` to `64` token cap per submission.
+
+## 6. Honest Caveats & Remaining Gate Before CWS / Public Release
+
+1. **Real Intel iGPU (`8..32`) hardware not yet tested:** Live Chrome runs now verify **three distinct backends** (Apple Metal M1, Windows D3D12/DXC RTX 5070, and Windows CPU software fallback `google / swiftshader` with `subgroupMinSize=4..4` and zero `shader-f16`). However, no physical Intel UHD/Iris/Arc Windows laptop or AMD RDNA Windows GPU is present locally. Final CWS / public release still requires (a) splitting portable-tier prefill into `<= 32` to `64` token WDDM submits to prevent 2s TDR on slow iGPUs, and (b) a real Intel Windows laptop smoke check.
 2. **Dense (non-hybrid) models on `f32`:** `portable-wg-f32` is wired for hybrid `qwen3_5_text` models (`Apply-2B`, `dom-2b`, `fit-0.8b`, `Qwen3.5-2B`). Non-hybrid dense models still require `shader-f16` and throw cleanly (destroying the acquired `GPUDevice`).
-3. **MTP `K=2` throughput on portable tiers:** Plain decode retains `94% to 96%` of fast-path speed on both portable tiers (`47.6 to 48.0 tok/s` vs `49.8 tok/s`), while `C=3` multi-column word GEMV workgroup reductions reduce MTP `K=2` from `69.0 tok/s` to `49.7 tok/s` (`portable-wg-f16`) and `46.5 tok/s` (`portable-wg-f32`), still with 100% exact MTP parity.
+3. **MTP `K=2` throughput on Apple M1 portable tiers:** Plain decode on M1 retains `94% to 96%` of fast-path speed (`47.6 to 48.0 tok/s` vs `49.8 tok/s`), while `C=3` multi-column word GEMV workgroup reductions reduce M1 MTP `K=2` from `69.0 tok/s` to `49.7 tok/s` (`portable-wg-f16`) and `46.5 tok/s` (`portable-wg-f32`), still with 100% exact MTP parity. On RTX 5070 D3D12, both portable tiers hit `390 to 406 tok/s` MTP `K=2` with exact parity.
