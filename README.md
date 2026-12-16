@@ -282,6 +282,19 @@ for await (const chunk of engine.generate(
 
 `load(null, ...)` uses `google/gemma-4-E2B-it-qat-mobile-transformers`. Pass a repo id, or a URL, to point it somewhere else.
 
+### Load a GGUF directly
+
+Small dense models also load straight from a standard Hugging Face `.gguf`, no export step and no WASM. The weights stay in their GGML blocks on the GPU.
+
+```ts
+import { loadGguf } from 'youxai-webgpu';
+
+const engine = await loadGguf('https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf', { maxContext: 2048 });
+for await (const chunk of engine.generate([{ role: 'user', content: 'Say hello.' }], { maxNewTokens: 32 })) console.log(chunk.text);
+```
+
+`source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3`, `qwen2` without attention bias, `phi3` and `smollm3` with byte-level BPE vocabularies; Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16 and F32 weights. All three kernel tiers run it. Prefill goes through the GEMV columns, so long prompts are slower than on the g32 path. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
+
 ## Gemma 4 E2B notes
 
 The Gemma 4 E2B and E4B speeds in the multi-model matrix above come from the Nov 15 to 18 sweep on a pre-release branch, and LiteRT-LM leads first token on both on the RTX 5070. Older Gemma figures from before that sweep are withdrawn. To measure this build on your own hardware, open the [bench page](https://ar5en1c.github.io/youxai-webgpu/legacy-bench/) and choose **Profile this device**, then **Run benchmark**, and use **Copy result JSON** to save the build, GPU details, generated text and timings. It profiles your GPU first, with no download, and only fetches weights if you ask it to.

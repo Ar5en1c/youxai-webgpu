@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: Apache-2.0
+// Live Chrome WebGPU verification of the direct GGUF loader on all 3 kernel tiers (Apple M1):
+//   fast-sg32-f16 / portable-wg-f16 (reduce 'workgroup') / portable-wg-f32 (reduce 'workgroup', precision 'f32').
+// Per tier: the GGML kernel known-answer self test (every supported type), then >= 3 greedy prompts x >= 32 tokens from the real GGUF.
+// Records Dawn / console / page errors, WebAssembly use, load ms, TTFT, decode tok/s, token parity across tiers and against llama.cpp text.
+//   node scripts/bench-universal-gguf-chrome.mjs <model.gguf> [refDir]    (refDir: ref_1.out ... from llama-completion, optional)
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { build } from 'esbuild';
+import { chromium } from '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+
+const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const MODEL = process.argv[2];
+const REF_DIR = process.argv[3] ?? null;
+const OUT = process.argv[4] ?? path.join(REPO, 'research/receipts/universal_gguf_m1_receipt.json');
+if (!MODEL || !fs.existsSync(MODEL)) { console.error('usage: node scripts/bench-universal-gguf-chrome.mjs <model.gguf> [refDir] [out.json]'); process.exit(2); }
+
+const PROMPTS = ['The capital of France is', 'def fibonacci(n):', 'Once upon a time, in a small village by the sea,'];
+const NEW_TOKENS = 40;
+const sha = (ids) => crypto.createHash('sha256').update(ids.join(',')).digest('hex').slice(0, 16);
+
+function serve(req, res, file, ct) {
+  const st = fs.statSync(file), range = req.headers.range;
+  const h = { 'Content-Type': ct, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range', 'Access-Control-Expose-Headers': 'Content-Range' };
+  if (range) {
+    const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+    const s = Number(m[1]), e = m[2] ? Math.min(Number(m[2]), st.size - 1) : st.size - 1;
+    if (s >= st.size) { res.writeHead(416, h); res.end(); return; }
+    res.writeHead(206, { ...h, 'Content-Range': `bytes ${s}-${e}/${st.size}`, 'Content-Length': e - s + 1 });
+    fs.createReadStream(file, { start: s, end: e }).pipe(res);
+  } else { res.writeHead(200, { ...h, 'Content-Length': st.size }); fs.createReadStream(file).pipe(res); }
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gguf-bench-'));
+await build({ entryPoints: [path.join(REPO, 'src/decoder/index.ts')], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(tmp, 'decoder.mjs'), logLevel: 'warning' });
+const html = `<!doctype html><html><body><script type="module">import * as dec from '/decoder.mjs'; window.__dec = dec; window.__ready = true;</script></body></html>`;
+const server = http.createServer((req, res) => {
+  const u = (req.url || '/').split('?')[0];
+  if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Range' }); res.end(); return; }
+  if (u === '/') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(html); return; }
+  if (u === '/decoder.mjs') return serve(req, res, path.join(tmp, 'decoder.mjs'), 'application/javascript');
+  if (u === '/model.gguf') return serve(req, res, MODEL, 'application/octet-stream');
+  res.writeHead(404); res.end();
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}`;
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: false, args: ['--enable-unsafe-webgpu', '--disable-gpu-sandbox', '--window-size=640,480'] });
+const page = await (await browser.newContext()).newPage();
+const consoleErrors = [], pageErrors = [];
+page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
+page.on('pageerror', (e) => pageErrors.push(String(e)));
+await page.addInitScript(() => {
+  window.__wasm = 0;
+  for (const k of ['instantiate', 'compile', 'instantiateStreaming', 'compileStreaming']) {
+    const o = WebAssembly[k]; if (o) WebAssembly[k] = function (...a) { window.__wasm++; return o.apply(this, a); };
+  }
+  for (const k of ['Module', 'Instance']) { const O = WebAssembly[k]; WebAssembly[k] = new Proxy(O, { construct(t, a) { window.__wasm++; return Reflect.construct(t, a); } }); }
+});
+await page.goto(base, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => window.__ready === true);
+
+const env = await page.evaluate(async () => {
+  const a = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  const i = a.info;
+  return { userAgent: navigator.userAgent, features: [...a.features].filter((f) => /f16|subgroup/.test(f)), adapter: { vendor: i.vendor, architecture: i.architecture, device: i.device, description: i.description, subgroupMinSize: i.subgroupMinSize ?? null, subgroupMaxSize: i.subgroupMaxSize ?? null },
+    limits: { maxComputeWorkgroupStorageSize: a.limits.maxComputeWorkgroupStorageSize, maxStorageBufferBindingSize: a.limits.maxStorageBufferBindingSize } };
+});
+console.log('Chrome GPU:', JSON.stringify(env.adapter), env.features.join(','));
+
+const TIERS = [
+  { name: 'fast-sg32-f16', opts: { maxContext: 1024 }, xf16: true, reduce: 'subgroup', feats: ['shader-f16', 'subgroups'] },
+  { name: 'portable-wg-f16', opts: { reduce: 'workgroup', maxContext: 1024 }, xf16: true, reduce2: 'workgroup', reduce: 'workgroup', feats: ['shader-f16'] },
+  { name: 'portable-wg-f32', opts: { reduce: 'workgroup', precision: 'f32', maxContext: 1024 }, xf16: false, reduce: 'workgroup', feats: [] },
+];
+
+const results = [];
+for (const tier of TIERS) {
+  const e0 = consoleErrors.length, p0 = pageErrors.length;
+  const r = await page.evaluate(async ({ url, tier, prompts, n }) => {
+    const dec = window.__dec;
+    // 1. kernel known-answer test on a device with exactly this tier's features
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    const dev = await adapter.requestDevice({ requiredFeatures: tier.feats.filter((f) => adapter.features.has(f)) });
+    const valErrors = []; dev.addEventListener('uncapturederror', (e) => valErrors.push(String(e.error?.message ?? e)));
+    dev.pushErrorScope('validation');
+    const selftest = await dec.verifyGgmlKernels(dev, { xf16: tier.xf16, reduce: tier.reduce });
+    const scopeErr = await dev.popErrorScope();
+    dev.destroy();
+    // 2. the real GGUF through the engine
+    const t0 = performance.now();
+    const eng = await dec.loadGguf(url, tier.opts);
+    const loadMs = performance.now() - t0;
+    const runs = [];
+    const one = async (text, keep) => {
+      eng.reset();
+      const ids = eng.tok.encode(text);
+      const s0 = performance.now(); let tFirst = 0; const out = [];
+      for await (const ch of eng.generateIds(ids, { maxNewTokens: n })) { if (!out.length) tFirst = performance.now(); out.push(ch.token); }
+      const tEnd = performance.now();
+      if (keep) runs.push({ prompt: text, promptTokens: ids.length, tokens: out.length, ids: out, text: eng.tok.decode(out), ttftMs: tFirst - s0, decodeToks: out.length > 1 ? ((out.length - 1) * 1000) / (tEnd - tFirst) : 0, stop: eng.lastStopReason });
+    };
+    await one('Say hi.', false);
+    for (const p of prompts) await one(p, true);
+    // long prompt: exercises the per-chunk submit split on portable tiers
+    const long = 'The quick brown fox jumps over the lazy dog. '.repeat(14);
+    eng.reset(); const lids = eng.tok.encode(long); const l0 = performance.now(); let lt = 0; const lout = [];
+    for await (const ch of eng.generateIds(lids, { maxNewTokens: 8 })) { if (!lout.length) lt = performance.now(); lout.push(ch.token); }
+    const longRun = { promptTokens: lids.length, ttftMs: lt - l0, ids: lout };
+    const info = { ...eng.adapterInfo }, errs = eng.deviceErrors(), vram = eng.vramReport(), gg = eng.ggufInfo, loadReported = eng.loadMs;
+    eng.dispose();
+    return { loadMs, loadReported, info, errs, vram, gg, runs, longRun, selftest, valErrors, scopeErr: scopeErr ? scopeErr.message : null, wasm: window.__wasm };
+  }, { url: `${base}/model.gguf`, tier, prompts: PROMPTS, n: NEW_TOKENS });
+  r.runs.forEach((x) => { x.sha = sha(x.ids); });
+  r.consoleErrors = consoleErrors.slice(e0); r.pageErrors = pageErrors.slice(p0);
+  r.tier = tier.name;
+  const bad = r.selftest.filter((x) => !x.ok);
+  console.log(`[${tier.name}] tier=${r.info.tier} load=${r.loadMs.toFixed(0)}ms selftest ${r.selftest.length - bad.length}/${r.selftest.length} ok, dawn=${r.errs.errors.length} lost=${r.errs.lostReason} console=${r.consoleErrors.length} page=${r.pageErrors.length} wasm=${r.wasm}`);
+  r.runs.forEach((x) => console.log(`   ${JSON.stringify(x.prompt)} -> ${x.tokens} tok, ttft ${x.ttftMs.toFixed(0)} ms, ${x.decodeToks.toFixed(1)} tok/s :: ${JSON.stringify(x.text.slice(0, 90))}`));
+  results.push(r);
+}
+
+// parity across tiers and against llama.cpp
+const parity = PROMPTS.map((p, i) => {
+  const ids = results.map((r) => r.runs[i].ids);
+  const first = (a, b) => { const n = Math.min(a.length, b.length); for (let k = 0; k < n; k++) if (a[k] !== b[k]) return k; return a.length === b.length ? -1 : n; };
+  const row = { prompt: p, fastVsWgF16: first(ids[0], ids[1]), fastVsWgF32: first(ids[0], ids[2]), wgF16VsWgF32: first(ids[1], ids[2]) };
+  if (REF_DIR && fs.existsSync(path.join(REF_DIR, `ref_${i + 1}.out`))) {
+    const ref = fs.readFileSync(path.join(REF_DIR, `ref_${i + 1}.out`), 'utf8').replace(/\n$/, '');
+    row.llamaCpp = results.map((r) => { const ours = p + r.runs[i].text; let k = 0; const m = Math.min(ours.length, ref.length); while (k < m && ours[k] === ref[k]) k++; return { tier: r.tier, matchingChars: k, oursChars: ours.length, refChars: ref.length, exactPrefix: k >= Math.min(ours.length, ref.length) - 1 }; });
+  }
+  return row;
+});
+console.log('parity (index of first differing token; -1 = identical):', JSON.stringify(parity));
+const receipt = { when: new Date().toISOString(), model: path.basename(MODEL), modelBytes: fs.statSync(MODEL).size, env, newTokens: NEW_TOKENS, tiers: results, parity };
+fs.mkdirSync(path.dirname(OUT), { recursive: true });
+fs.writeFileSync(OUT, JSON.stringify(receipt, null, 2));
+console.log('receipt ->', OUT);
+await browser.close(); server.close();

@@ -1,0 +1,1806 @@
+{
+  "when": "2026-12-16T23:03:03.868Z",
+  "model": "Qwen3-0.6B-Q4_K_M.gguf",
+  "modelBytes": 396705472,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "newTokens": 40,
+  "tiers": [
+    {
+      "loadMs": 1596.699999988079,
+      "loadReported": 1596.5999999642372,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "subgroup",
+        "reduceReason": "self test passed",
+        "precision": "f16",
+        "precisionReason": "shader-f16 granted",
+        "tier": "fast-sg32-f16"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 392427520,
+        "kvBytes": 117440512,
+        "activationBytes": 7740368,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 517608400,
+        "peakLiveBytes": 517608400
+      },
+      "gg": {
+        "arch": "qwen3",
+        "name": "Qwen3-0.6B",
+        "contextLength": 40960,
+        "quantTypes": {
+          "Q6_K": 29,
+          "Q4_K": 168
+        },
+        "tensorBytes": 390491136,
+        "fileLabel": "http://127.0.0.1:56516/model.gguf",
+        "headerBytes": 7340032
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            12095,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279
+          ],
+          "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the",
+          "ttftMs": 65.80000001192093,
+          "decodeToks": 105.63380282031217,
+          "stop": "length",
+          "sha": "63d788aad81bd742"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            621,
+            220,
+            15,
+            510,
+            286,
+            470,
+            220,
+            15,
+            198,
+            262,
+            4409,
+            308,
+            621,
+            220,
+            16,
+            510,
+            286,
+            470,
+            220,
+            16,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17
+          ],
+          "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2",
+          "ttftMs": 51.69999998807907,
+          "decodeToks": 106.15133370313241,
+          "stop": "length",
+          "sha": "6466c36cf68d14a2"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            1052,
+            572,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            879,
+            12163,
+            304,
+            264,
+            45622,
+            389,
+            279,
+            11321,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            44872,
+            323,
+            1059,
+            5726,
+            311,
+            1492,
+            3800,
+            13,
+            3776,
+            1899,
+            11,
+            1340,
+            13686,
+            429,
+            1059,
+            14126,
+            572,
+            12880
+          ],
+          "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing",
+          "ttftMs": 154.19999998807907,
+          "decodeToks": 105.1779935241267,
+          "stop": "length",
+          "sha": "fd9ee0937e5abbdd"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1495.5999999642372,
+        "ids": [
+          576,
+          3974,
+          13876,
+          38835,
+          34208,
+          916,
+          279,
+          15678
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 9.75706399417244e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.177874641801183e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00035819398441009937,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.1556248338180496e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.615422481179453e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00024401955139856022,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.127741633540555e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.0030696933006e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0003209604737965908,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.5043985354879e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.615306620323884e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0003110547946680914,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.200737758137412e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.231207041864483e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00018153003577766667,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.391931744653051e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.327652514497675e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023110792971097559,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00014563173983626144,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 7.278911367669674e-8,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 7.318150192477981e-8,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00021112946928822216,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.191630432559055e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.220166388368492e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.000362714368070198,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.085591767819955e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.112256839535022e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001741269998435107,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.101878715416926e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.5640088783125e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002491194087314656,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.091942366399229e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023915789046138376,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0001399509502664074,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.37325094973606e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00019032789183090926,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "fast-sg32-f16"
+    },
+    {
+      "loadMs": 1473,
+      "loadReported": 1473,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "workgroup",
+        "reduceReason": "forced",
+        "precision": "f16",
+        "precisionReason": "shader-f16 granted",
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 392427520,
+        "kvBytes": 117440512,
+        "activationBytes": 7667632,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 517535664,
+        "peakLiveBytes": 517535664
+      },
+      "gg": {
+        "arch": "qwen3",
+        "name": "Qwen3-0.6B",
+        "contextLength": 40960,
+        "quantTypes": {
+          "Q6_K": 29,
+          "Q4_K": 168
+        },
+        "tensorBytes": 390491136,
+        "fileLabel": "http://127.0.0.1:56516/model.gguf",
+        "headerBytes": 7340032
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            12095,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279
+          ],
+          "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the",
+          "ttftMs": 76.59999996423721,
+          "decodeToks": 97.03906443525656,
+          "stop": "length",
+          "sha": "63d788aad81bd742"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            621,
+            220,
+            15,
+            510,
+            286,
+            470,
+            220,
+            15,
+            198,
+            262,
+            4409,
+            308,
+            621,
+            220,
+            16,
+            510,
+            286,
+            470,
+            220,
+            16,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17
+          ],
+          "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2",
+          "ttftMs": 61.30000001192093,
+          "decodeToks": 97.08737864365789,
+          "stop": "length",
+          "sha": "6466c36cf68d14a2"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            1052,
+            572,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            879,
+            12163,
+            304,
+            264,
+            45622,
+            389,
+            279,
+            11321,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            44872,
+            323,
+            1059,
+            5726,
+            311,
+            1492,
+            3800,
+            13,
+            3776,
+            1899,
+            11,
+            1340,
+            13686,
+            429,
+            1059,
+            14126,
+            572,
+            12880
+          ],
+          "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing",
+          "ttftMs": 174.5,
+          "decodeToks": 95.84664537302817,
+          "stop": "length",
+          "sha": "fd9ee0937e5abbdd"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1525.6000000238419,
+        "ids": [
+          576,
+          3974,
+          13876,
+          38835,
+          34208,
+          916,
+          279,
+          15678
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.87362645360389e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.966944879079311e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00035819398441009937,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.847276872195601e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.697304007758626e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00024401955139856022,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.971688268768721e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.849410040908451e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0003209604737965908,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.352418246180778e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.370055486128464e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0003110547946680914,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 2.1447795753706457e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 2.1992043629407194e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00018153003577766667,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.339076877749664e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.275329172380572e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023110792971097559,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00014563173983626144,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.470751991242274e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.478680454278265e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00021112946928822216,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.3624785213296142e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.3672247836513903e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.000362714368070198,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.512057442599016e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.53703926304065e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001741269998435107,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 6.866457321535703e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.761188109388277e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002491194087314656,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.975066174338276e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023915789046138376,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0001399509502664074,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.1047756578630501e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00019032789183090926,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "portable-wg-f16"
+    },
+    {
+      "loadMs": 1514.8999999761581,
+      "loadReported": 1514.800000011921,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "workgroup",
+        "reduceReason": "f32 portable tier",
+        "precision": "f32",
+        "precisionReason": "forced f32",
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 392427520,
+        "kvBytes": 117440512,
+        "activationBytes": 7798704,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 517666736,
+        "peakLiveBytes": 517666736
+      },
+      "gg": {
+        "arch": "qwen3",
+        "name": "Qwen3-0.6B",
+        "contextLength": 40960,
+        "quantTypes": {
+          "Q6_K": 29,
+          "Q4_K": 168
+        },
+        "tensorBytes": 390491136,
+        "fileLabel": "http://127.0.0.1:56516/model.gguf",
+        "headerBytes": 7340032
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            12095,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279,
+            5429,
+            315,
+            9625,
+            13,
+            576,
+            6722,
+            315,
+            9625,
+            374,
+            1083,
+            279,
+            6722,
+            315,
+            279
+          ],
+          "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the",
+          "ttftMs": 97.30000001192093,
+          "decodeToks": 88.67667121178465,
+          "stop": "length",
+          "sha": "63d788aad81bd742"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            621,
+            220,
+            15,
+            510,
+            286,
+            470,
+            220,
+            15,
+            198,
+            262,
+            4409,
+            308,
+            621,
+            220,
+            16,
+            510,
+            286,
+            470,
+            220,
+            16,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17
+          ],
+          "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2",
+          "ttftMs": 81.80000001192093,
+          "decodeToks": 88.13559322033899,
+          "stop": "length",
+          "sha": "6466c36cf68d14a2"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            1052,
+            572,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            879,
+            12163,
+            304,
+            264,
+            45622,
+            389,
+            279,
+            11321,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            44872,
+            323,
+            1059,
+            5726,
+            311,
+            1492,
+            3800,
+            13,
+            3776,
+            1899,
+            11,
+            1340,
+            13686,
+            429,
+            1059,
+            14126,
+            572,
+            12880
+          ],
+          "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing",
+          "ttftMs": 206.9000000357628,
+          "decodeToks": 86.91776242709192,
+          "stop": "length",
+          "sha": "fd9ee0937e5abbdd"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1678.199999988079,
+        "ids": [
+          576,
+          3974,
+          13876,
+          38835,
+          34208,
+          916,
+          279,
+          15678
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.87362645360389e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.966944879079311e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 2.5262376770140665e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.847276872195601e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.697304007758626e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 9.048798295768508e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.971688268768721e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.849410040908451e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.2742945188905332e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.352418246180778e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.370055486128464e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 2.0628031102581268e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 2.1447795753706457e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 2.1992043629407194e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 2.400423938721768e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.339076877749664e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.275329172380572e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.781840382080255e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 3.828894440334843e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.470751991242274e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.478680454278265e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.7497691271317603e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.3624785213296142e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.3672247836513903e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.8898319861389297e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.512057442599016e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.53703926304065e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.3906736179871765e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 6.866457321535703e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.761188109388277e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.1456744532631707e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.975066174338276e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.266782171796197e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 4.088101204302083e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.1047756578630501e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.753228527647895e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "portable-wg-f32"
+    }
+  ],
+  "parity": [
+    {
+      "prompt": "The capital of France is",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 218,
+          "oursChars": 218,
+          "refChars": 219,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 218,
+          "oursChars": 218,
+          "refChars": 219,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 218,
+          "oursChars": 218,
+          "refChars": 219,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "def fibonacci(n):",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 139,
+          "oursChars": 139,
+          "refChars": 140,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 139,
+          "oursChars": 139,
+          "refChars": 140,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 139,
+          "oursChars": 139,
+          "refChars": 140,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "Once upon a time, in a small village by the sea,",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 231,
+          "oursChars": 231,
+          "refChars": 232,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 231,
+          "oursChars": 231,
+          "refChars": 232,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 231,
+          "oursChars": 231,
+          "refChars": 232,
+          "exactPrefix": true
+        }
+      ]
+    }
+  ]
+}

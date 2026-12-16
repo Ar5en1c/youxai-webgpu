@@ -34,6 +34,7 @@ const AJV_FREE = new Set([
   'demo-security-hardware',
   'mtp-native',
   'portable-wgsl-tier',
+  'universal-gguf-small-models',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

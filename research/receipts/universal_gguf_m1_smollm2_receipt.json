@@ -1,0 +1,1803 @@
+{
+  "when": "2026-12-16T23:00:30.139Z",
+  "model": "SmolLM2-360M-Instruct-Q8_0.gguf",
+  "modelBytes": 386405280,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "newTokens": 40,
+  "tiers": [
+    {
+      "loadMs": 1776.5,
+      "loadReported": 1776.3999999761581,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "subgroup",
+        "reduceReason": "self test passed",
+        "precision": "f16",
+        "precisionReason": "shader-f16 granted",
+        "tier": "fast-sg32-f16"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 407244544,
+        "kvBytes": 41943040,
+        "activationBytes": 3019600,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 452207184,
+        "peakLiveBytes": 452207184
+      },
+      "gg": {
+        "arch": "llama",
+        "name": "Smollm2 360M 8k Lc100K Mix1 Ep2",
+        "contextLength": 8192,
+        "quantTypes": {
+          "Q8_0": 225
+        },
+        "tensorBytes": 384368640,
+        "fileLabel": "http://127.0.0.1:56476/model.gguf",
+        "headerBytes": 3145728
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            7042,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198
+          ],
+          "text": " Paris.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\n",
+          "ttftMs": 116,
+          "decodeToks": 119.70534069543585,
+          "stop": "length",
+          "sha": "86e1dbc5a437902f"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 6,
+          "tokens": 40,
+          "ids": [
+            472,
+            3987,
+            79,
+            19932,
+            446,
+            933,
+            32,
+            28,
+            216,
+            33,
+            77,
+            472,
+            979,
+            3858,
+            24,
+            38572,
+            79,
+            19932,
+            25,
+            2067,
+            304,
+            42,
+            448,
+            3987,
+            79,
+            19932,
+            30,
+            3137,
+            24,
+            38572,
+            79,
+            19932,
+            9197,
+            33,
+            77,
+            1232,
+            3987,
+            79,
+            19932,
+            9197
+          ],
+          "text": "\n    fib_sequence = [0, 1]\n    while len(fib_sequence) < n:\n        fib_sequence.append(fib_sequence[-1] + fib_sequence[-",
+          "ttftMs": 169.60000002384186,
+          "decodeToks": 120.14787432007647,
+          "stop": "length",
+          "sha": "ae70f8af2776bbd5"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            665,
+            4161,
+            253,
+            9357,
+            1573,
+            4166,
+            3365,
+            3906,
+            4075,
+            30,
+            2306,
+            436,
+            1343,
+            2126,
+            260,
+            1666,
+            327,
+            874,
+            9077,
+            6236,
+            284,
+            874,
+            11347,
+            30,
+            3906,
+            4075,
+            506,
+            1478,
+            436,
+            253,
+            18840,
+            1838,
+            31039,
+            28,
+            4412,
+            351,
+            511,
+            11695,
+            282,
+            8463
+          ],
+          "text": " there lived a wise old woman named Elara. She was known throughout the land for her magical abilities and her kindness. Elara's home was a cozy little cottage, filled with all sorts of strange",
+          "ttftMs": 212.10000002384186,
+          "decodeToks": 119.33904530505058,
+          "stop": "length",
+          "sha": "1fce0a81d16a6d7a"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1118.199999988079,
+        "ids": [
+          198,
+          504,
+          2365,
+          6354,
+          16438,
+          27003,
+          690,
+          260
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 9.75706399417244e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.177874641801183e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00035819398441009937,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.1556248338180496e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.615422481179453e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00024401955139856022,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.127741633540555e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.0030696933006e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0003209604737965908,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.5043985354879e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.615306620323884e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0003110547946680914,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.200737758137412e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.231207041864483e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00018153003577766667,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.391931744653051e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.327652514497675e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023110792971097559,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00014563173983626144,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 7.278911367669674e-8,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 7.318150192477981e-8,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00021112946928822216,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.191630432559055e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.220166388368492e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.000362714368070198,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.085591767819955e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.112256839535022e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001741269998435107,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.101878715416926e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.5640088783125e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002491194087314656,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.091942366399229e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023915789046138376,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0001399509502664074,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 9.37325094973606e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00019032789183090926,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "fast-sg32-f16"
+    },
+    {
+      "loadMs": 1704.6000000238419,
+      "loadReported": 1704.5,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "workgroup",
+        "reduceReason": "forced",
+        "precision": "f16",
+        "precisionReason": "shader-f16 granted",
+        "tier": "portable-wg-f16",
+        "portablePrefillSubmitChunk": "64"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 407244544,
+        "kvBytes": 41943040,
+        "activationBytes": 2936624,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 452124208,
+        "peakLiveBytes": 452124208
+      },
+      "gg": {
+        "arch": "llama",
+        "name": "Smollm2 360M 8k Lc100K Mix1 Ep2",
+        "contextLength": 8192,
+        "quantTypes": {
+          "Q8_0": 225
+        },
+        "tensorBytes": 384368640,
+        "fileLabel": "http://127.0.0.1:56476/model.gguf",
+        "headerBytes": 3145728
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            7042,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198
+          ],
+          "text": " Paris.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\n",
+          "ttftMs": 159.80000001192093,
+          "decodeToks": 106.23808225951264,
+          "stop": "length",
+          "sha": "86e1dbc5a437902f"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 6,
+          "tokens": 40,
+          "ids": [
+            472,
+            3987,
+            79,
+            19932,
+            446,
+            933,
+            32,
+            28,
+            216,
+            33,
+            77,
+            472,
+            979,
+            3858,
+            24,
+            38572,
+            79,
+            19932,
+            25,
+            2067,
+            304,
+            42,
+            448,
+            3987,
+            79,
+            19932,
+            30,
+            3137,
+            24,
+            38572,
+            79,
+            19932,
+            9197,
+            33,
+            77,
+            1232,
+            3987,
+            79,
+            19932,
+            9197
+          ],
+          "text": "\n    fib_sequence = [0, 1]\n    while len(fib_sequence) < n:\n        fib_sequence.append(fib_sequence[-1] + fib_sequence[-",
+          "ttftMs": 219.69999998807907,
+          "decodeToks": 106.35396782456459,
+          "stop": "length",
+          "sha": "ae70f8af2776bbd5"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            665,
+            4161,
+            253,
+            9357,
+            1573,
+            4166,
+            3365,
+            3906,
+            4075,
+            30,
+            2306,
+            436,
+            1343,
+            2126,
+            260,
+            1666,
+            327,
+            874,
+            9077,
+            6236,
+            284,
+            874,
+            11347,
+            30,
+            3906,
+            4075,
+            506,
+            1478,
+            436,
+            253,
+            18840,
+            1838,
+            31039,
+            28,
+            4412,
+            351,
+            511,
+            11695,
+            282,
+            8463
+          ],
+          "text": " there lived a wise old woman named Elara. She was known throughout the land for her magical abilities and her kindness. Elara's home was a cozy little cottage, filled with all sorts of strange",
+          "ttftMs": 289.80000001192093,
+          "decodeToks": 103.53066100672731,
+          "stop": "length",
+          "sha": "1fce0a81d16a6d7a"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1113.2000000476837,
+        "ids": [
+          198,
+          504,
+          2365,
+          6354,
+          16438,
+          27003,
+          690,
+          260
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.87362645360389e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.966944879079311e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00035819398441009937,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.847276872195601e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.697304007758626e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00024401955139856022,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.971688268768721e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.849410040908451e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0003209604737965908,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.352418246180778e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.370055486128464e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0003110547946680914,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 2.1447795753706457e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 2.1992043629407194e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00018153003577766667,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.339076877749664e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.275329172380572e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023110792971097559,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00014563173983626144,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.470751991242274e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.478680454278265e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00021112946928822216,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.3624785213296142e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.3672247836513903e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.000362714368070198,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.512057442599016e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.53703926304065e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001741269998435107,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 6.866457321535703e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.761188109388277e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002491194087314656,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.975066174338276e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023915789046138376,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0001399509502664074,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.1047756578630501e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00019032789183090926,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "portable-wg-f16"
+    },
+    {
+      "loadMs": 1755.7999999523163,
+      "loadReported": 1755.699999988079,
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "workgroup",
+        "reduceReason": "f32 portable tier",
+        "precision": "f32",
+        "precisionReason": "forced f32",
+        "tier": "portable-wg-f32",
+        "portablePrefillSubmitChunk": "64"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 407244544,
+        "kvBytes": 41943040,
+        "activationBytes": 3033904,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 452221488,
+        "peakLiveBytes": 452221488
+      },
+      "gg": {
+        "arch": "llama",
+        "name": "Smollm2 360M 8k Lc100K Mix1 Ep2",
+        "contextLength": 8192,
+        "quantTypes": {
+          "Q8_0": 225
+        },
+        "tensorBytes": 384368640,
+        "fileLabel": "http://127.0.0.1:56476/model.gguf",
+        "headerBytes": 3145728
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "ids": [
+            7042,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198,
+            38634,
+            314,
+            260,
+            3575,
+            282,
+            4649,
+            30,
+            198,
+            198
+          ],
+          "text": " Paris.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\nParis is the capital of France.\n\n",
+          "ttftMs": 171.80000001192093,
+          "decodeToks": 102.41596638334849,
+          "stop": "length",
+          "sha": "86e1dbc5a437902f"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 6,
+          "tokens": 40,
+          "ids": [
+            472,
+            3987,
+            79,
+            19932,
+            446,
+            933,
+            32,
+            28,
+            216,
+            33,
+            77,
+            472,
+            979,
+            3858,
+            24,
+            38572,
+            79,
+            19932,
+            25,
+            2067,
+            304,
+            42,
+            448,
+            3987,
+            79,
+            19932,
+            30,
+            3137,
+            24,
+            38572,
+            79,
+            19932,
+            9197,
+            33,
+            77,
+            1232,
+            3987,
+            79,
+            19932,
+            9197
+          ],
+          "text": "\n    fib_sequence = [0, 1]\n    while len(fib_sequence) < n:\n        fib_sequence.append(fib_sequence[-1] + fib_sequence[-",
+          "ttftMs": 223.5,
+          "decodeToks": 101.45681582315015,
+          "stop": "length",
+          "sha": "ae70f8af2776bbd5"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "ids": [
+            665,
+            4161,
+            253,
+            9357,
+            1573,
+            4166,
+            3365,
+            3906,
+            4075,
+            30,
+            2306,
+            436,
+            1343,
+            2126,
+            260,
+            1666,
+            327,
+            874,
+            9077,
+            6236,
+            284,
+            874,
+            11347,
+            30,
+            3906,
+            4075,
+            506,
+            1478,
+            436,
+            253,
+            18840,
+            1838,
+            31039,
+            28,
+            4412,
+            351,
+            511,
+            11695,
+            282,
+            8463
+          ],
+          "text": " there lived a wise old woman named Elara. She was known throughout the land for her magical abilities and her kindness. Elara's home was a cozy little cottage, filled with all sorts of strange",
+          "ttftMs": 310.10000002384186,
+          "decodeToks": 99.69325153678025,
+          "stop": "length",
+          "sha": "1fce0a81d16a6d7a"
+        }
+      ],
+      "longRun": {
+        "promptTokens": 141,
+        "ttftMs": 1219.5999999642372,
+        "ids": [
+          198,
+          504,
+          2365,
+          6354,
+          16438,
+          27003,
+          690,
+          260
+        ]
+      },
+      "selftest": [
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.87362645360389e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.966944879079311e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 2.5262376770140665e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.847276872195601e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.697304007758626e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 9.048798295768508e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 7.971688268768721e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 7.849410040908451e-8,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.2742945188905332e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.352418246180778e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.370055486128464e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 2.0628031102581268e-7,
+          "ok": true
+        },
+        {
+          "type": "Q8_0",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 2.1447795753706457e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 2.1992043629407194e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 2.400423938721768e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 6.339076877749664e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.275329172380572e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.781840382080255e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.041464590660367e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.0533937650405433e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 3.828894440334843e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.470751991242274e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.478680454278265e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.7497691271317603e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.3624785213296142e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 1.3672247836513903e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.8898319861389297e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 8.512057442599016e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.53703926304065e-8,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.3906736179871765e-7,
+          "ok": true
+        },
+        {
+          "type": "Q6_K",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 6.866457321535703e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 5.761188109388277e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.1456744532631707e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.975066174338276e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 8.733801027461776e-8,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.266782171796197e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 1.0724851212290305e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 8.438590317344101e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 4.088101204302083e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 1.0168128593604622e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 1.1047756578630501e-7,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.753228527647895e-8,
+          "ok": true
+        },
+        {
+          "type": "F32",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        }
+      ],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "portable-wg-f32"
+    }
+  ],
+  "parity": [
+    {
+      "prompt": "The capital of France is",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 165,
+          "oursChars": 165,
+          "refChars": 166,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 165,
+          "oursChars": 165,
+          "refChars": 166,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 165,
+          "oursChars": 165,
+          "refChars": 166,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "def fibonacci(n):",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 138,
+          "oursChars": 138,
+          "refChars": 139,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 138,
+          "oursChars": 138,
+          "refChars": 139,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 138,
+          "oursChars": 138,
+          "refChars": 139,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "Once upon a time, in a small village by the sea,",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 241,
+          "oursChars": 241,
+          "refChars": 242,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 241,
+          "oursChars": 241,
+          "refChars": 242,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 241,
+          "oursChars": 241,
+          "refChars": 242,
+          "exactPrefix": true
+        }
+      ]
+    }
+  ]
+}

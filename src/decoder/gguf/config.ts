@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+// GGUF metadata -> the engine's ModelConfig. Builds the Hugging Face style config the existing `readConfig` understands (so every
+// validity rule and the rope table maths stay in one place), then applies the pieces GGUF keeps in tensors instead of metadata:
+// `rope_freqs.weight` (llama3 scaling factors) and `rope_factors_short.weight` (Phi longrope).
+//
+// Dense architectures: llama (Llama 3.x, SmolLM2), qwen2 (no attention bias only), qwen3, phi3 (Phi-3 / Phi-4-mini), smollm3.
+// Hybrid: qwen35 maps its metadata to ModelConfig.hybrid; its tensors are not wired to the engine yet (the weight loader says so).
+import { readConfig, type ModelConfig } from '../config';
+import type { GgufFile, GgufValue } from './reader';
+import { gpuQuant } from './dequant';
+
+export const GGUF_DENSE_ARCHS = ['llama', 'qwen2', 'qwen3', 'phi3', 'smollm3'] as const;
+export const GGUF_HYBRID_ARCHS = ['qwen35'] as const;
+
+const MODEL_TYPE: Record<string, string> = { llama: 'llama', qwen2: 'qwen2', qwen3: 'qwen3', phi3: 'phi3', smollm3: 'smollm3', qwen35: 'qwen3_5_text' };
+const f = Math.fround;
+
+export interface GgufModelInfo {
+  arch: string;
+  name: string;
+  contextLength: number;
+  /** Tensor count per ggml weight type name. */
+  quantTypes: Record<string, number>;
+  /** Total tensor bytes in the file. */
+  tensorBytes: number;
+}
+
+const num = (v: GgufValue | undefined): number | undefined => (typeof v === 'number' ? v : Array.isArray(v) && typeof v[0] === 'number' ? (v[0] as number) : undefined);
+
+export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Promise<Float32Array>): Promise<{ cfg: ModelConfig; info: GgufModelInfo; hf: Record<string, unknown> }> {
+  const kv = file.kv;
+  const arch = String(kv.get('general.architecture') ?? '');
+  const modelType = MODEL_TYPE[arch];
+  if (!modelType) throw Error(`gguf: architecture '${arch}' is not supported (dense: ${GGUF_DENSE_ARCHS.join(', ')}; hybrid metadata: ${GGUF_HYBRID_ARCHS.join(', ')})`);
+  const A = (k: string): GgufValue | undefined => kv.get(`${arch}.${k}`);
+  const need = (k: string): number => {
+    const v = num(A(k));
+    if (v === undefined) throw Error(`gguf: ${arch}.${k} is missing`);
+    return v;
+  };
+  const hidden = need('embedding_length'), layers = need('block_count'), heads = need('attention.head_count');
+  const kvHeads = num(A('attention.head_count_kv')) ?? heads;
+  const headDim = num(A('attention.key_length')) ?? hidden / heads;
+  const theta = num(A('rope.freq_base')) ?? 10000;
+  const rotDim = num(A('rope.dimension_count')) ?? headDim;
+  const emb = file.tensors.get('token_embd.weight');
+  if (!emb) throw Error('gguf: token_embd.weight is missing');
+  const vocab = emb.ne[1];
+  const hf: Record<string, unknown> = {
+    model_type: modelType, hidden_size: hidden, intermediate_size: need('feed_forward_length'), num_hidden_layers: layers,
+    num_attention_heads: heads, num_key_value_heads: kvHeads, head_dim: headDim, vocab_size: vocab, rope_theta: theta,
+    rms_norm_eps: num(A('attention.layer_norm_rms_epsilon')) ?? 1e-5, tie_word_embeddings: !file.tensors.has('output.weight'),
+    partial_rotary_factor: rotDim / headDim, hidden_act: 'silu',
+  };
+  if (arch === 'smollm3') {
+    const step = num(A('no_rope_layer_step')) ?? 4;
+    hf.no_rope_layers = Array.from({ length: layers }, (_, i) => ((i + 1) % step !== 0 ? 1 : 0));
+  }
+  if (arch === 'qwen35') {
+    const interval = num(A('full_attention_interval')) ?? 4;
+    hf.layer_types = Array.from({ length: layers }, (_, i) => ((i + 1) % interval === 0 ? 'full_attention' : 'linear_attention'));
+    const inner = need('ssm.inner_size'), rank = need('ssm.time_step_rank');
+    hf.linear_key_head_dim = need('ssm.state_size');
+    hf.linear_value_head_dim = inner / rank;
+    hf.linear_num_key_heads = need('ssm.group_count');
+    hf.linear_num_value_heads = rank;
+    hf.linear_conv_kernel_dim = need('ssm.conv_kernel');
+    hf.attn_output_gate = true;
+    hf.rope_parameters = { partial_rotary_factor: rotDim / headDim, rope_theta: theta };
+    delete hf.partial_rotary_factor;
+  }
+  const scalingType = String(A('rope.scaling.type') ?? 'none');
+  if (scalingType === 'yarn') throw Error('gguf: yarn rope scaling is not supported');
+  const cfg = readConfig(hf);
+  const half = cfg.rotaryDim / 2;
+  const ff = file.tensors.get('rope_freqs.weight');
+  const short = file.tensors.get('rope_factors_short.weight');
+  if (ff) {
+    const fac = await readF32('rope_freqs.weight');
+    if (fac.length !== half) throw Error(`gguf: rope_freqs.weight has ${fac.length} factors, the model rotates ${half} pairs`);
+    cfg.invFreq = Float32Array.from(cfg.invFreq, (v, i) => f(v / fac[i]));
+  } else if (short) {
+    const ext = await readF32('rope_factors_short.weight');
+    if (ext.length !== half) throw Error(`gguf: rope_factors_short.weight has ${ext.length} factors, the model rotates ${half} pairs`);
+    cfg.invFreq = Float32Array.from(ext, (e, i) => f(1 / f(f(e) * f(Math.pow(theta, f(f(2 * i) / cfg.rotaryDim))))));
+    const ctx = num(A('context_length')) ?? 0, orig = num(A('rope.scaling.original_context_length')) ?? ctx;
+    const factor = orig > 0 ? ctx / orig : 1;
+    const attn = num(A('rope.scaling.attn_factor'));
+    cfg.ropeScale = f(attn ?? (factor <= 1 ? 1 : Math.sqrt(1 + Math.log(factor) / Math.log(orig))));
+    cfg.ropeExactUpTo = orig > 0 ? orig : Infinity;
+  } else if (scalingType === 'linear') {
+    const factor = num(A('rope.scaling.factor')) ?? 1;
+    cfg.invFreq = Float32Array.from(cfg.invFreq, (v) => f(v / factor));
+  }
+  const quantTypes: Record<string, number> = {};
+  let tensorBytes = 0;
+  for (const t of file.tensors.values()) {
+    if (!/\.weight$/.test(t.name) || t.ne.length < 2) continue;
+    let nm: string;
+    try { nm = gpuQuant(t.type).name; } catch { nm = `type${t.type}`; }
+    quantTypes[nm] = (quantTypes[nm] ?? 0) + 1;
+    tensorBytes += t.byteLength;
+  }
+  return { cfg, hf, info: { arch, name: String(kv.get('general.name') ?? ''), contextLength: num(A('context_length')) ?? 0, quantTypes, tensorBytes } };
+}

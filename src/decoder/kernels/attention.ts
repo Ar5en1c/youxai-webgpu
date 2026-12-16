@@ -21,12 +21,18 @@ function vt(D: number) {
 }
 
 /** The cache read of one lane: f16 rows (vec4<f16> / vec2<f16> per lane, the shipped text) or the q8_0 head rows of decoder/kvQuant.ts, dequantized to f32. */
-function laneRead(D: number, q8g: number, F: string, buf: string, pos: string): string {
-  return q8g ? q8LaneRead(buf, pos, D, q8g) : `${F}(${buf}[(${pos}) * 32u + lane])`;
+function laneRead(D: number, q8g: number, F: string, buf: string, pos: string, f16 = true): string {
+  if (q8g) return q8LaneRead(buf, pos, D, q8g);
+  if (f16) return `${F}(${buf}[(${pos}) * 32u + lane])`;
+  // portable-wg-f32: the same f16 rows as packed u32 pairs (pack2x16float low half first), unpacked to f32. Row = D / 2 words, lane owns DV / 2 words.
+  return D === 128
+    ? `vec4<f32>(unpack2x16float(${buf}[(${pos}) * 64u + lane * 2u]), unpack2x16float(${buf}[(${pos}) * 64u + lane * 2u + 1u]))`
+    : `unpack2x16float(${buf}[(${pos}) * 32u + lane])`;
 }
 
-export function attnDecodeWgsl(D: number, G: number, U: number, reduce: ReduceMode = 'subgroup', q8g = 0): string {
-  if (reduce === 'workgroup') return attnDecodeWgWgsl(D, G, U, q8g);
+export function attnDecodeWgsl(D: number, G: number, U: number, reduce: ReduceMode = 'subgroup', q8g = 0, f16 = true): string {
+  if (reduce === 'workgroup') return attnDecodeWgWgsl(D, G, U, q8g, f16);
+  if (!f16) throw Error('attention: the f32 tier (no shader-f16) uses the workgroup reduction');
   const { DV, F, H, zero } = vt(D);
   const kvT = q8g ? 'u32' : H;
   const gs = Array.from({ length: G }, (_, i) => i);
@@ -89,9 +95,10 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
  * each head folds its U scores exactly as above. The workgroup is still exactly 32 invocations. Every
  * loop bound depends on workgroup id and uniforms only, so the barriers sit in uniform control flow.
  */
-function attnDecodeWgWgsl(D: number, G: number, U: number, q8g = 0): string {
+function attnDecodeWgWgsl(D: number, G: number, U: number, q8g = 0, f16 = true): string {
+  if (!f16 && q8g) throw Error('attention: kvQuant q8_0 needs shader-f16 (not available on portable-wg-f32)');
   const { F, H, zero } = vt(D);
-  const kvT = q8g ? 'u32' : H;
+  const kvT = q8g || !f16 ? 'u32' : H;
   const gs = Array.from({ length: G }, (_, i) => i);
   const us = Array.from({ length: U }, (_, i) => i);
   const mainSlots = wgRedSlots(32, G * U), tailSlots = wgRedSlots(32, G);
@@ -100,8 +107,7 @@ function attnDecodeWgWgsl(D: number, G: number, U: number, q8g = 0): string {
   const mainIns = gs.flatMap(g => us.map(u => `dot(q${g}, k${u})`)), mainOuts = gs.flatMap(g => us.map(u => `s${g}_${u}`));
   const tailIns = gs.map(g => `dot(q${g}, k0)`), tailOuts = gs.map(g => `t${g}`);
   return /* wgsl */ `
-enable f16;
-struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> q: array<${F}>;
 @group(0) @binding(1) var<storage, read> kc: array<${kvT}>;
 @group(0) @binding(2) var<storage, read> vc: array<${kvT}>;${q8g ? KV_Q8_DEQUANT_WGSL : ''}
@@ -119,8 +125,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let base = kvh * params.maxCtx;
   var p = p0;
   for (; p + ${U}u <= p1; p = p + ${U}u) {
-    ${us.map(u => `let k${u} = ${laneRead(D, q8g, F, 'kc', `base + p + ${u}u`)};
-    let v${u} = ${laneRead(D, q8g, F, 'vc', `base + p + ${u}u`)};`).join('\n    ')}
+    ${us.map(u => `let k${u} = ${laneRead(D, q8g, F, 'kc', `base + p + ${u}u`, f16)};
+    let v${u} = ${laneRead(D, q8g, F, 'vc', `base + p + ${u}u`, f16)};`).join('\n    ')}
 ${red(mainSlots, mainIns, mainOuts)}
     ${gs.map(g => `{
       let mx = max(m${g}, ${us.map(u => `s${g}_${u}`).reduce((a, b) => `max(${a}, ${b})`)});
@@ -132,8 +138,8 @@ ${red(mainSlots, mainIns, mainOuts)}
     }`).join('\n    ')}
   }
   for (; p < p1; p = p + 1u) {
-    let k0 = ${laneRead(D, q8g, F, 'kc', 'base + p')};
-    let v0 = ${laneRead(D, q8g, F, 'vc', 'base + p')};
+    let k0 = ${laneRead(D, q8g, F, 'kc', 'base + p', f16)};
+    let v0 = ${laneRead(D, q8g, F, 'vc', 'base + p', f16)};
 ${red(tailSlots, tailIns, tailOuts)}
     ${gs.map(g => `{
       let s0 = t${g};

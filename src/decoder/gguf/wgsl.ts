@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: Apache-2.0
+// WGSL GEMV and embedding kernels that read GGML blocks (Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16, F32) straight from the GPU copy of a
+// GGUF tensor (layout in dequant.ts). One 32-lane workgroup per output row; a lane owns whole 32-weight units (one sub-block of a
+// K-quant, one block of Q4_0 / Q8_0, 32 weights of F16 / F32), dealt across the lanes; accumulation is f32 throughout.
+//
+// Tier policy (matches the engine's three tiers):
+//   fast-sg32-f16     reduce 'subgroup'  : `enable subgroups;` and subgroupAdd (the workgroup is exactly one 32-lane subgroup).
+//   portable-wg-f16   reduce 'workgroup' : activations are f16 (`enable f16;`), the lane sums go through a workgroup tree. No subgroup*.
+//   portable-wg-f32   reduce 'workgroup' + xf16 false : core WebGPU 1.0 only: no `enable f16`, no f16 type, no subgroup*.
+// Workgroup memory is 32 * (accumulators) * 4 B, at most 2 KiB (C = 8, swiglu), far under the 16,384 B floor.
+//
+// Per unit the kernel decodes the unit's affine once, [a for weights 0..15, a2 for 16..31, b], then per 4-weight group w (0..7) the
+// integer-valued codes q: weight = a' * q - b. That is ggml's dequantization (d * sc * q - dmin * m for Q4_K / Q5_K, d * sc * (q - 32)
+// for Q6_K, d * (q - 8) for Q4_0, d * q for Q8_0) evaluated in f32.
+import { GGML } from './reader';
+import { gpuQuant } from './dequant';
+
+export type GgmlMode = 'store' | 'add' | 'swiglu';
+export type GgmlReduce = 'subgroup' | 'workgroup';
+export interface GgmlGemvOpts {
+  type: number;
+  /** Activation columns per dispatch, 1..8. */
+  C: number;
+  mode: GgmlMode;
+  /** Activations (x) are f16 (portable-wg-f16, fast-sg32-f16) or f32 (portable-wg-f32). */
+  xf16: boolean;
+  /** swiglu only: the SwiGLU output is f16 (it only feeds the next GEMV) or f32 on the f32 tier. */
+  out16?: boolean;
+  reduce: GgmlReduce;
+}
+
+/** WGSL functions `uScale<sfx>(ub, j) -> vec3<f32>` and `uCodes<sfx>(ub, j, w) -> vec4<f32>` over the u32 array `buf`, plus `unitWord(u)` / `unitSub(u)`. */
+function typeFns(type: number, sfx: string, buf: string): string {
+  const q = gpuQuant(type), GW = q.gpuWords;
+  const kq = q.blockElems === 256;
+  const sh4 = 'vec4<u32>(0u, 8u, 16u, 24u)';
+  const nib = (word: string, shift: string, mask = '15u') => `((vec4<u32>(${word} >> ${shift}) >> ${sh4}) & vec4<u32>(${mask}))`;
+  let scale = '', codes = '';
+  switch (type) {
+    case GGML.Q4_0:
+      scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[ub + 1u + (w & 3u)]; return vec4<f32>(${nib('wd', '((w >> 2u) * 4u)')}) - vec4<f32>(8.0);`;
+      break;
+    case GGML.Q8_0:
+      scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[ub + 1u + w]; return vec4<f32>((vec4<i32>(bitcast<i32>(wd)) << vec4<u32>(24u, 16u, 8u, 0u)) >> vec4<u32>(24u));`;
+      break;
+    case GGML.Q4_K: case GGML.Q5_K: {
+      const sb = (i: string) => `((${buf}[ub + 1u + ((${i}) >> 2u)] >> (((${i}) & 3u) * 8u)) & 255u)`;
+      scale = `let dd = unpack2x16float(${buf}[ub]);
+  var sc = 0u; var mn = 0u;
+  if (j < 4u) { sc = ${sb('j')} & 63u; mn = ${sb('j + 4u')} & 63u; }
+  else { sc = (${sb('j + 4u')} & 15u) | ((${sb('j - 4u')} >> 6u) << 4u); mn = (${sb('j + 4u')} >> 4u) | ((${sb('j')} >> 6u) << 4u); }
+  let a = dd.x * f32(sc);
+  return vec3<f32>(a, a, dd.y * f32(mn));`;
+      codes = type === GGML.Q4_K
+        ? `let wd = ${buf}[ub + 4u + 8u * (j >> 1u) + w]; return vec4<f32>(${nib('wd', '((j & 1u) * 4u)')});`
+        : `let wd = ${buf}[ub + 12u + 8u * (j >> 1u) + w];
+  let hw = ${buf}[ub + 4u + w];
+  return vec4<f32>(${nib('wd', '((j & 1u) * 4u)')}) + 16.0 * vec4<f32>(${nib('hw', 'j', '1u')});`;
+      break;
+    }
+    case GGML.Q6_K:
+      scale = `let d = unpack2x16float(${buf}[ub + 52u]).x;
+  let i0 = 2u * j; let i1 = i0 + 1u;
+  let s0 = bitcast<i32>(((${buf}[ub + 48u + (i0 >> 2u)] >> ((i0 & 3u) * 8u)) & 255u) << 24u) >> 24u;
+  let s1 = bitcast<i32>(((${buf}[ub + 48u + (i1 >> 2u)] >> ((i1 & 3u) * 8u)) & 255u) << 24u) >> 24u;
+  return vec3<f32>(d * f32(s0), d * f32(s1), 0.0);`;
+      codes = `let h = j >> 2u; let c = j & 3u;
+  let lw = ${buf}[ub + 16u * h + 8u * (c & 1u) + w];
+  let hw = ${buf}[ub + 32u + 8u * h + w];
+  return vec4<f32>(${nib('lw', '((c >> 1u) * 4u)')} | (${nib('hw', '(2u * c)', '3u')} << vec4<u32>(4u))) - vec4<f32>(32.0);`;
+      break;
+    case GGML.F16:
+      scale = 'return vec3<f32>(1.0, 1.0, 0.0);';
+      codes = `let a = unpack2x16float(${buf}[ub + 2u * w]); let b = unpack2x16float(${buf}[ub + 2u * w + 1u]); return vec4<f32>(a, b);`;
+      break;
+    case GGML.F32:
+      scale = 'return vec3<f32>(1.0, 1.0, 0.0);';
+      codes = `return vec4<f32>(bitcast<f32>(${buf}[ub + 4u * w]), bitcast<f32>(${buf}[ub + 4u * w + 1u]), bitcast<f32>(${buf}[ub + 4u * w + 2u]), bitcast<f32>(${buf}[ub + 4u * w + 3u]));`;
+      break;
+    default: throw Error('ggml wgsl: unsupported type ' + type);
+  }
+  return `fn uScale${sfx}(ub: u32, j: u32) -> vec3<f32> {
+  ${scale}
+}
+fn uCodes${sfx}(ub: u32, j: u32, w: u32) -> vec4<f32> {
+  ${codes}
+}
+fn unitWord${sfx}(u: u32) -> u32 { return ${kq ? `(u >> 3u) * ${GW}u` : `u * ${GW}u`}; }
+fn unitSub${sfx}(u: u32) -> u32 { return ${kq ? 'u & 7u' : '0u'}; }`;
+}
+
+export function ggmlGemvName(o: GgmlGemvOpts): string {
+  return `ggml-${gpuQuant(o.type).name}-${o.mode}-c${o.C}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`;
+}
+
+/** Bindings: 0 w (gate), [1 w2 (up), swiglu only], then x, dst, params. Params: see ggmlGemvParams. */
+export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
+  const { C, mode } = o;
+  if (C < 1 || C > 8) throw Error('ggml gemv: C 1..8');
+  if (o.out16 && !o.xf16) throw Error('ggml gemv: an f16 output needs f16 activations (shader-f16)');
+  if (o.out16 && mode !== 'swiglu') throw Error('ggml gemv: out16 is the swiglu output only');
+  if (o.reduce === 'subgroup' && !o.xf16) throw Error('ggml gemv: the subgroup tier runs shader-f16');
+  const sw = mode === 'swiglu';
+  const cols = Array.from({ length: C }, (_, i) => i);
+  const NV = sw ? 2 * C : C;
+  const L: string[] = [];
+  if (o.xf16) L.push('enable f16;');
+  if (o.reduce === 'subgroup') L.push('enable subgroups;');
+  L.push('struct P { rows: u32, units: u32, rowWords: u32, xStride4: u32, dstStride: u32, dstOff: u32, rowOff0: u32, rowOff1: u32 }');
+  L.push('@group(0) @binding(0) var<storage, read> wq: array<u32>;');
+  let b = 1;
+  if (sw) L.push(`@group(0) @binding(${b++}) var<storage, read> wq2: array<u32>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
+  L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
+  L.push(typeFns(o.type, '', 'wq'));
+  if (sw) L.push(typeFns(o.type, 'U', 'wq2'));
+  L.push('@compute @workgroup_size(32)');
+  L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lane: u32) {');
+  L.push('  let row = wid.x + nwg.x * wid.y;');
+  L.push('  let rr = min(row, params.rows - 1u);');
+  L.push('  let rb = (rr + params.rowOff0) * params.rowWords;');
+  if (sw) L.push('  let rbU = (rr + params.rowOff1) * params.rowWords;');
+  for (const c of cols) { L.push(`  var a${c} = 0.0;`); if (sw) L.push(`  var u${c} = 0.0;`); }
+  L.push('  for (var u = lane; u < params.units; u = u + 32u) {');
+  L.push('    let ub = rb + unitWord(u); let j = unitSub(u);');
+  L.push('    let sc = uScale(ub, j);');
+  if (sw) L.push('    let ubU = rbU + unitWordU(u); let sc2 = uScaleU(ubU, j);');
+  L.push('    for (var w = 0u; w < 8u; w = w + 1u) {');
+  L.push('      let ak = select(sc.x, sc.y, w >= 4u);');
+  L.push('      let wv = uCodes(ub, j, w) * ak - sc.z;');
+  if (sw) L.push('      let ak2 = select(sc2.x, sc2.y, w >= 4u);\n      let wv2 = uCodesU(ubU, j, w) * ak2 - sc2.z;');
+  for (const c of cols) {
+    const xl = `${o.xf16 ? 'vec4<f32>(x[' : '(x['}${c}u * params.xStride4 + u * 8u + w]${o.xf16 ? ')' : ')'}`;
+    L.push(`      { let xv = ${xl}; a${c} = a${c} + dot(wv, xv);${sw ? ` u${c} = u${c} + dot(wv2, xv);` : ''} }`);
+  }
+  L.push('    }');
+  L.push('  }');
+  const accs = cols.flatMap((c) => (sw ? [`a${c}`, `u${c}`] : [`a${c}`]));
+  if (o.reduce === 'subgroup') {
+    for (const a of accs) L.push(`  let t_${a} = subgroupAdd(${a});`);
+  } else {
+    accs.forEach((a, i) => L.push(`  red[${i * 32}u + lane] = ${a};`));
+    L.push('  workgroupBarrier();');
+    for (const st of [16, 8, 4, 2, 1]) {
+      L.push(`  if (lane < ${st}u) {`);
+      accs.forEach((_, i) => L.push(`    red[${i * 32}u + lane] = red[${i * 32}u + lane] + red[${i * 32}u + lane + ${st}u];`));
+      L.push('  }');
+      L.push('  workgroupBarrier();');
+    }
+    accs.forEach((a, i) => L.push(`  let t_${a} = red[${i * 32}u];`));
+  }
+  L.push('  if (lane == 0u && row < params.rows) {');
+  for (const c of cols) {
+    const at = `dst[${c}u * params.dstStride + params.dstOff + row]`;
+    if (mode === 'store') L.push(`    ${at} = t_a${c};`);
+    else if (mode === 'add') L.push(`    ${at} = ${at} + t_a${c};`);
+    else {
+      const e = `t_a${c} / (1.0 + exp(-t_a${c})) * t_u${c}`;
+      L.push(`    ${at} = ${o.out16 ? `f16(${e})` : e};`);
+    }
+  }
+  L.push('  }');
+  L.push('}');
+  return L.join('\n');
+}
+
+/** Workgroup grid for `rows` output rows, folded into 2D past 65535. */
+export function ggmlGemvGrid(rows: number): [number, number, number] {
+  if (rows <= 65535) return [rows, 1, 1];
+  const y = Math.ceil(rows / 65535);
+  return [Math.ceil(rows / y), y, 1];
+}
+
+export interface GgmlGemvParams {
+  rows: number; K: number; type: number;
+  /** Activation column stride in weights (a multiple of 4). */
+  xStride: number;
+  dstStride: number;
+  /** Output row offset added to every dst index (a q / k / v part of the fused qkv rows). */
+  dstOff?: number;
+  /** Row offsets into w and w2 (a fused gate | up tensor: 0 and rows). */
+  rowOff0?: number; rowOff1?: number;
+}
+export function ggmlGemvParams(p: GgmlGemvParams): ArrayBuffer {
+  const b = new ArrayBuffer(32), u = new Uint32Array(b), q = gpuQuant(p.type);
+  if (p.K % q.blockElems) throw Error(`ggml gemv: K ${p.K} is not a whole number of ${q.name} blocks`);
+  u[0] = p.rows; u[1] = p.K / 32; u[2] = (p.K / q.blockElems) * q.gpuWords; u[3] = p.xStride / 4; u[4] = p.dstStride; u[5] = p.dstOff ?? 0; u[6] = p.rowOff0 ?? 0; u[7] = p.rowOff1 ?? 0;
+  return b;
+}
+
+/** out[c, k] = dequant(embed[ids[c], k]) as f32; one thread per 4 weights. Bindings: 0 w, 1 ids, 2 out (vec4<f32>), 3 params { H, cols, rowWords }. */
+export function ggmlEmbedWgsl(type: number): string {
+  return `struct P { H: u32, cols: u32, rowWords: u32, p1: u32 }
+@group(0) @binding(0) var<storage, read> wq: array<u32>;
+@group(0) @binding(1) var<storage, read> ids: array<u32>;
+@group(0) @binding(2) var<storage, read_write> outv: array<vec4<f32>>;
+@group(0) @binding(3) var<uniform> params: P;
+${typeFns(type, '', 'wq')}
+@compute @workgroup_size(64)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let per = params.H / 4u;
+  let i = gid.x;
+  if (i >= per * params.cols) { return; }
+  let c = i / per; let k4 = i % per;
+  let u = k4 / 8u; let w = k4 % 8u;
+  let ub = ids[c] * params.rowWords + unitWord(u); let j = unitSub(u);
+  let s = uScale(ub, j);
+  outv[i] = uCodes(ub, j, w) * select(s.x, s.y, w >= 4u) - s.z;
+}
+`;
+}
+
+export function ggmlEmbedParams(H: number, cols: number, K: number, type: number): ArrayBuffer {
+  const q = gpuQuant(type), b = new ArrayBuffer(32), u = new Uint32Array(b);
+  u[0] = H; u[1] = cols; u[2] = (K / q.blockElems) * q.gpuWords;
+  return b;
+}

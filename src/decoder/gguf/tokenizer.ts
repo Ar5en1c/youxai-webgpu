@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+// The engine's BpeTokenizer built straight from GGUF metadata (tokenizer.ggml.*): no tokenizer.json, no extra files.
+// Byte-level BPE only (`tokenizer.ggml.model` = gpt2): Qwen2 / Qwen3, Llama 3.x, SmolLM2 / SmolLM3, Phi-4-mini (gpt-4o pre-tokenizer).
+// SentencePiece ('llama' model: Phi-3-mini, Llama 2) is not implemented and is refused with a clear error.
+// Chat prompts come from the model's own chat_template through the engine's existing template styles.
+import { BpeTokenizer, chatStyleOf } from '../tokenizer';
+import type { GgufFile } from './reader';
+
+const CONTRACTIONS = "(?i:'s|'t|'re|'ve|'m|'ll|'d)";
+const QWEN2 = `${CONTRACTIONS}|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
+const LLAMA3 = `${CONTRACTIONS}|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
+const GPT4O = `[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+${CONTRACTIONS}?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*${CONTRACTIONS}?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
+
+/** tokenizer.ggml.pre -> the pre-tokenizer sequence of the matching tokenizer.json. */
+export function preTokenizerFor(pre: string): { type: string; pretokenizers?: unknown[]; pattern?: unknown; use_regex?: boolean; add_prefix_space?: boolean } {
+  const byte = { type: 'ByteLevel', add_prefix_space: false, use_regex: false };
+  const split = (re: string) => ({ type: 'Sequence', pretokenizers: [{ type: 'Split', pattern: { Regex: re }, behavior: 'Isolated' }, byte] });
+  switch (pre) {
+    case 'qwen2': case 'qwen35': case 'deepseek-r1-qwen': return split(QWEN2);
+    case 'llama-bpe': case 'llama3': return split(LLAMA3);
+    case 'gpt-4o': case 'smaug-bpe': return split(GPT4O);
+    // SmolLM2: individual digits, then the GPT-2 split (the model's tokenizer.json: Digits + ByteLevel use_regex).
+    case 'smollm': return { type: 'Sequence', pretokenizers: [{ type: 'Digits', individual_digits: true }, { type: 'ByteLevel', add_prefix_space: false, use_regex: true }] };
+    case 'gpt-2': case 'default': case '': return { type: 'ByteLevel', add_prefix_space: false, use_regex: true };
+    default: throw Error(`gguf tokenizer: pre-tokenizer '${pre}' is not supported (qwen2, qwen35, llama-bpe, gpt-4o, smollm, gpt-2)`);
+  }
+}
+
+export function ggufTokenizer(file: GgufFile): BpeTokenizer {
+  const kv = file.kv;
+  const model = String(kv.get('tokenizer.ggml.model') ?? '');
+  if (model !== 'gpt2') throw Error(`gguf tokenizer: model '${model}' is not byte-level BPE; only gpt2-style vocabularies are supported (Phi-3-mini and Llama 2 use SentencePiece)`);
+  const tokens = kv.get('tokenizer.ggml.tokens');
+  const merges = kv.get('tokenizer.ggml.merges');
+  if (!Array.isArray(tokens) || !Array.isArray(merges)) throw Error('gguf tokenizer: tokenizer.ggml.tokens / merges are missing');
+  const types = kv.get('tokenizer.ggml.token_type');
+  const vocab: Record<string, number> = {};
+  const added: { id: number; content: string; special: boolean }[] = [];
+  (tokens as string[]).forEach((t, i) => {
+    if (!(t in vocab)) vocab[t] = i;
+    const ty = Array.isArray(types) ? (types[i] as number) : 1;
+    if (ty === 3 || ty === 4) added.push({ id: i, content: t, special: ty === 3 });
+  });
+  const pre = String(kv.get('tokenizer.ggml.pre') ?? '');
+  const json = { added_tokens: added, normalizer: null, pre_tokenizer: preTokenizerFor(pre), model: { type: 'BPE', vocab, merges: merges as string[] } };
+  const eos = new Set<number>();
+  for (const k of ['tokenizer.ggml.eos_token_id', 'tokenizer.ggml.eot_token_id', 'tokenizer.ggml.eom_token_id']) { const e = kv.get(k); if (typeof e === 'number') eos.add(e); }
+  for (const t of ['<|im_end|>', '<|endoftext|>', '<|eot_id|>', '<|end|>']) { const a = added.find((x) => x.content === t); if (a) eos.add(a.id); }
+  const tok = new BpeTokenizer(json as never, [...eos]);
+  const tpl = kv.get('tokenizer.chat_template');
+  tok.style = typeof tpl === 'string' ? chatStyleOf(tpl) : { kind: 'chatml', defaultSystem: null };
+  return tok;
+}

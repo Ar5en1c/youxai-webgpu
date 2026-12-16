@@ -301,7 +301,7 @@ export async function main(_args: string[] = []): Promise<number> {
     assert(Math.abs(pHigh.mid - expectedLinear) < 1e-6, `500 GB/s should cap at linear (${expectedLinear}), got ${pHigh.mid}`);
   });
 
-  await check('engine: Qwen3Engine.load destroys acquired GPUDevice when fetch aborts or hybrid check fails', async () => {
+  await check('engine: Qwen3Engine.load destroys acquired GPUDevice when fetch aborts or a later load step fails', async () => {
     let destroyed = 0;
     const mockDevice = {
       features: { has: () => false },
@@ -368,8 +368,9 @@ export async function main(_args: string[] = []): Promise<number> {
     } catch (e) {
       err2 = e;
     }
-    assert(err2 instanceof Error && /adapter lacks shader-f16/i.test(err2.message), `expected shader-f16 error for non-hybrid model, got ${String(err2)}`);
-    assert(destroyed2 === 1, `expected device.destroy() once on non-hybrid f32 reject, got ${destroyed2}`);
+    // Dense models now run the portable-wg-f32 tier, so a missing shader-f16 is no longer a reject; the load goes on to the weights (404 here) and still frees the device.
+    assert(err2 instanceof Error && !/shader-f16/i.test(err2.message), `a dense model on an adapter without shader-f16 must not be rejected for it, got ${String(err2)}`);
+    assert(destroyed2 === 1, `expected device.destroy() once when the dense f32-tier load fails later, got ${destroyed2}`);
   });
 
   console.log(`\ndemo-security-hardware: ${passed} passed, ${failed} failed`);

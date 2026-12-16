@@ -27,6 +27,10 @@ import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecP
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
+import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
+import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, type GgufLoadOptions, type GgufModel } from './gguf/load';
+import { gpuQuant, repackForGpu } from './gguf/dequant';
+import { type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
@@ -404,6 +408,10 @@ export interface EngineOptions {
 }
 
 interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
+/** One GGML weight matrix on the GPU (blocks laid out as gguf/dequant.ts says): `rows` outputs of K weights. */
+interface GgmlMat { buf: GPUBuffer; type: number; rows: number; K: number }
+/** A weight the GEMV runs: one matrix, q | k | v as three matrices into one fused qkv row, or gate | up (two matrices, or one tensor of 2 * intermediate rows). */
+type GgmlEntry = { kind: 'mat'; m: GgmlMat } | { kind: 'qkv3'; parts: GgmlMat[] } | { kind: 'gu2'; gate: GgmlMat; up: GgmlMat; gateRow0: number; upRow0: number };
 interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
   convW: GPUBuffer; gp: GPUBuffer; gnw: GPUBuffer; S: GPUBuffer; conv: [GPUBuffer, GPUBuffer] }
 interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
@@ -606,6 +614,10 @@ export class Qwen3Engine {
   private prefixUserMaxBytes = 0;
   /** Wave 10E: the slot count the hybrid prefix cache actually uses (see initHybridPrefixCache). */
   private prefixSlotsEffective = 0;
+  /** GGUF weights: matrix descriptors by the first buffer of a weight pair. Empty for purrview-g32 models (loadGguf fills it). */
+  private ggml = new Map<GPUBuffer, GgmlEntry>();
+  /** What loadGguf read (arch, quant histogram); null for a purrview-g32 model. */
+  ggufInfo: GgufModel['info'] | null = null;
   private embed!: [GPUBuffer, GPUBuffer];
   private head!: [GPUBuffer, GPUBuffer];
   private finalNorm!: GPUBuffer;
@@ -717,6 +729,7 @@ export class Qwen3Engine {
     if (this.kvQuant === 'q8_0' && cfg.headDim !== 64 && cfg.headDim !== 128) {
       throw Error(`decoder: kvQuant 'q8_0' supports head_dim 64 or 128, this model has ${cfg.headDim}`);
     }
+    if (!hasF16 && this.kvQuant !== 'f16') throw Error(`decoder: kvQuant '${this.kvQuant}' needs shader-f16; the portable-wg-f32 tier keeps the f16-valued KV cache as packed u32 pairs`);
     this.kvQuantGroup = this.kvQuant === 'q8_0' ? resolveKvQuantGroup(opts.kvQuantGroup, cfg.headDim) : 0;
     this.kvQuantF16Layers = resolveKvQuantF16Layers(opts.kvQuantF16Layers, cfg.layers, this.kvQuant);
     this.layerKv = decoderLayerKvGroups(cfg.layers, this.kvQuant, this.kvQuantGroup, this.kvQuantF16Layers);
@@ -728,7 +741,8 @@ export class Qwen3Engine {
     device.lost.then(i => { this.lost = i.message || i.reason || 'lost'; }).catch(() => { this.lost = 'lost'; });
   }
 
-  static async load(root: string, opts: EngineOptions = {}): Promise<Qwen3Engine> {
+  /** Adapter, device and tier routing shared by load() and loadGguf(). Destroys the device itself when a later step here fails. */
+  private static async openDevice(opts: EngineOptions): Promise<{ device: GPUDevice; adapter: GPUAdapter; opts: EngineOptions; hasF16: boolean; reduce: ReduceMode; reduceWhy: string; precisionWhy: string }> {
     resolveGemmOptions(opts); // throws on a bad prefillPrecision before any GPU work
     resolveKvQuant(opts.kvQuant); // and on a bad kvQuant
     if (opts.kvQuantGroup !== undefined) resolveKvQuantGroup(opts.kvQuantGroup, 128);
@@ -745,7 +759,7 @@ export class Qwen3Engine {
     if (((adapter as any).info?.vendor ?? '').toLowerCase() === 'nvidia') {
       if (opts.mergeUnroll === undefined) opts = { ...opts, mergeUnroll: 8 };
     }
-    // Three-tier portable routing:
+    // Three-tier portable routing (every family, dense and hybrid):
     //   1. fast-sg32-f16:   shader-f16 + fixed 32-lane subgroups + self-test passed (Apple Silicon, NVIDIA RTX)
     //   2. portable-wg-f16: shader-f16 + workgroup-memory tree reductions (Intel 8..32, AMD 64..64, Safari, forced 'workgroup')
     //   3. portable-wg-f32: core WebGPU 1.0 (zero shader-f16, zero subgroups) when shader-f16 is absent or precision='f32'
@@ -775,17 +789,31 @@ export class Qwen3Engine {
       if (wantSubgroups && hasF16 && device.features.has('subgroups' as GPUFeatureName)) {
         if (await runSubgroupSelfTest(device)) { reduce = 'subgroup'; reduceWhy = 'self test passed'; } else reduceWhy = 'subgroup self test failed';
       }
+      return { device, adapter, opts, hasF16, reduce, reduceWhy, precisionWhy };
+    } catch (err) {
+      try { device.destroy(); } catch { /* already destroyed or lost */ }
+      throw err;
+    }
+  }
+
+  private static noteTier(e: Qwen3Engine, adapter: GPUAdapter, d: { hasF16: boolean; reduce: ReduceMode; reduceWhy: string; precisionWhy: string }): void {
+    for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
+    e.adapterInfo.reduce = d.reduce; e.adapterInfo.reduceReason = d.reduceWhy;
+    e.adapterInfo.precision = d.hasF16 ? 'f16' : 'f32'; e.adapterInfo.precisionReason = d.precisionWhy;
+    e.adapterInfo.tier = !d.hasF16 ? 'portable-wg-f32' : d.reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
+    if (e.isPortableTier) e.adapterInfo.portablePrefillSubmitChunk = String(e.portableSubmitChunk());
+  }
+
+  static async load(root: string, opts: EngineOptions = {}): Promise<Qwen3Engine> {
+    const dv = await Qwen3Engine.openDevice(opts);
+    const { device, adapter, hasF16, reduce } = dv;
+    opts = dv.opts;
+    try {
       const get = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init));
       const [cfgJson, tok] = await Promise.all([get(`${root}/config.json`).then(r => r.json()), BpeTokenizer.load(root, get)]);
       const cfg = readConfig(cfgJson);
-      if (!cfg.hybrid && !hasF16) throw Error(`adapter lacks shader-f16 (f32 portable fallback is supported for hybrid qwen3_5_text models; precision is 'f32': ${precisionWhy})`);
-      const tier = !hasF16 ? 'portable-wg-f32' : reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
       const e = new Qwen3Engine(device, cfg, tok, opts, reduce, hasF16);
-      for (const k of ['vendor', 'architecture', 'device', 'description']) e.adapterInfo[k] = String((adapter.info as any)?.[k] ?? '');
-      e.adapterInfo.reduce = reduce; e.adapterInfo.reduceReason = reduceWhy;
-      e.adapterInfo.precision = hasF16 ? 'f16' : 'f32'; e.adapterInfo.precisionReason = precisionWhy;
-      e.adapterInfo.tier = tier;
-      if (e.isPortableTier) e.adapterInfo.portablePrefillSubmitChunk = String(e.portableSubmitChunk());
+      Qwen3Engine.noteTier(e, adapter, dv);
       await e.loadWeights(`${root}/model.safetensors`);
       e.allocate();
       e.initPrefixCache();
@@ -794,6 +822,138 @@ export class Qwen3Engine {
       try { device.destroy(); } catch { /* already destroyed or lost */ }
       throw err;
     }
+  }
+
+  /**
+   * Load a standard, unmodified Hugging Face `.gguf` with no export step: header, tokenizer and config come from the file's own metadata and the
+   * weights stay in their GGML block format on the GPU (Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
+   * (HTTP Range), an ArrayBuffer / typed array, or a Blob / File. Dense `llama`, `qwen2` (no bias), `qwen3`, `phi3` and `smollm3` GGUFs run on all three
+   * tiers. Prefill goes through the GEMV columns (8 tokens per pass); `prefillChunk` is ignored.
+   */
+  static async loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
+    if (opts.prefixCache) throw Error('decoder: prefixCache is not wired for GGUF models yet');
+    const t0 = performance.now();
+    const model = await loadGgufModel(source, { fetch: opts.fetch });
+    if (model.cfg.hybrid) throw Error(`decoder: ${model.info.arch} GGUF metadata maps to the hybrid config, but its SSM tensors are not wired to the engine yet; use the purrview-g32 export for hybrid models`);
+    const eo: EngineOptions = { ...opts, prefillChunk: undefined };
+    const dv = await Qwen3Engine.openDevice(eo);
+    const { device, adapter, hasF16, reduce } = dv;
+    try {
+      const e = new Qwen3Engine(device, model.cfg, model.tok, dv.opts, reduce, hasF16);
+      Qwen3Engine.noteTier(e, adapter, dv);
+      e.ggufInfo = model.info;
+      await e.loadGgufWeights(model);
+      e.allocate();
+      e.loadMs = performance.now() - t0;
+      return e;
+    } catch (err) {
+      try { device.destroy(); } catch { /* already destroyed or lost */ }
+      throw err;
+    }
+  }
+
+  /** Wall time of loadGguf (header, tokenizer, weight upload, buffers), ms; 0 for load(). */
+  loadMs = 0;
+
+  private async loadGgufWeights(m: GgufModel): Promise<void> {
+    const c = this.cfg, file = m.file, T = file.tensors;
+    const tensor = (name: string): GgufTensorInfo => { const t = T.get(name); if (!t) throw Error(`gguf: tensor ${name} is missing`); return t; };
+    let total = 0, loaded = 0;
+    for (const t of T.values()) if (/\.weight$/.test(t.name)) total += Math.max(0, t.byteLength);
+    const upload = (label: string, bytes: Uint8Array): GPUBuffer => {
+      const padded = bytes.length % 4 ? (() => { const p = new Uint8Array(Math.ceil(bytes.length / 4) * 4); p.set(bytes); return p; })() : bytes;
+      const b = this.buf('weight', { label, size: padded.length, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      this.device.queue.writeBuffer(b, 0, padded);
+      return b;
+    };
+    const mat = async (name: string, rowsWant: number, Kwant: number, permHeads = 0): Promise<GgmlMat> => {
+      const t = tensor(name);
+      if (t.ne.length !== 2) throw Error(`gguf: ${name} is not a matrix (ne ${t.ne.join('x')})`);
+      const [K, rows] = t.ne;
+      if (K !== Kwant || rows !== rowsWant) throw Error(`gguf: ${name} is ${K}x${rows}, the config needs ${Kwant}x${rowsWant}`);
+      gpuQuant(t.type);
+      let raw = await m.readRaw(t);
+      if (permHeads) raw = unpermuteRopeRows(raw, t.type, K, rows, permHeads);
+      const buf = upload(name, repackForGpu(t.type, raw));
+      loaded += t.byteLength; this.opts.onProgress?.({ phase: 'weights', loaded, total });
+      return { buf, type: t.type, rows, K };
+    };
+    const vec = async (name: string, n: number): Promise<GPUBuffer> => {
+      const v = await m.readF32(name);
+      if (v.length !== n) throw Error(`gguf: ${name} has ${v.length} values, expected ${n}`);
+      return upload(name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
+    };
+    const pair = (g: GgmlEntry, key: GPUBuffer): [GPUBuffer, GPUBuffer] => { this.ggml.set(key, g); return [key, key]; };
+    for (const n of ['attn_q.bias', 'attn_k.bias', 'attn_v.bias', 'attn_qkv.bias']) if (T.has('blk.0.' + n)) throw Error(`gguf: attention bias (${n}) is not supported by the engine`);
+    const emb = await mat('token_embd.weight', c.vocab, c.hidden);
+    this.embed = pair({ kind: 'mat', m: emb }, emb.buf);
+    if (c.tied) this.head = this.embed;
+    else { const h = await mat('output.weight', c.vocab, c.hidden); this.head = pair({ kind: 'mat', m: h }, h.buf); }
+    this.finalNorm = await vec('output_norm.weight', c.hidden);
+    const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
+    const permute = m.info.arch === 'llama';
+    for (let i = 0; i < c.layers; i++) {
+      const p = `blk.${i}.`, lt = denseLayerTensors(file, i);
+      const qkNormBuf = this.buf('weight', { label: `layers.${i}.qk_norm`, size: 2 * c.headDim * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+      if (c.qkNorm) {
+        const qn = await m.readF32(p + 'attn_q_norm.weight'), kn = await m.readF32(p + 'attn_k_norm.weight');
+        if (qn.length !== c.headDim || kn.length !== c.headDim) throw Error(`gguf: ${p}attn_q_norm / attn_k_norm are not head_dim ${c.headDim} long`);
+        const both = new Float32Array(2 * c.headDim); both.set(qn, 0); both.set(kn, c.headDim);
+        this.device.queue.writeBuffer(qkNormBuf, 0, both);
+      } else this.device.queue.writeBuffer(qkNormBuf, 0, new Float32Array(2 * c.headDim).fill(1));
+      let qkv: [GPUBuffer, GPUBuffer];
+      if (lt.fusedQkv) { const q = await mat(lt.qkv[0], qd + 2 * kvd, c.hidden); qkv = pair({ kind: 'mat', m: q }, q.buf); }
+      else {
+        const q = await mat(lt.qkv[0], qd, c.hidden, permute ? c.heads : 0), k = await mat(lt.qkv[1], kvd, c.hidden, permute ? c.kvHeads : 0), v = await mat(lt.qkv[2], kvd, c.hidden);
+        qkv = pair({ kind: 'qkv3', parts: [q, k, v] }, q.buf);
+      }
+      const o = await mat(p + 'attn_output.weight', c.hidden, qd);
+      let gateUp: [GPUBuffer, GPUBuffer];
+      if (lt.fusedGateUp) { const gu = await mat(lt.up, 2 * c.intermediate, c.hidden); gateUp = pair({ kind: 'gu2', gate: gu, up: gu, gateRow0: 0, upRow0: c.intermediate }, gu.buf); }
+      else { const g = await mat(lt.gate!, c.intermediate, c.hidden), u = await mat(lt.up, c.intermediate, c.hidden); gateUp = pair({ kind: 'gu2', gate: g, up: u, gateRow0: 0, upRow0: 0 }, g.buf); }
+      const dn = await mat(p + 'ffn_down.weight', c.hidden, c.intermediate);
+      const kvB = c.kvHeads * this.maxContext * c.headDim * 2;
+      const kvUsage = GPUBufferUsage.STORAGE | (resolvePrefixCacheOptions(this.opts.prefixCache) ? GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST : 0);
+      this.layers.push({ qkv, o: pair({ kind: 'mat', m: o }, o.buf), gateUp, down: pair({ kind: 'mat', m: dn }, dn.buf),
+        inNorm: await vec(p + 'attn_norm.weight', c.hidden), postNorm: await vec(p + 'ffn_norm.weight', c.hidden), qkNorm: qkNormBuf,
+        k: this.buf('kv', { label: p + 'k', size: kvB, usage: kvUsage }), v: this.buf('kv', { label: p + 'v', size: kvB, usage: kvUsage }) });
+    }
+    this.bytesLoaded = loaded;
+  }
+
+  /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
+  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean) {
+    const base = (type: number, m: GgmlMode, o16: boolean): GgmlGemvOpts => ({ type, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
+    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
+      const o = base(m.type, mode2, o16);
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
+      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, x, dst, u] : [m.buf, x, dst, u], ggmlGemvGrid(rowsN));
+    };
+    if (g.kind === 'mat') {
+      if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMV ${rows}x${K}`);
+      run(g.m, mode, rows, 0, false);
+    } else if (g.kind === 'qkv3') {
+      if (mode !== 'store') throw Error('decoder: the split q | k | v matrices are a store GEMV');
+      let off = 0;
+      for (const m of g.parts) { run(m, 'store', m.rows, off, false); off += m.rows; }
+      if (off !== rows) throw Error(`decoder: q | k | v rows ${off} do not match ${rows}`);
+    } else {
+      if (mode !== 'swiglu' || g.gate.K !== K) throw Error('decoder: the gate | up matrices are the swiglu GEMV');
+      run(g.gate, 'swiglu', rows, 0, out16, { m: g.up, r0: g.gateRow0, r1: g.upRow0 });
+    }
+  }
+
+  /** Embedding gather of `T` token ids into f32 rows of `out`. */
+  private encodeEmbed(pass: GPUComputePassEncoder | null, ids: GPUBuffer, out: GPUBuffer, T: number) {
+    const c = this.cfg, g = this.ggml.get(this.embed[0]);
+    if (g && g.kind === 'mat') {
+      const m = g.m;
+      this.dispatch(pass, this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type)), [m.buf, ids, out, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type))],
+        [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+      return;
+    }
+    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], ids, out, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
+      [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
   }
 
   /** createBuffer with the allocation recorded for vramReport(). */
@@ -963,6 +1123,7 @@ export class Qwen3Engine {
   // ---------------------------------------------------------------------------------- pipelines
   /** True when the tiled prefill attention fits this device's compute limits under the active reduce policy. */
   private tileFits(G: number): boolean {
+    if (!this.hasF16) return false; // the tiled kernel stages f16 tiles; the f32 tier takes the general kernel (packed u32 K tile, same bytes)
     const L = this.device.limits;
     return 256 <= L.maxComputeInvocationsPerWorkgroup && 256 <= L.maxComputeWorkgroupSizeX
       && attnTileStorageBytes(this.cfg.headDim, G, this.reduce) <= L.maxComputeWorkgroupStorageSize;
@@ -985,7 +1146,7 @@ export class Qwen3Engine {
   /** The decode attention pipeline for a layer whose KV scale group is `g` (0 = f16). */
   private decodeAttnPipe(g: number): GPUComputePipeline {
     const c = this.cfg, G = c.heads / c.kvHeads, U = this.opts.attnUnroll ?? 4;
-    return this.pipe(`attn-g${G}-u${U}-d${c.headDim}${this.kvq8Name(g)}`, () => attnDecodeWgsl(c.headDim, G, U, this.reduce, g));
+    return this.pipe(`attn-g${G}-u${U}-d${c.headDim}${this.kvq8Name(g)}`, () => attnDecodeWgsl(c.headDim, G, U, this.reduce, g, this.hasF16));
   }
 
   /** The attention prologue of every layer (RoPE or NoPE, partial rotary from the config). */
@@ -993,7 +1154,7 @@ export class Qwen3Engine {
     const c = this.cfg;
     return c.ropeLayers.map((r, li) => {
       const g = this.layerKv[li] ?? 0;
-      return this.pipe(`prologue-r${r ? c.rotaryDim : 0}-d${c.headDim}${this.kvq8Name(g)}`, () => prologueWgsl(c.headDim, c.qkNorm, c.rotaryDim, r, this.reduce, g));
+      return this.pipe(`prologue-r${r ? c.rotaryDim : 0}-d${c.headDim}${this.kvq8Name(g)}`, () => prologueWgsl(c.headDim, c.qkNorm, c.rotaryDim, r, this.reduce, g, this.hasF16));
     });
   }
 
@@ -1049,6 +1210,8 @@ export class Qwen3Engine {
    */
   private gemv(pass: GPUComputePassEncoder | null, role: 'qkv' | 'o' | 'gateUp' | 'down' | 'head', mode: GemvMode, w: [GPUBuffer, GPUBuffer],
     x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16 = false) {
+    const gg = this.ggml.size ? this.ggml.get(w[0]) : undefined;
+    if (gg) { this.gemvGgml(pass, gg, mode, x, dst, rows, K, C, out16); return; }
     const u = this.uniform(gemvParams(rows, K, this.cfg.eps, rows, K));
     if (this.w8.has(w[0])) {
       if (mode === 'swiglu' || out16) throw Error('decoder: an 8 bit matrix is only used by the down projection (store / add)');
@@ -1078,13 +1241,12 @@ export class Qwen3Engine {
     const c = this.cfg, d = this.device, B = this.bufs;
     const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, qkvRows = qd + 2 * kvd;
     const pass = this.rec ? null : enc!.beginComputePass();
-    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, C, 0, 0]).buffer)],
-      [Math.ceil((C * c.hidden) / 4 / 64), 1, 1]);
+    this.encodeEmbed(pass, B.ids, B.x, C);
     const pros = this.prologues();
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = c.rotaryDim; }
     const proUni = this.uniform(proU);
     const att = (li: number) => this.decodeAttnPipe(this.layerKv[li] ?? 0);
-    const mrg = this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(true, c.headDim, this.opts.mergeUnroll ?? 1));
+    const mrg = this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(this.hasF16, c.headDim, this.opts.mergeUnroll ?? 1));
     const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
     const attUni = this.uniform(attU);
     const attGrid: [number, number, number] = [Math.ceil((pos0 + C) / this.attnChunk), c.kvHeads, C];
@@ -1138,23 +1300,35 @@ export class Qwen3Engine {
     this.dispatch(pass, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [1, 1, 1]);
   }
 
-  /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. Returns the active encoder (unchanged on fast-sg32-f16; per-chunk submitted on portable hybrid tiers). */
+  /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. Returns the active encoder (unchanged on fast-sg32-f16; on the portable tiers it is the encoder of the last per-chunk submit, for dense and hybrid models alike). */
   private encodePrefill(enc: GPUCommandEncoder, ids: number[], snap: { at: number; buf: GPUBuffer } | null = null): GPUCommandEncoder {
     const step = this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS;
     if (this.hy) return this.encodePrefillHybrid(enc, ids, step, snap);
-    for (let s = 0; s < ids.length; s += step) {
-      const part = ids.slice(s, s + step);
+    // Windows WDDM kills a queue submit that runs past about 2 s (TDR). On the portable tiers a long prompt is cut into <= portablePrefillSubmitChunk
+    // token submits (default 64, min 8), one device.queue.submit() each; fast-sg32-f16 keeps one encoder for the whole prompt, as before.
+    const splitPortable = this.isPortableTier, cap = splitPortable ? this.portableSubmitChunk() : Infinity;
+    const effStep = Math.min(step, cap);
+    let sinceSubmit = 0;
+    for (let s = 0; s < ids.length; s += effStep) {
+      const part = ids.slice(s, s + effStep);
       // ids for this chunk go in through a copy so the encoder stays ordered with earlier chunks.
       const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
       new Uint32Array(staging.getMappedRange()).set(part); staging.unmap();
       enc.copyBufferToBuffer(staging, 0, this.bufs.ids, 0, part.length * 4);
-      const last = s + step >= ids.length;
+      const last = s + effStep >= ids.length;
       // Remainders of up to 8 tokens go through the GEMV columns: one 64-token GEMM tile costs
       // several times a C <= 8 GEMV pass. The GEMV path has no last-layer pruning; it is only ever
-      // the final chunk here, and its columns all feed the head's last one anyway.
-      if (this.opts.prefillChunk && part.length > PREFILL_GEMV_COLS) this.encodeGemmColumns(enc, part.length, this.pos, last);
+      // the final chunk here, and its columns all feed the head's last one anyway. GGUF models always take the GEMV columns.
+      if (this.opts.prefillChunk && part.length > PREFILL_GEMV_COLS && !this.ggml.size) this.encodeGemmColumns(enc, part.length, this.pos, last);
       else this.encodeGemvColumns(enc, part.length, this.pos, last);
       this.pos += part.length;
+      sinceSubmit += part.length;
+      if (splitPortable && !last && sinceSubmit >= cap) {
+        this.device.queue.submit([enc.finish()]);
+        this.uniUsed = 0;
+        enc = this.device.createCommandEncoder();
+        sinceSubmit = 0;
+      }
     }
     return enc;
   }
@@ -1587,8 +1761,7 @@ export class Qwen3Engine {
     const c = this.cfg, B = this.bufs;
     const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, qkvRows = qd + 2 * kvd;
     const pass = this.rec ? null : enc!.beginComputePass();
-    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], B.ids, B.x, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
-      [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+    this.encodeEmbed(pass, B.ids, B.x, T);
     const pros = this.prologues();
     const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = pos0; u[3] = this.maxContext; f[4] = c.eps; u[5] = qkvRows; u[6] = c.rotaryDim; }
     const proUni = this.uniform(proU);
@@ -1604,7 +1777,7 @@ export class Qwen3Engine {
     const att = (li: number) => {
       const kq8 = this.layerKv[li] ?? 0;
       return tiled ? this.pipe(`attn-tile-g${G}-d${c.headDim}-o16${this.kvq8Name(kq8)}`, () => attnTileWgsl(c.headDim, G, true, this.reduce, kq8))
-        : this.pipe(`attn-prefill-g${G}-${ao.BQ}-${ao.BK}-${ao.qGlobal}-${ao.vGlobal}-d${c.headDim}${this.kvq8Name(kq8)}`, () => attnPrefillWgsl(c.headDim, G, ao.BQ, ao.BK, ao.qGlobal, ao.vGlobal, this.reduce, kq8));
+        : this.pipe(`attn-prefill-g${G}-${ao.BQ}-${ao.BK}-${ao.qGlobal}-${ao.vGlobal}-d${c.headDim}${this.kvq8Name(kq8)}`, () => attnPrefillWgsl(c.headDim, G, ao.BQ, ao.BK, ao.qGlobal, ao.vGlobal, this.reduce, kq8, this.hasF16));
     };
     const attGroups = tiled ? Math.ceil(T / attnTileTokens(G)) : Math.ceil(T / ao.BQ);
     const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = this.maxContext; u[2] = pos0; u[3] = T; f[5] = 1 / Math.sqrt(c.headDim); }
@@ -1624,7 +1797,7 @@ export class Qwen3Engine {
         const dUni = this.uniform(dU);
         const xCol: GPUBufferBinding = { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 };
         this.dispatch(pass, dAtt, [{ buffer: B.q, offset: col * qd * 4, size: qd * 4 }, L.k, L.v, B.part, dUni], [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1]);
-        this.dispatch(pass, this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(true, c.headDim, this.opts.mergeUnroll ?? 1)), [B.part, B.a16, dUni], [c.heads, 1, 1]);
+        this.dispatch(pass, this.pipe(`attn-merge-16-d${c.headDim}${this.opts.mergeUnroll && this.opts.mergeUnroll > 1 ? '-u' + this.opts.mergeUnroll : ''}`, () => ATTN_MERGE_WGSL(this.hasF16, c.headDim, this.opts.mergeUnroll ?? 1)), [B.part, B.a16, dUni], [c.heads, 1, 1]);
         this.gemv(pass, 'o', 'add', L.o, { buffer: B.a16 }, xCol, c.hidden, qd, 1);
         this.castNorm(pass, xCol, c.hidden, 1, L.postNorm);
         this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, 1, true);

@@ -77,7 +77,22 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 `;
 
 /** The K / V store of the prologue: f16 rows (the shipped text, `q8g` 0) or q8_0 head rows with groups of `q8g` (kvQuant.ts). */
-function prologueStore(D: number, q8g: number): string {
+function prologueStore(D: number, q8g: number, f16 = true): string {
+  if (!q8g && !f16) {
+    // portable-wg-f32: K / V rows are packed f16 pairs in a u32 cache (pack2x16float, low half = even element): the final values go through
+    // `vals` (barrier first, so every rope read of it is done), then each even thread packs its pair. Barriers sit outside every branch.
+    return `if (head < params.nq) {
+    qOut[c * params.nq * ${D}u + head * ${D}u + d] = v;
+  }
+  workgroupBarrier();
+  vals[d] = v;
+  workgroupBarrier();
+  if (head >= params.nq && (d & 1u) == 0u) {
+    let pk = pack2x16float(vec2<f32>(vals[d], vals[d + 1u]));
+    if (isK) { kc[((head - params.nq) * params.maxCtx + pos) * ${D / 2}u + (d >> 1u)] = pk; }
+    else { vc[((head - params.nq - params.nkv) * params.maxCtx + pos) * ${D / 2}u + (d >> 1u)] = pk; }
+  }`;
+  }
   if (!q8g) {
     return `if (head < params.nq) {
     qOut[c * params.nq * ${D}u + head * ${D}u + d] = v;
@@ -100,8 +115,9 @@ ${q8StoreTail(D, q8g, (isK) => (isK ? 'kc' : 'vc'), `(select(head - params.nq - 
  * rotate-half RoPE from a host-computed cos/sin table; q goes to qOut (f32), k to the f16 K cache.
  * v heads: straight to the f16 V cache. Cache layout per layer: [kvHead][maxCtx][D].
  */
-export function prologueWgsl(D: number, qkNorm: boolean, rotary = D, rope = true, reduce: ReduceMode = 'subgroup', q8g = 0): string {
-  if (reduce === 'workgroup') return prologueWgWgsl(D, qkNorm, rotary, rope, q8g);
+export function prologueWgsl(D: number, qkNorm: boolean, rotary = D, rope = true, reduce: ReduceMode = 'subgroup', q8g = 0, f16 = true): string {
+  if (reduce === 'workgroup') return prologueWgWgsl(D, qkNorm, rotary, rope, q8g, f16);
+  if (!f16) throw Error('prologue: the f32 tier (no shader-f16) uses the workgroup reduction');
   // Partial rotary (Phi): rotate-half over the first `rotary` dims, the rest pass through. NoPE layers
   // (SmolLM3) skip the rotation.
   const half = rotary / 2;
@@ -149,18 +165,18 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
 }
 
 /** The prologue with the sum of squares reduced in workgroup memory: one tree over all D threads. */
-function prologueWgWgsl(D: number, qkNorm: boolean, rotary: number, rope: boolean, q8g = 0): string {
+function prologueWgWgsl(D: number, qkNorm: boolean, rotary: number, rope: boolean, q8g = 0, f16 = true): string {
+  if (!f16 && q8g) throw new Error('prologue: kvQuant q8_0 needs shader-f16 (not available on portable-wg-f32)');
   if (!Number.isInteger(D) || D < 2 || (D & (D - 1)) !== 0) {
     throw new Error(`prologueWgWgsl: headDim must be a power of two >= 2, got ${D}`);
   }
   const half = rotary / 2;
   return /* wgsl */ `
-enable f16;
-struct P { nq: u32, nkv: u32, pos0: u32, maxCtx: u32, eps: f32, qkvStride: u32, rotary: u32, p1: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, nkv: u32, pos0: u32, maxCtx: u32, eps: f32, qkvStride: u32, rotary: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> qkv: array<f32>;
 @group(0) @binding(1) var<storage, read_write> qOut: array<f32>;
-@group(0) @binding(2) var<storage, read_write> kc: array<${q8g ? 'u32' : 'f16'}>;
-@group(0) @binding(3) var<storage, read_write> vc: array<${q8g ? 'u32' : 'f16'}>;
+@group(0) @binding(2) var<storage, read_write> kc: array<${q8g || !f16 ? 'u32' : 'f16'}>;
+@group(0) @binding(3) var<storage, read_write> vc: array<${q8g || !f16 ? 'u32' : 'f16'}>;
 @group(0) @binding(4) var<storage, read> rope: array<vec2<f32>>;
 @group(0) @binding(5) var<storage, read> nw: array<f32>;
 @group(0) @binding(6) var<uniform> params: P;
@@ -190,7 +206,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     let other = vals[select(d + ${half}u, d - ${half}u, d >= ${half}u)];
     v = select(v * cs.x - other * cs.y, v * cs.x + other * cs.y, d >= ${half}u);
   }` : `let keep = rope[0].x * 0.0 + f32(params.rotary) * 0.0; v = v + keep;`}
-  ${prologueStore(D, q8g)}
+  ${prologueStore(D, q8g, f16)}
 }
 `;
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Public surface of the decoder family engine: Llama 3.2, Qwen3, Phi-4-mini and SmolLM3 over
-// purrview-g32 weights (tools/export_g32.py). The model comes from the served config.json.
+// purrview-g32 weights (tools/export_g32.py), or straight from a standard .gguf (loadGguf). The model comes from the served
+// config.json, or from the GGUF's own metadata.
 import { Qwen3Engine, type EngineOptions } from './engine';
 export {
   Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions, isSubgroupSizeSupported,
@@ -47,3 +48,21 @@ export {
   parseScoreHead, applyScoreHead, f16ToF32,
   type LinearScoreHead,
 } from './scoreHead';
+
+// Direct GGUF loading (src/decoder/gguf): standard Hugging Face `.gguf` files with no export step; the weights stay in GGML blocks on the GPU.
+import type { GgufSource } from './gguf/reader';
+import type { GgufLoadOptions } from './gguf/load';
+export {
+  parseGguf, toByteSource, bytesSource, blobSource, httpRangeSource, GGML, GGML_TYPES, ggmlTypeName, rowBytes, type GgufSource, type GgufFile, type GgufTensorInfo, type ByteSource,
+} from './gguf/reader';
+export { ggufToConfig, GGUF_DENSE_ARCHS, GGUF_HYBRID_ARCHS, type GgufModelInfo } from './gguf/config';
+export { ggufTokenizer, preTokenizerFor } from './gguf/tokenizer';
+export { loadGgufModel, unpermuteRopeRows, type GgufModel, type GgufLoadOptions } from './gguf/load';
+export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
+export { ggmlGemvWgsl, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts } from './gguf/wgsl';
+export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
+
+/** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs through the GEMV columns. */
+export function loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
+  return Qwen3Engine.loadGguf(source, { draft: 0, ...opts });
+}
