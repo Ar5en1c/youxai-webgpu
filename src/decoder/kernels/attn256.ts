@@ -79,6 +79,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   }` : `if (isQ) {
     qOut[(t * nq + slot) * 256u + d] = v;
   } else {
+    workgroupBarrier();
     vals[d] = v;
     workgroupBarrier();
     if (d < 128u) {

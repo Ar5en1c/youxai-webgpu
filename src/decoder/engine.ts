@@ -2173,7 +2173,7 @@ export class Qwen3Engine {
     this.loraParked.delete(id ?? '');
     this.passes = next?.passes ?? new Map(); this.rollOps = next?.rollOps ?? new Map(); this.passColDyn = next?.passColDyn ?? new Map();
     this.activeLora = id;
-    this.releaseGres(); this.mtpChain = null;
+    this.releaseGres(); this.mtpChain = null; this.mtpTrack.invalidate();
     this.pos = 0; this.cached.length = 0; this.ropeOff = 0;
     this.discardPendingDelta();
   }

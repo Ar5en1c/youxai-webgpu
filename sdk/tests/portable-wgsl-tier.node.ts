@@ -172,6 +172,13 @@ export async function main(): Promise<number> {
     assert(hasF16Ops(wordWgsl({ rowsPerWg: 4, unroll: 4, C: 1, mode: 'store' }, 'subgroup', true)), 'wordWgsl f16 must keep f16');
   });
 
+  await check('portable-wg-f32 attn256 prologue: uniform barrier separates RoPE reads from pack2x16float staging write', () => {
+    for (const hasGate of [false, true]) {
+      const code = attn256PrologueWgsl(hasGate, false);
+      assert(/else\s*\{\s*workgroupBarrier\(\);\s*vals\[d\]\s*=\s*v;\s*workgroupBarrier\(\);/.test(code), `attn256PrologueWgsl(${hasGate}, false) missing pre-write workgroupBarrier before vals[d] = v`);
+    }
+  });
+
   console.log(`\nportable-wgsl-tier: ${passed} passed, ${failed} failed`);
   return failed ? 1 : 0;
 }
