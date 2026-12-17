@@ -81,6 +81,8 @@ const TIERS = [
   { name: 'portable-wg-f32', opts: { reduce: 'workgroup', precision: 'f32', maxContext: 2048 }, xf16: false, reduce: 'workgroup', feats: [] },
 ];
 const PERF_ONLY = process.env.PERF_ONLY === '1';
+// PERF_ALL=1 also runs the decode / cold / cached TTFT block on the two portable tiers (the f32 tier tiles its prefill GEMM differently).
+if (process.env.PERF_ALL === '1') for (const t of TIERS) t.perf = true;
 const results = [];
 for (const tier of TIERS) {
   const e0 = consoleErrors.length, p0 = pageErrors.length;

@@ -1,0 +1,891 @@
+{
+  "commitBase": "1ea8bc0",
+  "branch": "feat/ggml-split-swiglu-prefill-speedup",
+  "verdict": "The 20% claimed from the r8 LoRA run is a prefix cache artifact, not a kernel effect. Split SwiGLU is not faster than fused. One real win: f32 tier store/add tile 64x32.",
+  "loraColdTtftRerun": {
+    "note": "bench-lora-bonsai2-chrome.mjs, fast tier, with lastReusedTokens recorded per cold run",
+    "coldTtft": {
+      "null": {
+        "runs": [
+          4517.099999964237,
+          4498.900000035763,
+          4464.400000035763
+        ],
+        "median": 4498.900000035763,
+        "reusedTokens": [
+          0,
+          0,
+          0
+        ]
+      },
+      "r8": {
+        "runs": [
+          3725.5,
+          3709.800000011921,
+          3719.300000011921
+        ],
+        "median": 3719.300000011921,
+        "reusedTokens": [
+          400,
+          400,
+          400
+        ]
+      },
+      "r32": {
+        "runs": [
+          5093.099999964237,
+          5093.299999952316,
+          5146.699999988079
+        ],
+        "median": 5093.299999952316,
+        "reusedTokens": [
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "splitSwigluEndToEnd2B": {
+    "note": "engine A/B, fast-sg32-f16, 1630 token cold TTFT ms, alternating fused / split / fused / split, no LoRA",
+    "fused": [
+      [
+        4509.199999988079,
+        4512.799999952316,
+        4507.5
+      ],
+      [
+        4498.899999976158,
+        4503.299999952316,
+        4501.599999964237
+      ]
+    ],
+    "split": [
+      [
+        4536.699999988079,
+        4568.100000023842,
+        4550.600000023842
+      ],
+      [
+        4530.5,
+        4538.599999964237,
+        4546
+      ]
+    ]
+  },
+  "microbenchT64": {
+    "note": "bench-q2-gemm-chrome.mjs TILES=64x32,32x64,32x32,64x16,48x48 TOKENS=64, Q2_0, Bonsai-2-4B shapes. portable-wg-f32 swiglu rows for 64x32, 32x64, 48x48 exceed 16384 B workgroup memory, the pipeline failed validation, their times are not valid.",
+    "tiers": [
+      {
+        "tier": "fast-sg32-f16",
+        "rows": [
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 2.2178571415799007,
+            "tflops": 1.2103370003749598
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 2.282142856291362,
+            "tflops": 1.1762430001258815
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 2.4214285718543187,
+            "tflops": 1.1085830039348772
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 2.460714284862791,
+            "tflops": 1.09088429181435
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 2.7035714302744185,
+            "tflops": 0.9928920427035035
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 3.6000000004257475,
+            "tflops": 0.745654044356261
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "fused-swiglu",
+            "msPerDispatch": 4.912000000476837,
+            "tflops": 1.2296005210532737
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "split-2store+silumul",
+            "msPerDispatch": 5.06,
+            "tflops": 1.1936359209486167
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 4.82,
+            "tflops": 1.2530700746887966
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 5.815999999046325,
+            "tflops": 1.0384796700464876
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 5.1479999995231625,
+            "tflops": 1.1732318882205597
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 5.415999999046326,
+            "tflops": 1.115176839191934
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 8.151999998092652,
+            "tflops": 0.7408976645501901
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 2.6360000014305114,
+            "tflops": 1.1456369037788896
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 2.66,
+            "tflops": 1.1353003308270677
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 2.8440000009536743,
+            "tflops": 1.0618491135679824
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 2.8439999985694886,
+            "tflops": 1.061849114458153
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 3.1320000004768374,
+            "tflops": 0.9642078159451564
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 4.323999998569488,
+            "tflops": 0.6984039965307759
+          }
+        ],
+        "errs": []
+      },
+      {
+        "tier": "portable-wg-f16",
+        "rows": [
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 2.2249999982970103,
+            "tflops": 1.2064514885638538
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 2.2928571424313953,
+            "tflops": 1.1707465372890404
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 2.4178571424313953,
+            "tflops": 1.1102204976844146
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 2.4750000004257475,
+            "tflops": 1.0845877008235312
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 2.710714286991528,
+            "tflops": 0.9902757265426216
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 3.614285713859967,
+            "tflops": 0.7427067953444046
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "fused-swiglu",
+            "msPerDispatch": 4.927999999523163,
+            "tflops": 1.2256083118069026
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "split-2store+silumul",
+            "msPerDispatch": 5.035999999046326,
+            "tflops": 1.1993244164304535
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 4.824000000953674,
+            "tflops": 1.2520310445286007
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 5.876000001430511,
+            "tflops": 1.0278757247327455
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 5.14,
+            "tflops": 1.1750579299610897
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 5.42,
+            "tflops": 1.1143538302583027
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 8.16,
+            "tflops": 0.740171294117647
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 2.6360000014305114,
+            "tflops": 1.1456369037788896
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 2.672000000476837,
+            "tflops": 1.1302016764450142
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 2.852000000476837,
+            "tflops": 1.0588705748580265
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 2.8440000009536743,
+            "tflops": 1.0618491135679824
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 3.124000000953674,
+            "tflops": 0.9666769779379338
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 4.315999999046325,
+            "tflops": 0.6996985358357934
+          }
+        ],
+        "errs": []
+      },
+      {
+        "tier": "portable-wg-f32",
+        "rows": [
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 3.864285713859967,
+            "tflops": 0.6946573723501014
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 3.1999999987227574,
+            "tflops": 0.8388608003348215
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 3.5,
+            "tflops": 0.7669584457142857
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 3.864285713859967,
+            "tflops": 0.6946573723501014
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 4.0642857147114615,
+            "tflops": 0.6604738811258923
+          },
+          {
+            "shape": "attn_qkv store 8192x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 5.017857142857143,
+            "tflops": 0.5349603393594305
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "fused-swiglu",
+            "msPerDispatch": 7.563999998569488,
+            "tflops": 0.7984925649315511
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "split-2store+silumul",
+            "msPerDispatch": 8.76,
+            "tflops": 0.6894746301369864
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 0.028000001907348634,
+            "tflops": 215.7070481632663
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 0.016000001430511473,
+            "tflops": 377.48732625000304
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 7.563999998569488,
+            "tflops": 0.7984925649315511
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 7.344000000953674,
+            "tflops": 0.8224125489128113
+          },
+          {
+            "shape": "gate|up swiglu 9216x2560",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 0.008000001907348633,
+            "tflops": 754.9745400000428
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "generic-tiled",
+            "msPerDispatch": 4.387999999523163,
+            "tflops": 0.6882176117429736
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x32",
+            "msPerDispatch": 3.7039999985694885,
+            "tflops": 0.8153074733170375
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x64",
+            "msPerDispatch": 4.04,
+            "tflops": 0.7474997227722773
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-32x32",
+            "msPerDispatch": 4.388000001907349,
+            "tflops": 0.6882176113690357
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-64x16",
+            "msPerDispatch": 4.616000001430511,
+            "tflops": 0.6542241939047064
+          },
+          {
+            "shape": "ffn_down add 2560x9216",
+            "T": 64,
+            "kernel": "tile-48x48",
+            "msPerDispatch": 5.987999999523163,
+            "tflops": 0.5043251303006815
+          }
+        ],
+        "errs": [
+          "The total use of workgroup storage (18432 bytes) is larger than the maximum allowed (16384 bytes). This adapter supports a higher maxComputeWorkgroupStorageSize of 32768, which can be specified in requiredLimits when calling requestDevice(). Limits differ by hardware, so always check the adapter limits prior to requesting a higher limit.\n - While initializing [ComputePipeline (unlabeled)]\n - While calling [Device].CreateComputePipeline([ComputePipelineDescriptor]).\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While Validating GetBindGroupLayout (0) on [Invalid ComputePipeline (unlabeled)]\n",
+          "[Invalid BindGroupLayout (unlabeled)] is invalid due to a previous error.\n - While validating [BindGroupDescriptor] against [Invalid BindGroupLayout (unlabeled)]\n - While calling [Device].CreateBindGroup([BindGroupDescriptor]).\n",
+          "The total use of workgroup storage (23040 bytes) is larger than the maximum allowed (16384 bytes). This adapter supports a higher maxComputeWorkgroupStorageSize of 32768, which can be specified in requiredLimits when calling requestDevice(). Limits differ by hardware, so always check the adapter limits prior to requesting a higher limit.\n - While initializing [ComputePipeline (unlabeled)]\n - While calling [Device].CreateComputePipeline([ComputePipelineDescriptor]).\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While Validating GetBindGroupLayout (0) on [Invalid ComputePipeline (unlabeled)]\n",
+          "[Invalid BindGroupLayout (unlabeled)] is invalid due to a previous error.\n - While validating [BindGroupDescriptor] against [Invalid BindGroupLayout (unlabeled)]\n - While calling [Device].CreateBindGroup([BindGroupDescriptor]).\n",
+          "The total use of workgroup storage (20736 bytes) is larger than the maximum allowed (16384 bytes). This adapter supports a higher maxComputeWorkgroupStorageSize of 32768, which can be specified in requiredLimits when calling requestDevice(). Limits differ by hardware, so always check the adapter limits prior to requesting a higher limit.\n - While initializing [ComputePipeline (unlabeled)]\n - While calling [Device].CreateComputePipeline([ComputePipelineDescriptor]).\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While Validating GetBindGroupLayout (0) on [Invalid ComputePipeline (unlabeled)]\n",
+          "[Invalid BindGroupLayout (unlabeled)] is invalid due to a previous error.\n - While validating [BindGroupDescriptor] against [Invalid BindGroupLayout (unlabeled)]\n - While calling [Device].CreateBindGroup([BindGroupDescriptor]).\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n",
+          "[Invalid ComputePipeline (unlabeled)] is invalid due to a previous error.\n - While encoding [ComputePassEncoder (unlabeled)].SetPipeline([Invalid ComputePipeline (unlabeled)]).\n - While finishing [CommandEncoder (unlabeled)].\n",
+          "[Invalid CommandBuffer] is invalid due to a previous error.\n - While calling [Queue].Submit([[Invalid CommandBuffer]])\n"
+        ]
+      }
+    ]
+  },
+  "before2B": {
+    "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+    "modelBytes": 546689504,
+    "when": "2026-12-17T09:43:33.208Z",
+    "tiers": {
+      "fast-sg32-f16": {
+        "decodeToksMedian": 56.75065367305371,
+        "decodeRuns": [
+          56.64126212212735,
+          56.75065367305371,
+          56.78270951650769
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          4497.400000035763,
+          4493.800000011921,
+          4505.600000023842
+        ],
+        "coldTtftMsMedian": 4497.400000035763,
+        "cachedHitTtftMsMedian": 732,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f16": {
+        "decodeToksMedian": 38.66240233198269,
+        "decodeRuns": [
+          38.66240233198269,
+          38.93747579139621,
+          38.58897688729999
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          4442.5,
+          4444.800000011921,
+          4463.099999964237
+        ],
+        "coldTtftMsMedian": 4444.800000011921,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f32": {
+        "decodeToksMedian": 37.52971921473535,
+        "decodeRuns": [
+          37.44363850225446,
+          37.52971921473535,
+          37.53340669741191
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          6508,
+          6505.900000035763,
+          6514.300000011921
+        ],
+        "coldTtftMsMedian": 6508,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      }
+    },
+    "env": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+  },
+  "after2B": {
+    "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+    "modelBytes": 546689504,
+    "when": "2026-12-17T09:47:46.447Z",
+    "tiers": {
+      "fast-sg32-f16": {
+        "decodeToksMedian": 56.711897622064825,
+        "decodeRuns": [
+          56.634544106745736,
+          56.732111563452726,
+          56.711897622064825
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          4513.400000035763,
+          4513.699999988079,
+          4482.399999976158
+        ],
+        "coldTtftMsMedian": 4513.400000035763,
+        "cachedHitTtftMsMedian": 730.3000000119209,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f16": {
+        "decodeToksMedian": 38.76598335701238,
+        "decodeRuns": [
+          38.862212093988916,
+          38.76598335701238,
+          38.72040220555028
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          4486.299999952316,
+          4454.800000011921,
+          4471.699999988079
+        ],
+        "coldTtftMsMedian": 4471.699999988079,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f32": {
+        "decodeToksMedian": 37.617678339042556,
+        "decodeRuns": [
+          37.56884343036979,
+          37.617678339042556,
+          37.61916016666788
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          6011.399999976158,
+          6012.399999976158,
+          6028.900000035763
+        ],
+        "coldTtftMsMedian": 6012.399999976158,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      }
+    },
+    "env": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+  },
+  "before4B": {
+    "model": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+    "modelBytes": 1212103520,
+    "when": "2026-12-17T09:57:22.855Z",
+    "tiers": {
+      "fast-sg32-f16": {
+        "decodeToksMedian": 28.210202936124926,
+        "decodeRuns": [
+          28.175247086590943,
+          28.210202936124926,
+          28.213536588918974
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          11050.099999964237,
+          11040.100000023842,
+          11048.600000023842
+        ],
+        "coldTtftMsMedian": 11048.600000023842,
+        "cachedHitTtftMsMedian": 1759.2000000476837,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f16": {
+        "decodeToksMedian": 20.154907878429057,
+        "decodeRuns": [
+          20.165121729740875,
+          20.06197153510845,
+          20.154907878429057
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          11080.199999988079,
+          11087.300000011921,
+          11080
+        ],
+        "coldTtftMsMedian": 11080.199999988079,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f32": {
+        "decodeToksMedian": 19.511298165348812,
+        "decodeRuns": [
+          19.530850563357827,
+          19.50352799427122,
+          19.511298165348812
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          16749.80000001192,
+          16752.30000001192,
+          16768.100000023842
+        ],
+        "coldTtftMsMedian": 16752.30000001192,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      }
+    },
+    "env": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+  },
+  "after4B": {
+    "model": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+    "modelBytes": 1212103520,
+    "when": "2026-12-17T10:06:47.448Z",
+    "tiers": {
+      "fast-sg32-f16": {
+        "decodeToksMedian": 28.233972416294442,
+        "decodeRuns": [
+          28.10559463192927,
+          28.233972416294442,
+          28.247752011258655
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          11060.300000011921,
+          11060,
+          11060
+        ],
+        "coldTtftMsMedian": 11060,
+        "cachedHitTtftMsMedian": 1758.0999999642372,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f16": {
+        "decodeToksMedian": 20.186433870908218,
+        "decodeRuns": [
+          20.186433870908218,
+          20.090459661302198,
+          20.22341045052676
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          11071.5,
+          11075.800000011921,
+          11092.099999964237
+        ],
+        "coldTtftMsMedian": 11075.800000011921,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      },
+      "portable-wg-f32": {
+        "decodeToksMedian": 19.46695204606839,
+        "decodeRuns": [
+          19.43921428934914,
+          19.496560031102348,
+          19.46695204606839
+        ],
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          15435.700000047684,
+          15437.099999964237,
+          15418.399999976158
+        ],
+        "coldTtftMsMedian": 15435.700000047684,
+        "cachedHitTtftMsMedian": null,
+        "kat": "173/173",
+        "parity": "12/12",
+        "dawnErrors": 0,
+        "validationErrors": 0,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "wasmCalls": 0
+      }
+    },
+    "env": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "chrome": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+  },
+  "qwen3_0_6b": "not run (optional); the fast and portable-f16 tiles are unchanged, so no change is expected there"
+}

@@ -2019,7 +2019,7 @@ export class Qwen3Engine {
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, { buffer: x16 }, K, T, m.rot)) : x16;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0, T }));
-      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16));
+      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16, mode2));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMM ${rows}x${K}`);

@@ -90,7 +90,7 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
       const u = mk(new Uint8Array(ggmlGemvParams({ rows: R, K, type, type2: mixedPair ? type2 : undefined, xStride: K, dstStride: R, rowOff0: 0, rowOff1: 0, T: C })), GPUBufferUsage.UNIFORM);
       const entries = sw ? [wb, wb2!, xb, dst, u] : [wb, xb, dst, u];
       if (kernel === 'gemv') { const go = { type, type2: mixedPair ? type2 : undefined, C, mode, xf16: o.xf16, out16, reduce: o.reduce }; run(ggmlGemvWgsl(go), entries, ggmlGemvGrid(Math.ceil(R / ggmlGemvRowTile(go)))); }
-      else run(ggmlGemmWgsl({ type, type2: mixedPair ? type2 : undefined, mode, xf16: o.xf16, out16 }), entries, ggmlGemmGrid(R, C, o.xf16));
+      else run(ggmlGemmWgsl({ type, type2: mixedPair ? type2 : undefined, mode, xf16: o.xf16, out16 }), entries, ggmlGemmGrid(R, C, o.xf16, mode));
       let got: Float32Array;
       if (out16) {
         const raw = await read(dst, dstElems * 2 + 8);

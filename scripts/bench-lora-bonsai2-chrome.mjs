@@ -254,7 +254,7 @@ for (const tier of TIERS) {
         isolated: reused.r8_first === 400 && reused.null === 0 && reused.r32 === 0, hitUnderSameAdapter: reused.r8_first === 400 };
       // cold TTFT (1630 tokens) with the adapters active, median of 3
       const cold = {};
-      for (const m of [null, 'r8', 'r32']) { eng.setActiveLora(m); const xs = []; await gen(li, 1); for (let i = 0; i < 3; i++) { eng.reset(); xs.push((await gen(li, 1)).ttftMs); } cold[m ?? 'null'] = { runs: xs, median: med(xs) }; }
+      for (const m of [null, 'r8', 'r32']) { eng.setActiveLora(m); const xs = [], reused = []; await gen(li, 1); for (let i = 0; i < 3; i++) { eng.reset(); xs.push((await gen(li, 1)).ttftMs); reused.push(eng.lastReusedTokens); } cold[m ?? 'null'] = { runs: xs, median: med(xs), reusedTokens: reused }; }
       eng.setActiveLora(null);
       lora.coldTtft = cold;
     }

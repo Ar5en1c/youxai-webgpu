@@ -33,6 +33,8 @@ const ALL_TIERS = [
   { name: 'portable-wg-f16', xf16: true, feats: ['shader-f16'] },
   { name: 'portable-wg-f32', xf16: false, feats: [] },
 ];
+const TILES = (process.env.TILES ?? '').split(',').filter(Boolean).map((t) => { const [BM, BN] = t.split('x').map(Number); return { BM, BN }; });
+for (const t of ALL_TIERS) t.tiles = TILES;
 const want = process.env.TIERS ? process.env.TIERS.split(',') : ALL_TIERS.map((t) => t.name);
 const TOKENS = (process.env.TOKENS ?? '64').split(',').map(Number);
 // Ternary-Bonsai-2-4B prefill shapes: [label, mode, rows, K]
@@ -55,13 +57,31 @@ for (const tier of ALL_TIERS.filter((t) => want.includes(t.name))) {
       const db = dev.createBuffer({ size: (T * R + 8) * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
       const pu = dev.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       dev.queue.writeBuffer(pu, 0, dec.ggmlGemvParams({ rows: R, K, type: 42, xStride: K, dstStride: R, T }));
-      const go = { type: 42, mode, xf16: tier.xf16, out16: mode === 'swiglu' && tier.xf16 };
-      const kernels = [['generic-tiled', dec.ggmlGemmWgsl(go), dec.ggmlGemmGrid(R, T, tier.xf16)]];
-      for (const [name, code, grid] of kernels) {
-        const p = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code }), entryPoint: 'main' } });
-        const bg = dev.createBindGroup({ layout: p.getBindGroupLayout(0), entries: (w2 ? [w, w2, xb, db, pu] : [w, xb, db, pu]).map((b, k) => ({ binding: k, resource: { buffer: b } })) });
+      const mk = (code) => dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code }), entryPoint: 'main' } });
+      const mkbg = (p, bufs) => dev.createBindGroup({ layout: p.getBindGroupLayout(0), entries: bufs.map((b, k) => ({ binding: k, resource: { buffer: b } })) });
+      // each kernel is a list of [pipeline, bindGroup, grid] dispatched back to back (the split SwiGLU is two store GEMMs and a silu-mul)
+      const kernels = [];
+      if (mode === 'swiglu') {
+        const fp = mk(dec.ggmlGemmWgsl({ type: 42, mode, xf16: tier.xf16, out16: tier.xf16 }));
+        kernels.push(['fused-swiglu', [[fp, mkbg(fp, [w, w2, xb, db, pu]), dec.ggmlGemmGrid(R, T, tier.xf16, 'swiglu')]]]);
+        const sp = mk(dec.ggmlGemmWgsl({ type: 42, mode: 'store', xf16: tier.xf16 }));
+        const gb = dev.createBuffer({ size: T * R * 4, usage: GPUBufferUsage.STORAGE }), ub = dev.createBuffer({ size: T * R * 4, usage: GPUBufferUsage.STORAGE });
+        const ob = dev.createBuffer({ size: T * R * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        const su = dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); dev.queue.writeBuffer(su, 0, new Uint32Array([T * R, 0, 0, 0]));
+        const smp = mk(dec.loraSiluMulWgsl(tier.xf16));
+        kernels.push(['split-2store+silumul', [[sp, mkbg(sp, [w, xb, gb, pu]), dec.ggmlGemmGrid(R, T, tier.xf16, 'store')], [sp, mkbg(sp, [w2, xb, ub, pu]), dec.ggmlGemmGrid(R, T, tier.xf16, 'store')], [smp, mkbg(smp, [gb, ub, ob, su]), [Math.ceil((T * R) / 256), 1, 1]]]]);
+      } else {
+        const gp = mk(dec.ggmlGemmWgsl({ type: 42, mode, xf16: tier.xf16 }));
+        kernels.push(['generic-tiled', [[gp, mkbg(gp, [w, xb, db, pu]), dec.ggmlGemmGrid(R, T, tier.xf16, mode)]]]);
+      }
+      // BM x BN tile variants (benchmark only): the register tile shrinks with the tile, the workgroup count grows
+      for (const tile of (tier.tiles ?? [])) {
+        const gp = mk(dec.ggmlGemmWgsl({ type: 42, mode, xf16: tier.xf16, out16: mode === 'swiglu' && tier.xf16, tile }));
+        kernels.push([`tile-${tile.BM}x${tile.BN}`, [[gp, mkbg(gp, w2 ? [w, w2, xb, db, pu] : [w, xb, db, pu]), dec.ggmlGemmGrid(R, T, tier.xf16, mode, tile)]]]);
+      }
+      for (const [name, ds] of kernels) {
         const N = Math.max(4, Math.ceil(400 / (R * K * T / 1e8 + 1)));
-        const once = async () => { const enc = dev.createCommandEncoder(); const pass = enc.beginComputePass(); pass.setPipeline(p); pass.setBindGroup(0, bg); for (let i = 0; i < N; i++) pass.dispatchWorkgroups(...grid); pass.end(); const t = performance.now(); dev.queue.submit([enc.finish()]); await dev.queue.onSubmittedWorkDone(); return (performance.now() - t) / N; };
+        const once = async () => { const enc = dev.createCommandEncoder(); const pass = enc.beginComputePass(); for (let i = 0; i < N; i++) for (const [p, bg, grid] of ds) { pass.setPipeline(p); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(...grid); } pass.end(); const t = performance.now(); dev.queue.submit([enc.finish()]); await dev.queue.onSubmittedWorkDone(); return (performance.now() - t) / N; };
         await once(); await once();
         const ts = []; for (let i = 0; i < 5; i++) ts.push(await once());
         ts.sort((a, b) => a - b); const med = ts[2];
