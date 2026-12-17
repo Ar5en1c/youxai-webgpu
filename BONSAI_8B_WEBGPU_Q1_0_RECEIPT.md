@@ -21,7 +21,7 @@ The file declares `rope.scaling.type = yarn`, factor 4, original context 16384, 
 
 ## Offline gates
 
-`npm run typecheck && npm test` pass (14 suites). New suite `q1-0-bonsai` has 10 checks:
+`npm run typecheck && npm test` pass (15 suites). New suite `q1-0-bonsai` has 10 checks:
 
 1. Hand computed block (bytes `0b10110001`, `0xff`, `0x00`, `0x80` at the end) against an independent byte and bit loop of `dequantize_row_q1_0`, plus random blocks.
 2. Quantizer round trip: `d = mean|x|`, sign bit for `x >= 0`, dequantizes to `+-d` exactly.
@@ -66,7 +66,7 @@ Token parity across the three tiers: first differing token index is -1 (none) fo
 
 ### Parity with llama.cpp, and what it is not
 
-Reference: the Homebrew `llama-completion` 1.1.0 (build 12774, commit `171527522`) on this Mac, Metal, `-ngl 99 --temp 0 -n 40`, raw prompt. That is mainline llama.cpp, not the PrismML fork; it loads and runs `GGML_TYPE_Q1_0` natively. Result: for all 5 prompts and all 3 tiers our text (prompt plus 40 tokens) equals the llama.cpp text character for character (the reference only ends with one extra newline). The 5 reference texts are stored in the M1 receipt. This is text level parity over 5 short prompts, not a logit comparison. The PrismML fork CLI was not built or run. The GPU known answer test is the exact check of the dequantizer: Q1_0 worst relative error 4.12e-4 on the f16 tiers (limit 1e-3) and 5.22e-7 on portable-wg-f32 (limit 1e-6), over 25 Q1_0 cases per tier (10 plain, 15 mixed).
+Reference: the Homebrew `llama-completion` 1.1.0 (build 12774, commit `171527522`) on this Mac, Metal, `-ngl 99 --temp 0 -n 40`, raw prompt. That is mainline llama.cpp, not the PrismML fork; it loads and runs `GGML_TYPE_Q1_0` natively. Result: for all 5 prompts and all 3 tiers our text (prompt plus 40 tokens) equals the llama.cpp text character for character (the reference only ends with one extra newline). The 5 reference texts are stored in the M1 receipt. This is text level parity over 5 short prompts, not a logit comparison. The PrismML fork CLI was not built or run. The GPU known answer test is the exact check of the dequantizer: Q1_0 worst relative error 4.12e-4 on the f16 tiers (matmul limit 2e-3) and 5.22e-7 on portable-wg-f32 (matmul limit 5e-5, embed limit 1e-6), over 25 Q1_0 cases per tier (10 plain, 15 mixed).
 
 ## Live Windows 11 Chrome D3D12, RTX 5070 (Megatron)
 

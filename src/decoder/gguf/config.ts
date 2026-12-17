@@ -94,14 +94,17 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
     const factor = num(A('rope.scaling.factor')) ?? 1;
     const orig = num(A('rope.scaling.original_context_length')) ?? num(A('context_length')) ?? 0;
     if (!(factor >= 1) || !(orig > 0)) throw Error(`gguf: yarn rope scaling needs factor >= 1 and original_context_length (got ${factor}, ${orig})`);
+    const betaFast = num(A('rope.scaling.beta_fast')) ?? 32;
+    const betaSlow = num(A('rope.scaling.beta_slow')) ?? 1;
+    const extFactor = num(A('rope.scaling.ext_factor')) ?? 1;
     const nDims = cfg.rotaryDim, corrDim = (beta: number) => (nDims * Math.log(orig / (beta * 2 * Math.PI))) / (2 * Math.log(theta));
-    const low = Math.max(0, Math.floor(corrDim(32))), high = Math.min(nDims - 1, Math.ceil(corrDim(1)));
+    const low = Math.max(0, Math.floor(corrDim(betaFast))), high = Math.min(nDims - 1, Math.ceil(corrDim(betaSlow)));
     const freqScale = 1 / factor;
     cfg.invFreq = Float32Array.from(cfg.invFreq, (v, i) => {
-      const ramp = 1 - Math.min(1, Math.max(0, (i - low) / Math.max(0.001, high - low)));
+      const ramp = (1 - Math.min(1, Math.max(0, (i - low) / Math.max(0.001, high - low)))) * extFactor;
       return f(v * (freqScale * (1 - ramp) + ramp));
     });
-    cfg.ropeScale = f((num(A('rope.scaling.attn_factor')) ?? 1) * (1 + 0.1 * Math.log(factor)));
+    cfg.ropeScale = f((num(A('rope.scaling.attn_factor')) ?? 1) * (1 + 0.1 * extFactor * Math.log(factor)));
   } else if (scalingType === 'linear') {
     const factor = num(A('rope.scaling.factor')) ?? 1;
     cfg.invFreq = Float32Array.from(cfg.invFreq, (v) => f(v / factor));

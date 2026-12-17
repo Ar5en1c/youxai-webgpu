@@ -34,7 +34,7 @@ Backward compatibility: `loadDecoder`, `Qwen3Engine.load`, `scoreHead` and every
 | Chat templates | read from the file's `chat_template`: Qwen3, Qwen3.5, ChatML, Llama 3, Phi, SmolLM3 styles |
 | Tiers | fast-sg32-f16, portable-wg-f16, portable-wg-f32 |
 
-Not supported: Q2_0, Q2_K, Q3_K, Q4_1, Q5_1, IQ4_NL, BF16 weight matrices; SentencePiece vocabularies (Phi-3-mini, Llama 2); head_dim other than 64 or 128 (Phi-3-mini is 96), and for hybrid models anything other than head_dim 128; yarn rope scaling; prefix cache, `kvQuant: 'q8_0'` on the f32 tier, and the neural / MTP drafters on the GGUF path.
+Not supported: Q2_0, Q2_K, Q3_K, Q4_1, Q5_1, IQ4_NL, BF16 weight matrices; SentencePiece vocabularies (Phi-3-mini, Llama 2); head_dim other than 64 or 128 (Phi-3-mini is 96), and for hybrid models anything other than head_dim 128; prefix cache, `kvQuant: 'q8_0'` on the f32 tier, and the neural / MTP drafters on the GGUF path.
 
 ## Offline gates
 
