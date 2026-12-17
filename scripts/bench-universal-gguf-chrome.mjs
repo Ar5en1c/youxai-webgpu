@@ -10,16 +10,23 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { build } from 'esbuild';
-import { chromium } from '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+// PLAYWRIGHT_PATH (a playwright package dir or its index.mjs) and CHROME_PATH override the Mac defaults, so the same script runs on Windows.
+const pwEntry = process.env.PLAYWRIGHT_PATH ? (process.env.PLAYWRIGHT_PATH.endsWith('.mjs') ? process.env.PLAYWRIGHT_PATH : path.join(process.env.PLAYWRIGHT_PATH, 'index.mjs')) : '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+const { chromium } = await import(pathToFileURL(pwEntry).href);
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const MODEL = process.argv[2];
-const REF_DIR = process.argv[3] ?? null;
+const REF_DIR = process.argv[3] || null;
 const OUT = process.argv[4] ?? path.join(REPO, 'research/receipts/universal_gguf_m1_receipt.json');
 if (!MODEL || !fs.existsSync(MODEL)) { console.error('usage: node scripts/bench-universal-gguf-chrome.mjs <model.gguf> [refDir] [out.json]'); process.exit(2); }
 
 const PROMPTS = ['The capital of France is', 'def fibonacci(n):', 'Once upon a time, in a small village by the sea,'];
+// EXTRA_PROMPTS='["...", "..."]' (or EXTRA_PROMPTS_FILE=path.json) appends prompts (a JSON / math / code check on a new model); SKIP_GEMV=1 skips the slow GEMV-column prefill comparison.
+if (process.env.EXTRA_PROMPTS_FILE) PROMPTS.push(...JSON.parse(fs.readFileSync(process.env.EXTRA_PROMPTS_FILE, 'utf8')));
+else if (process.env.EXTRA_PROMPTS) PROMPTS.push(...JSON.parse(process.env.EXTRA_PROMPTS));
+const SKIP_GEMV = process.env.SKIP_GEMV === '1';
 const NEW_TOKENS = 40;
 const sha = (ids) => crypto.createHash('sha256').update(ids.join(',')).digest('hex').slice(0, 16);
 
@@ -81,7 +88,7 @@ const TIERS = [
 const results = [];
 for (const tier of TIERS) {
   const e0 = consoleErrors.length, p0 = pageErrors.length;
-  const r = await page.evaluate(async ({ url, tier, prompts, n }) => {
+  const r = await page.evaluate(async ({ url, tier, prompts, n, skipGemv }) => {
     const dec = window.__dec;
     // 1. kernel known-answer test on a device with exactly this tier's features
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
@@ -115,15 +122,15 @@ for (const tier of TIERS) {
     const timeLong = async () => { eng.reset(); const a = performance.now(); let f = 0; const o = []; for await (const ch of eng.generateIds(lids, { maxNewTokens: 8 })) { if (!o.length) f = performance.now(); o.push(ch.token); } return { ttftMs: f - a, ids: o }; };
     const gemmTrials = []; for (let i = 0; i < 3; i++) gemmTrials.push(await timeLong());
     const keep = eng.opts.prefillChunk; eng.opts.prefillChunk = 0;
-    const gemvTrials = []; for (let i = 0; i < 3; i++) gemvTrials.push(await timeLong());
+    const gemvTrials = []; if (!skipGemv) for (let i = 0; i < 3; i++) gemvTrials.push(await timeLong());
     eng.opts.prefillChunk = keep;
     const med = (a) => [...a].sort((x, y) => x - y)[1];
     longRun.gemm = { ttftMsAll: gemmTrials.map((t) => t.ttftMs), ttftMsMedian: med(gemmTrials.map((t) => t.ttftMs)) };
-    longRun.gemv = { ttftMsAll: gemvTrials.map((t) => t.ttftMs), ttftMsMedian: med(gemvTrials.map((t) => t.ttftMs)), idsEqualGemm: gemvTrials.every((t) => t.ids.join() === lout.join()) && gemmTrials.every((t) => t.ids.join() === lout.join()) };
+    if (!skipGemv) longRun.gemv = { ttftMsAll: gemvTrials.map((t) => t.ttftMs), ttftMsMedian: med(gemvTrials.map((t) => t.ttftMs)), idsEqualGemm: gemvTrials.every((t) => t.ids.join() === lout.join()) && gemmTrials.every((t) => t.ids.join() === lout.join()) };
     const info = { ...eng.adapterInfo }, errs = eng.deviceErrors(), vram = eng.vramReport(), gg = eng.ggufInfo, loadReported = eng.loadMs;
     eng.dispose();
     return { loadMs, loadReported, info, errs, vram, gg, runs, longRun, selftest, valErrors, scopeErr: scopeErr ? scopeErr.message : null, wasm: window.__wasm };
-  }, { url: `${base}/model.gguf`, tier, prompts: PROMPTS, n: NEW_TOKENS });
+  }, { url: `${base}/model.gguf`, tier, prompts: PROMPTS, n: NEW_TOKENS, skipGemv: SKIP_GEMV });
   r.runs.forEach((x) => { x.sha = sha(x.ids); });
   r.consoleErrors = consoleErrors.slice(e0); r.pageErrors = pageErrors.slice(p0);
   r.tier = tier.name;

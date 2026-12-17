@@ -1,0 +1,1195 @@
+{
+  "when": "2026-12-17T03:21:01.595Z",
+  "model": "Bonsai-8B.gguf",
+  "source": "https://huggingface.co/prism-ml/Bonsai-8B-gguf/resolve/main/Bonsai-8B.gguf",
+  "modelBytes": 1158654496,
+  "modelSha256": "284a335aa3fb2ced3b1b01fcb40b08aa783e3b70832767f0dd2e3fdfa134bd54",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "newTokens": 40,
+  "gguf": {
+    "arch": "qwen3",
+    "name": "Bonsai-8B",
+    "contextLength": 65536,
+    "quantTypes": {
+      "Q1_0": 254
+    },
+    "tensorBytes": 1151471232,
+    "headerBytes": 7340032,
+    "paramsElements": 8188548096,
+    "tensorGroups": {
+      "blk.N.ffn_down.weight": {
+        "fileBytes": 254803968,
+        "elements": 1811939328,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.ffn_gate.weight": {
+        "fileBytes": 254803968,
+        "elements": 1811939328,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.ffn_up.weight": {
+        "fileBytes": 254803968,
+        "elements": 1811939328,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "output.weight": {
+        "fileBytes": 87361344,
+        "elements": 621236224,
+        "types": {
+          "Q1_0": 1
+        }
+      },
+      "token_embd.weight": {
+        "fileBytes": 87361344,
+        "elements": 621236224,
+        "types": {
+          "Q1_0": 1
+        }
+      },
+      "blk.N.attn_output.weight": {
+        "fileBytes": 84934656,
+        "elements": 603979776,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.attn_q.weight": {
+        "fileBytes": 84934656,
+        "elements": 603979776,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.attn_k.weight": {
+        "fileBytes": 21233664,
+        "elements": 150994944,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.attn_v.weight": {
+        "fileBytes": 21233664,
+        "elements": 150994944,
+        "types": {
+          "Q1_0": 36
+        }
+      },
+      "blk.N.attn_norm.weight": {
+        "fileBytes": 589824,
+        "elements": 147456,
+        "types": {
+          "F32": 36
+        }
+      },
+      "blk.N.ffn_norm.weight": {
+        "fileBytes": 589824,
+        "elements": 147456,
+        "types": {
+          "F32": 36
+        }
+      },
+      "blk.N.attn_k_norm.weight": {
+        "fileBytes": 18432,
+        "elements": 4608,
+        "types": {
+          "F32": 36
+        }
+      },
+      "blk.N.attn_q_norm.weight": {
+        "fileBytes": 18432,
+        "elements": 4608,
+        "types": {
+          "F32": 36
+        }
+      },
+      "output_norm.weight": {
+        "fileBytes": 16384,
+        "elements": 4096,
+        "types": {
+          "F32": 1
+        }
+      }
+    },
+    "gpuHeadBytes": 97068160,
+    "gpuHeadNote": "output.weight 151,669 x 4,096 Q1_0 = 87,361,344 B in the file, 97,068,160 B repacked (20 B blocks); under the 128 MiB default binding limit; 2D grid fold 50,557 x 3 workgroups"
+  },
+  "tiers": [
+    {
+      "tier": "fast-sg32-f16",
+      "loadMs": 5586,
+      "ttft141TokenMedianOf3Ms": 2235.5,
+      "ttft141TokenAllMs": [
+        2235.5,
+        2240.4,
+        2198.7
+      ],
+      "promptTokens141": 141,
+      "decodeToksMedianOverPrompts": 17.17,
+      "decodeToksRange": [
+        17.12,
+        17.21
+      ],
+      "shortPromptTtftMs": [
+        705,
+        413,
+        757,
+        750,
+        769
+      ],
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "wasmCalls": 0,
+      "kat": {
+        "cases": 136,
+        "passed": 136,
+        "q1_0Cases": 25,
+        "q1_0MaxRelErr": 0.0004120152923478292,
+        "validationErrors": 0
+      },
+      "vram": {
+        "weightBytes": 1280645376,
+        "kvBytes": 150994944,
+        "activationBytes": 19758596,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 1451398916,
+        "peakLiveBytes": 1451398916
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "sha": "b836b3d5a2c07e93",
+          "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+          "stop": "length"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "sha": "cdf3ee96f442ae5f",
+          "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+          "stop": "length"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "sha": "94d5466299d13a68",
+          "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+          "stop": "length"
+        },
+        {
+          "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+          "promptTokens": 22,
+          "tokens": 40,
+          "sha": "1c04d61751e0276e",
+          "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+          "stop": "length"
+        },
+        {
+          "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+          "promptTokens": 18,
+          "tokens": 40,
+          "sha": "dea4f24f5e112906",
+          "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+          "stop": "length"
+        }
+      ],
+      "ids": [
+        [
+          12095,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279
+        ],
+        [
+          198,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286,
+          470,
+          308,
+          198,
+          262,
+          770,
+          510,
+          286,
+          470,
+          75698,
+          1445,
+          12,
+          16,
+          8,
+          488,
+          75698,
+          1445,
+          12,
+          17,
+          692,
+          750,
+          75698,
+          1445,
+          982,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286
+        ],
+        [
+          1052,
+          12163,
+          264,
+          3908,
+          3743,
+          6941,
+          444,
+          10524,
+          13,
+          2932,
+          572,
+          3881,
+          369,
+          1059,
+          22208,
+          6993,
+          323,
+          1059,
+          2948,
+          315,
+          279,
+          9396,
+          13,
+          444,
+          10524,
+          3545,
+          7391,
+          1059,
+          2849,
+          23966,
+          279,
+          85849,
+          11,
+          14289,
+          311,
+          279,
+          16876,
+          11,
+          323,
+          25895
+        ],
+        [
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          30,
+          362,
+          25,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          284,
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353
+        ],
+        [
+          2102,
+          788,
+          330,
+          785,
+          8513,
+          479,
+          35514,
+          497,
+          330,
+          3094,
+          788,
+          330,
+          37,
+          13,
+          9815,
+          61214,
+          497,
+          330,
+          3157,
+          788,
+          220,
+          16,
+          24,
+          17,
+          20,
+          630,
+          40,
+          1184,
+          311,
+          3270,
+          264,
+          2025,
+          429,
+          4990,
+          264,
+          4718,
+          1633,
+          438,
+          1946,
+          323
+        ]
+      ]
+    },
+    {
+      "tier": "portable-wg-f16",
+      "loadMs": 5727,
+      "ttft141TokenMedianOf3Ms": 2248.7,
+      "ttft141TokenAllMs": [
+        2261.3,
+        2248.7,
+        2244.6
+      ],
+      "promptTokens141": 141,
+      "decodeToksMedianOverPrompts": 16.49,
+      "decodeToksRange": [
+        16.33,
+        16.63
+      ],
+      "shortPromptTtftMs": [
+        752,
+        436,
+        934,
+        766,
+        773
+      ],
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "wasmCalls": 0,
+      "kat": {
+        "cases": 136,
+        "passed": 136,
+        "q1_0Cases": 25,
+        "q1_0MaxRelErr": 0.0004120152923478292,
+        "validationErrors": 0
+      },
+      "vram": {
+        "weightBytes": 1280645376,
+        "kvBytes": 150994944,
+        "activationBytes": 19721860,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 1451362180,
+        "peakLiveBytes": 1451362180
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "sha": "b836b3d5a2c07e93",
+          "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+          "stop": "length"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "sha": "cdf3ee96f442ae5f",
+          "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+          "stop": "length"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "sha": "94d5466299d13a68",
+          "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+          "stop": "length"
+        },
+        {
+          "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+          "promptTokens": 22,
+          "tokens": 40,
+          "sha": "1c04d61751e0276e",
+          "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+          "stop": "length"
+        },
+        {
+          "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+          "promptTokens": 18,
+          "tokens": 40,
+          "sha": "dea4f24f5e112906",
+          "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+          "stop": "length"
+        }
+      ],
+      "ids": [
+        [
+          12095,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279
+        ],
+        [
+          198,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286,
+          470,
+          308,
+          198,
+          262,
+          770,
+          510,
+          286,
+          470,
+          75698,
+          1445,
+          12,
+          16,
+          8,
+          488,
+          75698,
+          1445,
+          12,
+          17,
+          692,
+          750,
+          75698,
+          1445,
+          982,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286
+        ],
+        [
+          1052,
+          12163,
+          264,
+          3908,
+          3743,
+          6941,
+          444,
+          10524,
+          13,
+          2932,
+          572,
+          3881,
+          369,
+          1059,
+          22208,
+          6993,
+          323,
+          1059,
+          2948,
+          315,
+          279,
+          9396,
+          13,
+          444,
+          10524,
+          3545,
+          7391,
+          1059,
+          2849,
+          23966,
+          279,
+          85849,
+          11,
+          14289,
+          311,
+          279,
+          16876,
+          11,
+          323,
+          25895
+        ],
+        [
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          30,
+          362,
+          25,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          284,
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353
+        ],
+        [
+          2102,
+          788,
+          330,
+          785,
+          8513,
+          479,
+          35514,
+          497,
+          330,
+          3094,
+          788,
+          330,
+          37,
+          13,
+          9815,
+          61214,
+          497,
+          330,
+          3157,
+          788,
+          220,
+          16,
+          24,
+          17,
+          20,
+          630,
+          40,
+          1184,
+          311,
+          3270,
+          264,
+          2025,
+          429,
+          4990,
+          264,
+          4718,
+          1633,
+          438,
+          1946,
+          323
+        ]
+      ]
+    },
+    {
+      "tier": "portable-wg-f32",
+      "loadMs": 5886,
+      "ttft141TokenMedianOf3Ms": 2961.5,
+      "ttft141TokenAllMs": [
+        2961.5,
+        2960.9,
+        2970
+      ],
+      "promptTokens141": 141,
+      "decodeToksMedianOverPrompts": 12.81,
+      "decodeToksRange": [
+        12.75,
+        12.92
+      ],
+      "shortPromptTtftMs": [
+        947,
+        668,
+        718,
+        616,
+        615
+      ],
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "wasmCalls": 0,
+      "kat": {
+        "cases": 136,
+        "passed": 136,
+        "q1_0Cases": 25,
+        "q1_0MaxRelErr": 5.219826828832143e-07,
+        "validationErrors": 0
+      },
+      "vram": {
+        "weightBytes": 1280645376,
+        "kvBytes": 150994944,
+        "activationBytes": 23396356,
+        "prefixCacheBytes": 0,
+        "totalLiveBytes": 1455036676,
+        "peakLiveBytes": 1455036676
+      },
+      "runs": [
+        {
+          "prompt": "The capital of France is",
+          "promptTokens": 5,
+          "tokens": 40,
+          "sha": "b836b3d5a2c07e93",
+          "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+          "stop": "length"
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "promptTokens": 4,
+          "tokens": 40,
+          "sha": "cdf3ee96f442ae5f",
+          "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+          "stop": "length"
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "promptTokens": 13,
+          "tokens": 40,
+          "sha": "94d5466299d13a68",
+          "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+          "stop": "length"
+        },
+        {
+          "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+          "promptTokens": 22,
+          "tokens": 40,
+          "sha": "1c04d61751e0276e",
+          "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+          "stop": "length"
+        },
+        {
+          "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+          "promptTokens": 18,
+          "tokens": 40,
+          "sha": "dea4f24f5e112906",
+          "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+          "stop": "length"
+        }
+      ],
+      "ids": [
+        [
+          12095,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279,
+          6722,
+          315,
+          9625,
+          13,
+          12095,
+          374,
+          279
+        ],
+        [
+          198,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286,
+          470,
+          308,
+          198,
+          262,
+          770,
+          510,
+          286,
+          470,
+          75698,
+          1445,
+          12,
+          16,
+          8,
+          488,
+          75698,
+          1445,
+          12,
+          17,
+          692,
+          750,
+          75698,
+          1445,
+          982,
+          262,
+          421,
+          308,
+          2651,
+          220,
+          16,
+          510,
+          286
+        ],
+        [
+          1052,
+          12163,
+          264,
+          3908,
+          3743,
+          6941,
+          444,
+          10524,
+          13,
+          2932,
+          572,
+          3881,
+          369,
+          1059,
+          22208,
+          6993,
+          323,
+          1059,
+          2948,
+          315,
+          279,
+          9396,
+          13,
+          444,
+          10524,
+          3545,
+          7391,
+          1059,
+          2849,
+          23966,
+          279,
+          85849,
+          11,
+          14289,
+          311,
+          279,
+          16876,
+          11,
+          323,
+          25895
+        ],
+        [
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          30,
+          362,
+          25,
+          220,
+          16,
+          22,
+          353,
+          220,
+          17,
+          19,
+          284,
+          220,
+          19,
+          15,
+          23,
+          271,
+          48,
+          25,
+          3555,
+          374,
+          220,
+          16,
+          22,
+          353
+        ],
+        [
+          2102,
+          788,
+          330,
+          785,
+          8513,
+          479,
+          35514,
+          497,
+          330,
+          3094,
+          788,
+          330,
+          37,
+          13,
+          9815,
+          61214,
+          497,
+          330,
+          3157,
+          788,
+          220,
+          16,
+          24,
+          17,
+          20,
+          630,
+          40,
+          1184,
+          311,
+          3270,
+          264,
+          2025,
+          429,
+          4990,
+          264,
+          4718,
+          1633,
+          438,
+          1946,
+          323
+        ]
+      ]
+    }
+  ],
+  "parityAcrossTiers": [
+    {
+      "prompt": "The capital of France is",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 204,
+          "oursChars": 204,
+          "refChars": 205,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 204,
+          "oursChars": 204,
+          "refChars": 205,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 204,
+          "oursChars": 204,
+          "refChars": 205,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "def fibonacci(n):",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 148,
+          "oursChars": 148,
+          "refChars": 149,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 148,
+          "oursChars": 148,
+          "refChars": 149,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 148,
+          "oursChars": 148,
+          "refChars": 149,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "Once upon a time, in a small village by the sea,",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 234,
+          "oursChars": 234,
+          "refChars": 235,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 234,
+          "oursChars": 234,
+          "refChars": 235,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 234,
+          "oursChars": 234,
+          "refChars": 235,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 91,
+          "oursChars": 91,
+          "refChars": 92,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 91,
+          "oursChars": 91,
+          "refChars": 92,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 91,
+          "oursChars": 91,
+          "refChars": 92,
+          "exactPrefix": true
+        }
+      ]
+    },
+    {
+      "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+      "fastVsWgF16": -1,
+      "fastVsWgF32": -1,
+      "wgF16VsWgF32": -1,
+      "llamaCpp": [
+        {
+          "tier": "fast-sg32-f16",
+          "matchingChars": 219,
+          "oursChars": 219,
+          "refChars": 220,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f16",
+          "matchingChars": 219,
+          "oursChars": 219,
+          "refChars": 220,
+          "exactPrefix": true
+        },
+        {
+          "tier": "portable-wg-f32",
+          "matchingChars": 219,
+          "oursChars": 219,
+          "refChars": 220,
+          "exactPrefix": true
+        }
+      ]
+    }
+  ],
+  "llamaCppReference": {
+    "binary": "Homebrew llama-completion 1.1.0 (build 12774, commit 171527522), Metal -ngl 99, --temp 0 -n 40, raw prompt, no chat template",
+    "note": "mainline Homebrew llama.cpp, not the PrismML fork; it loads and runs GGML_TYPE_Q1_0 natively",
+    "promptsCompared": 5,
+    "result": "all 5 prompts x 3 tiers: the engine text (prompt + 40 greedy tokens) equals the llama.cpp text character for character (only the reference trailing newline differs)",
+    "referenceTexts": [
+      "The capital of France is Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the\n\n",
+      "def fibonacci(n):\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       \n\n",
+      "Once upon a time, in a small village by the sea, there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting\n\n",
+      "Q: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *\n\n",
+      "Here is a JSON object describing a book with the keys title, author and year:\n{\"title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and\n\n"
+    ]
+  }
+}

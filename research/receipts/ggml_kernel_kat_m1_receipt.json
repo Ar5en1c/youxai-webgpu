@@ -1,9 +1,89 @@
 {
-  "when": "2026-12-17T00:01:08.497Z",
+  "when": "2026-12-17T03:14:57.626Z",
   "tiers": [
     {
       "tier": "fast-sg32-f16",
       "rows": [
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.638839367970163e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 4.7352905933603956e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00027138991213874954,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 7.019114070862537e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 6.569251030031502e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00011909805618739025,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "store",
+          "C": 70,
+          "maxRel": 4.198853889545199e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "add",
+          "C": 70,
+          "maxRel": 2.522578258038657e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00035994961741273604,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "embed",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
         {
           "type": "Q4_0",
           "kernel": "gemv",
@@ -912,6 +992,141 @@
           "C": 70,
           "maxRel": 0.0003251506542485904,
           "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002657749935274443,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00016199822692272532,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00022087940043159895,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00020872145398724733,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00012225528780954365,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003191279610409424,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00029741003524347937,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.000326565244376855,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0002453994560640784,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002641638029186123,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0004116757597173522,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0004120152923478292,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00024483385257231626,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023327873885907544,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003109621482159514,
+          "ok": true
         }
       ],
       "valErrors": [],
@@ -920,6 +1135,86 @@
     {
       "tier": "portable-wg-f16",
       "rows": [
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.638839367970163e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 4.515460156303091e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00027138991213874954,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.531585924799008e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.481229456412598e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00011909805618739025,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "store",
+          "C": 70,
+          "maxRel": 4.198853889545199e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "add",
+          "C": 70,
+          "maxRel": 2.522578258038657e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00035994961741273604,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "embed",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
         {
           "type": "Q4_0",
           "kernel": "gemv",
@@ -1828,6 +2123,141 @@
           "C": 70,
           "maxRel": 0.0003251506542485904,
           "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002657749935274443,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00016199822692272532,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00022087940043159895,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00020872145398724733,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00012225528780954365,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003191279610409424,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00029741003524347937,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.000326565244376855,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0002453994560640784,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.0002641638029186123,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0004116757597173522,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0004120152923478292,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00024483385257231626,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.00023327873885907544,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003109621482159514,
+          "ok": true
         }
       ],
       "valErrors": [],
@@ -1836,6 +2266,86 @@
     {
       "tier": "portable-wg-f32",
       "rows": [
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 1,
+          "maxRel": 8.638839367970163e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 1,
+          "maxRel": 4.515460156303091e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.266331100164418e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "store",
+          "C": 4,
+          "maxRel": 9.531585924799008e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "add",
+          "C": 4,
+          "maxRel": 5.481229456412598e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.1255569723370745e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "store",
+          "C": 70,
+          "maxRel": 4.198853889545199e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "add",
+          "C": 70,
+          "maxRel": 2.522578258038657e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 3.091179945459009e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "kernel": "embed",
+          "mode": "embed",
+          "C": 3,
+          "maxRel": 0,
+          "ok": true
+        },
         {
           "type": "Q4_0",
           "kernel": "gemv",
@@ -2743,6 +3253,141 @@
           "mode": "swiglu",
           "C": 70,
           "maxRel": 2.5566815290126733e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.1259849027273389e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.9763895483391194e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 2.0935100972077627e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.5768290720065591e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.428113264190571e-8,
+          "ok": true
+        },
+        {
+          "type": "Q4_0",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 2.5551176921626043e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.2987029576762612e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.6747504383431878e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "F16",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 3.805369231492128e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 9.956792480173653e-8,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.1630531729682294e-7,
+          "ok": true
+        },
+        {
+          "type": "Q1_0",
+          "type2": "Q5_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 5.219826828832143e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 2.492226156436907e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.477928456676721e-7,
+          "ok": true
+        },
+        {
+          "type": "Q4_K",
+          "type2": "Q1_0",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 4.1751724438761393e-7,
           "ok": true
         }
       ],

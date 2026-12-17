@@ -34,7 +34,7 @@ function workgroupBytes(wgsl: string): number {
   }
   return total;
 }
-const ALL_TYPES = [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
+const ALL_TYPES = [GGML.Q1_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
 const h16 = (v: number) => { const h = ggufF32ToF16(v); return [h & 255, h >> 8]; };
 
 // ------------------------------------------------------------------------------------------------ recording mock device
@@ -71,7 +71,7 @@ export async function main(): Promise<number> {
       assert(workgroupBytes(w) <= 16384, `${name} uses ${workgroupBytes(w)} B`);
       n++;
     }
-    assert(n === 9 * 3 * 2, 'swept ' + n);
+    assert(n === 10 * 3 * 2, 'swept ' + n);
     assert(ggmlGemmSharedBytes({ mode: 'swiglu', xf16: true }) === 13824 && ggmlGemmSharedBytes({ mode: 'swiglu', xf16: false }) === 13824, 'swiglu tile is 13,824 B on both tile sizes');
     let threw = false; try { ggmlGemmWgsl({ type: GGML.Q4_K, mode: 'store', xf16: false, out16: true }); } catch { threw = true; }
     assert(threw, 'an f16 output on the f32 tier is refused');
@@ -125,7 +125,7 @@ export async function main(): Promise<number> {
 
   // ---------------------------------------------------------------------------------------- 3. mixed gate / up
   await check('mixed gate / up types: the up matrix has its own row stride, sub-block index and decoder functions (all block-size mixes including 32-elem gate + 256-elem up)', () => {
-    for (const [gate, up] of [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K]] as const) {
+    for (const [gate, up] of [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16]] as const) {
       const K = 512;
       const p = new Uint32Array(ggmlGemvParams({ rows: 64, K, type: gate, type2: up, xStride: K, dstStride: 64, rowOff0: 0, rowOff1: 0 }));
       const rw = (t: number) => (K / GPU_QUANTS[t].blockElems) * GPU_QUANTS[t].gpuWords;

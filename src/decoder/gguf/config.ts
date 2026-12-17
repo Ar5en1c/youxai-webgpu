@@ -70,7 +70,6 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
     delete hf.partial_rotary_factor;
   }
   const scalingType = String(A('rope.scaling.type') ?? 'none');
-  if (scalingType === 'yarn') throw Error('gguf: yarn rope scaling is not supported');
   const cfg = readConfig(hf);
   const half = cfg.rotaryDim / 2;
   const ff = file.tensors.get('rope_freqs.weight');
@@ -88,6 +87,21 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
     const attn = num(A('rope.scaling.attn_factor'));
     cfg.ropeScale = f(attn ?? (factor <= 1 ? 1 : Math.sqrt(1 + Math.log(factor) / Math.log(orig))));
     cfg.ropeExactUpTo = orig > 0 ? orig : Infinity;
+  } else if (scalingType === 'yarn') {
+    // llama.cpp ggml_rope_yarn (static YaRN, applied at every position): per rotated pair i the angle is blended between the interpolated
+    // (freq_scale = 1 / factor) and the original frequency by a linear ramp over the correction dims [floor(dim(32)), ceil(dim(1))], and cos / sin
+    // are multiplied by mscale = attn_factor * (1 + 0.1 ln(factor)). Defaults as llama.cpp: ext_factor 1, beta_fast 32, beta_slow 1, attn_factor 1.
+    const factor = num(A('rope.scaling.factor')) ?? 1;
+    const orig = num(A('rope.scaling.original_context_length')) ?? num(A('context_length')) ?? 0;
+    if (!(factor >= 1) || !(orig > 0)) throw Error(`gguf: yarn rope scaling needs factor >= 1 and original_context_length (got ${factor}, ${orig})`);
+    const nDims = cfg.rotaryDim, corrDim = (beta: number) => (nDims * Math.log(orig / (beta * 2 * Math.PI))) / (2 * Math.log(theta));
+    const low = Math.max(0, Math.floor(corrDim(32))), high = Math.min(nDims - 1, Math.ceil(corrDim(1)));
+    const freqScale = 1 / factor;
+    cfg.invFreq = Float32Array.from(cfg.invFreq, (v, i) => {
+      const ramp = 1 - Math.min(1, Math.max(0, (i - low) / Math.max(0.001, high - low)));
+      return f(v * (freqScale * (1 - ramp) + ramp));
+    });
+    cfg.ropeScale = f((num(A('rope.scaling.attn_factor')) ?? 1) * (1 + 0.1 * Math.log(factor)));
   } else if (scalingType === 'linear') {
     const factor = num(A('rope.scaling.factor')) ?? 1;
     cfg.invFreq = Float32Array.from(cfg.invFreq, (v) => f(v / factor));

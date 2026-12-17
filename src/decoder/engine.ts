@@ -831,7 +831,7 @@ export class Qwen3Engine {
 
   /**
    * Load a standard, unmodified Hugging Face `.gguf` with no export step: header, tokenizer and config come from the file's own metadata and the
-   * weights stay in their GGML block format on the GPU (Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
+   * weights stay in their GGML block format on the GPU (Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
    * (HTTP Range), an ArrayBuffer / typed array, or a Blob / File. Dense `llama`, `qwen2` (with the q / k / v bias), `qwen3`, `phi3` and `smollm3` GGUFs and the hybrid `qwen35` (Qwen3.5) GGUF run on all three
    * tiers. Prefill runs the tiled GGML GEMM in 64 token chunks (`prefillChunk` overrides, `ggmlPrefillGemm: false` restores the GEMV columns).
    */

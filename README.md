@@ -293,7 +293,7 @@ const engine = await loadGguf('https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/re
 for await (const chunk of engine.generate([{ role: 'user', content: 'Say hello.' }], { maxNewTokens: 32 })) console.log(chunk.text);
 ```
 
-`source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3`, `qwen2` without attention bias, `phi3` and `smollm3` with byte-level BPE vocabularies; Q4_0, Q8_0, Q4_K, Q5_K, Q6_K, F16 and F32 weights. All three kernel tiers run it. Prefill goes through the GEMV columns, so long prompts are slower than on the g32 path. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
+`source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3` (including YaRN rope scaling), `qwen2` (with attention bias), `phi3` and `smollm3` with byte-level BPE vocabularies, and the hybrid `qwen35`; Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16 and F32 weights. All three kernel tiers run it. Prefill runs a tiled GEMM in 64 token chunks. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
 
 ## Gemma 4 E2B notes
 

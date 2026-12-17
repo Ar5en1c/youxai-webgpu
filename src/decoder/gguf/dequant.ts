@@ -2,9 +2,10 @@
 // GGML block formats the engine runs, their GPU layout, and a CPU reference dequantizer written in ggml's own loop order
 // (ggml-quants.c dequantize_row_*), so it is an independent check of the WGSL kernels' sub-block formulas.
 //
-// GPU layout. Every block is stored as the file has it, except three types whose odd byte sizes would force unaligned u32 reads
+// GPU layout. Every block is stored as the file has it, except four types whose odd byte sizes would force unaligned u32 reads
 // in WGSL; their blocks are padded to a whole number of words at load (a copy, no re-quantization, bit-exact):
 //   Q4_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4
+//   Q1_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4 (128 sign bits = 4 units of 32 weights, one u32 word each)
 //   Q8_0  34 B -> 36 B: d f16 @0, 2 pad bytes, qs int8[32] @4
 //   Q5_0  22 B -> 24 B: d f16 @0, 2 pad bytes, qh u32 @4, qs[16] @8
 //   Q6_K 210 B -> 212 B: the block, then 2 pad bytes (d f16 stays @208)
@@ -26,6 +27,8 @@ export const GPU_QUANTS: Readonly<Record<number, GpuQuant>> = {
   // F32 and F16 have no block; the kernels treat 32 consecutive weights as one unit, so a row of K is K / 32 units.
   [GGML.F32]: { id: GGML.F32, name: 'F32', blockElems: 32, fileBytes: 128, gpuWords: 32 },
   [GGML.F16]: { id: GGML.F16, name: 'F16', blockElems: 32, fileBytes: 64, gpuWords: 16 },
+  // Q1_0: 128 weights per block (4 units of 32), 18 B in the file, 20 B (5 words) on the GPU.
+  [GGML.Q1_0]: { id: GGML.Q1_0, name: 'Q1_0', blockElems: 128, fileBytes: 18, gpuWords: 5 },
   [GGML.Q4_0]: { id: GGML.Q4_0, name: 'Q4_0', blockElems: 32, fileBytes: 18, gpuWords: 5 },
   [GGML.Q5_0]: { id: GGML.Q5_0, name: 'Q5_0', blockElems: 32, fileBytes: 22, gpuWords: 6 },
   [GGML.Q8_0]: { id: GGML.Q8_0, name: 'Q8_0', blockElems: 32, fileBytes: 34, gpuWords: 9 },
@@ -119,6 +122,14 @@ export function dequantTensor(type: number, b: Uint8Array, n: number): Float32Ar
     case GGML.F32: { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength); for (let i = 0; i < n; i++) y[i] = dv.getFloat32(4 * i, true); return y; }
     case GGML.F16: for (let i = 0; i < n; i++) y[i] = f16ToF32(b[2 * i] | (b[2 * i + 1] << 8)); return y;
     case GGML.BF16: { for (let i = 0; i < n; i++) { u32buf[0] = (b[2 * i] | (b[2 * i + 1] << 8)) << 16; y[i] = f32buf[0]; } return y; }
+    case GGML.Q1_0: {
+      // ggml-quants.c dequantize_row_q1_0: weight j of a block = bit (j % 8) of qs[j / 8]; a set bit is +d, a clear bit is -d.
+      for (let blk = 0; blk < n / 128; blk++) {
+        const o = blk * 18, d = h16(b, o);
+        for (let j = 0; j < 128; j++) y[blk * 128 + j] = (b[o + 2 + (j >> 3)] >> (j & 7)) & 1 ? d : -d;
+      }
+      return y;
+    }
     case GGML.Q4_0: {
       for (let blk = 0; blk < n / 32; blk++) {
         const o = blk * 18, d = h16(b, o);

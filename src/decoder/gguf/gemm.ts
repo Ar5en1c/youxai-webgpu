@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Tiled prefill GEMM over GGML blocks: Y[T, rows] (+)= X[T, K] . W^T with W read straight from the GPU copy of a GGUF tensor
-// (Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32; layout in dequant.ts). The GEMV kernels in wgsl.ts decode every weight once per
+// (Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32; layout in dequant.ts). The GEMV kernels in wgsl.ts decode every weight once per
 // 8 tokens; this kernel decodes it once per BM tokens and keeps the decoded tile in workgroup memory, which is what a long prompt needs.
 //
 // Tiling: 256 invocations as a 16 x 16 grid; a workgroup owns BM tokens x BN output rows, each invocation (TM = BM / 16) x (TN = BN / 16)

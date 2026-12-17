@@ -12,7 +12,7 @@ Hardware: Apple M1, Google Chrome (WebGPU, `shader-f16` and fixed 32-lane `subgr
    - Dense prefill on the portable tiers is cut into `portablePrefillSubmitChunk` token submits (default 64, minimum 8), one `device.queue.submit()` each, same as the hybrid path. `fast-sg32-f16` keeps one encoder.
 2. Direct GGUF v3 loader in `src/decoder/gguf/` (no dependencies, no WASM): header, tokenizer, `ModelConfig` and weights come from an unmodified `.gguf` given as a URL (HTTP Range), `ArrayBuffer` / typed array, or `Blob` / `File`.
    - API: `loadGguf(source, opts)` and `Qwen3Engine.loadGguf(source, opts)`, exported from `src/decoder/index.ts` and re-exported by `src/index.ts`.
-   - Weights stay in GGML blocks on the GPU. Q4_0 (18 to 20 B), Q5_0 (22 to 24 B), Q8_0 (34 to 36 B) and Q6_K (210 to 212 B) blocks are padded to whole words at upload (a copy, bit exact); Q4_K, Q5_K, IQ4_XS, F16 and F32 are used as stored.
+   - Weights stay in GGML blocks on the GPU. Q1_0 (18 to 20 B, 128 weights), Q4_0 (18 to 20 B), Q5_0 (22 to 24 B), Q8_0 (34 to 36 B) and Q6_K (210 to 212 B) blocks are padded to whole words at upload (a copy, bit exact); Q4_K, Q5_K, IQ4_XS, F16 and F32 are used as stored.
    - Kernels: `src/decoder/gguf/wgsl.ts` (GEMV store / add / swiglu for C = 1..8 columns, embedding gather, QKV bias add) and `src/decoder/gguf/gemm.ts` (tiled prefill GEMM) on all three tiers.
 
 3. Follow-up commit on the same branch (this receipt's second half):
@@ -29,7 +29,7 @@ Backward compatibility: `loadDecoder`, `Qwen3Engine.load`, `scoreHead` and every
 | Area | Supported |
 |---|---|
 | Architectures (weights run) | `llama` (Llama 3.x, SmolLM2), `qwen3`, `qwen2` (with or without attention bias), `phi3` (Phi-4-mini), `smollm3`, `qwen35` hybrid (DeltaNet needs equal key and value head counts, head_dim 128, conv kernel 4) |
-| GGML weight types | Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 |
+| GGML weight types | Q1_0 (PrismML 1-bit, g128), Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 |
 | Tokenizers | byte-level BPE (`tokenizer.ggml.model` = gpt2) with pre-tokenizers qwen2, qwen35, llama-bpe, gpt-4o, smollm, gpt-2 |
 | Chat templates | read from the file's `chat_template`: Qwen3, Qwen3.5, ChatML, Llama 3, Phi, SmolLM3 styles |
 | Tiers | fast-sg32-f16, portable-wg-f16, portable-wg-f32 |
@@ -111,6 +111,10 @@ Full tables are in `SMALL_MODEL_BENCHMARK_MATRIX.md`. Short version, Apple M1 Ch
 The "before" values are the committed ce281d87 receipt above. In the second round's same-session A/B the GEMV column read 1471 / 1507 / 1665 ms. The other four models (Qwen3.5-0.8B, Llama-3.2-1B, SmolLM2-360M Q4_K_M, Qwen2.5-0.5B) went from 1.0 to 3.4 s down to 149 to 465 ms, with Qwen3.5 as a new capability rather than a speedup (it did not load before).
 
 Live kernel known answer test on a fresh device per tier: 111/111 on each tier (including `[Q5_0, Q6_K]` and `[F16, Q4_K]` 32-elem gate + 256-elem up mixes), worst relative error 5.11e-4 (f16 tiers) and 6.38e-7 (f32). All five models ran on all three tiers with 0 Dawn, console, page and WASM errors. Exact match with llama.cpp Metal on all 3 prompts for Qwen3-0.6B, Qwen3.5-0.8B, Llama-3.2-1B and SmolLM2-360M, and on 2 of 3 for Qwen2.5-0.5B (the third is a 0.012 logprob near tie). Receipts: `research/receipts/small_model_*_m1_receipt.json`, `research/receipts/small_model_matrix_vs_rivals_m1.json`, `research/receipts/ggml_kernel_kat_m1_receipt.json`.
+
+## Q1_0 and Bonsai-8B (third round)
+
+`GGML_TYPE_Q1_0` (id 41, 128 sign bits plus one f16 scale per block) runs in the same WGSL kernels on all three tiers, and `prism-ml/Bonsai-8B.gguf` (8.19B parameters, 1.16 GB) loads and generates correctly in Apple M1 Chrome and in Windows 11 D3D12 Chrome on an RTX 5070. The loader also gained llama.cpp's static YaRN rope scaling, which that file needs. The live kernel known answer test is now 136 cases per tier, all passing on both machines. Full numbers, tests and caveats: `BONSAI_8B_WEBGPU_Q1_0_RECEIPT.md`; data in `research/receipts/bonsai_8b_q1_0_m1_receipt.json` and `research/receipts/universal_gguf_rtx5070_receipt.json`. The RTX 5070 receipt also holds Qwen3-0.6B Q4_K_M and Qwen3.5-0.8B Q4_K_M on D3D12 (tokens equal to the M1 on every tier).
 
 ## Honest caveats
 

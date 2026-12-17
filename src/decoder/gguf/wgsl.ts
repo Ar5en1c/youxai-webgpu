@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// WGSL GEMV and embedding kernels that read GGML blocks (Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32) straight from the GPU copy of a
+// WGSL GEMV and embedding kernels that read GGML blocks (Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32) straight from the GPU copy of a
 // GGUF tensor (layout in dequant.ts). One 32-lane workgroup per output row; a lane owns whole 32-weight units (one sub-block of a
 // K-quant, one block of Q4_0 / Q8_0, 32 weights of F16 / F32), dealt across the lanes; accumulation is f32 throughout.
 //
@@ -34,11 +34,17 @@ export interface GgmlGemvOpts {
 /** WGSL functions `uScale<sfx>(ub, j) -> vec3<f32>` and `uCodes<sfx>(ub, j, w) -> vec4<f32>` over the u32 array `buf`, plus `unitWord(u)` / `unitSub(u)`. */
 export function typeFns(type: number, sfx: string, buf: string): string {
   const q = gpuQuant(type), GW = q.gpuWords;
-  const kq = q.blockElems === 256;
+  // units (32 weights) per block: 1 (Q4_0, Q5_0, Q8_0, F16, F32), 4 (Q1_0), 8 (K-quants, IQ4_XS)
+  const upb = Math.max(1, q.blockElems / 32), upbShift = Math.log2(upb);
   const sh4 = 'vec4<u32>(0u, 8u, 16u, 24u)';
   const nib = (word: string, shift: string, mask = '15u') => `((vec4<u32>(${word} >> ${shift}) >> ${sh4}) & vec4<u32>(${mask}))`;
   let scale = '', codes = '';
   switch (type) {
+    case GGML.Q1_0:
+      // ggml dequantize_row_q1_0: a set bit is +d, a clear bit is -d (weight = d * (2 * bit - 1), exact in f32). Unit j of the block is qs word 1 + j.
+      scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[ub + 1u + j]; return vec4<f32>((vec4<u32>(wd >> (4u * w)) >> vec4<u32>(0u, 1u, 2u, 3u)) & vec4<u32>(1u)) * 2.0 - vec4<f32>(1.0);`;
+      break;
     case GGML.Q4_0:
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
       codes = `let wd = ${buf}[ub + 1u + (w & 3u)]; return vec4<f32>(${nib('wd', '((w >> 2u) * 4u)')}) - vec4<f32>(8.0);`;
@@ -106,8 +112,8 @@ export function typeFns(type: number, sfx: string, buf: string): string {
 fn uCodes${sfx}(ub: u32, j: u32, w: u32) -> vec4<f32> {
   ${codes}
 }
-fn unitWord${sfx}(u: u32) -> u32 { return ${kq ? `(u >> 3u) * ${GW}u` : `u * ${GW}u`}; }
-fn unitSub${sfx}(u: u32) -> u32 { return ${kq ? 'u & 7u' : '0u'}; }`;
+fn unitWord${sfx}(u: u32) -> u32 { return ${upb > 1 ? `(u >> ${upbShift}u) * ${GW}u` : `u * ${GW}u`}; }
+fn unitSub${sfx}(u: u32) -> u32 { return ${upb > 1 ? `u & ${upb - 1}u` : '0u'}; }`;
 }
 
 export function ggmlGemvName(o: GgmlGemvOpts): string {

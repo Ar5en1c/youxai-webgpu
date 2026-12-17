@@ -79,6 +79,7 @@ function mirrorUnit(type: number, words: Uint32Array, ub: number, j: number): Fl
       const sh = 8 * k;
       switch (type) {
         case GGML.Q4_0: { const wd = words[ub + 1 + (w & 3)]; q[k] = ((((wd >>> ((w >> 2) * 4)) >>> sh) & 15)) - 8; break; }
+        case GGML.Q1_0: q[k] = (words[ub + 1 + j] >>> (4 * w + k)) & 1 ? 1 : -1; break;
         case GGML.Q8_0: q[k] = si8((words[ub + 1 + w] >>> sh) & 255); break;
         case GGML.Q5_0: q[k] = ((((words[ub + 2 + (w & 3)] >>> ((w >> 2) * 4)) >>> sh) & 15) | ((((words[ub + 1] >>> (4 * w)) >>> k) & 1) << 4)) - 16; break;
         case GGML.IQ4_XS: q[k] = KVALUES_IQ4NL[(((words[ub + 2 + 4 * j + (w & 3)] >>> ((w >> 2) * 4)) >>> sh) & 15)]; break;
@@ -92,7 +93,7 @@ function mirrorUnit(type: number, words: Uint32Array, ub: number, j: number): Fl
         case GGML.F32: { q[k] = new Float32Array(new Uint32Array([words[ub + 4 * w + k]]).buffer)[0]; break; }
       }
     }
-    if (type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) { a = a2 = h2(words[ub]); }
+    if (type === GGML.Q1_0 || type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) { a = a2 = h2(words[ub]); }
     else if (type === GGML.IQ4_XS) {
       const ls = ((words[ub + 1] >>> (4 * j)) & 15) | ((((words[ub] >>> 16) >>> (2 * j)) & 3) << 4);
       a = a2 = f(h2(words[ub]) * (ls - 32));
@@ -286,9 +287,9 @@ export async function main(): Promise<number> {
     assert(bad, 'a non-GGUF file must be rejected');
   });
 
-  await check('GGML types: block geometry and the repacked GPU layout (Q4_0 18->20, Q5_0 22->24, Q8_0 34->36, Q6_K 210->212 bytes, others as stored)', () => {
+  await check('GGML types: block geometry and the repacked GPU layout (Q1_0 18->20, Q4_0 18->20, Q5_0 22->24, Q8_0 34->36, Q6_K 210->212 bytes, others as stored)', () => {
     assert(GGML_TYPES[6].typeSize === 22 && GGML_TYPES[23].typeSize === 136 && GGML_TYPES[2].typeSize === 18 && GGML_TYPES[8].typeSize === 34 && GGML_TYPES[12].typeSize === 144 && GGML_TYPES[13].typeSize === 176 && GGML_TYPES[14].typeSize === 210, 'type sizes');
-    for (const [type, gw] of [[GGML.Q4_0, 5], [GGML.Q5_0, 6], [GGML.Q8_0, 9], [GGML.Q4_K, 36], [GGML.Q5_K, 44], [GGML.Q6_K, 53], [GGML.IQ4_XS, 34]] as const) {
+    for (const [type, gw] of [[GGML.Q1_0, 5], [GGML.Q4_0, 5], [GGML.Q5_0, 6], [GGML.Q8_0, 9], [GGML.Q4_K, 36], [GGML.Q5_K, 44], [GGML.Q6_K, 53], [GGML.IQ4_XS, 34]] as const) {
       const q = GPU_QUANTS[type]; assert(q.gpuWords === gw, `${q.name} gpuWords`);
       const raw = randomBlocks(type, 256 * 2, 3); const rp = repackForGpu(type, raw);
       assert(rp.length === (raw.length / q.fileBytes) * gw * 4, `${q.name} repack size`);
@@ -300,7 +301,7 @@ export async function main(): Promise<number> {
   });
 
   await check('CPU dequantizer (ggml loop order) equals the kernels\' sub-block index math on the GPU layout, every type', () => {
-    for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
+    for (const type of [GGML.Q1_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
       const q = GPU_QUANTS[type], K = 512, rows = 3;
       const raw = randomBlocks(type, rows * K, 900 + type);
       const want = dequantTensor(type, raw, rows * K);
@@ -308,8 +309,8 @@ export async function main(): Promise<number> {
       const rowWords = (K / q.blockElems) * q.gpuWords;
       let maxd = 0;
       for (let r = 0; r < rows; r++) for (let u = 0; u < K / 32; u++) {
-        const kq = q.blockElems === 256;
-        const ub = r * rowWords + (kq ? (u >> 3) * q.gpuWords : u * q.gpuWords), j = kq ? u & 7 : 0;
+        const upb = Math.max(1, q.blockElems / 32);   // units per block: 1, 4 (Q1_0) or 8
+        const ub = r * rowWords + Math.floor(u / upb) * q.gpuWords, j = u % upb;
         const got = mirrorUnit(type, words, ub, j);
         for (let i = 0; i < 32; i++) maxd = Math.max(maxd, Math.abs(got[i] - want[r * K + u * 32 + i]));
       }
@@ -444,7 +445,7 @@ export async function main(): Promise<number> {
   // ---------------------------------------------------------------------------------------- 3. GGML kernels on the three tiers
   await check('GGML kernels: portable-wg-f16 zero subgroup tokens, portable-wg-f32 zero f16 and zero subgroup tokens, fast-sg32-f16 keeps subgroups', () => {
     let n = 0;
-    for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
+    for (const type of [GGML.Q1_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) {
       for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) for (const C of [1, 2, 4, 8]) {
         const w16 = ggmlGemvWgsl({ type, C, mode, xf16: true, out16: mode === 'swiglu', reduce: 'workgroup' });
         const w32 = ggmlGemvWgsl({ type, C, mode, xf16: false, reduce: 'workgroup' });
@@ -458,7 +459,7 @@ export async function main(): Promise<number> {
       }
       const emb = ggmlEmbedWgsl(type); assert(!hasSubgroup(emb) && !hasF16(emb), `${GPU_QUANTS[type].name} embed dirty`);
     }
-    assert(n === 9 * 3 * 4 * 3, 'swept ' + n);
+    assert(n === 10 * 3 * 4 * 3, 'swept ' + n);
     let threw = false; try { ggmlGemvWgsl({ type: GGML.Q4_K, C: 1, mode: 'store', xf16: false, reduce: 'subgroup' }); } catch { threw = true; }
     assert(threw, 'the subgroup build refuses f32 activations');
   });

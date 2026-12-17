@@ -28,7 +28,7 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
   else if (type === GGML.F16) for (let i = 0; i < n; i++) put16(2 * i, (r() - 0.5) * 0.2);
   else for (let b = 0; b < n; b++) {
     const o = b * q.fileBytes;
-    if (type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) put16(o, 0.002 + r() * 0.02);
+    if (type === GGML.Q1_0 || type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) put16(o, 0.002 + r() * 0.02);
     else if (type === GGML.Q4_K || type === GGML.Q5_K) { put16(o, 0.0005 + r() * 0.004); put16(o + 2, 0.0005 + r() * 0.004); }
     else if (type === GGML.IQ4_XS) put16(o, 0.0002 + r() * 0.002);
     else put16(o + 208, 0.0005 + r() * 0.004);
@@ -38,9 +38,9 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
 
 /** Run the known-answer test on `device`; `xf16` and `reduce` pick the tier (portable-wg-f32: false / workgroup). Returns one row per case. */
 export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; reduce: 'subgroup' | 'workgroup'; types?: number[]; tol?: number; mixed?: [number, number][] }): Promise<SelfTestRow[]> {
-  const types = o.types ?? [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
-  // gate | up pairs of different types (covers 256+32, 256+256, 32+32, and 32+256 block-size mixes)
-  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K]];
+  const types = o.types ?? [GGML.Q1_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
+  // gate | up pairs of different types (covers 256+32, 256+256, 32+32, 32+256 and the 128-weight Q1_0 mixes)
+  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16], [GGML.Q1_0, GGML.Q5_0], [GGML.Q4_K, GGML.Q1_0]];
   const tol = o.tol ?? (o.xf16 ? 2e-3 : 5e-5);
   const rows: SelfTestRow[] = [];
   const rows_ = 37, K = 512, H = 512, Tg = 70;

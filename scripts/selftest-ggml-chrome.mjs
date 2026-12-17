@@ -6,10 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { build } from 'esbuild';
-import { chromium } from '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+// PLAYWRIGHT_PATH (a playwright package dir or its index.mjs) and CHROME_PATH override the Mac defaults, so the same script runs on Windows.
+const pwEntry = process.env.PLAYWRIGHT_PATH ? (process.env.PLAYWRIGHT_PATH.endsWith('.mjs') ? process.env.PLAYWRIGHT_PATH : path.join(process.env.PLAYWRIGHT_PATH, 'index.mjs')) : '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+const { chromium } = await import(pathToFileURL(pwEntry).href);
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const OUT = process.argv[2] ?? null;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ggml-selftest-'));
 await build({ entryPoints: [path.join(REPO, 'src/decoder/index.ts')], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', outfile: path.join(tmp, 'decoder.mjs'), logLevel: 'warning' });

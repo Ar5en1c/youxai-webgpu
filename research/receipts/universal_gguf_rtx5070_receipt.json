@@ -1,0 +1,754 @@
+{
+  "when": "2026-12-17T03:41:53.939Z",
+  "machine": "Megatron: Windows 11, Chrome 159.0.0.0 (headed, interactive desktop session), D3D12 / DXC, NVIDIA RTX 5070 (blackwell), subgroup 32..32",
+  "env": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "blackwell",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 2147483644
+    }
+  },
+  "kat": [
+    {
+      "tier": "fast-sg32-f16",
+      "cases": 136,
+      "passed": 136,
+      "validationErrors": 0,
+      "scope": null,
+      "q1_0MaxRelErr": 0.0004120152923478292
+    },
+    {
+      "tier": "portable-wg-f16",
+      "cases": 136,
+      "passed": 136,
+      "validationErrors": 0,
+      "scope": null,
+      "q1_0MaxRelErr": 0.0004120152923478292
+    },
+    {
+      "tier": "portable-wg-f32",
+      "cases": 136,
+      "passed": 136,
+      "validationErrors": 0,
+      "scope": null,
+      "q1_0MaxRelErr": 5.968214877600842e-07
+    }
+  ],
+  "katConsoleErrors": 0,
+  "models": [
+    {
+      "model": "Bonsai-8B.gguf",
+      "modelBytes": 1158654496,
+      "gguf": {
+        "arch": "qwen3",
+        "name": "Bonsai-8B",
+        "contextLength": 65536,
+        "quantTypes": {
+          "Q1_0": 254
+        },
+        "tensorBytes": 1151471232,
+        "headerBytes": 7340032
+      },
+      "tiers": [
+        {
+          "tier": "fast-sg32-f16",
+          "routedTier": "fast-sg32-f16",
+          "loadMs": 5136,
+          "ttft141TokenMedianOf3Ms": 334.9,
+          "ttft141TokenAllMs": [
+            333.7,
+            334.9,
+            339
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": null,
+          "gemvAndGemmTokensEqual": null,
+          "decodeToksMedianOverPrompts": 43.5,
+          "decodeToksRange": [
+            42.9,
+            43.7
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 1451398916,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "b836b3d5a2c07e93",
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "cdf3ee96f442ae5f",
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "94d5466299d13a68",
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+            },
+            {
+              "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+              "promptTokens": 22,
+              "tokens": 40,
+              "sha": "1c04d61751e0276e",
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+            },
+            {
+              "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+              "promptTokens": 18,
+              "tokens": 40,
+              "sha": "dea4f24f5e112906",
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f16",
+          "routedTier": "portable-wg-f16",
+          "loadMs": 5165,
+          "ttft141TokenMedianOf3Ms": 333.2,
+          "ttft141TokenAllMs": [
+            330.3,
+            334.3,
+            333.2
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": null,
+          "gemvAndGemmTokensEqual": null,
+          "decodeToksMedianOverPrompts": 41.8,
+          "decodeToksRange": [
+            41.4,
+            42.0
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 1451362180,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "b836b3d5a2c07e93",
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "cdf3ee96f442ae5f",
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "94d5466299d13a68",
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+            },
+            {
+              "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+              "promptTokens": 22,
+              "tokens": 40,
+              "sha": "1c04d61751e0276e",
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+            },
+            {
+              "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+              "promptTokens": 18,
+              "tokens": 40,
+              "sha": "dea4f24f5e112906",
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f32",
+          "routedTier": "portable-wg-f32",
+          "loadMs": 4913,
+          "ttft141TokenMedianOf3Ms": 316.5,
+          "ttft141TokenAllMs": [
+            319.3,
+            314.2,
+            316.5
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": null,
+          "gemvAndGemmTokensEqual": null,
+          "decodeToksMedianOverPrompts": 21.8,
+          "decodeToksRange": [
+            21.8,
+            22.0
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 1455036676,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "b836b3d5a2c07e93",
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "cdf3ee96f442ae5f",
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "94d5466299d13a68",
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+            },
+            {
+              "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+              "promptTokens": 22,
+              "tokens": 40,
+              "sha": "1c04d61751e0276e",
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+            },
+            {
+              "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+              "promptTokens": 18,
+              "tokens": 40,
+              "sha": "dea4f24f5e112906",
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+            }
+          ]
+        }
+      ],
+      "parityAcrossTiers": [
+        {
+          "prompt": "The capital of France is",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        }
+      ]
+    },
+    {
+      "model": "Qwen3-0.6B-Q4_K_M.gguf",
+      "modelBytes": 396705472,
+      "gguf": {
+        "arch": "qwen3",
+        "name": "Qwen3-0.6B",
+        "contextLength": 40960,
+        "quantTypes": {
+          "Q6_K": 29,
+          "Q4_K": 168
+        },
+        "tensorBytes": 390491136,
+        "headerBytes": 7340032
+      },
+      "tiers": [
+        {
+          "tier": "fast-sg32-f16",
+          "routedTier": "fast-sg32-f16",
+          "loadMs": 1698,
+          "ttft141TokenMedianOf3Ms": 60.2,
+          "ttft141TokenAllMs": [
+            60.3,
+            60.2,
+            59
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 254.6,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 338.8,
+          "decodeToksRange": [
+            328.3,
+            340.0
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 521416848,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "63d788aad81bd742",
+              "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "6466c36cf68d14a2",
+              "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2"
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "fd9ee0937e5abbdd",
+              "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing"
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f16",
+          "routedTier": "portable-wg-f16",
+          "loadMs": 1643,
+          "ttft141TokenMedianOf3Ms": 58.7,
+          "ttft141TokenAllMs": [
+            59.4,
+            55.4,
+            58.7
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 247,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 299.5,
+          "decodeToksRange": [
+            293.2,
+            312
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 521271376,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "63d788aad81bd742",
+              "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "6466c36cf68d14a2",
+              "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2"
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "fd9ee0937e5abbdd",
+              "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing"
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f32",
+          "routedTier": "portable-wg-f32",
+          "loadMs": 1587,
+          "ttft141TokenMedianOf3Ms": 41.2,
+          "ttft141TokenAllMs": [
+            42.4,
+            41.2,
+            40.1
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 438.6,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 186.8,
+          "decodeToksRange": [
+            184.0,
+            187.9
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 522319952,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "63d788aad81bd742",
+              "text": " Paris. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the Republic of France. The capital of France is also the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "6466c36cf68d14a2",
+              "text": "\n    if n == 0:\n        return 0\n    elif n == 1:\n        return 1\n    else:\n        return fibonacci(n-1) + fibonacci(n-2"
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "fd9ee0937e5abbdd",
+              "text": " there was a young girl named Lila who lived in a cottage on the beach. She was known for her kindness and her ability to help others. One day, she noticed that her village was facing"
+            }
+          ]
+        }
+      ],
+      "parityAcrossTiers": [
+        {
+          "prompt": "The capital of France is",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        }
+      ]
+    },
+    {
+      "model": "Qwen3.5-0.8B-Q4_K_M.gguf",
+      "modelBytes": 532517120,
+      "gguf": {
+        "arch": "qwen35",
+        "name": "Qwen3.5-0.8B",
+        "contextLength": 262144,
+        "quantTypes": {
+          "Q6_K": 17,
+          "Q4_K": 98,
+          "Q5_K": 36,
+          "Q8_0": 36,
+          "F32": 18
+        },
+        "tensorBytes": 521330688,
+        "headerBytes": 15728640
+      },
+      "tiers": [
+        {
+          "tier": "fast-sg32-f16",
+          "routedTier": "fast-sg32-f16",
+          "loadMs": 2152,
+          "ttft141TokenMedianOf3Ms": 67.9,
+          "ttft141TokenAllMs": [
+            67.9,
+            66.4,
+            68.4
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 342.3,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 278.8,
+          "decodeToksRange": [
+            181.9,
+            279.0
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 567475728,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "a13c6089abc66e34",
+              "text": " the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "d0ecbcac7b7b017d",
+              "text": "\n    \"\"\"\n    Returns the n-th Fibonacci number.\n    \"\"\"\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    if n == "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "6e7300ccacc599c6",
+              "text": " there lived a young man named Leo. Leo was a bit of a troublemaker, but he had a very special kind of kindness. He loved to help others and always wanted to make everyone happy."
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f16",
+          "routedTier": "portable-wg-f16",
+          "loadMs": 2172,
+          "ttft141TokenMedianOf3Ms": 63.6,
+          "ttft141TokenAllMs": [
+            63.6,
+            62,
+            64.3
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 312.4,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 255.1,
+          "decodeToksRange": [
+            254.1,
+            259.0
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 567189584,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "a13c6089abc66e34",
+              "text": " the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "d0ecbcac7b7b017d",
+              "text": "\n    \"\"\"\n    Returns the n-th Fibonacci number.\n    \"\"\"\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    if n == "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "6e7300ccacc599c6",
+              "text": " there lived a young man named Leo. Leo was a bit of a troublemaker, but he had a very special kind of kindness. He loved to help others and always wanted to make everyone happy."
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f32",
+          "routedTier": "portable-wg-f32",
+          "loadMs": 2109,
+          "ttft141TokenMedianOf3Ms": 46.5,
+          "ttft141TokenAllMs": [
+            46.3,
+            46.5,
+            47.1
+          ],
+          "promptTokens141": 141,
+          "ttft141GemvColumnsMedianMs": 173.9,
+          "gemvAndGemmTokensEqual": true,
+          "decodeToksMedianOverPrompts": 148.4,
+          "decodeToksRange": [
+            148.2,
+            149.3
+          ],
+          "dawnErrors": 0,
+          "deviceLost": null,
+          "consoleErrors": 0,
+          "pageErrors": 0,
+          "wasmCalls": 0,
+          "kat": {
+            "cases": 136,
+            "passed": 136,
+            "validationErrors": 0
+          },
+          "liveGpuBytes": 568369232,
+          "tokensEqualToAppleM1": [
+            true,
+            true,
+            true
+          ],
+          "runs": [
+            {
+              "prompt": "The capital of France is",
+              "promptTokens": 5,
+              "tokens": 40,
+              "sha": "a13c6089abc66e34",
+              "text": " the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the country.\nThe capital of France is the capital of the"
+            },
+            {
+              "prompt": "def fibonacci(n):",
+              "promptTokens": 4,
+              "tokens": 40,
+              "sha": "d0ecbcac7b7b017d",
+              "text": "\n    \"\"\"\n    Returns the n-th Fibonacci number.\n    \"\"\"\n    if n < 0:\n        raise ValueError(\"n must be non-negative\")\n    if n == "
+            },
+            {
+              "prompt": "Once upon a time, in a small village by the sea,",
+              "promptTokens": 13,
+              "tokens": 40,
+              "sha": "6e7300ccacc599c6",
+              "text": " there lived a young man named Leo. Leo was a bit of a troublemaker, but he had a very special kind of kindness. He loved to help others and always wanted to make everyone happy."
+            }
+          ]
+        }
+      ],
+      "parityAcrossTiers": [
+        {
+          "prompt": "The capital of France is",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "def fibonacci(n):",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        },
+        {
+          "prompt": "Once upon a time, in a small village by the sea,",
+          "fastVsWgF16": -1,
+          "fastVsWgF32": -1,
+          "wgF16VsWgF32": -1
+        }
+      ]
+    }
+  ],
+  "hygiene": {
+    "gpuBefore": "0 % util, 622 MiB, no python / ffmpeg / GPU job, no GPU lock file found",
+    "gpuAfter": "0 % util, 724 MiB",
+    "temporaryFolderRemoved": "C:\\Users\\kponi\\tmp_q1_0_verify (3 GGUF files, bundle copy)",
+    "note": "No YouTube GPU lock file exists in the places searched (Video pipeline, x-growth, %TEMP%, .claude, Desktop\\MyProjects); only unrelated comtypes and uv lock files were found."
+  }
+}

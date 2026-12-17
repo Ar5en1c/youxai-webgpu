@@ -7,7 +7,7 @@ Two questions here. Does our direct GGUF engine run real small models correctly 
 
 ## 1. Our engine, 5 GGUF files, 3 tiers
 
-All files are unmodified Q4_K_M downloads. Raw prompts, 40 greedy new tokens on 3 short prompts, plus one 141 token prompt for TTFT. Every run: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel self test 111/111.
+All files are unmodified Q4_K_M downloads. Raw prompts, 40 greedy new tokens on 3 short prompts, plus one 141 token prompt for TTFT. Every run: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel self test 111/111 (the self test has since grown to 136 cases with Q1_0, see `BONSAI_8B_WEBGPU_Q1_0_RECEIPT.md`).
 
 | Model | File | Bytes | Quant mix (matrices) |
 |---|---|---:|---|
@@ -91,6 +91,24 @@ Load ms for the rivals is given as warm / cold. Warm means the browser cache was
 Rival model ids: `Qwen3-0.6B-q4f16_1-MLC`, `Llama-3.2-1B-Instruct-q4f16_1-MLC`, `SmolLM2-360M-Instruct-q4f16_1-MLC`, `Qwen3.5-0.8B-q4f16_1-MLC` for WebLLM. For Transformers.js: `onnx-community/Qwen3-0.6B-ONNX`, `onnx-community/Llama-3.2-1B-Instruct-ONNX`, `HuggingFaceTB/SmolLM2-360M-Instruct`, `onnx-community/Qwen3.5-0.8B-Text-ONNX`.
 
 What the table says: we decode 1.3x to 2x faster than WebLLM on three models and 3.4x faster on Qwen3.5-0.8B, and we have no WASM. WebLLM is faster than us to first token on Qwen3-0.6B (199 vs 207 ms), Llama (349 vs 379) and SmolLM2 (139 vs 160). On Qwen3.5-0.8B we are ahead on both (245 vs 484 ms for WebLLM, 276 for Transformers.js).
+
+## 4. Bonsai-8B (1-bit Q1_0), and the same files on a Windows RTX 5070
+
+Details in `BONSAI_8B_WEBGPU_Q1_0_RECEIPT.md`. Apple M1, 40 greedy tokens, 141 token TTFT is the median of 3, 0 Dawn, console, page and WASM errors, kernel self test 136/136, tokens identical on all tiers and equal to mainline llama.cpp text on 5 prompts.
+
+| Model | Tier | Load ms | 141 token TTFT ms | Decode tok/s |
+|---|---|---:|---:|---:|
+| Bonsai-8B (1.16 GB, 8.19B params) | fast-sg32-f16 | 5586 | 2236 | 17.2 |
+| Bonsai-8B | portable-wg-f16 | 5727 | 2249 | 16.5 |
+| Bonsai-8B | portable-wg-f32 | 5886 | 2962 | 12.8 |
+
+Windows 11 Chrome D3D12 on an RTX 5070, same code and same prompts (`research/receipts/universal_gguf_rtx5070_receipt.json`), tokens equal to the M1 on every tier:
+
+| Model | fast-sg32-f16 decode tok/s | portable-wg-f16 | portable-wg-f32 | 141 token TTFT ms (fast / wg-f16 / wg-f32) |
+|---|---:|---:|---:|---|
+| Bonsai-8B | 43.5 | 41.8 | 21.8 | 335 / 333 / 317 |
+| Qwen3-0.6B Q4_K_M | 338.8 | 299.5 | 186.8 | 60 / 59 / 41 |
+| Qwen3.5-0.8B Q4_K_M | 278.8 | 255.1 | 148.4 | 68 / 64 / 47 |
 
 ## Caveats
 
