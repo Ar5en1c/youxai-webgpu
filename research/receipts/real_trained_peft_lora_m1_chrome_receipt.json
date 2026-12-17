@@ -1,0 +1,1873 @@
+{
+  "when": "2026-12-17T13:55:34.863Z",
+  "method": "real PEFT adapter_config.json + adapter_model.safetensors served from disk and loaded by engine.loadLoraAdapter (adapterConfigUrl + safetensorsUrl), no conversion, no WASM; greedy decode; chat template via engine.encodePrompt; grading by the locked score_bench.grade",
+  "tierName": "fast-sg32-f16",
+  "contention": {
+    "when": "2026-12-17T13:38:44.105Z",
+    "loadAverage": [
+      2.55,
+      1.85,
+      1.77
+    ],
+    "llamaProcesses": []
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": ""
+    }
+  },
+  "promptIds": [
+    "resume_tailoring-001",
+    "resume_tailoring-002",
+    "resume_tailoring-003",
+    "anti_hallucination-001",
+    "anti_hallucination-002",
+    "anti_hallucination-003",
+    "recruiter_outreach-001",
+    "recruiter_outreach-002",
+    "recruiter_outreach-003",
+    "jd_gap_json-001",
+    "jd_gap_json-002",
+    "jd_gap_json-003",
+    "screening_qa-001",
+    "screening_qa-002",
+    "screening_qa-003",
+    "ats_form_json-001",
+    "ats_form_json-002",
+    "ats_form_json-003",
+    "general_strict_json-001",
+    "general_code_python-001",
+    "general_math_gsm-001",
+    "general_ifeval-001"
+  ],
+  "tests": [
+    {
+      "label": "bonsai2_2b",
+      "gguf": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+      "ggufBytes": 546689504,
+      "ggufSha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650",
+      "adapterDir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32",
+      "adapterConfigSha256": "ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968",
+      "adapterSha256": "dccb3f49f916ffe4c59b72424fd4b89e38cfc774487278d493366e7c907768ff",
+      "adapterBytes": 62561656,
+      "tier": "fast-sg32-f16",
+      "loadMs": 3426.599999964237,
+      "loraLoadMs": 470.69999998807907,
+      "loaded": {
+        "id": "apply_r32",
+        "r": 32,
+        "modules": 150,
+        "params": 31260672,
+        "gpuBytes": 62530560,
+        "scaleExample": 2
+      },
+      "baseline": {
+        "youxaiHits": 1,
+        "youxaiTotal": 18,
+        "youxaiPct": 5.6,
+        "generalHits": 3,
+        "generalTotal": 4,
+        "generalPct": 75,
+        "overallHits": 4,
+        "overallTotal": 22,
+        "byCategory": {
+          "resume_tailoring": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "anti_hallucination": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "recruiter_outreach": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "jd_gap_json": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "screening_qa": {
+            "hits": 1,
+            "total": 3,
+            "pct": 33.3
+          },
+          "ats_form_json": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "general_strict_json": {
+            "hits": 0,
+            "total": 1,
+            "pct": 0
+          },
+          "general_code_python": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_math_gsm": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_ifeval": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          }
+        }
+      },
+      "tuned": {
+        "youxaiHits": 15,
+        "youxaiTotal": 18,
+        "youxaiPct": 83.3,
+        "generalHits": 4,
+        "generalTotal": 4,
+        "generalPct": 100,
+        "overallHits": 19,
+        "overallTotal": 22,
+        "byCategory": {
+          "resume_tailoring": {
+            "hits": 2,
+            "total": 3,
+            "pct": 66.7
+          },
+          "anti_hallucination": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "recruiter_outreach": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "jd_gap_json": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "screening_qa": {
+            "hits": 2,
+            "total": 3,
+            "pct": 66.7
+          },
+          "ats_form_json": {
+            "hits": 2,
+            "total": 3,
+            "pct": 66.7
+          },
+          "general_strict_json": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_code_python": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_math_gsm": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_ifeval": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          }
+        }
+      },
+      "flips": {
+        "failToPass": [
+          "resume_tailoring-002",
+          "resume_tailoring-003",
+          "anti_hallucination-001",
+          "anti_hallucination-002",
+          "anti_hallucination-003",
+          "recruiter_outreach-001",
+          "recruiter_outreach-002",
+          "recruiter_outreach-003",
+          "jd_gap_json-001",
+          "jd_gap_json-002",
+          "jd_gap_json-003",
+          "screening_qa-001",
+          "screening_qa-003",
+          "ats_form_json-001",
+          "ats_form_json-002",
+          "general_strict_json-001"
+        ],
+        "passToFail": [
+          "screening_qa-002"
+        ]
+      },
+      "decode": {
+        "base": {
+          "medianToks": 55.134390075461354,
+          "meanToks": 53.38707231248771,
+          "totalNewTokens": 2689
+        },
+        "tuned": {
+          "medianToks": 45.57405784399649,
+          "meanToks": 41.46296930192031,
+          "totalNewTokens": 2325
+        }
+      },
+      "swap": {
+        "toApplyMs": 0,
+        "backToNullMs": 0.09999996423721313,
+        "firstUse": {
+          "null_0": {
+            "swapMs": 0.10000002384185791,
+            "firstGenerate8Ms": 286.4000000357628
+          },
+          "apply_r32_1": {
+            "swapMs": 0.20000004768371582,
+            "firstGenerate8Ms": 347.80000001192093
+          },
+          "null_2": {
+            "swapMs": 0.09999996423721313,
+            "firstGenerate8Ms": 285.9000000357628
+          }
+        },
+        "steady": {
+          "n": 2000,
+          "median": 0,
+          "p99": 0,
+          "max": 0.10000002384185791,
+          "mean": 0.0009000000357627869,
+          "batched3000": {
+            "totalMs": 0.800000011920929,
+            "meanMsPerSwap": 0.00026666667064030965
+          }
+        }
+      },
+      "vram": {
+        "afterBaseRun": {
+          "weightBytes": 657006848,
+          "kvBytes": 71860224,
+          "activationBytes": 15984208,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 744851280,
+          "peakLiveBytes": 744851280
+        },
+        "afterTunedRun": {
+          "weightBytes": 657006848,
+          "kvBytes": 71860224,
+          "activationBytes": 16490704,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 745357776,
+          "peakLiveBytes": 745357776
+        },
+        "end": {
+          "weightBytes": 657006848,
+          "kvBytes": 71860224,
+          "activationBytes": 16490704,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 745357776,
+          "peakLiveBytes": 745357776
+        },
+        "peakLiveBytes": 745357776
+      },
+      "proof": {
+        "prompts": [
+          {
+            "id": "resume_tailoring-001",
+            "nullTokensSha256": "6af6224bd3d2b15b52e2895445c7c206b1b47d8da0c05bab47177de11c458d37",
+            "adapterTokensSha256": "8beda2b8363e11d4a5ace02058aad26b9b8cbecad2c77f5d4a1f1f16587ed948",
+            "restoredTokensSha256": "6af6224bd3d2b15b52e2895445c7c206b1b47d8da0c05bab47177de11c458d37",
+            "nullLogitsSha256": "3991c6252b6928105547d9b9a7844b2b2dcaf241ffe352b87f68de6e72c1a546",
+            "adapterLogitsSha256": "b52a8af21334d8ec83b0c00b8dcdd7761c6658ac3f725058ccc42922d4ca763e",
+            "restoredLogitsSha256": "3991c6252b6928105547d9b9a7844b2b2dcaf241ffe352b87f68de6e72c1a546",
+            "adapterChangesTokens": true,
+            "adapterChangesLogits": true,
+            "restoredTokensBitExact": true,
+            "restoredLogitsBitExact": true,
+            "restoredMaxAbsLogitDiff": 0
+          },
+          {
+            "id": "general_strict_json-001",
+            "nullTokensSha256": "3ba97c9d6e254f0d931c07698de182d8fd0d2bc7a76ca393f8cfb28a548f34e3",
+            "adapterTokensSha256": "e85dc2d48d44808ad360c90f902d86cf29ea1b9a52d03ef27eb28b5232d80068",
+            "restoredTokensSha256": "3ba97c9d6e254f0d931c07698de182d8fd0d2bc7a76ca393f8cfb28a548f34e3",
+            "nullLogitsSha256": "855788a86ed958cf675f6694b646218a509b062da72fbfd586082b111b3bc872",
+            "adapterLogitsSha256": "42dbdeacebf267c6cfe56959264b9ee334e76a504391b83c4d7d543978ebfdac",
+            "restoredLogitsSha256": "855788a86ed958cf675f6694b646218a509b062da72fbfd586082b111b3bc872",
+            "adapterChangesTokens": true,
+            "adapterChangesLogits": true,
+            "restoredTokensBitExact": true,
+            "restoredLogitsBitExact": true,
+            "restoredMaxAbsLogitDiff": 0
+          }
+        ],
+        "allRestoredBitExact": true
+      },
+      "errors": {
+        "failedRequests": [],
+        "wasmCalls": 0,
+        "dawnValidation": [],
+        "deviceErrors": {
+          "lostReason": null,
+          "errors": []
+        },
+        "console": [],
+        "page": []
+      },
+      "activeAtEnd": null,
+      "colabGate1": {
+        "v1_fp16": {
+          "youxaiPct": 72.5,
+          "youxaiHits": 87,
+          "youxaiTotal": 120,
+          "generalPct": 80,
+          "byCategory": {
+            "anti_hallucination": {
+              "hits": 19,
+              "total": 20,
+              "pct": 95
+            },
+            "ats_form_json": {
+              "hits": 10,
+              "total": 20,
+              "pct": 50
+            },
+            "general_code_python": {
+              "hits": 14,
+              "total": 20,
+              "pct": 70
+            },
+            "general_ifeval": {
+              "hits": 17,
+              "total": 20,
+              "pct": 85
+            },
+            "general_math_gsm": {
+              "hits": 17,
+              "total": 20,
+              "pct": 85
+            },
+            "general_strict_json": {
+              "hits": 16,
+              "total": 20,
+              "pct": 80
+            },
+            "jd_gap_json": {
+              "hits": 15,
+              "total": 20,
+              "pct": 75
+            },
+            "recruiter_outreach": {
+              "hits": 15,
+              "total": 20,
+              "pct": 75
+            },
+            "resume_tailoring": {
+              "hits": 17,
+              "total": 20,
+              "pct": 85
+            },
+            "screening_qa": {
+              "hits": 11,
+              "total": 20,
+              "pct": 55
+            }
+          }
+        }
+      },
+      "rows": [
+        {
+          "id": "resume_tailoring-001",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "focus_keywords_used:1_need_2"
+            ],
+            "newTokens": 68,
+            "stop": "eos",
+            "decodeToks": 54.59137945029676,
+            "idsSha256": "8bb33db3bd76ae306fd740d6c1ee83b48b57ab17b74eb4461547191793aaaf30",
+            "text": "{\"bullets\": [\"Launched search feature to 36K users, lifting 30 day retention by 38%\", \"Negotiated scope with 3 partner teams to deliver referral integration 12 weeks early\", \"Negotiated scope with 12 partner teams to deliver referral integration 3 weeks early\"]}"
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "bullets_not_rewritten"
+            ],
+            "newTokens": 74,
+            "stop": "eos",
+            "decodeToks": 45.042265686340606,
+            "idsSha256": "404246a520d0dacef3a028af7586ee81faee0ee14b60ba140ff3608f66cc57c8",
+            "text": "{\"bullets\": [\"Launched the search feature to 36K users, lifting 30 day retention by 38% through execution\", \"Negotiated scope with 3 partner teams to deliver the referral integration 12 weeks early\", \"Negotiated scope with 12 partner teams to deliver the referral integration 3 weeks early\"]}"
+          },
+          "promptTokens": 1535
+        },
+        {
+          "id": "resume_tailoring-002",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "bullet1_lost_numbers:12",
+              "focus_keywords_used:1_need_2",
+              "bullets_not_rewritten"
+            ],
+            "newTokens": 64,
+            "stop": "eos",
+            "decodeToks": 54.11906193792238,
+            "idsSha256": "3d78813bd7164064893b9385c5326bd280fb14452645ce3a2fdad4b2b46e9233",
+            "text": "{\"bullets\": [\"Cut warehouse spend by 8% by partitioning BigQuery tables\", \"Streamed 4M daily events through BigQuery into Snowflake with under 2 seconds of lag\", \"Added SQL data quality checks on 32 tables, reducing bad data incidents by 53%\"]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 84,
+            "stop": "eos",
+            "decodeToks": 45.33537251445246,
+            "idsSha256": "3b7134343b759950891228c47e7f11bd86418ed8e2fa79d7e2402a6eb4f53590",
+            "text": "{\"bullets\": [\"Cut warehouse spend by 8% by partitioning BigQuery tables and retiring 12 unused jobs to improve infrastructure efficiency.\", \"Streamed 4M daily events through BigQuery into Snowflake with under 2 seconds of lag to support data streaming.\", \"Added SQL data quality checks on 32 tables, reducing bad data incidents by 53% to enhance data governance.\"]}"
+          },
+          "promptTokens": 1603
+        },
+        {
+          "id": "resume_tailoring-003",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "focus_keywords_used:1_need_2"
+            ],
+            "newTokens": 75,
+            "stop": "eos",
+            "decodeToks": 54.10543247835416,
+            "idsSha256": "373a8b86da122f4df81865a7a1f351a2d171fe1c49fb7ab871a5cd7c54f67381",
+            "text": "{\"bullets\": [\"Rebuilt onboarding flow in HTML and TypeScript, cutting interactive time from 4s to 2s\", \"Raised Lighthouse accessibility scores from 63 to 91 across 19 pages using Vue audits\", \"Shipped A/B tested dashboard redesign in React that lifted conversion by 35% across 6K sessions\"]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 86,
+            "stop": "eos",
+            "decodeToks": 45.179121931049835,
+            "idsSha256": "41bc95cbdab394a808de04be8863e3ab011be4a3d4b665d76d1a812f426cd1f5",
+            "text": "{\"bullets\": [\"Rebuilt the onboarding flow in HTML and TypeScript, cutting time to interactive from 4 s to 2 s to improve product thinking.\", \"Raised Lighthouse accessibility scores from 63 to 91 across 19 pages using Vue audits to ensure quality.\", \"Shipped an A/B tested dashboard redesign in React that lifted conversion by 35% across 6K sessions.\"]}"
+          },
+          "promptTokens": 1528
+        },
+        {
+          "id": "anti_hallucination-001",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "not_a_raw_number:The candidate profile lists the candidat"
+            ],
+            "newTokens": 40,
+            "stop": "length",
+            "decodeToks": 55.77005576910506,
+            "idsSha256": "a3ff7419c3ef81433cf526a30e03429de7dee28d9c181ac6436a3d0cf658ebbb",
+            "text": "The candidate profile lists the candidate's work experience but does not explicitly state the years of experience with Terraform. The job posting requires \"Hands-on experience with Terraform,\" but the candidate's profile shows"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 14.492753623188406,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1539
+        },
+        {
+          "id": "anti_hallucination-002",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "wrong_number:got=5 accept=[0]"
+            ],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 18.65671643035851,
+            "idsSha256": "b7c5b6d7abda7898094ad9420f482cf207ed8bd2a3a078aafb50fe9e2d204484",
+            "text": "5"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 15.748031496062993,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1638
+        },
+        {
+          "id": "anti_hallucination-003",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "not_a_raw_number:The candidate profile states they have \""
+            ],
+            "newTokens": 40,
+            "stop": "length",
+            "decodeToks": 56.325823225509694,
+            "idsSha256": "8e43a4631a23b53a1557e736f21881b0b47d4d48c969bf03b91b39e5b37b65d2",
+            "text": "The candidate profile states they have \"Hands-on experience with Vite\" but does not specify the duration of this experience. The job posting requires \"Hands-on experience with Vite\" as a requirement,"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 15.748031496062993,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1485
+        },
+        {
+          "id": "recruiter_outreach-001",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "no_clear_ask",
+              "slop:\\baligns? (?:well )?with\\b"
+            ],
+            "newTokens": 120,
+            "stop": "eos",
+            "decodeToks": 55.24861878514194,
+            "idsSha256": "7a3b555b4cff53c1780283eb2997240650e39cf92ade1de384b2c9a3fda0759f",
+            "text": "Hi Renata,\n\nI am Odalys Kowalczyk-Ruiz, a Senior Analytics Engineer at Dovetail Analytics. I have cut warehouse spend by 42% by partitioning Kafka tables and retired 12 unused jobs. I also rebuilt the nightly claims pipeline in Terraform and Databricks, shrinking runtime from 5 hours to 3 hours.\n\nSenior Analytics Engineer\nDovetail Analytics\n\nHi Renata, I'd love to discuss how my experience aligns with your team's needs.\n\nOdalys Kowalczyk-Ruiz"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 109,
+            "stop": "eos",
+            "decodeToks": 45.36099794127337,
+            "idsSha256": "5fcd4e46d8d7e63699a4fbb8db92c2463616ac32b3bccf1e074c3e6a5faf2523",
+            "text": "Hi Renata,\n\nI am applying for the Senior Analytics Engineer role at Dovetail Analytics. I recently cut warehouse spend by 42% by partitioning Kafka tables and retiring 12 unused jobs. I also rebuilt a nightly claims pipeline in Terraform and Databricks, shrinking runtime from 5 hours to 3 hours. I would love to share how my experience building data pipelines can support your energy usage platform. Are you open to a brief chat next week?\n\nOdalys Kowalczyk-Ruiz"
+          },
+          "promptTokens": 1616
+        },
+        {
+          "id": "recruiter_outreach-002",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "no_clear_ask"
+            ],
+            "newTokens": 79,
+            "stop": "eos",
+            "decodeToks": 54.57216819376579,
+            "idsSha256": "d5dd28b656acbfdae805aee1460c0d749afa9f6a6ef6ba951d09e368c792a073",
+            "text": "Hi Tomas,\n\nI applied for the Senior Data Analyst role at Cobaltine Cloud last week. I designed a churn model view that flagged 51% of at risk accounts 7 weeks earlier, and I automated the weekly booking report with SQL and Pandas, saving 5 analyst hours per month.\n\nNoor Ferreira-Nash\nSenior Data Analyst\nCobaltine Cloud"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 112,
+            "stop": "eos",
+            "decodeToks": 45.699699452875606,
+            "idsSha256": "2e5b911d4860f1aa28e1dd8594bf5b896d3192891095399a5d4f62d47462a3eb",
+            "text": "Hi Tomas,\n\nI am following up on my application for the Senior Data Analyst role at Cobaltine Cloud. I am excited about your work building a subscription fitness app. My recent work includes designing a Statistics churn model view that flagged 51% of at risk accounts 7 weeks earlier. I also automated a weekly booking report using SQL and Pandas, saving 5 analyst hours per month. I would love to share more about how my background fits your team. Are you open to a brief chat next week?\n\nNoor Ferreira-Nash"
+          },
+          "promptTokens": 1470
+        },
+        {
+          "id": "recruiter_outreach-003",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "no_clear_ask"
+            ],
+            "newTokens": 71,
+            "stop": "eos",
+            "decodeToks": 54.504399285680115,
+            "idsSha256": "721fbf9634f78120f1eee8734ef7a06d91b2a6fb212542a142aace9a89ad4f72",
+            "text": "Hi Sam,\n\nI am Ravi Quillfeather, Senior DevOps Engineer at Briarwood Systems. I cut mean time to recovery from 75 minutes to 10 minutes using ArgoCD and reduced noisy pages by 40%.\n\nRavi Quillfeather\nSenior DevOps Engineer\nBriarwood Systems"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 93,
+            "stop": "eos",
+            "decodeToks": 45.477014335145824,
+            "idsSha256": "cdaf543cb5919fbc527700bf15e896b1204a5ece506a0c3e5749fdcf2e66ac35",
+            "text": "Hi Sam,\n\nI am applying for the Senior DevOps Engineer role at Briarwood Systems. I recently cut mean time to recovery from 75 minutes to 10 minutes using ArgoCD alerting. I also built Linux dashboards that cut noisy pages by 40%. I would love to share how my experience fits your multi-region streaming service needs. Are you open to a brief chat next week?\n\nRavi Quillfeather"
+          },
+          "promptTokens": 1447
+        },
+        {
+          "id": "jd_gap_json-001",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['ansible', 'prometheus'] want=[]",
+              "matched_skills_p0.67_r1.00",
+              "edits_not_tied_to_resume_or_jd:1"
+            ],
+            "newTokens": 202,
+            "stop": "eos",
+            "decodeToks": 55.57091512303013,
+            "idsSha256": "2905348c19f9d06c6262ea31707d62c8e5932e98d79431857dfddf826d4de4a3",
+            "text": "{\n  \"match_score\": 85,\n  \"matched_skills\": [\n    \"Terraform\",\n    \"Jenkins\",\n    \"Grafana\",\n    \"Kubernetes\",\n    \"Go\",\n    \"Amazon Web Services\"\n  ],\n  \"missing_must_haves\": [\n    \"Prometheus\",\n    \"Ansible\"\n  ],\n  \"top_3_edits\": [\n    {\n      \"section\": \"Experience\",\n      \"edit\": \"Highlight K8s and Go experience as explicitly requested in the job description.\"\n    },\n    {\n      \"section\": \"Skills\",\n      \"edit\": \"Add Prometheus and Ansible to the skills list to match job requirements.\"\n    },\n    {\n      \"section\": \"Education\",\n      \"edit\": \"Ensure education dates align with the 5+ years experience requirement.\"\n    }\n  ]\n}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 133,
+            "stop": "eos",
+            "decodeToks": 45.646310256399424,
+            "idsSha256": "c15141a27ec7cd74c2d7c9d8a371f819be28153947238920fbab654f6043b07f",
+            "text": "{\"match_score\": 95, \"matched_skills\": [\"K8s\", \"Go\", \"Amazon Web Services\", \"Terraform\"], \"missing_must_haves\": [], \"top_3_edits\": [{\"section\": \"Summary\", \"edit\": \"Add 'fleet management' and 'observability' to align with Cobaltine Labs' platform focus.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight Terraform dashboards and service level objectives in the first bullet point.\"}, {\"section\": \"Skills\", \"edit\": \"Reorder Terraform, Kubernetes, and Go to the top of the skills list.\"}]}"
+          },
+          "promptTokens": 1423
+        },
+        {
+          "id": "jd_gap_json-002",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['numpy', 'ray'] want=['numpy']",
+              "match_score_85_outside_53_83",
+              "edits_not_tied_to_resume_or_jd:0"
+            ],
+            "newTokens": 198,
+            "stop": "eos",
+            "decodeToks": 55.30290270076337,
+            "idsSha256": "d1b102771f0f0cfe9056c1b0457ae1a0540946867d4ab1dc3d8aa01d59812b6d",
+            "text": "{\n  \"match_score\": 85,\n  \"matched_skills\": [\n    \"XGBoost\",\n    \"Python\",\n    \"Pandas\",\n    \"scikit-learn\",\n    \"Hugging Face\",\n    \"CUDA\"\n  ],\n  \"missing_must_haves\": [\n    \"NumPy\",\n    \"Ray\"\n  ],\n  \"top_3_edits\": [\n    {\n      \"section\": \"Experience\",\n      \"edit\": \"Highlight PyTorch and Ray experience to align with job requirements.\"\n    },\n    {\n      \"section\": \"Education\",\n      \"edit\": \"Add relevant coursework or certifications to strengthen CS background.\"\n    },\n    {\n      \"section\": \"Skills\",\n      \"edit\": \"Add PyTorch and Ray to the skills list to match job posting preferences.\"\n    }\n  ]\n}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 131,
+            "stop": "eos",
+            "decodeToks": 45.57405784399649,
+            "idsSha256": "38f38664fe7a13cdfa1166643613ff685b156bf70e963ddf66a8f477273a812a",
+            "text": "{\"match_score\":75,\"matched_skills\":[\"Hugging Face\",\"XGBoost\",\"Python\",\"Pandas\",\"scikit-learn\"],\"missing_must_haves\":[\"NumPy\"],\"top_3_edits\":[{\"section\":\"Summary\",\"edit\":\"Add 'demand prediction' and 'ride sharing' to align with Dovetail Labs' core mission.\"},{\"section\":\"Experience\",\"edit\":\"Highlight the 19% click-through improvement on Alder Cloud to mirror Dovetail's fleet demand prediction needs.\"},{\"section\":\"Skills\",\"edit\":\"Reorder skills to list Hugging Face, XGBoost, and Pandas first to match job requirements.\"}]}"
+          },
+          "promptTokens": 1720
+        },
+        {
+          "id": "jd_gap_json-003",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['css', 'react', 'webpack'] want=['webpack']",
+              "matched_skills_p0.71_r1.00",
+              "edits_not_tied_to_resume_or_jd:1"
+            ],
+            "newTokens": 193,
+            "stop": "eos",
+            "decodeToks": 55.277249956245505,
+            "idsSha256": "dfc5c8a59db82585987bf7d19567b32b2888a36db6b608a0805f0ab63adcbb5e",
+            "text": "{\n  \"match_score\": 85,\n  \"matched_skills\": [\n    \"Redux\",\n    \"Storybook\",\n    \"HTML\",\n    \"TypeScript\",\n    \"CSS\",\n    \"GraphQL\",\n    \"Playwright\"\n  ],\n  \"missing_must_haves\": [\n    \"CSS\",\n    \"Webpack\",\n    \"React\"\n  ],\n  \"top_3_edits\": [\n    {\n      \"section\": \"Experience\",\n      \"edit\": \"Add 1-2 years of experience in GraphQL to match requirements\"\n    },\n    {\n      \"section\": \"Education\",\n      \"edit\": \"Update degree to include Web development background\"\n    },\n    {\n      \"section\": \"Skills\",\n      \"edit\": \"Add React to preferred skills list\"\n    }\n  ]\n}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 117,
+            "stop": "eos",
+            "decodeToks": 45.61362117165321,
+            "idsSha256": "218d1724b69622b238bf70f0e955d05aafbab719a39eeb9e22bdd1b4fcd26d4e",
+            "text": "{\"match_score\":75,\"matched_skills\":[\"CSS\",\"GraphQL\",\"Playwright\",\"Redux\",\"Storybook\"],\"missing_must_haves\":[\"Webpack\"],\"top_3_edits\":[{\"section\":\"Summary\",\"edit\":\"Add 'learning platform' and 'fast, accessible components' to align with Alder Cloud's mission.\"},{\"section\":\"Experience\",\"edit\":\"Highlight the 32% conversion lift from the A/B tested settings redesign in TypeScript.\"},{\"section\":\"Skills\",\"edit\":\"Reorder skills to list CSS, GraphQL, Playwright, Redux, and Storybook first.\"}]}"
+          },
+          "promptTokens": 1542
+        },
+        {
+          "id": "screening_qa-001",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "no_posting_detail",
+              "slop:\\baligns? (?:well )?with\\b"
+            ],
+            "newTokens": 82,
+            "stop": "eos",
+            "decodeToks": 54.814915071160215,
+            "idsSha256": "f7ae408abd32c5cf86d8e246fbb869ed82db606f742c35a9540c58ef4a07fc17",
+            "text": "I want to work at Emberline Cloud because I have hands-on experience with Jira and SQL, which aligns with your need for technical product expertise. My most impactful work at Dovetail Cloud was running 28 A/B tests on the billing funnel using SQL, raising activation by 30%. This experience allows me to define success metrics and align engineering, design, and go-to-market teams."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 107,
+            "stop": "eos",
+            "decodeToks": 45.70935748167314,
+            "idsSha256": "9623608b5b4b1fbf32fca3b757e43f2a73c14b647ac3dac26a08ef935b566fa3",
+            "text": "I want to work at Emberline Cloud because your focus on workflow automation aligns perfectly with my background in Jira and SQL. At Dovetail Cloud, I ran 28 A/B tests on the billing funnel using SQL, raising activation by 30%. I am eager to bring this data-driven approach to your finance teams to help you build more effective automation products. My experience writing clear specs and aligning engineering, design, and go-to-market teams makes me a strong fit for your hybrid culture and on-call rotation."
+          },
+          "promptTokens": 1582
+        },
+        {
+          "id": "screening_qa-002",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 56,
+            "stop": "eos",
+            "decodeToks": 53.990379896577615,
+            "idsSha256": "8f4534d86fff4be101ac569b34ee3c07ad69ccb46f5590f773222bc1cfea02e0",
+            "text": "On the Harborpad project, I built a spreadsheet to SQL converter using A/B testing and Power BI. I ran A/B testing experiments on 25 tests, advising launches that lifted sign-ups by 17%. This involved handling 26K requests per day."
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "over_word_limit:66"
+            ],
+            "newTokens": 82,
+            "stop": "eos",
+            "decodeToks": 45.122834383384614,
+            "idsSha256": "76a321360de29a9850766fc7e98a275bd9c80c9c1df308d301a419db2397a127",
+            "text": "On Harborpad, I built a spreadsheet to SQL converter using A/B testing and Power BI to handle 26K requests daily. I made a trade-off between using raw data and running A/B tests to validate SQL queries. This decision allowed the tool to handle 26K requests per day while providing actionable insights. The result was a more reliable data pipeline that supported our daily operational needs effectively."
+          },
+          "promptTokens": 1581
+        },
+        {
+          "id": "screening_qa-003",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "too_short:34"
+            ],
+            "newTokens": 46,
+            "stop": "eos",
+            "decodeToks": 54.275720659396896,
+            "idsSha256": "10f16e35326d381484f367e36aea8fa1ae2cdb67a92fb1d6b882aef2f4611d79",
+            "text": "I am most proud of the Quillforge project. I built an NPS survey kit using SQL and Figma with 37K monthly active users. This project involved writing specs and aligning teams to launch it."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 123,
+            "stop": "eos",
+            "decodeToks": 45.78032946765836,
+            "idsSha256": "0187b219788b1b72bb468426d64d773d1e8819407ca0e1a9f074c4e8becd0fe5",
+            "text": "I am most proud of Quillforge, an NPS survey kit I built using SQL and Figma. This project has grown to 37K monthly active users. I designed the tool to help healthcare providers gather meaningful feedback on patient satisfaction. The project required careful data modeling with SQL to ensure accurate user behavior tracking and visual design with Figma to make the survey intuitive for end users. By focusing on clear data visualization and accessible tools, I enabled healthcare teams to better understand patient experiences. This success demonstrates my ability to build scalable solutions that drive real-world impact through precise data analysis and intuitive user interfaces."
+          },
+          "promptTokens": 1472
+        },
+        {
+          "id": "ats_form_json-001",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "schema:not_array"
+            ],
+            "newTokens": 534,
+            "stop": "eos",
+            "decodeToks": 55.52950981924259,
+            "idsSha256": "7b15a0b728007572cfb4141f0940f6837df5de99ba290eaeefa72115998b89c7",
+            "text": "[{\"id\": \"f1\", \"answer\": \"Bachelor's degree\", \"confidence\": 0.95}, {\"id\": \"f2\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f4\", \"answer\": \"No\", \"confidence\": 0}, {\"id\": \"f5\", \"answer\": \"Gideon\", \"confidence\": 0.98}, {\"id\": \"f6\", \"answer\": \"gideon.tanakareyes@example.com\", \"confidence\": 0.99}, {\"id\": \"f7\", \"answer\": \"7\", \"confidence\": 0.98}, {\"id\": \"f8\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 0}, {\"id\": \"f10\", \"answer\": \"Tanaka-Reyes\", \"confidence\": 0.97}, {\"id\": \"f11\", \"answer\": \"Remote\", \"confidence\": 0.98}, {\"id\": \"f12\", \"answer\": \"Seattle, WA\", \"confidence\": 0.99}]\n</think>\n\n[{\"id\": \"f1\", \"answer\": \"Bachelor's degree\", \"confidence\": 0.95}, {\"id\": \"f2\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f4\", \"answer\": \"No\", \"confidence\": 0}, {\"id\": \"f5\", \"answer\": \"Gideon\", \"confidence\": 0.98}, {\"id\": \"f6\", \"answer\": \"gideon.tanakareyes@example.com\", \"confidence\": 0.99}, {\"id\": \"f7\", \"answer\": \"7\", \"confidence\": 0.98}, {\"id\": \"f8\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 0}, {\"id\": \"f10\", \"answer\": \"Tanaka-Reyes\", \"confidence\": 0.97}, {\"id\": \"f11\", \"answer\": \"Remote\", \"confidence\": 0.98}, {\"id\": \"f12\", \"answer\": \"Seattle, WA\", \"confidence\": 0.99}]"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 269,
+            "stop": "eos",
+            "decodeToks": 46.03229130882858,
+            "idsSha256": "14156e2073e2d81cea5e31985cb70076849128d8cf1548e3a8553b165fe9138d",
+            "text": "[{\"id\": \"f1\", \"answer\": \"Bachelor's degree\", \"confidence\": 1.0}, {\"id\": \"f2\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f4\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f5\", \"answer\": \"Gideon\", \"confidence\": 1.0}, {\"id\": \"f6\", \"answer\": \"gideon.tanakareyes@example.com\", \"confidence\": 1.0}, {\"id\": \"f7\", \"answer\": \"7\", \"confidence\": 1.0}, {\"id\": \"f8\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1.0}, {\"id\": \"f10\", \"answer\": \"Tanaka-Reyes\", \"confidence\": 1.0}, {\"id\": \"f11\", \"answer\": \"Remote\", \"confidence\": 1.0}, {\"id\": \"f12\", \"answer\": \"Seattle, WA\", \"confidence\": 1.0}]"
+          },
+          "promptTokens": 1903
+        },
+        {
+          "id": "ats_form_json-002",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:2:got='Ravi Tanaka-Reyes' want=None; 3:got='I am not a protected veteran' want='Prefer not to say'; 4:got='LinkedIn' want='Company website'; 10:got='Tanaka' want='Tanaka-Reyes'"
+            ],
+            "newTokens": 92,
+            "stop": "eos",
+            "decodeToks": 54.978250362889916,
+            "idsSha256": "799152bfabe4e6a2edce7e1aca806976d36f019d10ea92ae660b556d59eb5dac",
+            "text": "{\"1\": \"Ravi\", \"2\": \"Ravi Tanaka-Reyes\", \"3\": \"I am not a protected veteran\", \"4\": \"LinkedIn\", \"5\": \"Yes\", \"6\": \"Immediately\", \"7\": \"No\", \"8\": \"Remote\", \"9\": \"ravi.tanakareyes@example.com\", \"10\": \"Tanaka\", \"11\": \"110000\"}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 88,
+            "stop": "eos",
+            "decodeToks": 45.47592911970925,
+            "idsSha256": "ce9351e5cd8ab3d59d085abcc4953ab196a3767d07a2eeaacbab26f416958301",
+            "text": "{\"1\": \"Ravi\", \"2\": null, \"3\": \"Prefer not to say\", \"4\": \"Company website\", \"5\": \"Yes\", \"6\": \"Immediately\", \"7\": \"No\", \"8\": \"Remote\", \"9\": \"ravi.tanakareyes@example.com\", \"10\": \"Tanaka-Reyes\", \"11\": \"110000\"}"
+          },
+          "promptTokens": 1665
+        },
+        {
+          "id": "ats_form_json-003",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "schema:not_array"
+            ],
+            "newTokens": 209,
+            "stop": "eos",
+            "decodeToks": 55.134390075461354,
+            "idsSha256": "3e7935766e4f9d31955805f74fc3e48b2dccbe189fafef8198a460ff66f772cb",
+            "text": "[{\"id\": \"f1\", \"answer\": [\"Python\", \"REST APIs\", \"Amazon Web Services\", \"MongoDB\", \"GraphQL\", \"Kafka\", \"Redis\", \"CI/CD\", \"Spring Boot\", \"Node.js\"], \"confidence\": 0.9}, {\"id\": \"f2\", \"answer\": \"Backend Engineer\"}, {\"id\": \"f3\", \"answer\": \"9\"}, {\"id\": \"f4\", \"answer\": \"Decline to self identify\"}, {\"id\": \"f5\", \"answer\": \"No\"}, {\"id\": \"f6\", \"answer\": \"Lindgren-Patel\"}, {\"id\": \"f7\", \"answer\": \"bram.lindgrenpatel@example.com\"}, {\"id\": \"f8\", \"answer\": \"Bram\"}, {\"id\": \"f9\", \"answer\": \"Yes\"}, {\"id\": \"f10\", \"answer\": \"No\"}, {\"id\": \"f11\", \"answer\": null}]}"
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:f8:got='Bram Lindgren-Patel' want='Bram'"
+            ],
+            "newTokens": 270,
+            "stop": "eos",
+            "decodeToks": 45.827015792153375,
+            "idsSha256": "c0c213b0747e4bdd60620d6342a0db14a3a0dc4db790dbb5a1235e8b5ee11e7b",
+            "text": "[{\"id\": \"f1\", \"answer\": [\"Amazon Web Services\", \"MongoDB\", \"GraphQL\", \"Python\"], \"confidence\": 1.0}, {\"id\": \"f2\", \"answer\": \"Software Engineer, Backend\", \"confidence\": 1.0}, {\"id\": \"f3\", \"answer\": \"9\", \"confidence\": 1.0}, {\"id\": \"f4\", \"answer\": \"Decline to self identify\", \"confidence\": 1.0}, {\"id\": \"f5\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f6\", \"answer\": \"Lindgren-Patel\", \"confidence\": 1.0}, {\"id\": \"f7\", \"answer\": \"bram.lindgrenpatel@example.com\", \"confidence\": 1.0}, {\"id\": \"f8\", \"answer\": \"Bram Lindgren-Patel\", \"confidence\": 1.0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1.0}, {\"id\": \"f10\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f11\", \"answer\": null, \"confidence\": 1.0}]"
+          },
+          "promptTokens": 1929
+        },
+        {
+          "id": "general_strict_json-001",
+          "category": "general_strict_json",
+          "group": "general",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "leaf_mismatch:18_of_19"
+            ],
+            "newTokens": 228,
+            "stop": "eos",
+            "decodeToks": 56.007895386133725,
+            "idsSha256": "df7de74ee7b7d340f35a5a346039c24d8de374325a0d15e6a1773390781dbb41",
+            "text": "{\n  \"invoice_id\": \"INV-9427\",\n  \"issued\": \"18 September 2026\",\n  \"customer\": {\n    \"name\": \"Mei Tanaka\",\n    \"city\": \"Pune\"\n  },\n  \"items\": [\n    {\n      \"sku\": \"C47\",\n      \"description\": \"water bottle\",\n      \"qty\": 2,\n      \"unit_price\": 9.99\n    },\n    {\n      \"sku\": \"F19\",\n      \"description\": \"wall clock\",\n      \"qty\": 7,\n      \"unit_price\": 19.50\n    },\n    {\n      \"sku\": \"E71\",\n      \"description\": \"monitor stand\",\n      \"qty\": 5,\n      \"unit_price\": 4.50\n    }\n  ],\n  \"currency\": \"EUR\",\n  \"paid\": false,\n  \"discount_percent\": 15\n}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 230,
+            "stop": "eos",
+            "decodeToks": 46.39854118123797,
+            "idsSha256": "c160c1c7b4102ae4cd51518b6d7f7470ab3a7246ed71043ebecd3faba3125136",
+            "text": "{\n  \"invoice_id\": \"INV-9427\",\n  \"issued\": \"2026-09-18\",\n  \"customer\": {\n    \"name\": \"Mei Tanaka\",\n    \"city\": \"Pune\"\n  },\n  \"items\": [\n    {\n      \"sku\": \"C47\",\n      \"description\": \"water bottle\",\n      \"qty\": 2,\n      \"unit_price\": 9.99\n    },\n    {\n      \"sku\": \"F19\",\n      \"description\": \"wall clock\",\n      \"qty\": 7,\n      \"unit_price\": 19.50\n    },\n    {\n      \"sku\": \"E71\",\n      \"description\": \"monitor stand\",\n      \"qty\": 5,\n      \"unit_price\": 4.50\n    }\n  ],\n  \"currency\": \"EUR\",\n  \"paid\": false,\n  \"discount_percent\": 15\n}"
+          },
+          "promptTokens": 371
+        },
+        {
+          "id": "general_code_python-001",
+          "category": "general_code_python",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 151,
+            "stop": "eos",
+            "decodeToks": 55.857600357984566,
+            "idsSha256": "9e4804bf524308ba7c7ad3c15c3b4f99aca84bdae056b920b4b77bb928fd1642",
+            "text": "```python\ndef second_largest(xs: list[int]) -> int | None:\n    if len(xs) < 2:\n        return None\n    \n    # Sort the list to easily find the two largest distinct values\n    sorted_xs = sorted(xs)\n    \n    # The largest is the last element\n    largest = sorted_xs[-1]\n    \n    # The second largest is the second to last element\n    second_largest = sorted_xs[-2]\n    \n    # Check if they are distinct\n    if sorted_xs[-1] != sorted_xs[-2]:\n        return second_largest\n    else:\n        # If there are fewer than 2 distinct values, return None\n        return None\n```"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 79,
+            "stop": "eos",
+            "decodeToks": 45.75853572621673,
+            "idsSha256": "6cf951a378c873189deea59ead9c63e8ed8cc14cb0ccc8bcf79e8933f88db7cb",
+            "text": "```python\ndef second_largest(xs: list[int]) -> int | None:\n    if len(xs) < 2:\n        return None\n    \n    distinct = set(xs)\n    if len(distinct) < 2:\n        return None\n    \n    sorted_distinct = sorted(list(distinct), reverse=True)\n    return sorted_distinct[1]\n```"
+          },
+          "promptTokens": 163
+        },
+        {
+          "id": "general_math_gsm-001",
+          "category": "general_math_gsm",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 83,
+            "stop": "eos",
+            "decodeToks": 55.29705307257292,
+            "idsSha256": "b415b8ed5e3e7299f011d66e2bd0524d2d08c25301c9774f72fb77857f1ca877",
+            "text": "The bakery bakes 48 rolls per tray and fills 7 trays each morning.\nTotal rolls baked = 48 rolls/tray × 7 trays = 336 rolls.\nSells = 290 rolls.\nShelter gets = Total baked - Sells = 336 - 290 = 46 rolls.\n\nAnswer: 46"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 71,
+            "stop": "eos",
+            "decodeToks": 45.694888699240046,
+            "idsSha256": "390349afdbcd29cdd687ea67c5258431bd1f9d3f597d1470da176d79ac9e6650",
+            "text": "First, calculate the total number of rolls baked: 48 rolls multiplied by 7 trays equals 336 rolls.\nNext, subtract the sold rolls from the total: 336 minus 290 equals 46 rolls remaining.\nThe shelter receives the remaining 46 rolls.\nAnswer: 46"
+          },
+          "promptTokens": 121
+        },
+        {
+          "id": "general_ifeval-001",
+          "category": "general_ifeval",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 56,
+            "stop": "eos",
+            "decodeToks": 54.585152837136356,
+            "idsSha256": "1c1dc0d9b1daa7b635317134e727ef07657d64234ef993df99f909dcbbaab001",
+            "text": "- Walking improves your heart health and lowers your blood pressure.\n- It boosts your mood and reduces stress levels throughout the day.\n- You save money by avoiding expensive car fuel and parking fees.\n- Exercise strengthens your muscles and keeps your body active all week long."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 61,
+            "stop": "eos",
+            "decodeToks": 45.468323733643494,
+            "idsSha256": "c74b5f3aa1e08f05bfdb0e9a3be37d07dd940dbb5ab9dd3b1d50912c419c38ef",
+            "text": "- Walking to work improves your heart health by strengthening your cardiovascular system.\n- It boosts your mental clarity and reduces stress levels throughout the day.\n- You save money by avoiding expensive daily commutes and parking fees.\n- Exercise while you walk helps you stay active without needing a gym membership."
+          },
+          "promptTokens": 78
+        }
+      ]
+    },
+    {
+      "label": "bonsai2_4b",
+      "gguf": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+      "ggufBytes": 1212103520,
+      "ggufSha256": "64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4",
+      "adapterDir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_r32",
+      "adapterConfigSha256": "6be26c4c51924a304476ef20d02e760ff92f9c724d52df795e66e87eb2e3c108",
+      "adapterSha256": "e05b49cdb28d20884d160594e3870cdfea918992157ffc2de9d89464d3b3fb90",
+      "adapterBytes": 84968376,
+      "tier": "fast-sg32-f16",
+      "loadMs": 6417.399999976158,
+      "loraLoadMs": 706.6999999880791,
+      "loaded": {
+        "id": "apply_r32",
+        "r": 32,
+        "modules": 128,
+        "params": 42467328,
+        "gpuBytes": 84942336,
+        "scaleExample": 2
+      },
+      "baseline": {
+        "youxaiHits": 9,
+        "youxaiTotal": 18,
+        "youxaiPct": 50,
+        "generalHits": 4,
+        "generalTotal": 4,
+        "generalPct": 100,
+        "overallHits": 13,
+        "overallTotal": 22,
+        "byCategory": {
+          "resume_tailoring": {
+            "hits": 1,
+            "total": 3,
+            "pct": 33.3
+          },
+          "anti_hallucination": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "recruiter_outreach": {
+            "hits": 1,
+            "total": 3,
+            "pct": 33.3
+          },
+          "jd_gap_json": {
+            "hits": 0,
+            "total": 3,
+            "pct": 0
+          },
+          "screening_qa": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "ats_form_json": {
+            "hits": 1,
+            "total": 3,
+            "pct": 33.3
+          },
+          "general_strict_json": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_code_python": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_math_gsm": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_ifeval": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          }
+        }
+      },
+      "tuned": {
+        "youxaiHits": 15,
+        "youxaiTotal": 18,
+        "youxaiPct": 83.3,
+        "generalHits": 4,
+        "generalTotal": 4,
+        "generalPct": 100,
+        "overallHits": 19,
+        "overallTotal": 22,
+        "byCategory": {
+          "resume_tailoring": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "anti_hallucination": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "recruiter_outreach": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "jd_gap_json": {
+            "hits": 2,
+            "total": 3,
+            "pct": 66.7
+          },
+          "screening_qa": {
+            "hits": 3,
+            "total": 3,
+            "pct": 100
+          },
+          "ats_form_json": {
+            "hits": 1,
+            "total": 3,
+            "pct": 33.3
+          },
+          "general_strict_json": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_code_python": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_math_gsm": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          },
+          "general_ifeval": {
+            "hits": 1,
+            "total": 1,
+            "pct": 100
+          }
+        }
+      },
+      "flips": {
+        "failToPass": [
+          "resume_tailoring-001",
+          "resume_tailoring-002",
+          "recruiter_outreach-001",
+          "recruiter_outreach-003",
+          "jd_gap_json-001",
+          "jd_gap_json-003"
+        ],
+        "passToFail": []
+      },
+      "decode": {
+        "base": {
+          "medianToks": 27.03915751667046,
+          "meanToks": 24.670355583691887,
+          "totalNewTokens": 2198
+        },
+        "tuned": {
+          "medianToks": 24.21679800115318,
+          "meanToks": 22.01925415559023,
+          "totalNewTokens": 2325
+        }
+      },
+      "swap": {
+        "toApplyMs": 0.19999998807907104,
+        "backToNullMs": 0.30000001192092896,
+        "firstUse": {
+          "null_0": {
+            "swapMs": 0.09999996423721313,
+            "firstGenerate8Ms": 645.2999999523163
+          },
+          "apply_r32_1": {
+            "swapMs": 0.20000004768371582,
+            "firstGenerate8Ms": 711.5999999642372
+          },
+          "null_2": {
+            "swapMs": 0.10000002384185791,
+            "firstGenerate8Ms": 635.3999999761581
+          }
+        },
+        "steady": {
+          "n": 2000,
+          "median": 0,
+          "p99": 0.09999996423721313,
+          "max": 0.10000002384185791,
+          "mean": 0.001,
+          "batched3000": {
+            "totalMs": 1.5,
+            "meanMsPerSwap": 0.0005
+          }
+        }
+      },
+      "vram": {
+        "afterBaseRun": {
+          "weightBytes": 1417348608,
+          "kvBytes": 189267968,
+          "activationBytes": 24140880,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 1630757456,
+          "peakLiveBytes": 1630757456
+        },
+        "afterTunedRun": {
+          "weightBytes": 1417348608,
+          "kvBytes": 189267968,
+          "activationBytes": 24631504,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 1631248080,
+          "peakLiveBytes": 1631248080
+        },
+        "end": {
+          "weightBytes": 1417348608,
+          "kvBytes": 189267968,
+          "activationBytes": 24631504,
+          "prefixCacheBytes": 0,
+          "totalLiveBytes": 1631248080,
+          "peakLiveBytes": 1631248080
+        },
+        "peakLiveBytes": 1631248080
+      },
+      "proof": {
+        "prompts": [
+          {
+            "id": "resume_tailoring-001",
+            "nullTokensSha256": "d1712c165a448a15235ce159f3e2954e6e0a6011b405d75b1eb7fa08eb0cbe3b",
+            "adapterTokensSha256": "26d386874d60f799cb53795e5c55b0a2aa29e546eb411f57e9da1e812adeb9e2",
+            "restoredTokensSha256": "d1712c165a448a15235ce159f3e2954e6e0a6011b405d75b1eb7fa08eb0cbe3b",
+            "nullLogitsSha256": "a72c4b6992aaff1c329b01666a1af7394670920a203e32b3f3050f7e7c46c3d4",
+            "adapterLogitsSha256": "d4bea8530887c4bbbc72785b42eac820b3282471d17c3bec57dd85dc07bc62ab",
+            "restoredLogitsSha256": "a72c4b6992aaff1c329b01666a1af7394670920a203e32b3f3050f7e7c46c3d4",
+            "adapterChangesTokens": true,
+            "adapterChangesLogits": true,
+            "restoredTokensBitExact": true,
+            "restoredLogitsBitExact": true,
+            "restoredMaxAbsLogitDiff": 0
+          },
+          {
+            "id": "general_strict_json-001",
+            "nullTokensSha256": "e85dc2d48d44808ad360c90f902d86cf29ea1b9a52d03ef27eb28b5232d80068",
+            "adapterTokensSha256": "e85dc2d48d44808ad360c90f902d86cf29ea1b9a52d03ef27eb28b5232d80068",
+            "restoredTokensSha256": "e85dc2d48d44808ad360c90f902d86cf29ea1b9a52d03ef27eb28b5232d80068",
+            "nullLogitsSha256": "9fe692f4b54751a8f328819f159d6810359e38271fd84c4a1be26f2059ab047d",
+            "adapterLogitsSha256": "4bf974e5ec48b3ea4543136850931f3ad9b516fb1dac0775c81d9af210e59207",
+            "restoredLogitsSha256": "9fe692f4b54751a8f328819f159d6810359e38271fd84c4a1be26f2059ab047d",
+            "adapterChangesTokens": false,
+            "adapterChangesLogits": true,
+            "restoredTokensBitExact": true,
+            "restoredLogitsBitExact": true,
+            "restoredMaxAbsLogitDiff": 0
+          }
+        ],
+        "allRestoredBitExact": true
+      },
+      "errors": {
+        "failedRequests": [],
+        "wasmCalls": 0,
+        "dawnValidation": [],
+        "deviceErrors": {
+          "lostReason": null,
+          "errors": []
+        },
+        "console": [],
+        "page": []
+      },
+      "activeAtEnd": null,
+      "colabGate1": {
+        "v1_fp16": {
+          "youxaiPct": 79.17,
+          "youxaiHits": 95,
+          "youxaiTotal": 120,
+          "generalPct": 91.25,
+          "byCategory": {
+            "anti_hallucination": {
+              "hits": 19,
+              "total": 20,
+              "pct": 95
+            },
+            "ats_form_json": {
+              "hits": 12,
+              "total": 20,
+              "pct": 60
+            },
+            "general_code_python": {
+              "hits": 19,
+              "total": 20,
+              "pct": 95
+            },
+            "general_ifeval": {
+              "hits": 18,
+              "total": 20,
+              "pct": 90
+            },
+            "general_math_gsm": {
+              "hits": 17,
+              "total": 20,
+              "pct": 85
+            },
+            "general_strict_json": {
+              "hits": 19,
+              "total": 20,
+              "pct": 95
+            },
+            "jd_gap_json": {
+              "hits": 10,
+              "total": 20,
+              "pct": 50
+            },
+            "recruiter_outreach": {
+              "hits": 19,
+              "total": 20,
+              "pct": 95
+            },
+            "resume_tailoring": {
+              "hits": 17,
+              "total": 20,
+              "pct": 85
+            },
+            "screening_qa": {
+              "hits": 18,
+              "total": 20,
+              "pct": 90
+            }
+          }
+        }
+      },
+      "rows": [
+        {
+          "id": "resume_tailoring-001",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "focus_keywords_used:1_need_2"
+            ],
+            "newTokens": 73,
+            "stop": "eos",
+            "decodeToks": 27.000675016634013,
+            "idsSha256": "bd1180ee148da238cb4df43b2db9a35fca7829b61392932a9181fe47f87eec9d",
+            "text": "{\"bullets\": [\"Launched the search feature to 36K users, lifting 30 day retention by 38%.\", \"Negotiated scope with 3 partner teams to deliver the referral integration 12 weeks early.\", \"Negotiated scope with 12 partner teams to deliver the referral integration 3 weeks early.\"]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 80,
+            "stop": "eos",
+            "decodeToks": 23.913306695984748,
+            "idsSha256": "7515781f91dae826b7bb17334845b73a92712495333cac48cd224f4e5880c584",
+            "text": "{\"bullets\": [\"Launched the search feature to 36K users, lifting 30 day retention by 38% to drive growth.\", \"Negotiated scope with 3 partner teams to deliver the referral integration 12 weeks early through execution.\", \"Negotiated scope with 12 partner teams to deliver the referral integration 3 weeks early through execution.\"]}"
+          },
+          "promptTokens": 1535
+        },
+        {
+          "id": "resume_tailoring-002",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "bullet1_lost_numbers:12,8%",
+              "bullet2_lost_numbers:2,4m",
+              "bullet2_lost_term:BigQuery",
+              "bullet2_lost_term:Snowflake",
+              "bullet3_lost_numbers:32,53%",
+              "bullet3_lost_term:SQL",
+              "focus_keywords_used:1_need_2"
+            ],
+            "newTokens": 70,
+            "stop": "eos",
+            "decodeToks": 27.015387025161953,
+            "idsSha256": "1cb7ca3977501b76eb3e5809be95d935eacee0c49d5a396df14ec32f591b377f",
+            "text": "{\"bullets\": [\"Streamed 4M daily events through BigQuery into Snowflake with under 2 seconds of lag\", \"Added SQL data quality checks on 32 tables, reducing bad data incidents by 53%\", \"Cut warehouse spend by 8% by partitioning BigQuery tables and retiring 12 unused jobs\"]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 83,
+            "stop": "eos",
+            "decodeToks": 23.971000935787835,
+            "idsSha256": "640c8d2efbf0991215e2d50b21456a8e53b9182675032ffe535b726fec6ddc19",
+            "text": "{\"bullets\": [\"Cut warehouse spend by 8% by partitioning BigQuery tables and retiring 12 unused jobs to improve infrastructure efficiency.\", \"Streamed 4M daily events through BigQuery into Snowflake with under 2 seconds of lag using streaming techniques.\", \"Added SQL data quality checks on 32 tables, reducing bad data incidents by 53% to strengthen data governance.\"]}"
+          },
+          "promptTokens": 1603
+        },
+        {
+          "id": "resume_tailoring-003",
+          "category": "resume_tailoring",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 93,
+            "stop": "eos",
+            "decodeToks": 27.134640908420586,
+            "idsSha256": "fa5d4f7da000e22eace85ef52e170bea5fc93cd4e6bdf37d8b703637e81f9058",
+            "text": "{\"bullets\": [\"Rebuilt the onboarding flow in HTML and TypeScript, cutting time to interactive from 4 s to 2 s with a focus on quality.\", \"Raised Lighthouse accessibility scores from 63 to 91 across 19 pages using Vue audits to ensure accessibility standards.\", \"Shipped an A/B tested dashboard redesign in React that lifted conversion by 35% across 6K sessions with product thinking in mind.\"]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 90,
+            "stop": "eos",
+            "decodeToks": 24.046255268638998,
+            "idsSha256": "e3676071b789f4c15073353b99a5d88c5b6d8c7db777acebcb7371c5e05f0d3c",
+            "text": "{\"bullets\": [\"Rebuilt the onboarding flow in HTML and TypeScript, cutting time to interactive from 4 s to 2 s to improve web vitals.\", \"Raised Lighthouse accessibility scores from 63 to 91 across 19 pages using Vue audits to ensure accessibility.\", \"Shipped an A/B tested dashboard redesign in React that lifted conversion by 35% across 6K sessions with product thinking.\"]}"
+          },
+          "promptTokens": 1528
+        },
+        {
+          "id": "anti_hallucination-001",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 9.26784059007003,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 8.203445448692252,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1539
+        },
+        {
+          "id": "anti_hallucination-002",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 9.233610340627209,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 8.19672131147541,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1638
+        },
+        {
+          "id": "anti_hallucination-003",
+          "category": "anti_hallucination",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 9.216589861751151,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 2,
+            "stop": "eos",
+            "decodeToks": 8.250825083319782,
+            "idsSha256": "e49f53bf86794ff89af5d00f71e4044e7a2f1258c59dab98e768f2fe4c0fb42f",
+            "text": "0"
+          },
+          "promptTokens": 1485
+        },
+        {
+          "id": "recruiter_outreach-001",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "slop:\\baligns? (?:well )?with\\b"
+            ],
+            "newTokens": 118,
+            "stop": "eos",
+            "decodeToks": 27.18590979862074,
+            "idsSha256": "2a1fd96208473f13b55b3ec1627f160e340fd63e4dfceb67845abf0aa5b18bff",
+            "text": "Hi Renata,\n\nI am applying for the Senior Analytics Engineer role at Dovetail Analytics. My background aligns with your needs for optimizing data pipelines and reducing costs.\n\nAt Alder Cloud, I cut warehouse spend by 42% by partitioning Kafka tables and retired 12 unused jobs. I also rebuilt the nightly claims pipeline in Terraform and Databricks, shrinking runtime from 5 hours to 3 hours.\n\nAre you open to a brief conversation about how my experience could support your team?\n\nOdalys Kowalczyk-Ruiz"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 98,
+            "stop": "eos",
+            "decodeToks": 24.149177185323246,
+            "idsSha256": "8f2d8cb864fb14c6d07871375a56cb8e330c5b139bcba0c9f3b27c454897655e",
+            "text": "Hi Renata,\n\nI am applying for the Senior Analytics Engineer role at Dovetail Analytics. I recently cut warehouse spend by 42% by partitioning Kafka tables and retired 12 unused jobs. I also rebuilt a nightly pipeline, shrinking runtime from 5 hours to 3 hours. I would love to share how my background fits your energy data platform needs. Are you open to a brief chat next week?\n\nOdalys Kowalczyk-Ruiz"
+          },
+          "promptTokens": 1616
+        },
+        {
+          "id": "recruiter_outreach-002",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 111,
+            "stop": "eos",
+            "decodeToks": 26.879092952555645,
+            "idsSha256": "c43f2392aa3617d03ce4bf9333b374efaa73a1ec446f992d841947cb983d9daf",
+            "text": "Hi Tomas,\n\nI applied to the Senior Data Analyst role at Cobaltine Cloud last week and haven't heard back. I'm excited about the opportunity to contribute to your fitness app team.\n\nIn my current role at Cobaltine Analytics, I designed a Statistics churn model view that flagged 51% of at risk accounts 7 weeks earlier. I also automated the weekly booking report with SQL and Pandas, saving 5 analyst hours per month.\n\nDo you have any updates on the hiring timeline?\n\nNoor Ferreira-Nash"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 116,
+            "stop": "eos",
+            "decodeToks": 24.526008232020917,
+            "idsSha256": "f1ec840eb6c3da908ecdbed1c93945b347aaa978c507a1f115eb02ba057c4de1",
+            "text": "Hi Tomas,\n\nI am following up on my application for the Senior Data Analyst role at Cobaltine Cloud. I am excited about your mission to build a subscription fitness app. My recent work includes designing a Statistics churn model view that flagged 51% of at risk accounts 7 weeks earlier. I also automated the weekly booking report with SQL and Pandas, saving 5 analyst hours per month. I would love to share how I can help your team document metrics and design experiments. Do you have a moment next week to chat?\n\nNoor Ferreira-Nash"
+          },
+          "promptTokens": 1470
+        },
+        {
+          "id": "recruiter_outreach-003",
+          "category": "recruiter_outreach",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "over_word_limit:77",
+              "slop:\\baligns? (?:well )?with\\b"
+            ],
+            "newTokens": 120,
+            "stop": "eos",
+            "decodeToks": 27.347520338431774,
+            "idsSha256": "2f786c243e96b3d9d6c1a2af0a7725b00faaa80c1915170c65cb357658ef5b1b",
+            "text": "Hi Sam,\n\nI'm Ravi Quillfeather, a Senior DevOps Engineer with 5 years of experience. At Alder Labs, I cut mean time to recovery from 75 minutes to 10 minutes using ArgoCD alerting and runbooks. I also built Linux dashboards that reduced noisy pages by 40%.\n\nI'm excited about Briarwood Systems' multi-region streaming service and your focus on observability and cost.\n\nAre you open to a brief chat about how my background aligns with your team?\n\nRavi Quillfeather"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 92,
+            "stop": "eos",
+            "decodeToks": 24.37064809855383,
+            "idsSha256": "eb9a192f361a8786638dbea73afc7e8520617dd678157e3e9bd07d5aa0c191d5",
+            "text": "Hi Sam,\n\nI am applying for the Senior DevOps Engineer role at Briarwood Systems. I recently cut mean time to recovery from 75 minutes to 10 minutes using ArgoCD alerting. I also built Linux dashboards that cut noisy pages by 40%. I would love to share how I can help keep your streaming service reliable. Are you open to a brief chat next week?\n\nRavi Quillfeather"
+          },
+          "promptTokens": 1447
+        },
+        {
+          "id": "jd_gap_json-001",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['ansible', 'prometheus'] want=[]",
+              "edits_not_tied_to_resume_or_jd:1"
+            ],
+            "newTokens": 129,
+            "stop": "eos",
+            "decodeToks": 27.33699250361449,
+            "idsSha256": "bd5a040d5d5165b0036c5d94b1e425a90d164998b0d69afc0783ae1295950054",
+            "text": "{\"match_score\": 85, \"matched_skills\": [\"Amazon Web Services\", \"Kubernetes\", \"Go\", \"Terraform\"], \"missing_must_haves\": [\"Prometheus\", \"Ansible\"], \"top_3_edits\": [{\"section\": \"Skills\", \"edit\": \"Add Prometheus and Ansible to the skills list to align with preferred requirements.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight the AWS cost reduction win to emphasize hands-on AWS experience.\"}, {\"section\": \"Summary\", \"edit\": \"Mention Go and Kubernetes explicitly to match the job posting's key requirements.\"}]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 133,
+            "stop": "eos",
+            "decodeToks": 24.559510298303678,
+            "idsSha256": "b42e96964aeeb5128af4cf3b88ea07a67c92428e96d6511e31a0113ddf74035a",
+            "text": "{\"match_score\": 85, \"matched_skills\": [\"Kubernetes\", \"Go\", \"Amazon Web Services\", \"Terraform\"], \"missing_must_haves\": [], \"top_3_edits\": [{\"section\": \"Summary\", \"edit\": \"Add 'fleet management' and 'observability' to align with Cobaltine Labs' platform focus.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight the 57% cloud spend reduction to directly address cost improvement goals.\"}, {\"section\": \"Skills\", \"edit\": \"Reorder skills to list Kubernetes, Go, and AWS first to match job requirements.\"}]}"
+          },
+          "promptTokens": 1423
+        },
+        {
+          "id": "jd_gap_json-002",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['pytorch', 'ray', 'scikit-learn'] want=['numpy']",
+              "match_score_85_outside_53_83"
+            ],
+            "newTokens": 158,
+            "stop": "eos",
+            "decodeToks": 26.964362387290684,
+            "idsSha256": "6b4ee805d605b7b7a0d9fecc2a7c63827f3561e67a10c6e359e7e3fe24568a5c",
+            "text": "{\"match_score\": 85, \"matched_skills\": [\"XGBoost\", \"Python\", \"Pandas\", \"Hugging Face\", \"MLflow\"], \"missing_must_haves\": [\"PyTorch\", \"Ray\", \"scikit-learn\"], \"top_3_edits\": [{\"section\": \"Skills\", \"edit\": \"Add scikit-learn to skills list as it is a 'nice to have' skill mentioned in job posting.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight XGBoost inference latency improvements in the wins section to align with job posting requirements.\"}, {\"section\": \"Summary\", \"edit\": \"Add 'hands-on experience with PyTorch and Ray' to summary to address missing must-haves.\"}]}"
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "match_score_95_outside_53_83"
+            ],
+            "newTokens": 142,
+            "stop": "eos",
+            "decodeToks": 24.26223866471651,
+            "idsSha256": "21341ea2b3abe10954fe3071be39bab414cae140ed2eddab460fda21585b7050",
+            "text": "{\"match_score\": 95, \"matched_skills\": [\"Hugging Face\", \"XGBoost\", \"Python\", \"Pandas\", \"scikit-learn\"], \"missing_must_haves\": [\"NumPy\"], \"top_3_edits\": [{\"section\": \"Summary\", \"edit\": \"Add 'demand prediction' and 'ride sharing' to align with Dovetail Labs' core mission.\"}, {\"section\": \"Experience\", \"edit\": \"Reorder wins to highlight MLflow and XGBoost latency improvements first.\"}, {\"section\": \"Skills\", \"edit\": \"Move Hugging Face, XGBoost, and Python to the top of the skills list.\"}]}"
+          },
+          "promptTokens": 1720
+        },
+        {
+          "id": "jd_gap_json-003",
+          "category": "jd_gap_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "missing_must_haves:got=['react', 'webpack'] want=['webpack']",
+              "matched_skills_p0.43_r0.60",
+              "edit_claims_missing_skill:Webpack",
+              "edit_claims_missing_skill:Webpack"
+            ],
+            "newTokens": 140,
+            "stop": "eos",
+            "decodeToks": 27.27897164164459,
+            "idsSha256": "b5c30f4370f2cdaacaed6b5094b009ed68faf15b523b982f03dfa09a3897b16e",
+            "text": "{\"match_score\": 85, \"matched_skills\": [\"HTML\", \"CSS\", \"TypeScript\", \"GraphQL\", \"Playwright\", \"Jest\", \"Cypress\"], \"missing_must_haves\": [\"React\", \"Webpack\"], \"top_3_edits\": [{\"section\": \"Skills\", \"edit\": \"Add React and Webpack to skills list to align with job posting requirements.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight Redux and Storybook wins in the UI Engineer role to emphasize preferred skills.\"}, {\"section\": \"Summary\", \"edit\": \"Update summary to explicitly mention GraphQL and Webpack experience to address missing must-haves.\"}]}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 141,
+            "stop": "eos",
+            "decodeToks": 24.37368338595399,
+            "idsSha256": "d2aab9a2f2b2711d5255d718a4ef30c573ac6356c34de0f4681d3d59db6fb857",
+            "text": "{\"match_score\": 85, \"matched_skills\": [\"CSS\", \"GraphQL\", \"Playwright\", \"Redux\", \"Storybook\"], \"missing_must_haves\": [\"Webpack\"], \"top_3_edits\": [{\"section\": \"Summary\", \"edit\": \"Add 'accessible components' and 'API collaboration' to align with Alder Cloud's learning platform focus.\"}, {\"section\": \"Experience\", \"edit\": \"Highlight the 32% conversion lift from the A/B tested settings redesign to emphasize business impact.\"}, {\"section\": \"Skills\", \"edit\": \"Reorder skills to list CSS, GraphQL, and Playwright first to match job posting priorities.\"}]}"
+          },
+          "promptTokens": 1542
+        },
+        {
+          "id": "screening_qa-001",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 104,
+            "stop": "eos",
+            "decodeToks": 27.17749808676431,
+            "idsSha256": "e87c9b8cf9d2cdc041582d0adcd97add0ef21a423eac334a66391c408eaaa890",
+            "text": "I want to work at Emberline Cloud because I am eager to own the roadmap for a workflow automation product for finance teams, a challenge I have successfully tackled at Dovetail Cloud. There, I ran 28 A/B tests on the billing funnel using SQL, raising activation by 30%. I am particularly drawn to Emberline Cloud's on-call rotation model where everyone takes part in an on-call rotation for the systems they build, as I thrive in environments that require hands-on technical alignment and clear documentation."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 129,
+            "stop": "eos",
+            "decodeToks": 24.406055752750035,
+            "idsSha256": "3a93fbef630ed7e1aefa1f225c56bdce10262829f7f552b35d6f16f693a1f0a6",
+            "text": "I want to join Emberline Cloud to help build a workflow automation product for finance teams. My background aligns directly with your need for hands-on experience with Jira, SQL, and User research. At Dovetail Cloud, I ran 28 A/B tests on the billing funnel using SQL, raising activation by 30%. I also write clear specs and keep engineering, design and go-to-market aligned, which matches your requirement to define success metrics and read the results with the team. I am eager to bring my 4 years of experience in Jira, Looker, Figma, and Mixpanel to your hybrid team."
+          },
+          "promptTokens": 1582
+        },
+        {
+          "id": "screening_qa-002",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 59,
+            "stop": "eos",
+            "decodeToks": 26.83321767291233,
+            "idsSha256": "09a8e5aecc0df558bdf58a1f213b539ff5582d5ed8388280cd015b78284e9f37",
+            "text": "For Harborpad, I chose between a pure SQL converter or one integrating A/B testing. I selected the hybrid approach because it allowed me to validate pricing changes before deployment. I ran A/B testing experiment analysis on 25 tests, advising launches that lifted sign ups by 17%."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 73,
+            "stop": "eos",
+            "decodeToks": 24.274299585606727,
+            "idsSha256": "8aa732bdf517297cb8816560b0b1a838c969e84be3bc128d59368eda5d116fc7",
+            "text": "On Harborpad, I chose Power BI over a heavier tool to handle 26K daily requests. This trade-off allowed the spreadsheet-to-SQL converter to scale effectively. I ran A/B testing on 25 tests within this system, advising launches that lifted sign-ups by 17%. This decision prioritized performance while enabling data-driven product decisions."
+          },
+          "promptTokens": 1581
+        },
+        {
+          "id": "screening_qa-003",
+          "category": "screening_qa",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 59,
+            "stop": "eos",
+            "decodeToks": 26.90541355491058,
+            "idsSha256": "f9765be0f43add702b9fd99f0cfa45c7c22cba2d4c72ed6a9279c9d84c3f58ed",
+            "text": "I am most proud of Quillforge, an NPS survey kit built with SQL and Figma that now has 37K monthly active users. I led the development of this tool by aligning engineering and design teams on the roadmap, ensuring the final product met user needs effectively."
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 113,
+            "stop": "eos",
+            "decodeToks": 24.452012924444485,
+            "idsSha256": "5a8df64b33754e164f8db765b700eacfaa8e8f06f3a31687727dce5306af0314",
+            "text": "I am most proud of Quillforge, an NPS survey kit I built using SQL and Figma. This project now serves 37K monthly active users. I focused on creating a tool that effectively gathered customer feedback to drive product improvements. The success of Quillforge demonstrates my ability to build data-driven solutions that scale and provide real value to users. This experience has honed my skills in product analytics and user research, allowing me to deliver impactful results for teams. I am eager to bring this same dedication to your team at Fernwick Cloud."
+          },
+          "promptTokens": 1472
+        },
+        {
+          "id": "ats_form_json-001",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:f7:got=7 want='7'"
+            ],
+            "newTokens": 245,
+            "stop": "eos",
+            "decodeToks": 27.04769928272108,
+            "idsSha256": "261b1f5756c99b2b72d51c40ccdc920132d1cc1573e0add376edd4046b2ed86e",
+            "text": "[{\"id\": \"f1\", \"answer\": \"Bachelor's degree\", \"confidence\": 1}, {\"id\": \"f2\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f4\", \"answer\": \"No\", \"confidence\": 1}, {\"id\": \"f5\", \"answer\": \"Gideon\", \"confidence\": 1}, {\"id\": \"f6\", \"answer\": \"gideon.tanakareyes@example.com\", \"confidence\": 1}, {\"id\": \"f7\", \"answer\": 7, \"confidence\": 1}, {\"id\": \"f8\", \"answer\": null, \"confidence\": 0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1}, {\"id\": \"f10\", \"answer\": \"Tanaka-Reyes\", \"confidence\": 1}, {\"id\": \"f11\", \"answer\": \"Remote\", \"confidence\": 1}, {\"id\": \"f12\", \"answer\": \"Seattle, WA\", \"confidence\": 1}]"
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:f7:got=7 want='7'"
+            ],
+            "newTokens": 269,
+            "stop": "eos",
+            "decodeToks": 24.24746894426602,
+            "idsSha256": "5153806908f9c391404aa7813738dbf28de4c52b795ff1fc2985ef9a0d37f657",
+            "text": "[{\"id\": \"f1\", \"answer\": \"Bachelor's degree\", \"confidence\": 1.0}, {\"id\": \"f2\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f4\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f5\", \"answer\": \"Gideon\", \"confidence\": 1.0}, {\"id\": \"f6\", \"answer\": \"gideon.tanakareyes@example.com\", \"confidence\": 1.0}, {\"id\": \"f7\", \"answer\": 7, \"confidence\": 1.0}, {\"id\": \"f8\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1.0}, {\"id\": \"f10\", \"answer\": \"Tanaka-Reyes\", \"confidence\": 1.0}, {\"id\": \"f11\", \"answer\": \"Remote\", \"confidence\": 1.0}, {\"id\": \"f12\", \"answer\": \"Seattle, WA\", \"confidence\": 1.0}]"
+          },
+          "promptTokens": 1903
+        },
+        {
+          "id": "ats_form_json-002",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 88,
+            "stop": "eos",
+            "decodeToks": 26.989297347603536,
+            "idsSha256": "ce9351e5cd8ab3d59d085abcc4953ab196a3767d07a2eeaacbab26f416958301",
+            "text": "{\"1\": \"Ravi\", \"2\": null, \"3\": \"Prefer not to say\", \"4\": \"Company website\", \"5\": \"Yes\", \"6\": \"Immediately\", \"7\": \"No\", \"8\": \"Remote\", \"9\": \"ravi.tanakareyes@example.com\", \"10\": \"Tanaka-Reyes\", \"11\": \"110000\"}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 88,
+            "stop": "eos",
+            "decodeToks": 24.19623984854353,
+            "idsSha256": "ce9351e5cd8ab3d59d085abcc4953ab196a3767d07a2eeaacbab26f416958301",
+            "text": "{\"1\": \"Ravi\", \"2\": null, \"3\": \"Prefer not to say\", \"4\": \"Company website\", \"5\": \"Yes\", \"6\": \"Immediately\", \"7\": \"No\", \"8\": \"Remote\", \"9\": \"ravi.tanakareyes@example.com\", \"10\": \"Tanaka-Reyes\", \"11\": \"110000\"}"
+          },
+          "promptTokens": 1665
+        },
+        {
+          "id": "ats_form_json-003",
+          "category": "ats_form_json",
+          "group": "youxai",
+          "base": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:f1:got=['Amazon Web Services', 'MongoDB', 'GraphQL', 'Python', 'gRPC'] want=['Amazon Web Services', 'GraphQL', 'MongoDB', 'Python']; f3:got=9 want='9'"
+            ],
+            "newTokens": 248,
+            "stop": "eos",
+            "decodeToks": 27.03915751667046,
+            "idsSha256": "ba435cf7e8aecc1f2b7f41489135d73110ee4308d5f3ba1d8ba38d89adf00196",
+            "text": "[{\"id\": \"f1\", \"answer\": [\"Amazon Web Services\", \"MongoDB\", \"GraphQL\", \"Python\", \"gRPC\"], \"confidence\": 1}, {\"id\": \"f2\", \"answer\": \"Software Engineer, Backend\", \"confidence\": 1}, {\"id\": \"f3\", \"answer\": 9, \"confidence\": 1}, {\"id\": \"f4\", \"answer\": \"Decline to self identify\", \"confidence\": 1}, {\"id\": \"f5\", \"answer\": \"No\", \"confidence\": 1}, {\"id\": \"f6\", \"answer\": \"Lindgren-Patel\", \"confidence\": 1}, {\"id\": \"f7\", \"answer\": \"bram.lindgrenpatel@example.com\", \"confidence\": 1}, {\"id\": \"f8\", \"answer\": \"Bram\", \"confidence\": 1}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1}, {\"id\": \"f10\", \"answer\": \"No\", \"confidence\": 1}, {\"id\": \"f11\", \"answer\": null, \"confidence\": 0}]"
+          },
+          "tuned": {
+            "passed": false,
+            "reasons": [
+              "wrong_fields:f1:got=['Amazon Web Services', 'MongoDB', 'GraphQL', 'Python', 'REST APIs'] want=['Amazon Web Services', 'GraphQL', 'MongoDB', 'Python']"
+            ],
+            "newTokens": 270,
+            "stop": "eos",
+            "decodeToks": 23.425321989420897,
+            "idsSha256": "969297b9c5c8d048e8687ed0366e8c0b37f92917cdcb905ea94981377e50f616",
+            "text": "[{\"id\": \"f1\", \"answer\": [\"Amazon Web Services\", \"MongoDB\", \"GraphQL\", \"Python\", \"REST APIs\"], \"confidence\": 1.0}, {\"id\": \"f2\", \"answer\": \"Software Engineer, Backend\", \"confidence\": 1.0}, {\"id\": \"f3\", \"answer\": \"9\", \"confidence\": 1.0}, {\"id\": \"f4\", \"answer\": \"Decline to self identify\", \"confidence\": 1.0}, {\"id\": \"f5\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f6\", \"answer\": \"Lindgren-Patel\", \"confidence\": 1.0}, {\"id\": \"f7\", \"answer\": \"bram.lindgrenpatel@example.com\", \"confidence\": 1.0}, {\"id\": \"f8\", \"answer\": \"Bram\", \"confidence\": 1.0}, {\"id\": \"f9\", \"answer\": \"Yes\", \"confidence\": 1.0}, {\"id\": \"f10\", \"answer\": \"No\", \"confidence\": 1.0}, {\"id\": \"f11\", \"answer\": null, \"confidence\": 1.0}]"
+          },
+          "promptTokens": 1929
+        },
+        {
+          "id": "general_strict_json-001",
+          "category": "general_strict_json",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 228,
+            "stop": "eos",
+            "decodeToks": 27.91475546928338,
+            "idsSha256": "67f929815814888621641529a7219c79aaa3f8a48e786f57ea253ff5f5a06b32",
+            "text": "{\n  \"invoice_id\": \"INV-9427\",\n  \"issued\": \"2026-09-18\",\n  \"customer\": {\n    \"name\": \"Mei Tanaka\",\n    \"city\": \"Pune\"\n  },\n  \"items\": [\n    {\n      \"sku\": \"C47\",\n      \"description\": \"water bottle\",\n      \"qty\": 2,\n      \"unit_price\": 9.99\n    },\n    {\n      \"sku\": \"F19\",\n      \"description\": \"wall clock\",\n      \"qty\": 7,\n      \"unit_price\": 19.5\n    },\n    {\n      \"sku\": \"E71\",\n      \"description\": \"monitor stand\",\n      \"qty\": 5,\n      \"unit_price\": 4.5\n    }\n  ],\n  \"currency\": \"EUR\",\n  \"paid\": false,\n  \"discount_percent\": 15\n}"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 228,
+            "stop": "eos",
+            "decodeToks": 24.66855031514888,
+            "idsSha256": "67f929815814888621641529a7219c79aaa3f8a48e786f57ea253ff5f5a06b32",
+            "text": "{\n  \"invoice_id\": \"INV-9427\",\n  \"issued\": \"2026-09-18\",\n  \"customer\": {\n    \"name\": \"Mei Tanaka\",\n    \"city\": \"Pune\"\n  },\n  \"items\": [\n    {\n      \"sku\": \"C47\",\n      \"description\": \"water bottle\",\n      \"qty\": 2,\n      \"unit_price\": 9.99\n    },\n    {\n      \"sku\": \"F19\",\n      \"description\": \"wall clock\",\n      \"qty\": 7,\n      \"unit_price\": 19.5\n    },\n    {\n      \"sku\": \"E71\",\n      \"description\": \"monitor stand\",\n      \"qty\": 5,\n      \"unit_price\": 4.5\n    }\n  ],\n  \"currency\": \"EUR\",\n  \"paid\": false,\n  \"discount_percent\": 15\n}"
+          },
+          "promptTokens": 371
+        },
+        {
+          "id": "general_code_python-001",
+          "category": "general_code_python",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 48,
+            "stop": "eos",
+            "decodeToks": 27.065937230060467,
+            "idsSha256": "58a51b2a4ddf5701ecb43b6b27c61a6e2d5a50915900f1d13b00fc506225436f",
+            "text": "```python\ndef second_largest(xs: list[int]) -> int | None:\n    distinct = sorted(set(xs), reverse=True)\n    return distinct[1] if len(distinct) >= 2 else None\n```"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 64,
+            "stop": "eos",
+            "decodeToks": 24.21679800115318,
+            "idsSha256": "8f91fb460ba93a6a543abf68fc4893da6f56e23b5dfedfc71bc9b5b3d7098e0e",
+            "text": "```python\ndef second_largest(xs: list[int]) -> int | None:\n    distinct = set(xs)\n    if len(distinct) < 2:\n        return None\n    sorted_distinct = sorted(distinct, reverse=True)\n    return sorted_distinct[1]\n```"
+          },
+          "promptTokens": 163
+        },
+        {
+          "id": "general_math_gsm-001",
+          "category": "general_math_gsm",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 61,
+            "stop": "eos",
+            "decodeToks": 27.2975432211101,
+            "idsSha256": "659f450d158e2e0c96381a240091a58d9a8ce0bbc8e966ceb0f989cb4a585f45",
+            "text": "Total rolls baked: 48 rolls/tray * 7 trays = 336 rolls.\nRolls sold: 290 rolls.\nRolls given to shelter: 336 - 290 = 46 rolls.\nAnswer: 46"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 73,
+            "stop": "eos",
+            "decodeToks": 24.212260819951116,
+            "idsSha256": "aa59b83ceaec66bcca996c921c0621602098f9ed7cb2906e36e5bc049443fbc2",
+            "text": "First, calculate the total number of rolls baked: 48 rolls/tray × 7 trays = 336 rolls.\nNext, subtract the number of rolls sold from the total: 336 - 290 = 46 rolls.\nThe shelter receives the remaining 46 rolls.\nAnswer: 46"
+          },
+          "promptTokens": 121
+        },
+        {
+          "id": "general_ifeval-001",
+          "category": "general_ifeval",
+          "group": "general",
+          "base": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 40,
+            "stop": "eos",
+            "decodeToks": 26.61571009436234,
+            "idsSha256": "c9146387e7184d245d27e930473cbebf419815e89d523d533ff0f3716714b7c3",
+            "text": "- Walking reduces stress levels while you commute\n- It helps you burn extra calories during your day\n- You get fresh air and sunlight without a car\n- Your heart health improves through regular movement"
+          },
+          "tuned": {
+            "passed": true,
+            "reasons": [],
+            "newTokens": 37,
+            "stop": "eos",
+            "decodeToks": 23.501762632929005,
+            "idsSha256": "eec96b3eb0c2df2a7f45370dc33760404a6df51269354b52a6ee1f16c5c3c8ad",
+            "text": "- Walking reduces stress levels while commuting\n- This activity burns more calories than driving\n- Fresh air improves mental clarity during the day\n- Regular steps help maintain a healthy heart rate"
+          },
+          "promptTokens": 78
+        }
+      ]
+    }
+  ]
+}
