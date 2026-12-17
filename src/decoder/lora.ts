@@ -9,7 +9,7 @@
 // scale = lora_alpha / r (use_rslora: lora_alpha / sqrt(r)).
 //
 // Kernels have no subgroup op on any tier; the f32 variant has no f16 anywhere in the text; adapter weights are stored as packed f16 pairs on the f16 tiers
-// (read with unpack2x16float, so no shader-f16 is needed to read them) and as f32 on portable-wg-f32. Workgroup memory is 256 B.
+// (read with unpack2x16float, so no shader-f16 is needed to read them) and as f32 on portable-wg-f32. Workgroup memory is at most 8,192 B.
 import type { ModelConfig } from './config';
 import { f16ToF32, f32ToF16 } from './gguf/dequant';
 

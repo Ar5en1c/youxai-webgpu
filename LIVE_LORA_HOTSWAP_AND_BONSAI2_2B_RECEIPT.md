@@ -5,7 +5,7 @@ Raw numbers: `research/receipts/live_lora_hotswap_bonsai2_2b_m1_receipt.json` (e
 
 ## Verdict
 
-Correctness: **PASS on all three tiers**. One frozen Ternary-Bonsai-2-2B trunk (546689504 bytes, qwen35, 24 layers, Q2_0 with 512 point Hadamard) carried two unmerged PEFT style adapters (rank 8 and rank 32) in the same live Chrome session. Switching between them, and back to no adapter, took at most 0.1 ms per call (0.00043 ms mean over 3000 swaps) with zero trunk reloads. After the round trip null, r8, r32, null the plain trunk reproduced the first run bit for bit on 3 of 3 tiers (fast-sg32-f16 yes, portable-wg-f16 yes, portable-wg-f32 yes): tokens equal and the SHA-256 of the raw logits equal on the fast tier.
+Correctness: **PASS on all three tiers**. One frozen Ternary-Bonsai-2-2B trunk (546689504 bytes, qwen35, 24 layers, Q2_0 with 512 point Hadamard) carried two unmerged PEFT style adapters (rank 8 and rank 32) in the same live Chrome session. Switching between them, and back to no adapter, took at most 0.1 ms per call (0.00043 ms mean over 3000 swaps) with zero trunk reloads. After the round trip null, r8, r32, null the plain trunk reproduced the first run bit for bit on 3 of 3 tiers (fast-sg32-f16 yes, portable-wg-f16 yes, portable-wg-f32 yes), matching both tokens and raw logits SHA-256 on each tier.
 
 The adapters are not free at run time, but the cost dropped a lot against the first version of the kernels. Plain decode is 56.89 tok/s, 49.06 with r8 active (13.8% slower) and 46.96 with r32 active (17.4% slower). A cold 1630 token prefill takes 4.5 s plain and 5.08 s with r32. With no adapter active the engine takes the base path with no extra kernel (the first statement of the hook is a null test, checked in the Node suite).
 
