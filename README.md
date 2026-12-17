@@ -4,9 +4,56 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet and the API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet (v0.2.0 is a source release, build the package with `npm run build:pkg`) and the API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## What's new in v0.2.0
+
+v0.2.0 adds a direct GGUF path next to the Qwen3.5 g32 path from v0.1.0. Every number below is copied from a committed receipt, and each item lists what it doesn't show. Everything here ran on an Apple M1 in Chrome, plus one Windows RTX 5070 where noted. Nothing was tested on Intel or AMD hardware.
+
+### 1. Direct GGUF v3 loader and tiled prefill GEMM
+
+`Qwen3Engine.loadGguf` reads an unmodified `.gguf` from a URL (HTTP Range), a buffer or a `File`, with no WASM and no conversion step. Weight types: `Q4_0`, `Q5_0`, `Q8_0`, `Q4_K`, `Q5_K`, `Q6_K`, `IQ4_XS`, `F16`, `F32`. Architectures run live: Qwen3, Llama 3.2, SmolLM2, Qwen2 with attention bias, and Qwen3.5 hybrid DeltaNet. A tiled prefill GEMM cut the 141 token TTFT of Qwen3-0.6B from 1496 ms to 205 ms.
+
+Same Apple M1, same Chrome session, 64 new greedy tokens, decode tok/s (ours is Q4_K_M, the rivals use their own q4f16 files):
+
+| Model | YouxAI | WebLLM 0.2.89 | Transformers.js 4.3.2 |
+|---|---:|---:|---:|
+| Qwen3-0.6B | 102.4 | 52.8 | 34.5 |
+| Llama-3.2-1B | 61.8 | 48.0 | 22.9 |
+| SmolLM2-360M | 136.0 | 76.7 | 59.8 |
+| Qwen3.5-0.8B | 73.3 | 21.3 | 40.9 |
+
+That is 1.29x to 3.44x WebLLM and 1.79x to 2.97x Transformers.js. On an RTX 5070 (Windows 11, D3D12) Qwen3-0.6B decodes at 338.8 tok/s with a 60 ms TTFT on a 141 token prompt, and Qwen3.5-0.8B at 278.8 tok/s with 68 ms. Text matches llama.cpp Metal on 3 of 3 prompts for four of the five models (Qwen2.5-0.5B matches on 2 of 3, a 0.012 logprob near tie).
+
+Caveats: the quants differ, so this isn't a quality comparison. WebLLM reaches the first token sooner on three of the four models. No real `IQ4_XS` model file was run, only kernel tests. Receipts: [`UNIVERSAL_GGUF_ENGINE_RECEIPT.md`](UNIVERSAL_GGUF_ENGINE_RECEIPT.md) and [`SMALL_MODEL_BENCHMARK_MATRIX.md`](SMALL_MODEL_BENCHMARK_MATRIX.md).
+
+### 2. 1-bit Bonsai-8B (`GGML_TYPE_Q1_0`) and YaRN RoPE in pure WGSL
+
+`Bonsai-8B` has 8.19B parameters in 1.16 GB and runs straight from its GGUF in Chrome with 0 WASM calls. The loader also gained llama.cpp's static YaRN rope scaling, which that file needs.
+
+| Tier | Apple M1 tok/s | RTX 5070 tok/s |
+|---|---:|---:|
+| fast-sg32-f16 | 31.7 | 112.2 |
+| portable-wg-f16 | 24.9 | 110.4 |
+| portable-wg-f32 | 21.8 | 78.3 |
+
+Text equals mainline `llama-completion` on 5 of 5 prompts on all three tiers, and the GPU known answer test passes 136 of 136 on both machines. Caveats: that is 40 token raw continuations, not logits, and context was 1024 tokens, so YaRN is unchecked at long positions. No rival engine was run on this model. Receipt: [`BONSAI_8B_WEBGPU_Q1_0_RECEIPT.md`](BONSAI_8B_WEBGPU_Q1_0_RECEIPT.md).
+
+### 3. Ternary-Bonsai-2-4B (`Q2_0` / `PQ2_0`, 512 point Walsh-Hadamard, unequal head DeltaNet)
+
+The real `Ternary-Bonsai-2-4B-Q2_0.gguf` runs from the file in WGSL. Plain decode is 28.26 tok/s on an Apple M1 in Chrome, against roughly 25 tok/s for stock Metal llama.cpp in a one-off check on the same machine. Output is token exact against `llama-server` on 12 of 12 prompts on all three tiers, the GPU known answer test passes 173 of 173, and there are 0 WASM calls.
+
+The receipt's own speed gate is a KILL, and I'm keeping that in. Decode missed its 38 tok/s pass line. Cold TTFT for a 1,630 token prompt is 11.04 s, and a cached prefix (1,400 reused tokens plus 230 new) takes 1.76 s. The `Q2_0` file was run live. `PQ2_0` decoding is covered by unit tests only, and the smaller `PTQ1_0` file isn't decoded on the GPU. Receipt: [`BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md`](BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md).
+
+### 4. Three tier portable WGSL router and Windows prefill chunking
+
+The engine picks a kernel tier from the adapter: `fast-sg32-f16` (32 lane subgroups and `shader-f16`, the v0.1.0 kernels, unchanged), `portable-wg-f16` (no subgroup operations at all) and `portable-wg-f32` (core WebGPU 1.0 WGSL, no `enable` lines). On the portable tiers prefill is split into submits of at most 64 tokens by default, so one submit stays well under the Windows 2 s WDDM timeout.
+
+Verified live with no overrides on Apple M1 (Metal), Windows 11 on an RTX 5070 (D3D12) and the SwiftShader CPU adapter, which routed itself to `portable-wg-f32` and produced 6 of 6 tokens identical to the RTX run. Caveats: no real Intel or AMD GPU was available, and `portable-wg-f32` can diverge from the f16 tiers on a near tie (Apply-2B matched on 9 of 10 prompts in the first M1 run). Receipt: [`PORTABLE_WGSL_TIER_RECEIPT.md`](PORTABLE_WGSL_TIER_RECEIPT.md).
+
+Full list of changes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Native MTP drafter (Apple M1, Chrome 158)
 
