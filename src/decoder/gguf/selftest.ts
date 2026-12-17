@@ -39,8 +39,8 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
 /** Run the known-answer test on `device`; `xf16` and `reduce` pick the tier (portable-wg-f32: false / workgroup). Returns one row per case. */
 export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; reduce: 'subgroup' | 'workgroup'; types?: number[]; tol?: number; mixed?: [number, number][] }): Promise<SelfTestRow[]> {
   const types = o.types ?? [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
-  // gate | up pairs of different types (a Q4_K_M file stores some ffn_up in Q6_K, an F16 file mixes freely)
-  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0]];
+  // gate | up pairs of different types (covers 256+32, 256+256, 32+32, and 32+256 block-size mixes)
+  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K]];
   const tol = o.tol ?? (o.xf16 ? 2e-3 : 5e-5);
   const rows: SelfTestRow[] = [];
   const rows_ = 37, K = 512, H = 512, Tg = 70;

@@ -72,6 +72,7 @@ export function ggmlGemmWgsl(o: GgmlGemmOpts): string {
   for (let i = 0; i < TM; i++) for (let j = 0; j < TN; j++) { acc.push(`a${i}_${j}`); L.push(`  var a${i}_${j} = 0.0;`); if (sw) { acc.push(`u${i}_${j}`); L.push(`  var u${i}_${j} = 0.0;`); } }
   L.push('  for (var u = 0u; u < params.units; u = u + 1u) {');
   L.push('    let j = unitSub(u);');
+  if (sw) L.push('    let jU = unitSubU(u);');
   for (let s = 0; s < WL; s++) {
     L.push(`    { let idx = t + ${256 * s}u; let lr = idx >> 3u; let w = idx & 7u;`);
     L.push('      let rr = min(row0 + lr, params.rows - 1u);');
@@ -80,8 +81,8 @@ export function ggmlGemmWgsl(o: GgmlGemmOpts): string {
     L.push(`      ws[lr * ${WS4}u + w] = vec4<${sT}>(uCodes(ub, j, w) * select(sc.x, sc.y, w >= 4u) - sc.z);`);
     if (sw) {
       L.push('      let ubU = (rr + params.rowOff1) * params.rowWords2 + unitWordU(u);');
-      L.push('      let scU = uScaleU(ubU, j);');
-      L.push(`      ws[(${BN}u + lr) * ${WS4}u + w] = vec4<${sT}>(uCodesU(ubU, j, w) * select(scU.x, scU.y, w >= 4u) - scU.z);`);
+      L.push('      let scU = uScaleU(ubU, jU);');
+      L.push(`      ws[(${BN}u + lr) * ${WS4}u + w] = vec4<${sT}>(uCodesU(ubU, jU, w) * select(scU.x, scU.y, w >= 4u) - scU.z);`);
     }
     L.push('    }');
   }

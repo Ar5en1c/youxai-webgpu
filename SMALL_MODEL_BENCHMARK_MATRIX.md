@@ -7,7 +7,7 @@ Two questions here. Does our direct GGUF engine run real small models correctly 
 
 ## 1. Our engine, 5 GGUF files, 3 tiers
 
-All files are unmodified Q4_K_M downloads. Raw prompts, 40 greedy new tokens on 3 short prompts, plus one 141 token prompt for TTFT. Every run: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel self test 105/105.
+All files are unmodified Q4_K_M downloads. Raw prompts, 40 greedy new tokens on 3 short prompts, plus one 141 token prompt for TTFT. Every run: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel self test 111/111.
 
 | Model | File | Bytes | Quant mix (matrices) |
 |---|---|---:|---|
@@ -102,7 +102,7 @@ What the table says: we decode 1.3x to 2x faster than WebLLM on three models and
 - SmolLM2 output heads differ between engines by a leading newline.
 - Single machine, single run of 3 trials, Chrome headed with `--enable-unsafe-webgpu`. Other GPUs and a Windows adapter were not tested.
 - The Qwen3.5 pre-GEMM column is not a true baseline (see section 2).
-- Raw data: `research/receipts/small_model_*_m1_receipt.json` (one per model, 3 tiers each), `research/receipts/small_model_matrix_vs_rivals_m1.json` (head to head), `research/receipts/ggml_kernel_kat_m1_receipt.json` (kernel known answer test, 105/105 per tier).
+- Raw data: `research/receipts/small_model_*_m1_receipt.json` (one per model, 3 tiers each), `research/receipts/small_model_matrix_vs_rivals_m1.json` (head to head), `research/receipts/ggml_kernel_kat_m1_receipt.json` (kernel known answer test, 111/111 per tier).
 
 ## Reproduce
 

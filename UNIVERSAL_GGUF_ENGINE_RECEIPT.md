@@ -15,7 +15,7 @@ Hardware: Apple M1, Google Chrome (WebGPU, `shader-f16` and fixed 32-lane `subgr
    - Weights stay in GGML blocks on the GPU. Q4_0 (18 to 20 B), Q5_0 (22 to 24 B), Q8_0 (34 to 36 B) and Q6_K (210 to 212 B) blocks are padded to whole words at upload (a copy, bit exact); Q4_K, Q5_K, IQ4_XS, F16 and F32 are used as stored.
    - Kernels: `src/decoder/gguf/wgsl.ts` (GEMV store / add / swiglu for C = 1..8 columns, embedding gather, QKV bias add) and `src/decoder/gguf/gemm.ts` (tiled prefill GEMM) on all three tiers.
 
-4. Follow-up commit on the same branch (this receipt's second half):
+3. Follow-up commit on the same branch (this receipt's second half):
    - Tiled GGML prefill GEMM on all three tiers (`src/decoder/gguf/gemm.ts`): 256 invocations, 64x64 tiles on the f16 tiers and 32x32 on f32, 13,824 B of workgroup memory, 64 token chunks. `ggmlPrefillGemm: false` restores the old GEMV columns.
    - New weight types Q5_0 and IQ4_XS. Qwen2 attention bias (`attn_{q,k,v}.bias` or fused `attn_qkv.bias`). Hybrid `qwen35` GGUF wiring (DeltaNet and attention layers, mixed quant types per part).
    - BOS handling: `tokenizer.ggml.add_bos_token` is honored through `encodeRawPrompt`, which Llama 3.x needs to match llama.cpp.
@@ -110,7 +110,7 @@ Full tables are in `SMALL_MODEL_BENCHMARK_MATRIX.md`. Short version, Apple M1 Ch
 
 The "before" values are the committed ce281d87 receipt above. In the second round's same-session A/B the GEMV column read 1471 / 1507 / 1665 ms. The other four models (Qwen3.5-0.8B, Llama-3.2-1B, SmolLM2-360M Q4_K_M, Qwen2.5-0.5B) went from 1.0 to 3.4 s down to 149 to 465 ms, with Qwen3.5 as a new capability rather than a speedup (it did not load before).
 
-Live kernel known answer test on a fresh device per tier: 105/105 on each tier, worst relative error 5.11e-4 (f16 tiers) and 6.38e-7 (f32). All five models ran on all three tiers with 0 Dawn, console, page and WASM errors. Exact match with llama.cpp Metal on all 3 prompts for Qwen3-0.6B, Qwen3.5-0.8B, Llama-3.2-1B and SmolLM2-360M, and on 2 of 3 for Qwen2.5-0.5B (the third is a 0.012 logprob near tie). Receipts: `research/receipts/small_model_*_m1_receipt.json`, `research/receipts/ggml_kernel_kat_m1_receipt.json`.
+Live kernel known answer test on a fresh device per tier: 111/111 on each tier (including `[Q5_0, Q6_K]` and `[F16, Q4_K]` 32-elem gate + 256-elem up mixes), worst relative error 5.11e-4 (f16 tiers) and 6.38e-7 (f32). All five models ran on all three tiers with 0 Dawn, console, page and WASM errors. Exact match with llama.cpp Metal on all 3 prompts for Qwen3-0.6B, Qwen3.5-0.8B, Llama-3.2-1B and SmolLM2-360M, and on 2 of 3 for Qwen2.5-0.5B (the third is a 0.012 logprob near tie). Receipts: `research/receipts/small_model_*_m1_receipt.json`, `research/receipts/small_model_matrix_vs_rivals_m1.json`, `research/receipts/ggml_kernel_kat_m1_receipt.json`.
 
 ## Honest caveats
 

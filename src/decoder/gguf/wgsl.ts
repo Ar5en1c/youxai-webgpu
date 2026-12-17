@@ -147,11 +147,11 @@ export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
   L.push('  for (var u = lane; u < params.units; u = u + 32u) {');
   L.push('    let ub = rb + unitWord(u); let j = unitSub(u);');
   L.push('    let sc = uScale(ub, j);');
-  if (sw) L.push('    let ubU = rbU + unitWordU(u); let sc2 = uScaleU(ubU, j);');
+  if (sw) L.push('    let ubU = rbU + unitWordU(u); let jU = unitSubU(u); let sc2 = uScaleU(ubU, jU);');
   L.push('    for (var w = 0u; w < 8u; w = w + 1u) {');
   L.push('      let ak = select(sc.x, sc.y, w >= 4u);');
   L.push('      let wv = uCodes(ub, j, w) * ak - sc.z;');
-  if (sw) L.push('      let ak2 = select(sc2.x, sc2.y, w >= 4u);\n      let wv2 = uCodesU(ubU, j, w) * ak2 - sc2.z;');
+  if (sw) L.push('      let ak2 = select(sc2.x, sc2.y, w >= 4u);\n      let wv2 = uCodesU(ubU, jU, w) * ak2 - sc2.z;');
   for (const c of cols) {
     const xl = `${o.xf16 ? 'vec4<f32>(x[' : '(x['}${c}u * params.xStride4 + u * 8u + w]${o.xf16 ? ')' : ')'}`;
     L.push(`      { let xv = ${xl}; a${c} = a${c} + dot(wv, xv);${sw ? ` u${c} = u${c} + dot(wv2, xv);` : ''} }`);

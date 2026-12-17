@@ -124,8 +124,8 @@ export async function main(): Promise<number> {
   });
 
   // ---------------------------------------------------------------------------------------- 3. mixed gate / up
-  await check('mixed gate / up types: the up matrix has its own row stride and its own decoder functions (Q4_K gate with F16 or Q6_K up)', () => {
-    for (const [gate, up] of [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K]] as const) {
+  await check('mixed gate / up types: the up matrix has its own row stride, sub-block index and decoder functions (all block-size mixes including 32-elem gate + 256-elem up)', () => {
+    for (const [gate, up] of [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K]] as const) {
       const K = 512;
       const p = new Uint32Array(ggmlGemvParams({ rows: 64, K, type: gate, type2: up, xStride: K, dstStride: 64, rowOff0: 0, rowOff1: 0 }));
       const rw = (t: number) => (K / GPU_QUANTS[t].blockElems) * GPU_QUANTS[t].gpuWords;
@@ -136,6 +136,7 @@ export async function main(): Promise<number> {
       const w = ggmlGemvWgsl(o), g = ggmlGemmWgsl({ type: gate, type2: up, mode: 'swiglu', xf16: true, out16: true });
       for (const text of [w, g]) {
         assert(/rbU|ubU/.test(text) && text.includes(`${gpuQuant(up).gpuWords}u`), 'the up decoder uses its own block words');
+        assert(text.includes('let jU = unitSubU(u);') && text.includes('uScaleU(ubU, jU)') && text.includes('uCodesU(ubU, jU, w)'), 'the up decoder uses unitSubU(u) instead of gate unitSub(u)');
         assert(!hasSubgroup(text) || /enable subgroups/.test(text) === false, 'no subgroup in the workgroup build');
       }
       assert(w.includes('params.rowWords2') && g.includes('params.rowWords2'), 'row offset of the up matrix uses rowWords2');

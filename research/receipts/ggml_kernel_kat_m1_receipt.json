@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-16T23:42:15.299Z",
+  "when": "2026-12-17T00:01:08.497Z",
   "tiers": [
     {
       "tier": "fast-sg32-f16",
@@ -857,6 +857,60 @@
           "mode": "swiglu",
           "C": 70,
           "maxRel": 0.0003209329593183711,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00010281095870497522,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0004582219321447516,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00040915250627906997,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00022281523289809148,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001794311785863321,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003251506542485904,
           "ok": true
         }
       ],
@@ -1720,6 +1774,60 @@
           "C": 70,
           "maxRel": 0.0003209329593183711,
           "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00010281095870497522,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0004582219321447516,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.00040915250627906997,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 0.00022281523289809148,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 0.0001794311785863321,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 0.0003251506542485904,
+          "ok": true
         }
       ],
       "valErrors": [],
@@ -2581,6 +2689,60 @@
           "mode": "swiglu",
           "C": 70,
           "maxRel": 3.2450210524852327e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.621304547417894e-7,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 8.414593619543915e-8,
+          "ok": true
+        },
+        {
+          "type": "Q5_0",
+          "type2": "Q6_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 5.360339409389297e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 1,
+          "maxRel": 1.8013402778879417e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemv",
+          "mode": "swiglu",
+          "C": 4,
+          "maxRel": 1.0866541856964662e-7,
+          "ok": true
+        },
+        {
+          "type": "F16",
+          "type2": "Q4_K",
+          "kernel": "gemm",
+          "mode": "swiglu",
+          "C": 70,
+          "maxRel": 2.5566815290126733e-7,
           "ok": true
         }
       ],
