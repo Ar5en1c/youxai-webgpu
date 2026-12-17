@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-17T03:21:01.595Z",
+  "when": "2026-12-17T04:05:42.418Z",
   "model": "Bonsai-8B.gguf",
   "source": "https://huggingface.co/prism-ml/Bonsai-8B-gguf/resolve/main/Bonsai-8B.gguf",
   "modelBytes": 1158654496,
@@ -142,25 +142,25 @@
   "tiers": [
     {
       "tier": "fast-sg32-f16",
-      "loadMs": 5586,
-      "ttft141TokenMedianOf3Ms": 2235.5,
+      "loadMs": 6122,
+      "ttft141TokenMedianOf3Ms": 2276.7,
       "ttft141TokenAllMs": [
-        2235.5,
-        2240.4,
-        2198.7
+        2276.7,
+        2256.3,
+        2277.2
       ],
       "promptTokens141": 141,
-      "decodeToksMedianOverPrompts": 17.17,
+      "decodeToksMedianOverPrompts": 31.71,
       "decodeToksRange": [
-        17.12,
-        17.21
+        31.24,
+        32.17
       ],
       "shortPromptTtftMs": [
-        705,
-        413,
-        757,
-        750,
-        769
+        601,
+        431,
+        794,
+        749,
+        763
       ],
       "dawnErrors": 0,
       "deviceLost": null,
@@ -187,41 +187,261 @@
           "prompt": "The capital of France is",
           "promptTokens": 5,
           "tokens": 40,
-          "sha": "b836b3d5a2c07e93",
+          "ids": [
+            12095,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279
+          ],
           "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
-          "stop": "length"
+          "ttftMs": 601.3999999761581,
+          "decodeToks": 32.15169002473207,
+          "stop": "length",
+          "sha": "b836b3d5a2c07e93"
         },
         {
           "prompt": "def fibonacci(n):",
           "promptTokens": 4,
           "tokens": 40,
-          "sha": "cdf3ee96f442ae5f",
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286,
+            470,
+            308,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17,
+            692,
+            750,
+            75698,
+            1445,
+            982,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286
+          ],
           "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
-          "stop": "length"
+          "ttftMs": 431,
+          "decodeToks": 32.16760145229869,
+          "stop": "length",
+          "sha": "cdf3ee96f442ae5f"
         },
         {
           "prompt": "Once upon a time, in a small village by the sea,",
           "promptTokens": 13,
           "tokens": 40,
-          "sha": "94d5466299d13a68",
+          "ids": [
+            1052,
+            12163,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            22208,
+            6993,
+            323,
+            1059,
+            2948,
+            315,
+            279,
+            9396,
+            13,
+            444,
+            10524,
+            3545,
+            7391,
+            1059,
+            2849,
+            23966,
+            279,
+            85849,
+            11,
+            14289,
+            311,
+            279,
+            16876,
+            11,
+            323,
+            25895
+          ],
           "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
-          "stop": "length"
+          "ttftMs": 794.1000000238419,
+          "decodeToks": 31.244992789915454,
+          "stop": "length",
+          "sha": "94d5466299d13a68"
         },
         {
           "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
           "promptTokens": 22,
           "tokens": 40,
-          "sha": "1c04d61751e0276e",
+          "ids": [
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            30,
+            362,
+            25,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            284,
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353
+          ],
           "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
-          "stop": "length"
+          "ttftMs": 748.8000000119209,
+          "decodeToks": 31.704739451462565,
+          "stop": "length",
+          "sha": "1c04d61751e0276e"
         },
         {
           "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
           "promptTokens": 18,
           "tokens": 40,
-          "sha": "dea4f24f5e112906",
+          "ids": [
+            2102,
+            788,
+            330,
+            785,
+            8513,
+            479,
+            35514,
+            497,
+            330,
+            3094,
+            788,
+            330,
+            37,
+            13,
+            9815,
+            61214,
+            497,
+            330,
+            3157,
+            788,
+            220,
+            16,
+            24,
+            17,
+            20,
+            630,
+            40,
+            1184,
+            311,
+            3270,
+            264,
+            2025,
+            429,
+            4990,
+            264,
+            4718,
+            1633,
+            438,
+            1946,
+            323
+          ],
           "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
-          "stop": "length"
+          "ttftMs": 763.4000000357628,
+          "decodeToks": 31.70731707317073,
+          "stop": "length",
+          "sha": "dea4f24f5e112906"
         }
       ],
       "ids": [
@@ -435,29 +655,51 @@
           1946,
           323
         ]
-      ]
+      ],
+      "beforeQ1FastKernel": {
+        "loadMs": 5586,
+        "ttft141TokenMedianOf3Ms": 2235.5,
+        "ttft141TokenAllMs": [
+          2235.5,
+          2240.4,
+          2198.7
+        ],
+        "decodeToksMedianOverPrompts": 17.17,
+        "decodeToksRange": [
+          17.12,
+          17.21
+        ],
+        "shortPromptTtftMs": [
+          705,
+          413,
+          757,
+          750,
+          769
+        ]
+      },
+      "decodeSpeedup": 1.85
     },
     {
       "tier": "portable-wg-f16",
-      "loadMs": 5727,
-      "ttft141TokenMedianOf3Ms": 2248.7,
+      "loadMs": 5982,
+      "ttft141TokenMedianOf3Ms": 2254.4,
       "ttft141TokenAllMs": [
-        2261.3,
-        2248.7,
-        2244.6
+        2226.6,
+        2346.6,
+        2254.4
       ],
       "promptTokens141": 141,
-      "decodeToksMedianOverPrompts": 16.49,
+      "decodeToksMedianOverPrompts": 24.93,
       "decodeToksRange": [
-        16.33,
-        16.63
+        23.72,
+        26.04
       ],
       "shortPromptTtftMs": [
-        752,
-        436,
-        934,
-        766,
-        773
+        672,
+        435,
+        808,
+        767,
+        749
       ],
       "dawnErrors": 0,
       "deviceLost": null,
@@ -484,41 +726,261 @@
           "prompt": "The capital of France is",
           "promptTokens": 5,
           "tokens": 40,
-          "sha": "b836b3d5a2c07e93",
+          "ids": [
+            12095,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279
+          ],
           "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
-          "stop": "length"
+          "ttftMs": 672.4000000357628,
+          "decodeToks": 24.92649878620187,
+          "stop": "length",
+          "sha": "b836b3d5a2c07e93"
         },
         {
           "prompt": "def fibonacci(n):",
           "promptTokens": 4,
           "tokens": 40,
-          "sha": "cdf3ee96f442ae5f",
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286,
+            470,
+            308,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17,
+            692,
+            750,
+            75698,
+            1445,
+            982,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286
+          ],
           "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
-          "stop": "length"
+          "ttftMs": 435.19999998807907,
+          "decodeToks": 26.038189344164508,
+          "stop": "length",
+          "sha": "cdf3ee96f442ae5f"
         },
         {
           "prompt": "Once upon a time, in a small village by the sea,",
           "promptTokens": 13,
           "tokens": 40,
-          "sha": "94d5466299d13a68",
+          "ids": [
+            1052,
+            12163,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            22208,
+            6993,
+            323,
+            1059,
+            2948,
+            315,
+            279,
+            9396,
+            13,
+            444,
+            10524,
+            3545,
+            7391,
+            1059,
+            2849,
+            23966,
+            279,
+            85849,
+            11,
+            14289,
+            311,
+            279,
+            16876,
+            11,
+            323,
+            25895
+          ],
           "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
-          "stop": "length"
+          "ttftMs": 807.5999999642372,
+          "decodeToks": 24.126198577172904,
+          "stop": "length",
+          "sha": "94d5466299d13a68"
         },
         {
           "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
           "promptTokens": 22,
           "tokens": 40,
-          "sha": "1c04d61751e0276e",
+          "ids": [
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            30,
+            362,
+            25,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            284,
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353
+          ],
           "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
-          "stop": "length"
+          "ttftMs": 767.3999999761581,
+          "decodeToks": 23.722627737226276,
+          "stop": "length",
+          "sha": "1c04d61751e0276e"
         },
         {
           "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
           "promptTokens": 18,
           "tokens": 40,
-          "sha": "dea4f24f5e112906",
+          "ids": [
+            2102,
+            788,
+            330,
+            785,
+            8513,
+            479,
+            35514,
+            497,
+            330,
+            3094,
+            788,
+            330,
+            37,
+            13,
+            9815,
+            61214,
+            497,
+            330,
+            3157,
+            788,
+            220,
+            16,
+            24,
+            17,
+            20,
+            630,
+            40,
+            1184,
+            311,
+            3270,
+            264,
+            2025,
+            429,
+            4990,
+            264,
+            4718,
+            1633,
+            438,
+            1946,
+            323
+          ],
           "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
-          "stop": "length"
+          "ttftMs": 749,
+          "decodeToks": 25.004808616277284,
+          "stop": "length",
+          "sha": "dea4f24f5e112906"
         }
       ],
       "ids": [
@@ -732,29 +1194,51 @@
           1946,
           323
         ]
-      ]
+      ],
+      "beforeQ1FastKernel": {
+        "loadMs": 5727,
+        "ttft141TokenMedianOf3Ms": 2248.7,
+        "ttft141TokenAllMs": [
+          2261.3,
+          2248.7,
+          2244.6
+        ],
+        "decodeToksMedianOverPrompts": 16.49,
+        "decodeToksRange": [
+          16.33,
+          16.63
+        ],
+        "shortPromptTtftMs": [
+          752,
+          436,
+          934,
+          766,
+          773
+        ]
+      },
+      "decodeSpeedup": 1.51
     },
     {
       "tier": "portable-wg-f32",
-      "loadMs": 5886,
-      "ttft141TokenMedianOf3Ms": 2961.5,
+      "loadMs": 5908,
+      "ttft141TokenMedianOf3Ms": 2993.8,
       "ttft141TokenAllMs": [
-        2961.5,
-        2960.9,
-        2970
+        2993.8,
+        3004.5,
+        2988.8
       ],
       "promptTokens141": 141,
-      "decodeToksMedianOverPrompts": 12.81,
+      "decodeToksMedianOverPrompts": 21.75,
       "decodeToksRange": [
-        12.75,
-        12.92
+        21.47,
+        21.9
       ],
       "shortPromptTtftMs": [
-        947,
-        668,
-        718,
-        616,
-        615
+        850,
+        666,
+        646,
+        614,
+        616
       ],
       "dawnErrors": 0,
       "deviceLost": null,
@@ -781,41 +1265,261 @@
           "prompt": "The capital of France is",
           "promptTokens": 5,
           "tokens": 40,
-          "sha": "b836b3d5a2c07e93",
+          "ids": [
+            12095,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            12095,
+            374,
+            279
+          ],
           "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
-          "stop": "length"
+          "ttftMs": 849.5,
+          "decodeToks": 21.903959561920807,
+          "stop": "length",
+          "sha": "b836b3d5a2c07e93"
         },
         {
           "prompt": "def fibonacci(n):",
           "promptTokens": 4,
           "tokens": 40,
-          "sha": "cdf3ee96f442ae5f",
+          "ids": [
+            198,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286,
+            470,
+            308,
+            198,
+            262,
+            770,
+            510,
+            286,
+            470,
+            75698,
+            1445,
+            12,
+            16,
+            8,
+            488,
+            75698,
+            1445,
+            12,
+            17,
+            692,
+            750,
+            75698,
+            1445,
+            982,
+            262,
+            421,
+            308,
+            2651,
+            220,
+            16,
+            510,
+            286
+          ],
           "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
-          "stop": "length"
+          "ttftMs": 665.5,
+          "decodeToks": 21.90149940975777,
+          "stop": "length",
+          "sha": "cdf3ee96f442ae5f"
         },
         {
           "prompt": "Once upon a time, in a small village by the sea,",
           "promptTokens": 13,
           "tokens": 40,
-          "sha": "94d5466299d13a68",
+          "ids": [
+            1052,
+            12163,
+            264,
+            3908,
+            3743,
+            6941,
+            444,
+            10524,
+            13,
+            2932,
+            572,
+            3881,
+            369,
+            1059,
+            22208,
+            6993,
+            323,
+            1059,
+            2948,
+            315,
+            279,
+            9396,
+            13,
+            444,
+            10524,
+            3545,
+            7391,
+            1059,
+            2849,
+            23966,
+            279,
+            85849,
+            11,
+            14289,
+            311,
+            279,
+            16876,
+            11,
+            323,
+            25895
+          ],
           "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
-          "stop": "length"
+          "ttftMs": 646,
+          "decodeToks": 21.75246806878165,
+          "stop": "length",
+          "sha": "94d5466299d13a68"
         },
         {
           "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
           "promptTokens": 22,
           "tokens": 40,
-          "sha": "1c04d61751e0276e",
+          "ids": [
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            30,
+            362,
+            25,
+            220,
+            16,
+            22,
+            353,
+            220,
+            17,
+            19,
+            284,
+            220,
+            19,
+            15,
+            23,
+            271,
+            48,
+            25,
+            3555,
+            374,
+            220,
+            16,
+            22,
+            353
+          ],
           "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
-          "stop": "length"
+          "ttftMs": 614.3999999761581,
+          "decodeToks": 21.47340601269463,
+          "stop": "length",
+          "sha": "1c04d61751e0276e"
         },
         {
           "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
           "promptTokens": 18,
           "tokens": 40,
-          "sha": "dea4f24f5e112906",
+          "ids": [
+            2102,
+            788,
+            330,
+            785,
+            8513,
+            479,
+            35514,
+            497,
+            330,
+            3094,
+            788,
+            330,
+            37,
+            13,
+            9815,
+            61214,
+            497,
+            330,
+            3157,
+            788,
+            220,
+            16,
+            24,
+            17,
+            20,
+            630,
+            40,
+            1184,
+            311,
+            3270,
+            264,
+            2025,
+            429,
+            4990,
+            264,
+            4718,
+            1633,
+            438,
+            1946,
+            323
+          ],
           "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
-          "stop": "length"
+          "ttftMs": 615.8999999761581,
+          "decodeToks": 21.55410633316523,
+          "stop": "length",
+          "sha": "dea4f24f5e112906"
         }
       ],
       "ids": [
@@ -1029,7 +1733,29 @@
           1946,
           323
         ]
-      ]
+      ],
+      "beforeQ1FastKernel": {
+        "loadMs": 5886,
+        "ttft141TokenMedianOf3Ms": 2961.5,
+        "ttft141TokenAllMs": [
+          2961.5,
+          2960.9,
+          2970
+        ],
+        "decodeToksMedianOverPrompts": 12.81,
+        "decodeToksRange": [
+          12.75,
+          12.92
+        ],
+        "shortPromptTtftMs": [
+          947,
+          668,
+          718,
+          616,
+          615
+        ]
+      },
+      "decodeSpeedup": 1.7
     }
   ],
   "parityAcrossTiers": [
@@ -1191,5 +1917,345 @@
       "Q: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *\n\n",
       "Here is a JSON object describing a book with the keys title, author and year:\n{\"title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and\n\n"
     ]
+  },
+  "q1FastKernel": {
+    "change": "Q1_0 C == 1 decode GEMV: 8 output rows per 32-lane workgroup (4 for swiglu), 16-entry vec4 sign table in workgroup memory, scale applied once per 32-weight word, activations loaded once per lane and reused across the rows. Generic kernel unchanged for C > 1, mixed gate / up pairs and every other type.",
+    "commitNote": "before = HEAD 315f9ca generic kernel, after = this commit",
+    "microbenchGBps": "weight bytes only, 8 rotating weight buffers, random weights; see q1Micro",
+    "parity": {
+      "tokensEqualPreviousM1Run": true,
+      "tiersIdentical": true,
+      "llamaCppExactPrefix": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "llamaCppMatchingChars": [
+        [
+          204,
+          204,
+          204
+        ],
+        [
+          148,
+          148,
+          148
+        ],
+        [
+          234,
+          234,
+          234
+        ],
+        [
+          91,
+          91,
+          91
+        ],
+        [
+          219,
+          219,
+          219
+        ]
+      ]
+    },
+    "q1Micro": {
+      "fast-sg32-f16": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.1031,
+          "gbps": 25.42
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0906,
+          "gbps": 28.9262
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.2507,
+          "gbps": 10.4556
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.1565,
+          "gbps": 16.7514
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.1498,
+          "gbps": 17.5043
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 1.572,
+          "gbps": 10.0055
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.6935,
+          "gbps": 22.6801
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.831,
+          "gbps": 18.9274
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 0.6545,
+          "gbps": 12.0158
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.4345,
+          "gbps": 18.0997
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.3515,
+          "gbps": 22.3736
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 3.3188,
+          "gbps": 29.2484
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 3.1938,
+          "gbps": 30.3932
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 8.7,
+          "gbps": 11.1573
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 5.3188,
+          "gbps": 18.2502
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 3.75,
+          "gbps": 25.8848
+        }
+      ],
+      "portable-wg-f16": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.0966,
+          "gbps": 27.1273
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0844,
+          "gbps": 31.0689
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.2507,
+          "gbps": 10.4556
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.174,
+          "gbps": 15.0624
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.1817,
+          "gbps": 14.4249
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 1.5725,
+          "gbps": 10.0023
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.9505,
+          "gbps": 16.5478
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 1.2595,
+          "gbps": 12.488
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 0.69,
+          "gbps": 11.3976
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.456,
+          "gbps": 17.2463
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.4655,
+          "gbps": 16.8944
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 3.3,
+          "gbps": 29.4146
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 3.2063,
+          "gbps": 30.2747
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 8.8625,
+          "gbps": 10.9527
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 5.4375,
+          "gbps": 17.8516
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 5.3562,
+          "gbps": 18.1224
+        }
+      ],
+      "portable-wg-f32": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.1041,
+          "gbps": 25.1852
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0976,
+          "gbps": 26.8601
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.3577,
+          "gbps": 7.3288
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.182,
+          "gbps": 14.4058
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.1584,
+          "gbps": 16.5481
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 1.5985,
+          "gbps": 9.8396
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.967,
+          "gbps": 16.2654
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 1.1205,
+          "gbps": 14.0372
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 1.04,
+          "gbps": 7.5618
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.496,
+          "gbps": 15.8555
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.397,
+          "gbps": 19.8094
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 2.1312,
+          "gbps": 45.5452
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 3.3062,
+          "gbps": 29.359
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 13.9438,
+          "gbps": 6.9614
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 6.675,
+          "gbps": 14.542
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 6.0875,
+          "gbps": 15.9455
+        }
+      ]
+    },
+    "q1MicroNote": "Run while the Mac was busy (ANECompilerService ~98% CPU and another agent process ~79% CPU, load average 2.3): absolute GB/s are about half of an earlier quiet run (fast tier head: generic 4.45 ms, R=8 2.14 ms, 21.8 vs 45.4 GB/s); the ordering and ratios hold. The Bonsai-8B decode runs were taken at load average 1.6."
   }
 }

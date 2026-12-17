@@ -9,7 +9,7 @@
 import {
   GGML, GGML_TYPES, GPU_QUANTS, dequantTensor, repackForGpu, ggufF32ToF16, ggufF16ToF32, rowBytes, randomBlocks, gpuQuant, ggufToConfig, verifyGgmlKernels,
 } from '../../src/decoder';
-import { ggmlGemvWgsl, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, typeFns, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlGemvName, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, typeFns, type GgmlMode } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl, ggmlGemmSharedBytes } from '../../src/decoder/gguf/gemm';
 import type { GgufFile, GgufTensorInfo } from '../../src/decoder';
 
@@ -147,6 +147,75 @@ export async function main(): Promise<number> {
     const emb = ggmlEmbedWgsl(GGML.Q1_0);
     assert(!hasSubgroup(emb) && !hasF16(emb) && /fn unitWord\(u: u32\)/.test(emb), 'embed kernel text');
     assert(n > 40, 'cases ' + n);
+  });
+
+  await check('Q1_0 decode fast path: C == 1 only, R = 8 rows (store, add) / 4 rows (swiglu) per workgroup, 16-entry nibble table, scale once per word, exact row bounds', () => {
+    const fastText = (mode: GgmlMode, tier: 'fast' | 'w16' | 'w32') => ggmlGemvWgsl({ type: GGML.Q1_0, C: 1, mode, xf16: tier !== 'w32', out16: mode === 'swiglu' && tier !== 'w32', reduce: tier === 'fast' ? 'subgroup' : 'workgroup' });
+    for (const tier of ['fast', 'w16', 'w32'] as const) for (const [mode, R] of [['store', 8], ['add', 8], ['swiglu', 4]] as [GgmlMode, number][]) {
+      const t = fastText(mode, tier), s = strip(t);
+      assert(ggmlGemvRowTile({ type: GGML.Q1_0, C: 1, mode, xf16: true, reduce: 'workgroup' }) === R, `${mode} row tile`);
+      assert(s.includes(`let row0 = (wid.x + nwg.x * wid.y) * ${R}u;`), `${tier} ${mode}: row0 folds the 2D grid and scales by R = ${R}`);
+      for (let k = 0; k < R; k++) {
+        assert(s.includes(`min(r${k}, params.rows - 1u)`), `${tier} ${mode}: row ${k} clamps its weight reads`);
+        assert(s.includes(`if (lane == 0u && r${k} < params.rows)`), `${tier} ${mode}: row ${k} guards its write`);
+      }
+      assert(!s.includes(`r${R}`) || !s.includes(`let r${R} =`), 'no row beyond R');
+      assert(s.includes('var<workgroup> SG: array<vec4<f32>, 16>;') && s.includes('SG[(') && !/\buScale\b|\buCodes\b|- sc\.z/.test(s), `${tier} ${mode}: nibble table, no per-weight affine`);
+      assert((s.match(/unpack2x16float\(wq\[ub\]\)/g) ?? []).length === R, `${tier} ${mode}: one scale read per row per word`);
+      if (mode === 'swiglu') assert((s.match(/unpack2x16float\(wq2\[ub\]\)/g) ?? []).length === R, 'swiglu up scale reads');
+      assert((s.match(/dot\(SG\[/g) ?? []).length === 8 * R * (mode === 'swiglu' ? 2 : 1), `${tier} ${mode}: 8 table dots per word per matrix row`);
+      assert(!hasSubgroup(t) === (tier !== 'fast') && (tier !== 'fast' || /subgroupAdd/.test(t)), `${tier} subgroup tokens`);
+      assert(tier !== 'w32' || !hasF16(t), 'portable-wg-f32 has no f16 token');
+      assert(workgroupBytes(t) <= 16384, `${tier} ${mode} shared ${workgroupBytes(t)}`);
+      assert(workgroupBytes(t) === 256 + (tier === 'fast' ? 0 : 32 * R * (mode === 'swiglu' ? 2 : 1) * 4), `${tier} ${mode} shared bytes ${workgroupBytes(t)}`);
+      assert(/workgroupBarrier\(\);\n  let row0/.test(s), 'table barrier before the first (non-uniform) use, outside any branch');
+    }
+    // C > 1, mixed gate | up, and every other type keep the generic kernel text exactly
+    const gen = (o: Parameters<typeof ggmlGemvWgsl>[0]) => assert(ggmlGemvWgsl(o) === ggmlGemvGenericWgsl(o) && ggmlGemvRowTile(o) === 1, `generic for ${JSON.stringify(o)}`);
+    for (const reduce of ['subgroup', 'workgroup'] as const) {
+      for (const C of [2, 4, 8]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) gen({ type: GGML.Q1_0, C, mode, xf16: true, out16: mode === 'swiglu', reduce });
+      for (const type2 of [GGML.Q4_K, GGML.F16, GGML.Q5_0]) gen({ type: GGML.Q1_0, type2, C: 1, mode: 'swiglu', xf16: true, out16: true, reduce });
+      for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) gen({ type, type2: type === GGML.Q4_K && mode === 'swiglu' ? GGML.Q1_0 : undefined, C: 1, mode, xf16: true, out16: mode === 'swiglu', reduce });
+    }
+    assert(ggmlGemvWgsl({ type: GGML.Q1_0, type2: GGML.Q1_0, C: 1, mode: 'swiglu', xf16: false, reduce: 'workgroup' }).includes('var<workgroup> SG:'), 'Q1_0 + Q1_0 swiglu takes the fast path');
+    const nm = (o: Parameters<typeof ggmlGemvName>[0]) => ggmlGemvName(o);
+    assert(nm({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }) !== nm({ type: GGML.Q1_0, C: 2, mode: 'store', xf16: true, reduce: 'workgroup' }) && nm({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }).includes('q1f'), 'pipeline names differ');
+  });
+
+  await check('Q1_0 fast path index math (CPU mirror): partial last row tile (rows % R != 0), clamped reads, guarded writes, 2D grid fold, table dot equals the dequantized dot', () => {
+    const K = 1024;
+    const tbl = Array.from({ length: 16 }, (_, n) => [0, 1, 2, 3].map((b) => ((n >> b) & 1 ? 1 : -1)));
+    for (const [rows, R] of [[37, 8], [37, 4], [8, 8], [9, 8], [1, 8], [3, 4], [64, 8]] as [number, number][]) {
+      const raw = randomBlocks(GGML.Q1_0, rows * K, 900 + rows), want = dequantTensor(GGML.Q1_0, raw, rows * K), rp = repackForGpu(GGML.Q1_0, raw), words = new Uint32Array(rp.buffer, rp.byteOffset, rp.length / 4);
+      const rowWords = (K / 128) * 5, x = Float64Array.from({ length: K }, (_, i) => Math.sin(i * 0.37) + 0.1 * (i % 7));
+      const tiles = Math.ceil(rows / R), got = new Float64Array(rows).fill(NaN), writes = new Int32Array(rows);
+      for (let wg = 0; wg < tiles; wg++) for (let k = 0; k < R; k++) {
+        const r = wg * R + k, rr = Math.min(r, rows - 1);
+        let acc = 0;
+        for (let lane = 0; lane < 32; lane++) for (let u = lane; u < K / 32; u += 32) {
+          const ub = rr * rowWords + (u >> 2) * 5, wd = words[ub + 1 + (u & 3)], d = ggufF16ToF32(words[ub] & 65535);
+          let s = 0;
+          for (let i = 0; i < 8; i++) { const sg = tbl[(wd >>> (4 * i)) & 15]; for (let c = 0; c < 4; c++) s += sg[c] * x[u * 32 + 4 * i + c]; }
+          acc += d * s;
+        }
+        if (r < rows) { got[r] = acc; writes[r]++; }
+      }
+      for (let r = 0; r < rows; r++) {
+        assert(writes[r] === 1, `rows ${rows} R ${R}: row ${r} written ${writes[r]} times`);
+        let ref = 0; for (let i = 0; i < K; i++) ref += want[r * K + i] * x[i];
+        assert(Math.abs(got[r] - ref) <= 1e-9 * Math.max(1, Math.abs(ref)), `rows ${rows} R ${R} row ${r}: ${got[r]} vs ${ref}`);
+      }
+      assert(tiles * R >= rows && (tiles - 1) * R < rows, `tiles ${tiles}`);
+    }
+    // the Bonsai head: 151,669 rows -> 18,959 tiles of 8, a 1D grid; the 2D fold takes over past 65,535 tiles and row0 = (x + nx * y) * R still covers every row once
+    assert(Math.ceil(151669 / 8) === 18959 && ggmlGemvGrid(18959).join() === '18959,1,1', '1D head grid');
+    for (const [rows, R] of [[151669 * 8, 8], [700001, 8], [300001, 4]] as [number, number][]) {
+      const g = ggmlGemvGrid(Math.ceil(rows / R)); assert(g[0] <= 65535 && g[1] > 1 && g[0] * g[1] >= Math.ceil(rows / R), `fold ${g.join('x')}`);
+      const hit = new Uint8Array(rows); let over = 0;
+      for (let y = 0; y < g[1]; y++) for (let xg = 0; xg < g[0]; xg++) for (let k = 0; k < R; k++) { const r = (xg + g[0] * y) * R + k; if (r < rows) hit[r]++; else over++; }
+      assert(hit.every((h) => h === 1), `fold covers each row once (${rows} rows, R ${R})`);
+      assert(over < g[0] * g[1] * R - rows + 1, 'out-of-range rows are only the tail');
+    }
   });
 
   await check('Bonsai-8B shapes: GEMV params (rows, units, row words) and a 2D grid fold for the 151,669 row Q1_0 head; head buffer under the 128 MiB default binding limit', () => {

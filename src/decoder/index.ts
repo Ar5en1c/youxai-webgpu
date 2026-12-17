@@ -59,7 +59,7 @@ export { ggufToConfig, GGUF_DENSE_ARCHS, GGUF_HYBRID_ARCHS, type GgufModelInfo }
 export { ggufTokenizer, preTokenizerFor } from './gguf/tokenizer';
 export { loadGgufModel, unpermuteRopeRows, type GgufModel, type GgufLoadOptions } from './gguf/load';
 export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
-export { ggmlGemvWgsl, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts } from './gguf/wgsl';
+export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant } from './gguf/wgsl';
 export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, type GgmlGemmOpts } from './gguf/gemm';
 export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
 

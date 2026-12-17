@@ -27,7 +27,7 @@ import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecP
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
-import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
+import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
 import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, type GgufLoadOptions, type GgufModel } from './gguf/load';
 import { gpuQuant, repackForGpu } from './gguf/dequant';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, type GgmlGemmOpts } from './gguf/gemm';
@@ -999,7 +999,7 @@ export class Qwen3Engine {
       // gate and up may be stored in different GGML types (a Q4_K gate with a Q6_K or F16 up); the up matrix then has its own row stride.
       const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
-      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, x, dst, u] : [m.buf, x, dst, u], ggmlGemvGrid(rowsN));
+      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, x, dst, u] : [m.buf, x, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMV ${rows}x${K}`);

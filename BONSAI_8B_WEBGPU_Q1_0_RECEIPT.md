@@ -40,19 +40,23 @@ The two older suites now include Q1_0 in their type sweeps (`universal-gguf-smal
 
 Chrome with WebGPU (headed, `--enable-unsafe-webgpu`), Apple M1 (metal-3, subgroup 32..32). Raw prompts, 40 greedy tokens, `maxContext` 1024. Data: `research/receipts/bonsai_8b_q1_0_m1_receipt.json`, kernel test `research/receipts/ggml_kernel_kat_m1_receipt.json`.
 
-Every tier: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel known answer test 136 of 136.
+Every tier, before and after: 0 Dawn errors, 0 console errors, 0 page errors, 0 WASM calls, device never lost, kernel known answer test 136 of 136.
 
-| Tier | Load ms | 141 token TTFT ms (median of 3) | Decode tok/s (median of 5 prompts) | Live GPU bytes |
-|---|---:|---:|---:|---:|
-| fast-sg32-f16 | 5586 | 2236 | 17.2 | 1,451,398,916 |
-| portable-wg-f16 | 5727 | 2249 | 16.5 | 1,451,362,180 |
-| portable-wg-f32 | 5886 | 2962 | 12.8 | 1,455,036,676 |
+Numbers below are after the Q1_0 decode kernel (next section). Before is the generic kernel at commit `315f9ca`.
+
+| Tier | Load ms | 141 token TTFT ms (median of 3) | Decode tok/s before | Decode tok/s after (median of 5 prompts) | Speedup | Live GPU bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| fast-sg32-f16 | 6122 | 2277 (before 2236) | 17.2 | 31.7 | 1.85x | 1,451,398,916 |
+| portable-wg-f16 | 5982 | 2254 (before 2249) | 16.5 | 24.9 | 1.51x | 1,451,362,180 |
+| portable-wg-f32 | 5908 | 2994 (before 2962) | 12.8 | 21.8 | 1.70x | 1,455,036,676 |
+
+The 141 token TTFT is the tiled GEMM prefill, which this change does not touch; the difference is run to run noise.
 
 Memory: weights 1,280,645,376 B on the GPU (the 20 B repack of 1,151,471,232 B of tensor data, plus f32 norms), KV cache 150,994,944 B at 1024 tokens, activations about 20 to 23 MB. The `output.weight` head (151,669 x 4,096) is 87,361,344 B in the file and 97,068,160 B on the GPU, a single binding.
 
 Tensor breakdown (all Q1_0 unless noted): `ffn_gate`, `ffn_up`, `ffn_down` 254.8 MB each over 36 layers, `attn_q` and `attn_output` 84.9 MB each, `attn_k` and `attn_v` 21.2 MB each, `token_embd` 87.4 MB, `output` 87.4 MB, norms f32. 254 Q1_0 matrices, 8,188,548,096 weights in total.
 
-Outputs (identical on the three tiers, token for token):
+Outputs (identical on the three tiers, token for token, and identical to the run before the kernel change):
 
 | Prompt | Greedy continuation |
 |---|---|
@@ -62,7 +66,7 @@ Outputs (identical on the three tiers, token for token):
 | `Q: What is 17 * 24? A: 17 * 24 =` | ` 408` (correct) |
 | `Here is a JSON object describing a book with the keys title, author and year:\n{"` | `title": "The Great Gatsby", "author": "F. Scott Fitzgerald", "year": 1925}` (valid JSON, correct facts) |
 
-Token parity across the three tiers: first differing token index is -1 (none) for all 5 prompts and all three tier pairs.
+Token parity across the three tiers: first differing token index is -1 (none) for all 5 prompts and all three tier pairs. The 5 x 3 token sequences also equal the sequences recorded before the kernel change (same sha per run). After the change the engine text still equals the llama.cpp text for 5 of 5 prompts on 3 of 3 tiers (matching characters 204, 148, 234, 91, 219, each one short of the reference only by its trailing newline).
 
 ### Parity with llama.cpp, and what it is not
 
@@ -76,9 +80,9 @@ Kernel known answer test: 136 of 136 on each of the three tiers, 0 validation, D
 
 | Model | Tier | Load ms | 141 token TTFT ms (median of 3) | Same prompt via GEMV columns ms | Decode tok/s (median) |
 |---|---|---:|---:|---:|---:|
-| Bonsai-8B (Q1_0) | fast-sg32-f16 | 5136 | 335 | not run | 43.5 |
-| Bonsai-8B (Q1_0) | portable-wg-f16 | 5165 | 333 | not run | 41.8 |
-| Bonsai-8B (Q1_0) | portable-wg-f32 | 4913 | 317 | not run | 21.8 |
+| Bonsai-8B (Q1_0) | fast-sg32-f16 | 5279 | 333 | not run | 112.2 (before 43.5) |
+| Bonsai-8B (Q1_0) | portable-wg-f16 | 5189 | 330 | not run | 110.4 (before 41.8) |
+| Bonsai-8B (Q1_0) | portable-wg-f32 | 4948 | 308 | not run | 78.3 (before 21.8) |
 | Qwen3-0.6B Q4_K_M | fast-sg32-f16 | 1698 | 60 | 255 | 338.8 |
 | Qwen3-0.6B Q4_K_M | portable-wg-f16 | 1643 | 59 | 247 | 299.5 |
 | Qwen3-0.6B Q4_K_M | portable-wg-f32 | 1587 | 41 | 439 | 186.8 |
@@ -86,19 +90,37 @@ Kernel known answer test: 136 of 136 on each of the three tiers, 0 validation, D
 | Qwen3.5-0.8B Q4_K_M (hybrid DeltaNet) | portable-wg-f16 | 2172 | 64 | 312 | 255.1 |
 | Qwen3.5-0.8B Q4_K_M (hybrid DeltaNet) | portable-wg-f32 | 2109 | 47 | 174 | 148.4 |
 
-The tiled GGML prefill GEMM runs in 64 token chunks, one `queue.submit` each, on the portable tiers, which keeps each submit far under the 2 s WDDM TDR limit; the longest prefill measured, 141 tokens of the 8B model, took 335 ms and no device was lost. Qwen3-0.6B and Qwen3.5-0.8B GEMM and GEMV prefill produced identical tokens. Bonsai-8B ran its 5 prompts on RTX 5070 with the same 5 texts as the M1.
+The Bonsai-8B rows were re-run on the Q1_0 decode kernel (2.58x, 2.64x and 3.59x decode on the three tiers; token for token equal to the Apple M1 tokens on 5 of 5 prompts and 3 of 3 tiers, KAT 136 of 136 on each tier, 0 Dawn, console and page errors). The two Qwen rows are from the earlier run and use other kernels. The tiled GGML prefill GEMM runs in 64 token chunks, one `queue.submit` each, on the portable tiers, which keeps each submit far under the 2 s WDDM TDR limit; the longest prefill measured, 141 tokens of the 8B model, took 335 ms and no device was lost. Qwen3-0.6B and Qwen3.5-0.8B GEMM and GEMV prefill produced identical tokens. Bonsai-8B ran its 5 prompts on RTX 5070 with the same 5 texts as the M1.
 
-After the run: the temporary folder with the three GGUF files and the bundle copy was removed from Megatron, the two scheduled tasks were deleted, the shared `node_modules` it used was left untouched, and `nvidia-smi` read 0 % util (724 MiB). The 1.16 GB file under `/tmp` on the Mac was deleted.
+After the first run: the temporary folder with the three GGUF files and the bundle copy was removed from Megatron, the two scheduled tasks were deleted, the shared `node_modules` it used was left untouched, and `nvidia-smi` read 0 % util (724 MiB). After the kernel re-run: `nvidia-smi` read 0 % (732 MiB) before and 0 % (756 MiB, three readings) after the task, its folder (GGUF, bundle copy, `node_modules` junction removed with `rmdir`) and the scheduled task were deleted, and the shared `node_modules` was left untouched. The 1.16 GB file under `/tmp` on the Mac was deleted both times.
+
+## Q1_0 decode kernel (C == 1)
+
+Why the generic kernel was slow: a 128-weight Q1_0 block is 20 B but its 128 f16 activations are 256 B, and the generic kernel decoded every weight with shifts, masks and int to float converts plus an affine, one output row per 32-lane workgroup. A test kernel that kept the activation loads and the dot products but used a one-op decode (`f32(word >> i)`) ran at the memory roofline on M1 (58 GB/s, same as a plain u32 read), while the honest decode ran at 22 GB/s. So the limit was decode ALU, about 4 scalar ops per weight, not activation fetch.
+
+What the new path in `src/decoder/gguf/wgsl.ts` does (`ggmlQ1GemvWgsl`, used for Q1_0 with C == 1, and for a swiglu pair only when both matrices are Q1_0):
+
+- 8 output rows per workgroup for store and add, 4 for swiglu. A lane loads its 8 activation vec4 once and reuses them for every row.
+- Four sign bits per step come from a 16 entry `vec4<f32>` table of (+-1, +-1, +-1, +-1) in workgroup memory (256 B, filled by 16 lanes behind one uniform barrier). The same table in a `var<private>` array was 1.8x slower on M1 (26 vs 45 GB/s on the head); shift and mask decode and a sign-bit XOR decode were also slower.
+- The unscaled sign dot of a 32-weight word is multiplied by the block scale once; there is no `- sc.z` term.
+- The 4 words of a block are read by 4 adjacent lanes, so a block's activations are 512 B contiguous. One lane per whole block was measured and was slower (activation loads stride 256 B between lanes).
+- Rows are clamped (`min(r, rows - 1)`) for weight reads and writes are guarded (`r < rows`), so `rows % R != 0` and the 151,669 row head are exact. The grid is `ggmlGemvGrid(ceil(rows / R))`; 151,669 rows is 18,959 groups of 8, a 1D grid (the 2D fold still applies past 65,535 groups).
+- Accumulation stays f32 on every tier (f16 activations are widened on load). An f16 `dot` was not tried: the f32 path already meets the 2e-3 bound with room (worst error 4.65e-4 on f16 tiers, 4.91e-7 on f32), and the decode, not the multiply add, was the cost. Tier hygiene is unchanged: portable-wg-f16 has no `subgroup*`, portable-wg-f32 has no `f16` and no `subgroup*`, and shared memory is `256 + 32 * accumulators * 4` bytes on the portable tiers (at most 1,280 B) and 256 B on the subgroup tier, far under 16,384 B.
+- Unchanged: C > 1, mixed gate | up pairs, GEMM prefill, embed, and every other type (the test pins their text byte for byte to the generic kernel).
+
+Micro benchmark (`scripts/bench-q1-gemv-chrome.mjs`, random weights, 8 rotating buffers, weight bytes over time), fast-sg32-f16, quiet M1 run for the head shape 151,669 x 4,096: generic 21.8 GB/s, 4 rows 36.2, 8 rows 45.4 (workgroup table). RTX 5070 head: generic 38.8 GB/s, R = 4 96.5, R = 8 141.2; gate | up swiglu 71.8, 143.6, 169.1. The rows per workgroup were chosen on M1: R = 8 is fastest for store and add on both GPUs; for swiglu R = 4 is fastest on M1 (43.9 vs 33.0 GB/s) while R = 8 is faster on the RTX 5070 (169 vs 144 GB/s), so the shared default is 4. R = 16 spills on both (swiglu 5 to 6 GB/s). Full tables per tier are in both receipts under `q1Micro`.
+
+GEMM bonus check: the prefill GEMM already decodes each weight once per 64 token tile, so decode is about 1 op per 64 multiply adds there; a nibble table could save at most a few percent of TTFT. It was not changed or benchmarked, and the 141 token TTFT above is unchanged within noise.
 
 ## Honest caveats
 
-- Speed is not tuned. 17.2 tok/s on M1 is about 20 GB/s of weight traffic against roughly 68 GB/s of memory bandwidth, so the Q1_0 GEMV has headroom. These are first working numbers, not a speed claim against other engines; no rival engine was run on this model.
+- Speed is better but not at the roofline. Counting the 1.28 GB of GPU weights per token, decode went from about 22 GB/s to about 41 GB/s on M1 (of roughly 68) and from 55.7 GB/s to about 144 GB/s on the RTX 5070 (of 672). A plain coalesced u32 read kernel reaches about 57 GB/s on this M1, so M1 still has up to about 1.4x on paper. These are not a speed claim against other engines; no rival engine was run on this model.
 - Correctness evidence is: exact GPU known answer tests, identical tokens across 3 tiers and 2 GPUs (Apple M1 Metal, RTX 5070 D3D12), and text equality with mainline llama.cpp on 5 short prompts of 40 tokens. No long generation, no perplexity or benchmark score, and no run with the chat template (all prompts are raw continuations).
 - Context was 1024 tokens in every run. YaRN is verified against the formulas and through short outputs that match llama.cpp, not at long positions up to the file's 65,536.
 - `llama.cpp` here is the Homebrew mainline build, not the PrismML fork CLI.
 - Only the Q1_0 types Bonsai uses are exercised end to end (every matrix, including embedding and head). Other new formats from the PrismML fork are not supported and are refused at load.
 - The Windows runs needed the logged-in desktop session; headless SSH launches have no GPU adapter there.
-- The M1 numbers come from one session on a machine that may have background load; the Windows numbers are one run each.
+- The M1 numbers come from one session on a machine that may have background load (load average 1.6 during the Bonsai runs, 2.3 during the micro benchmark with other processes busy); the Windows numbers are one run each.
 
 ## Reproduce
 

@@ -1,5 +1,5 @@
 {
-  "when": "2026-12-17T03:41:53.939Z",
+  "when": "2026-12-17T04:11:45.456Z",
   "machine": "Megatron: Windows 11, Chrome 159.0.0.0 (headed, interactive desktop session), D3D12 / DXC, NVIDIA RTX 5070 (blackwell), subgroup 32..32",
   "env": {
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
@@ -66,20 +66,20 @@
         {
           "tier": "fast-sg32-f16",
           "routedTier": "fast-sg32-f16",
-          "loadMs": 5136,
-          "ttft141TokenMedianOf3Ms": 334.9,
+          "loadMs": 5279,
+          "ttft141TokenMedianOf3Ms": 333.4,
           "ttft141TokenAllMs": [
-            333.7,
-            334.9,
-            339
+            334.6,
+            333.4,
+            332.8
           ],
           "promptTokens141": 141,
           "ttft141GemvColumnsMedianMs": null,
           "gemvAndGemmTokensEqual": null,
-          "decodeToksMedianOverPrompts": 43.5,
+          "decodeToksMedianOverPrompts": 112.17,
           "decodeToksRange": [
-            42.9,
-            43.7
+            110.73,
+            114.14
           ],
           "dawnErrors": 0,
           "deviceLost": null,
@@ -105,55 +105,75 @@
               "promptTokens": 5,
               "tokens": 40,
               "sha": "b836b3d5a2c07e93",
-              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+              "stop": "length"
             },
             {
               "prompt": "def fibonacci(n):",
               "promptTokens": 4,
               "tokens": 40,
               "sha": "cdf3ee96f442ae5f",
-              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+              "stop": "length"
             },
             {
               "prompt": "Once upon a time, in a small village by the sea,",
               "promptTokens": 13,
               "tokens": 40,
               "sha": "94d5466299d13a68",
-              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+              "stop": "length"
             },
             {
               "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
               "promptTokens": 22,
               "tokens": 40,
               "sha": "1c04d61751e0276e",
-              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+              "stop": "length"
             },
             {
               "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
               "promptTokens": 18,
               "tokens": 40,
               "sha": "dea4f24f5e112906",
-              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+              "stop": "length"
             }
-          ]
+          ],
+          "beforeQ1FastKernel": {
+            "loadMs": 5136,
+            "ttft141TokenMedianOf3Ms": 334.9,
+            "ttft141TokenAllMs": [
+              333.7,
+              334.9,
+              339
+            ],
+            "decodeToksMedianOverPrompts": 43.5,
+            "decodeToksRange": [
+              42.9,
+              43.7
+            ]
+          },
+          "decodeSpeedup": 2.58
         },
         {
           "tier": "portable-wg-f16",
           "routedTier": "portable-wg-f16",
-          "loadMs": 5165,
-          "ttft141TokenMedianOf3Ms": 333.2,
+          "loadMs": 5188,
+          "ttft141TokenMedianOf3Ms": 329.6,
           "ttft141TokenAllMs": [
-            330.3,
-            334.3,
-            333.2
+            325.5,
+            329.6,
+            330.5
           ],
           "promptTokens141": 141,
           "ttft141GemvColumnsMedianMs": null,
           "gemvAndGemmTokensEqual": null,
-          "decodeToksMedianOverPrompts": 41.8,
+          "decodeToksMedianOverPrompts": 110.39,
           "decodeToksRange": [
-            41.4,
-            42.0
+            108.06,
+            111.94
           ],
           "dawnErrors": 0,
           "deviceLost": null,
@@ -179,55 +199,75 @@
               "promptTokens": 5,
               "tokens": 40,
               "sha": "b836b3d5a2c07e93",
-              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+              "stop": "length"
             },
             {
               "prompt": "def fibonacci(n):",
               "promptTokens": 4,
               "tokens": 40,
               "sha": "cdf3ee96f442ae5f",
-              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+              "stop": "length"
             },
             {
               "prompt": "Once upon a time, in a small village by the sea,",
               "promptTokens": 13,
               "tokens": 40,
               "sha": "94d5466299d13a68",
-              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+              "stop": "length"
             },
             {
               "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
               "promptTokens": 22,
               "tokens": 40,
               "sha": "1c04d61751e0276e",
-              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+              "stop": "length"
             },
             {
               "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
               "promptTokens": 18,
               "tokens": 40,
               "sha": "dea4f24f5e112906",
-              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+              "stop": "length"
             }
-          ]
+          ],
+          "beforeQ1FastKernel": {
+            "loadMs": 5165,
+            "ttft141TokenMedianOf3Ms": 333.2,
+            "ttft141TokenAllMs": [
+              330.3,
+              334.3,
+              333.2
+            ],
+            "decodeToksMedianOverPrompts": 41.8,
+            "decodeToksRange": [
+              41.4,
+              42.0
+            ]
+          },
+          "decodeSpeedup": 2.64
         },
         {
           "tier": "portable-wg-f32",
           "routedTier": "portable-wg-f32",
-          "loadMs": 4913,
-          "ttft141TokenMedianOf3Ms": 316.5,
+          "loadMs": 4948,
+          "ttft141TokenMedianOf3Ms": 307.6,
           "ttft141TokenAllMs": [
-            319.3,
-            314.2,
-            316.5
+            307.6,
+            309.7,
+            306.8
           ],
           "promptTokens141": 141,
           "ttft141GemvColumnsMedianMs": null,
           "gemvAndGemmTokensEqual": null,
-          "decodeToksMedianOverPrompts": 21.8,
+          "decodeToksMedianOverPrompts": 78.3,
           "decodeToksRange": [
-            21.8,
-            22.0
+            77.91,
+            79.87
           ],
           "dawnErrors": 0,
           "deviceLost": null,
@@ -253,37 +293,57 @@
               "promptTokens": 5,
               "tokens": 40,
               "sha": "b836b3d5a2c07e93",
-              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the"
+              "text": " Paris. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the capital of France. Paris is the",
+              "stop": "length"
             },
             {
               "prompt": "def fibonacci(n):",
               "promptTokens": 4,
               "tokens": 40,
               "sha": "cdf3ee96f442ae5f",
-              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       "
+              "text": "\n    if n <= 1:\n        return n\n    else:\n        return fibonacci(n-1) + fibonacci(n-2)\n\ndef fibonacci(n):\n    if n <= 1:\n       ",
+              "stop": "length"
             },
             {
               "prompt": "Once upon a time, in a small village by the sea,",
               "promptTokens": 13,
               "tokens": 40,
               "sha": "94d5466299d13a68",
-              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting"
+              "text": " there lived a young girl named Lila. She was known for her curious nature and her love of the sea. Lila often spent her days exploring the cliffs, listening to the waves, and collecting",
+              "stop": "length"
             },
             {
               "prompt": "Q: What is 17 * 24? A: 17 * 24 =",
               "promptTokens": 22,
               "tokens": 40,
               "sha": "1c04d61751e0276e",
-              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *"
+              "text": " 408\n\nQ: What is 17 * 24? A: 17 * 24 = 408\n\nQ: What is 17 *",
+              "stop": "length"
             },
             {
               "prompt": "Here is a JSON object describing a book with the keys title, author and year:\n{\"",
               "promptTokens": 18,
               "tokens": 40,
               "sha": "dea4f24f5e112906",
-              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and"
+              "text": "title\": \"The Great Gatsby\", \"author\": \"F. Scott Fitzgerald\", \"year\": 1925}\n\nI need to write a program that takes a JSON object as input and",
+              "stop": "length"
             }
-          ]
+          ],
+          "beforeQ1FastKernel": {
+            "loadMs": 4913,
+            "ttft141TokenMedianOf3Ms": 316.5,
+            "ttft141TokenAllMs": [
+              319.3,
+              314.2,
+              316.5
+            ],
+            "decodeToksMedianOverPrompts": 21.8,
+            "decodeToksRange": [
+              21.8,
+              22.0
+            ]
+          },
+          "decodeSpeedup": 3.59
         }
       ],
       "parityAcrossTiers": [
@@ -750,5 +810,312 @@
     "gpuAfter": "0 % util, 724 MiB",
     "temporaryFolderRemoved": "C:\\Users\\kponi\\tmp_q1_0_verify (3 GGUF files, bundle copy)",
     "note": "No YouTube GPU lock file exists in the places searched (Video pipeline, x-growth, %TEMP%, .claude, Desktop\\MyProjects); only unrelated comtypes and uv lock files were found."
+  },
+  "q1FastKernelRun": {
+    "change": "Q1_0 C == 1 decode GEMV: 8 output rows per 32-lane workgroup (4 for swiglu), 16-entry vec4 sign table in workgroup memory, scale applied once per 32-weight word, activations loaded once per lane and reused across the rows. Generic kernel unchanged for C > 1, mixed gate / up pairs and every other type.",
+    "commitNote": "before = HEAD 315f9ca generic kernel, after = this commit",
+    "microbenchGBps": "weight bytes only, 8 rotating weight buffers, random weights; see q1Micro",
+    "machine": "Megatron Windows 11 Chrome 159 D3D12 RTX 5070, interactive scheduled task, Bonsai-8B + KAT + microbench re-run after the Q1_0 fast kernel; other models in this file are from the earlier run",
+    "q1Micro": {
+      "fast-sg32-f16": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.0072,
+          "gbps": 363.5063
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0072,
+          "gbps": 363.5063
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.0724,
+          "gbps": 36.2299
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.0315,
+          "gbps": 83.2457
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.0243,
+          "gbps": 107.9722
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.207,
+          "gbps": 75.9838
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.105,
+          "gbps": 149.7966
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.089,
+          "gbps": 176.7263
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 0.2,
+          "gbps": 39.3216
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.086,
+          "gbps": 91.4456
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.0625,
+          "gbps": 125.8291
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.3187,
+          "gbps": 304.5276
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.1937,
+          "gbps": 500.997
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 2.3688,
+          "gbps": 40.9786
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.9937,
+          "gbps": 97.6787
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.6688,
+          "gbps": 145.1486
+        }
+      ],
+      "portable-wg-f16": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.0096,
+          "gbps": 272.6298
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0072,
+          "gbps": 363.5063
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.0745,
+          "gbps": 35.178
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.0303,
+          "gbps": 86.5491
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.0245,
+          "gbps": 106.9136
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.219,
+          "gbps": 71.8203
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.1095,
+          "gbps": 143.6405
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.093,
+          "gbps": 169.1252
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 0.2005,
+          "gbps": 39.2235
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.0935,
+          "gbps": 84.1104
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.0585,
+          "gbps": 134.4328
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.3125,
+          "gbps": 310.6181
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.2063,
+          "gbps": 470.6335
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 2.5,
+          "gbps": 38.8273
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 1.0063,
+          "gbps": 96.4653
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.6875,
+          "gbps": 141.1901
+        }
+      ],
+      "portable-wg-f32": [
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.0072,
+          "gbps": 363.5063
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.0072,
+          "gbps": 363.5063
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.1356,
+          "gbps": 19.3354
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.0483,
+          "gbps": 54.2547
+        },
+        {
+          "shape": "attn_q/o store 4096x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.031,
+          "gbps": 84.5364
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "generic",
+          "msPerDispatch": 0.41,
+          "gbps": 38.3625
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.153,
+          "gbps": 102.8016
+        },
+        {
+          "shape": "gate|up swiglu 12288x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.114,
+          "gbps": 137.9705
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "generic",
+          "msPerDispatch": 0.3875,
+          "gbps": 20.295
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 0.1375,
+          "gbps": 57.1951
+        },
+        {
+          "shape": "ffn_down add 4096x12288",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.0845,
+          "gbps": 93.0689
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg32",
+          "msPerDispatch": 0.3,
+          "gbps": 323.5605
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "roofline-read-u32-wg256",
+          "msPerDispatch": 0.2437,
+          "gbps": 398.2284
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "generic",
+          "msPerDispatch": 4.775,
+          "gbps": 20.3284
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":4}",
+          "msPerDispatch": 1.5687,
+          "gbps": 61.8761
+        },
+        {
+          "shape": "head store 151669x4096",
+          "kernel": "{\"R\":8}",
+          "msPerDispatch": 0.9688,
+          "gbps": 100.1994
+        }
+      ]
+    },
+    "hygiene": {
+      "gpuBefore": "0 %, 732 MiB (nvidia-smi, no python / ffmpeg, only desktop processes)",
+      "gpuAfterCleanup": "0 %, 756 MiB (3 readings after the task, the folder and the scheduled task were removed)",
+      "temporaryFolderRemoved": "C:\\Users\\kponi\\tmp_q1_fast (GGUF, bundle copy, node_modules junction removed with rmdir, shared node_modules untouched)"
+    }
   }
 }

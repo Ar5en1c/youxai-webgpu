@@ -454,7 +454,9 @@ export async function main(): Promise<number> {
         assert(!hasSubgroup(w32) && !hasF16(w32), `${GPU_QUANTS[type].name} ${mode} C${C} portable-wg-f32 has an f16 or subgroup token`);
         assert(hasSubgroup(fast) && /subgroupAdd/.test(fast), 'fast tier uses subgroupAdd');
         for (const w of [w16, w32, fast]) { assert(workgroupBytes(w) <= 16384, `workgroup memory ${workgroupBytes(w)} B`); assert(/@workgroup_size\(32\)/.test(w), 'workgroup of 32'); }
-        assert(workgroupBytes(w16) === 4 * 32 * (mode === 'swiglu' ? 2 * C : C), 'workgroup memory is one f32 per lane per accumulator');
+        // the Q1_0 C = 1 fast path tiles R rows (8 store / add, 4 swiglu) and adds its 256 B nibble table; every other kernel is one f32 per lane per accumulator
+        const q1f = type === GGML.Q1_0 && C === 1, R = mode === 'swiglu' ? 4 : 8;
+        assert(workgroupBytes(w16) === (q1f ? 256 + 4 * 32 * (mode === 'swiglu' ? 2 * R : R) : 4 * 32 * (mode === 'swiglu' ? 2 * C : C)), 'workgroup memory is one f32 per lane per accumulator');
         n += 3;
       }
       const emb = ggmlEmbedWgsl(type); assert(!hasSubgroup(emb) && !hasF16(emb), `${GPU_QUANTS[type].name} embed dirty`);

@@ -5,7 +5,7 @@
 // (dequant.ts, ggml loop order) accumulated in f64. Used by the live Chrome verification on all three tiers.
 import { GGML } from './reader';
 import { dequantTensor, f32ToF16, f16ToF32, repackForGpu, GPU_QUANTS } from './dequant';
-import { ggmlGemvWgsl, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlMode } from './wgsl';
+import { ggmlGemvWgsl, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlMode } from './wgsl';
 import { ggmlGemmWgsl, ggmlGemmGrid } from './gemm';
 
 export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string; /** 'gemv' | 'gemm' | 'embed' */ kernel?: string }
@@ -88,7 +88,7 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
       const mixedPair = sw && type2 !== type;
       const u = mk(new Uint8Array(ggmlGemvParams({ rows: R, K, type, type2: mixedPair ? type2 : undefined, xStride: K, dstStride: R, rowOff0: 0, rowOff1: 0, T: C })), GPUBufferUsage.UNIFORM);
       const entries = sw ? [wb, wb2!, xb, dst, u] : [wb, xb, dst, u];
-      if (kernel === 'gemv') run(ggmlGemvWgsl({ type, type2: mixedPair ? type2 : undefined, C, mode, xf16: o.xf16, out16, reduce: o.reduce }), entries, ggmlGemvGrid(R));
+      if (kernel === 'gemv') { const go = { type, type2: mixedPair ? type2 : undefined, C, mode, xf16: o.xf16, out16, reduce: o.reduce }; run(ggmlGemvWgsl(go), entries, ggmlGemvGrid(Math.ceil(R / ggmlGemvRowTile(go)))); }
       else run(ggmlGemmWgsl({ type, type2: mixedPair ? type2 : undefined, mode, xf16: o.xf16, out16 }), entries, ggmlGemmGrid(R, C, o.xf16));
       let got: Float32Array;
       if (out16) {
