@@ -4,6 +4,7 @@
 //
 // GPU layout. Every block is stored as the file has it, except four types whose odd byte sizes would force unaligned u32 reads
 // in WGSL; their blocks are padded to a whole number of words at load (a copy, no re-quantization, bit-exact):
+//   Q2_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4 (64 two-bit codes, 16 per u32 word; PQ2_0 34 B -> 36 B the same way, qs[32] @4)
 //   Q4_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4
 //   Q1_0  18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4 (128 sign bits = 4 units of 32 weights, one u32 word each)
 //   Q8_0  34 B -> 36 B: d f16 @0, 2 pad bytes, qs int8[32] @4
@@ -29,6 +30,9 @@ export const GPU_QUANTS: Readonly<Record<number, GpuQuant>> = {
   [GGML.F16]: { id: GGML.F16, name: 'F16', blockElems: 32, fileBytes: 64, gpuWords: 16 },
   // Q1_0: 128 weights per block (4 units of 32), 18 B in the file, 20 B (5 words) on the GPU.
   [GGML.Q1_0]: { id: GGML.Q1_0, name: 'Q1_0', blockElems: 128, fileBytes: 18, gpuWords: 5 },
+  // Q2_0 (ternary Bonsai-2): 64 weights per block (2 units of 32), 18 B in the file, 20 B (5 words) on the GPU. PQ2_0 is the same codec at 128 per block.
+  [GGML.Q2_0]: { id: GGML.Q2_0, name: 'Q2_0', blockElems: 64, fileBytes: 18, gpuWords: 5 },
+  [GGML.PQ2_0]: { id: GGML.PQ2_0, name: 'PQ2_0', blockElems: 128, fileBytes: 34, gpuWords: 9 },
   [GGML.Q4_0]: { id: GGML.Q4_0, name: 'Q4_0', blockElems: 32, fileBytes: 18, gpuWords: 5 },
   [GGML.Q5_0]: { id: GGML.Q5_0, name: 'Q5_0', blockElems: 32, fileBytes: 22, gpuWords: 6 },
   [GGML.Q8_0]: { id: GGML.Q8_0, name: 'Q8_0', blockElems: 32, fileBytes: 34, gpuWords: 9 },
@@ -127,6 +131,15 @@ export function dequantTensor(type: number, b: Uint8Array, n: number): Float32Ar
       for (let blk = 0; blk < n / 128; blk++) {
         const o = blk * 18, d = h16(b, o);
         for (let j = 0; j < 128; j++) y[blk * 128 + j] = (b[o + 2 + (j >> 3)] >> (j & 7)) & 1 ? d : -d;
+      }
+      return y;
+    }
+    case GGML.Q2_0: case GGML.PQ2_0: {
+      // ggml-quants.c dequantize_row_q2_0 / dequantize_row_pq2_0: code j of a block = bits 2 * (j % 4) of qs[j / 4]; (code - 1) * d (00 = -1, 01 = 0, 10 = +1, 11 = +2).
+      const qk = type === GGML.Q2_0 ? 64 : 128, bb = 2 + qk / 4;
+      for (let blk = 0; blk < n / qk; blk++) {
+        const o = blk * bb, d = h16(b, o);
+        for (let j = 0; j < qk; j++) y[blk * qk + j] = (((b[o + 2 + (j >> 2)] >> ((j & 3) * 2)) & 3) - 1) * d;
       }
       return y;
     }

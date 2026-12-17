@@ -211,7 +211,9 @@ async function run_(): Promise<number> {
     throwsSync(bad((t) => { t.attn_output_gate = false; }), /attn_output_gate/, 'no output gate');
     throwsSync(bad((t) => { t.layer_types.pop(); }), /layer_types/, 'short layer_types');
     throwsSync(bad((t) => { t.layer_types[0] = 'sliding_attention'; }), /layer_types/, 'unknown layer type');
-    throwsSync(bad((t) => { t.linear_num_key_heads = 8; }), /equal key \/ value/, 'unequal DeltaNet heads');
+    throwsSync(bad((t) => { t.linear_num_key_heads = 5; }), /whole multiple of the key head count/, 'value heads not a multiple of the key heads');
+    throwsSync(bad((t) => { t.linear_key_head_dim = 64; }), /head_dim 128/, 'DeltaNet head dim');
+    { const c8 = clone(QWEN35_CONFIG); c8.text_config.linear_num_key_heads = 8; const h = readConfig(c8).hybrid!; equal([h.deltaHeads, h.keyHeads], [16, 8], 'fewer key heads than value heads is accepted (Qwen3.5-4B shape)'); }
     throwsSync(bad((t) => { t.linear_conv_kernel_dim = 5; }), /conv kernel 4/, 'conv kernel');
     throwsSync(bad((t) => { t.rope_parameters.partial_rotary_factor = 0.5; }), /64 rotary dims/, 'rotary dims');
     throwsSync(bad((t) => { t.num_attention_heads = 4; }), /4 query heads per KV head/, 'GQA group');

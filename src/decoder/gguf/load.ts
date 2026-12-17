@@ -7,6 +7,7 @@ import { parseGguf, toByteSource, rowBytes, type ByteSource, type GgufFile, type
 import { ggufToConfig, type GgufModelInfo } from './config';
 import { ggufTokenizer } from './tokenizer';
 import { dequantTensor } from './dequant';
+import { readHadamardMeta, type HadamardMeta } from './hadamard';
 
 export interface GgufLoadOptions {
   /** fetch used for a URL source (default the global fetch). */
@@ -18,6 +19,8 @@ export interface GgufModel {
   src: ByteSource;
   cfg: ModelConfig;
   tok: BpeTokenizer;
+  /** `prism.hadamard.*` of a rotation-folded GGUF (ternary Bonsai-2); null for every other file. */
+  hadamard: HadamardMeta | null;
   info: GgufModelInfo & { fileLabel: string; headerBytes: number };
   /** Raw bytes of one tensor exactly as the file stores them. */
   readRaw(t: GgufTensorInfo): Promise<Uint8Array>;
@@ -56,7 +59,7 @@ export async function loadGgufModel(source: GgufSource, o: GgufLoadOptions = {})
   };
   const { cfg, info } = await ggufToConfig(file, readF32);
   const tok = ggufTokenizer(file);
-  return { file, src, cfg, tok, info: { ...info, fileLabel: src.label, headerBytes: file.headerBytesFetched }, readRaw, readF32 };
+  return { file, src, cfg, tok, hadamard: readHadamardMeta(file.kv), info: { ...info, fileLabel: src.label, headerBytes: file.headerBytesFetched }, readRaw, readF32 };
 }
 
 /**

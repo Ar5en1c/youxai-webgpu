@@ -37,6 +37,7 @@ const AJV_FREE = new Set([
   'universal-gguf-small-models',
   'ggml-gemm-bias-qwen35',
   'q1-0-bonsai',
+  'bonsai2-ternary',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

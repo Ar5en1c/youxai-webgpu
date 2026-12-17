@@ -7,8 +7,9 @@ import { GGML } from './reader';
 import { dequantTensor, f32ToF16, f16ToF32, repackForGpu, GPU_QUANTS } from './dequant';
 import { ggmlGemvWgsl, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlMode } from './wgsl';
 import { ggmlGemmWgsl, ggmlGemmGrid } from './gemm';
+import { hadamardWgsl, hadamardParams, hadamardGrid, hadamardForwardRef, hadamardInverseRef, type GdnPerm } from './hadamard';
 
-export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string; /** 'gemv' | 'gemm' | 'embed' */ kernel?: string }
+export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string; /** 'gemv' | 'gemm' | 'embed' | 'wht' */ kernel?: string }
 
 /** xorshift32 so a run is reproducible. */
 function rng(seed: number): () => number {
@@ -28,7 +29,7 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
   else if (type === GGML.F16) for (let i = 0; i < n; i++) put16(2 * i, (r() - 0.5) * 0.2);
   else for (let b = 0; b < n; b++) {
     const o = b * q.fileBytes;
-    if (type === GGML.Q1_0 || type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) put16(o, 0.002 + r() * 0.02);
+    if (type === GGML.Q1_0 || type === GGML.Q2_0 || type === GGML.PQ2_0 || type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) put16(o, 0.002 + r() * 0.02);
     else if (type === GGML.Q4_K || type === GGML.Q5_K) { put16(o, 0.0005 + r() * 0.004); put16(o + 2, 0.0005 + r() * 0.004); }
     else if (type === GGML.IQ4_XS) put16(o, 0.0002 + r() * 0.002);
     else put16(o + 208, 0.0005 + r() * 0.004);
@@ -38,9 +39,9 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
 
 /** Run the known-answer test on `device`; `xf16` and `reduce` pick the tier (portable-wg-f32: false / workgroup). Returns one row per case. */
 export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; reduce: 'subgroup' | 'workgroup'; types?: number[]; tol?: number; mixed?: [number, number][] }): Promise<SelfTestRow[]> {
-  const types = o.types ?? [GGML.Q1_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
+  const types = o.types ?? [GGML.Q1_0, GGML.Q2_0, GGML.PQ2_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
   // gate | up pairs of different types (covers 256+32, 256+256, 32+32, 32+256 and the 128-weight Q1_0 mixes)
-  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16], [GGML.Q1_0, GGML.Q5_0], [GGML.Q4_K, GGML.Q1_0]];
+  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16], [GGML.Q1_0, GGML.Q5_0], [GGML.Q4_K, GGML.Q1_0], [GGML.Q2_0, GGML.Q4_K], [GGML.Q2_0, GGML.F16], [GGML.Q1_0, GGML.Q2_0], [GGML.Q2_0, GGML.PQ2_0]];
   const tol = o.tol ?? (o.xf16 ? 2e-3 : 5e-5);
   const rows: SelfTestRow[] = [];
   const rows_ = 37, K = 512, H = 512, Tg = 70;
@@ -131,5 +132,35 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
     await matmulCase('gemv', a, b, 1, 'swiglu'); await matmulCase('gemv', a, b, 4, 'swiglu');
     await matmulCase('gemm', a, b, Tg, 'swiglu');
   }
+  // Hadamard (blockwise Walsh-Hadamard) kernels: forward with signs, forward with the GDN permutation, inverse (embedding rows); vs the CPU reference.
+  const whtCase = async (name: string, block: number, inverse: boolean, perm?: GdnPerm): Promise<void> => {
+    try {
+      const Kw = perm ? perm.hd * perm.nk * perm.rep : 2 * block, T = 3, r = rng(900 + block + (inverse ? 1 : 0) + (perm ? 7 : 0));
+      const signs = Float32Array.from({ length: Kw }, () => (r() < 0.5 ? -1 : 1));
+      const x = new Float32Array(T * Kw).map(() => f16ToF32(f32ToF16((r() - 0.5) * 2)));
+      const inF32 = inverse; // the inverse kernel reads the f32 gathered rows and writes f32
+      const xin = o.xf16 && !inF32 ? new Uint16Array(Array.from(x, (v) => f32ToF16(v))) : x;
+      const out16 = o.xf16 && !inverse;
+      const xb = mk(new Uint8Array(xin.buffer, xin.byteOffset, xin.byteLength), GPUBufferUsage.STORAGE);
+      const sb = mk(new Uint8Array(signs.buffer), GPUBufferUsage.STORAGE);
+      const db = mk(new Uint8Array(T * Kw * (out16 ? 2 : 4) + 8), GPUBufferUsage.STORAGE);
+      const ub = mk(new Uint8Array(hadamardParams({ K: Kw, T, xStride: Kw, dstStride: Kw, signOff: 0, perm })), GPUBufferUsage.UNIFORM);
+      const ho = { block, xf16: o.xf16, inverse, perm: !!perm, inF32: inverse, outF32: inverse };
+      run(hadamardWgsl(ho), [xb, sb, db, ub], hadamardGrid(Kw, T, block));
+      let got: Float32Array;
+      if (out16) { const raw = await read(db, T * Kw * 2 + 8); got = Float32Array.from(new Uint16Array(raw.buffer, 0, T * Kw), (h) => f16ToF32(h)); }
+      else got = (await read(db, T * Kw * 4)).subarray(0, T * Kw);
+      let m = 0, ref = 0;
+      for (let t = 0; t < T; t++) {
+        const row = x.subarray(t * Kw, (t + 1) * Kw);
+        const want = inverse ? hadamardInverseRef(row, block, signs) : hadamardForwardRef(row, block, signs, perm);
+        for (let i = 0; i < Kw; i++) { m = Math.max(m, Math.abs(got[t * Kw + i] - want[i])); ref = Math.max(ref, Math.abs(want[i])); }
+      }
+      m /= Math.max(ref, 1e-9);
+      rows.push({ type: name, kernel: 'wht', mode: inverse ? 'inverse' : perm ? 'forward-perm' : 'forward', C: T, maxRel: m, ok: Number.isFinite(m) && m <= (o.xf16 && !inverse ? 2e-3 : 5e-5) });
+    } finally { release(); }
+  };
+  for (const block of [128, 512]) { await whtCase(`WHT${block}`, block, false); await whtCase(`WHT${block}`, block, true); }
+  await whtCase('WHT128', 128, false, { hd: 16, nk: 4, rep: 2 });
   return rows;
 }

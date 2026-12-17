@@ -11,6 +11,8 @@ export interface HybridConfig {
   layerTypes: ('delta' | 'attn')[];
   /** DeltaNet key / value heads (equal; head dims are 128). */
   deltaHeads: number;
+  /** DeltaNet key heads when fewer than the value heads (Qwen3.5-4B: 16 key, 32 value; value head h reads key head h % keyHeads). Absent = equal. */
+  keyHeads?: number;
   /** Depthwise conv kernel of the DeltaNet's q/k/v stream. */
   convKernel: number;
   /** Full-attention layers carry an output gate (q_proj emits [q | gate] per head). */
@@ -42,6 +44,8 @@ export interface ModelConfig {
   ropeExactUpTo: number;
   /** Set for `qwen3_5_text` only. */
   hybrid?: HybridConfig;
+  /** Hadamard block size of a rotation-folded GGUF (ternary Bonsai-2, `prism.hadamard.block_size`); absent for every other model. */
+  rotBlock?: number;
 }
 
 const f = Math.fround;
@@ -119,12 +123,14 @@ export function readConfig(c: any): ModelConfig {
   if (isQwen35) {
     const types: string[] = t.layer_types ?? [];
     if (types.length !== layers || types.some((x) => x !== 'linear_attention' && x !== 'full_attention')) throw Error('config: qwen3_5_text needs layer_types of linear_attention / full_attention for every layer');
-    if (t.linear_key_head_dim !== 128 || t.linear_value_head_dim !== 128 || t.linear_num_key_heads !== t.linear_num_value_heads) throw Error('config: the DeltaNet kernels take equal key / value head counts of head_dim 128');
+    if (t.linear_key_head_dim !== 128 || t.linear_value_head_dim !== 128) throw Error('config: the DeltaNet kernels take head_dim 128');
+    // Key heads may be fewer than value heads (Qwen3.5-4B: 16 and 32); the value heads are a whole multiple of the key heads and read them in tiled order.
+    if (!(t.linear_num_key_heads >= 1) || !(t.linear_num_value_heads >= t.linear_num_key_heads) || t.linear_num_value_heads % t.linear_num_key_heads !== 0) throw Error('config: the DeltaNet value head count must be a whole multiple of the key head count');
     if (t.linear_conv_kernel_dim !== 4) throw Error('config: the DeltaNet kernels take conv kernel 4');
     if (t.attn_output_gate !== true) throw Error('config: qwen3_5_text without attn_output_gate is not supported');
     if (headDim !== 256 || heads / cfg.kvHeads !== 4) throw Error('config: the gated attention kernels take head_dim 256 with 4 query heads per KV head');
     if (rotaryDim !== 64) throw Error('config: the gated attention kernels take 64 rotary dims, got ' + rotaryDim);
-    cfg.hybrid = { layerTypes: types.map((x) => (x === 'linear_attention' ? 'delta' : 'attn')), deltaHeads: t.linear_num_value_heads, convKernel: 4, attnOutputGate: true };
+    cfg.hybrid = { layerTypes: types.map((x) => (x === 'linear_attention' ? 'delta' : 'attn')), deltaHeads: t.linear_num_value_heads, ...(t.linear_num_key_heads !== t.linear_num_value_heads ? { keyHeads: t.linear_num_key_heads } : {}), convKernel: 4, attnOutputGate: true };
   }
   if (t.hidden_act && t.hidden_act !== 'silu') throw Error('config: hidden_act ' + t.hidden_act);
   if (t.attention_bias) throw Error('config: attention bias is not supported');

@@ -24,6 +24,7 @@ import { gemmWgsl, gemmName, gemmDispatch, gemmParams, GEMM_DEFAULT, type GemmOp
 import { attnPrefillWgsl, attnPrefillStorageBytes, ATTN_PREFILL_DEFAULT } from './kernels/attnPrefill';
 import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/attnTile';
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
+import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, signOffset, type GdnPerm, type HadamardMeta } from './gguf/hadamard';
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
@@ -131,17 +132,19 @@ export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols:
 export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: number, attnChunk = 64, actBytes = 2): Record<string, number> {
   const C = maxCols, H = c.hybrid!.deltaHeads, qd = c.heads * c.headDim, maxChunks = Math.ceil(maxContext / attnChunk);
   const raw: Record<string, number> = {
-    x: C * c.hidden * 4, proj: C * Math.max(deltaProjStride(H), a256QkvRows(c.heads, c.kvHeads)) * 4, cv: C * deltaConvCh(H) * 4, gb: C * 2 * H * 4,
+    x: C * c.hidden * 4, proj: C * Math.max(deltaProjStride(H, c.hybrid!.keyHeads ?? H), a256QkvRows(c.heads, c.kvHeads)) * 4, cv: C * 3 * H * 128 * 4, gb: C * 2 * H * 4,
     oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * actBytes, x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes,
     h16: C * c.intermediate * actBytes, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
   };
+  // Hadamard-folded GGUFs (ternary Bonsai-2) rotate every matmul input into this buffer first.
+  if (c.rotBlock) raw.xrot = C * Math.max(c.hidden, c.intermediate, qd, H * 128) * actBytes;
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
   return out;
 }
 
 /** Bytes of the Gated DeltaNet recurrent state of one layer (f32 [heads][128][128]) and of its conv ring (f32 [3][3 * heads * 128]). */
-export const deltaLayerStateBytes = (c: ModelConfig): { state: number; conv: number } => ({ state: deltaStateWords(c.hybrid!.deltaHeads) * 4, conv: 3 * deltaConvCh(c.hybrid!.deltaHeads) * 4 });
+export const deltaLayerStateBytes = (c: ModelConfig): { state: number; conv: number } => ({ state: deltaStateWords(c.hybrid!.deltaHeads) * 4, conv: 3 * deltaConvCh(c.hybrid!.deltaHeads, c.hybrid!.keyHeads) * 4 });
 /** Bytes of the recurrent part of a prefix snapshot of a hybrid model: every DeltaNet layer's state and conv ring. Independent of the prefix length. */
 export function hybridSnapshotStateBytes(c: ModelConfig): number {
   const { state, conv } = deltaLayerStateBytes(c);
@@ -412,7 +415,11 @@ export interface EngineOptions {
 
 interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
 /** One GGML weight matrix on the GPU (blocks laid out as gguf/dequant.ts says): `rows` outputs of K weights. */
-interface GgmlMat { buf: GPUBuffer; type: number; rows: number; K: number }
+interface GgmlMat { buf: GPUBuffer; type: number; rows: number; K: number;
+  /** Hadamard-folded weight (ternary Bonsai-2): its input is multiplied by the sign vector at `signOff` (-1: none), permuted (GDN ssm_out) and transformed per block first. */
+  rot?: { signOff: number; perm?: GdnPerm };
+  /** A latent (rotated) embedding table: a looked up row takes the inverse transform. */
+  latent?: boolean }
 /** A weight the GEMV runs: one matrix, q | k | v as three matrices into one fused qkv row, or gate | up (two matrices, or one tensor of 2 * intermediate rows). */
 type GgmlEntry = { kind: 'mat'; m: GgmlMat } | { kind: 'qkv3'; parts: GgmlMat[] } | { kind: 'gu2'; gate: GgmlMat; up: GgmlMat; gateRow0: number; upRow0: number };
 interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
@@ -621,6 +628,8 @@ export class Qwen3Engine {
   private prefixSlotsEffective = 0;
   /** GGUF weights: matrix descriptors by the first buffer of a weight pair. Empty for purrview-g32 models (loadGguf fills it). */
   private ggml = new Map<GPUBuffer, GgmlEntry>();
+  /** Ternary Bonsai-2: the Hadamard metadata and the GPU copy of its sign vectors (null for every other model). */
+  private hdmd: { meta: HadamardMeta; signs: GPUBuffer } | null = null;
   /** What loadGguf read (arch, quant histogram); null for a purrview-g32 model. */
   ggufInfo: GgufModel['info'] | null = null;
   private embed!: [GPUBuffer, GPUBuffer];
@@ -836,9 +845,10 @@ export class Qwen3Engine {
    * tiers. Prefill runs the tiled GGML GEMM in 64 token chunks (`prefillChunk` overrides, `ggmlPrefillGemm: false` restores the GEMV columns).
    */
   static async loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
-    if (opts.prefixCache) throw Error('decoder: prefixCache is not wired for GGUF models yet');
     const t0 = performance.now();
     const model = await loadGgufModel(source, { fetch: opts.fetch });
+    // The hybrid (qwen35) GGUFs share the hybrid prefix cache with the g32 models: the KV of the attention layers and a snapshot of the DeltaNet state.
+    if (opts.prefixCache && !model.cfg.hybrid) throw Error('decoder: prefixCache is wired for hybrid (qwen35) GGUF models only');
     // Prefill runs the GGML GEMM (gguf/gemm.ts) in chunks of 64 tokens (the portable tiers' WDDM TDR submit size too); `ggmlPrefillGemm: false` keeps the
     // old GEMV columns (8 tokens a pass), which the tests use as the reference.
     const eo: EngineOptions = { ...opts, prefillChunk: opts.ggmlPrefillGemm === false ? undefined : (opts.prefillChunk ?? GGML_PREFILL_CHUNK) };
@@ -850,6 +860,7 @@ export class Qwen3Engine {
       e.ggufInfo = model.info;
       await e.loadGgufWeights(model);
       e.allocate();
+      e.initPrefixCache();
       e.loadMs = performance.now() - t0;
       return e;
     } catch (err) {
@@ -872,6 +883,12 @@ export class Qwen3Engine {
       this.device.queue.writeBuffer(b, 0, padded);
       return b;
     };
+    const had = m.hadamard;
+    if (had) {
+      const sv = had.signs.length ? had.signs : new Float32Array(4);
+      this.hdmd = { meta: had, signs: upload('hadamard.signs', new Uint8Array(sv.buffer, sv.byteOffset, sv.byteLength)) };
+    }
+    const rotated = new Set<string>();
     const mat = async (name: string, rowsWant: number, Kwant: number, permHeads = 0): Promise<GgmlMat> => {
       const t = tensor(name);
       if (t.ne.length !== 2) throw Error(`gguf: ${name} is not a matrix (ne ${t.ne.join('x')})`);
@@ -882,7 +899,21 @@ export class Qwen3Engine {
       if (permHeads) raw = unpermuteRopeRows(raw, t.type, K, rows, permHeads);
       const buf = upload(name, repackForGpu(t.type, raw));
       loaded += t.byteLength; this.opts.onProgress?.({ phase: 'weights', loaded, total });
-      return { buf, type: t.type, rows, K };
+      const mm: GgmlMat = { buf, type: t.type, rows, K };
+      if (had && had.weightNames.has(name)) {
+        if (K % had.blockSize) throw Error(`gguf: ${name} has ${K} inputs, not a whole number of ${had.blockSize} Hadamard blocks`);
+        let perm: GdnPerm | undefined;
+        if (had.gdnVGrouped && /\.ssm_out\.weight$/.test(name) && c.hybrid) {
+          // the engine's value heads are llama.cpp's tiled order; the folded weight reads them grouped (see gguf/hadamard.ts)
+          const Hv = c.hybrid.deltaHeads, Hk = c.hybrid.keyHeads ?? Hv;
+          if (K !== Hv * 128) throw Error(`gguf: ${name} has ${K} inputs, the DeltaNet has ${Hv} value heads of 128`);
+          if (Hv !== Hk) perm = { hd: 128, nk: Hk, rep: Hv / Hk };
+        }
+        mm.rot = { signOff: signOffset(had, K), perm };
+        rotated.add(name);
+      }
+      if (had && had.inverseNames.has(name)) mm.latent = true;
+      return mm;
     };
     const vec = async (name: string, n: number): Promise<GPUBuffer> => {
       const v = await m.readF32(name);
@@ -896,7 +927,12 @@ export class Qwen3Engine {
     else { const h = await mat('output.weight', c.vocab, c.hidden); this.head = pair({ kind: 'mat', m: h }, h.buf); }
     this.finalNorm = await vec('output_norm.weight', c.hidden);
     const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
-    if (c.hybrid) { await this.loadGgufHybridLayers(m, { mat, vec, upload, pair }); this.bytesLoaded = loaded; return; }
+    if (c.hybrid) {
+      await this.loadGgufHybridLayers(m, { mat, vec, upload, pair });
+      if (had) for (const n of had.weightNames) if (!rotated.has(n)) throw Error(`gguf: prism.hadamard lists ${n}, which the engine did not load as a matrix`);
+      this.bytesLoaded = loaded; return;
+    }
+    if (had) throw Error('gguf: prism.hadamard is only wired for the qwen35 hybrid layers');
     const permute = m.info.arch === 'llama';
     for (let i = 0; i < c.layers; i++) {
       const p = `blk.${i}.`, lt = denseLayerTensors(file, i);
@@ -952,7 +988,7 @@ export class Qwen3Engine {
     upload: (label: string, bytes: Uint8Array) => GPUBuffer;
     pair: (g: GgmlEntry, key: GPUBuffer) => [GPUBuffer, GPUBuffer];
   }): Promise<void> {
-    const c = this.cfg, hy = c.hybrid!, H = hy.deltaHeads, HD = H * 128;
+    const c = this.cfg, hy = c.hybrid!, H = hy.deltaHeads, HD = H * 128, CH = deltaConvCh(H, hy.keyHeads);
     const qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
     const { state, conv } = deltaLayerStateBytes(c), kvB = c.kvHeads * this.maxContext * c.headDim * 2;
     const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
@@ -964,11 +1000,11 @@ export class Qwen3Engine {
       const down = h.pair({ kind: 'mat', m: dn }, dn.buf);
       const inNorm = await h.vec(p + 'attn_norm.weight', c.hidden), postNorm = await h.vec(p + 'post_attention_norm.weight', c.hidden);
       if (hy.layerTypes[i] === 'delta') {
-        const parts = [await h.mat(p + 'attn_qkv.weight', 3 * HD, c.hidden), await h.mat(p + 'attn_gate.weight', HD, c.hidden),
+        const parts = [await h.mat(p + 'attn_qkv.weight', CH, c.hidden), await h.mat(p + 'attn_gate.weight', HD, c.hidden),
           await h.mat(p + 'ssm_beta.weight', H, c.hidden), await h.mat(p + 'ssm_alpha.weight', H, c.hidden)];
         const proj = h.pair({ kind: 'qkv3', parts }, parts[0].buf);
         const o = await h.mat(p + 'ssm_out.weight', c.hidden, HD);
-        const convW = await h.vec(p + 'ssm_conv1d.weight', 3 * HD * 4);
+        const convW = await h.vec(p + 'ssm_conv1d.weight', CH * 4);
         const ssmA = await m.readF32(p + 'ssm_a'), dtb = await m.readF32(p + 'ssm_dt.bias'), gnw = await h.vec(p + 'ssm_norm.weight', 128);
         if (ssmA.length !== H || dtb.length !== H) throw Error(`gguf: ${p}ssm_a / ssm_dt.bias have ${ssmA.length} / ${dtb.length} values, the layer has ${H} heads`);
         const gp = new Float32Array(2 * H);
@@ -992,14 +1028,27 @@ export class Qwen3Engine {
     }
   }
 
+  /** Rotate the T rows of K activations of `x` into the `xrot` scratch (sign vector, GDN head permutation, blockwise Walsh-Hadamard) for a folded weight. */
+  private rotateInput(pass: GPUComputePassEncoder | null, x: GPUBufferBinding, K: number, T: number, rot: NonNullable<GgmlMat['rot']>): GPUBufferBinding {
+    const hd = this.hdmd;
+    if (!hd || !this.bufs.xrot) throw Error('decoder: a Hadamard-folded weight needs the Hadamard metadata and the xrot scratch');
+    const o = { block: hd.meta.blockSize, xf16: this.hasF16, perm: !!rot.perm };
+    this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [x, hd.signs, this.bufs.xrot, this.uniform(hadamardParams({ K, T, xStride: K, dstStride: K, signOff: rot.signOff, perm: rot.perm }))], hadamardGrid(K, T, o.block));
+    return { buffer: this.bufs.xrot };
+  }
+
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
   private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean) {
     const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
+    // Hadamard-folded weights read the rotated activations; one rotation serves every folded matrix of this call (an unfolded part reads `x`).
+    let xr: GPUBufferBinding | null = null;
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
       // gate and up may be stored in different GGML types (a Q4_K gate with a Q6_K or F16 up); the up matrix then has its own row stride.
       const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
+      if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
+      const xin = m.rot ? (xr ??= this.rotateInput(pass, x, K, C, m.rot)) : x;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
-      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, x, dst, u] : [m.buf, x, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
+      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMV ${rows}x${K}`);
@@ -1020,6 +1069,14 @@ export class Qwen3Engine {
     const c = this.cfg, g = this.ggml.get(this.embed[0]);
     if (g && g.kind === 'mat') {
       const m = g.m;
+      if (m.latent && m.rot && this.hdmd && this.bufs.xrot) {
+        // A latent (Hadamard-rotated) table: gather the stored rows into the xrot scratch (f32), then h = s * (H z) per block into `out`.
+        const o = { block: this.hdmd.meta.blockSize, xf16: this.hasF16, inverse: true, inF32: true, outF32: true };
+        this.dispatch(pass, this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type)), [m.buf, ids, this.bufs.xrot, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type))],
+          [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+        this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [this.bufs.xrot, this.hdmd.signs, out, this.uniform(hadamardParams({ K: c.hidden, T, xStride: c.hidden, dstStride: c.hidden, signOff: m.rot.signOff }))], hadamardGrid(c.hidden, T, o.block));
+        return;
+      }
       this.dispatch(pass, this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type)), [m.buf, ids, out, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type))],
         [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
       return;
@@ -1430,10 +1487,10 @@ export class Qwen3Engine {
    */
   private encodeHybrid(enc: GPUCommandEncoder | null, T: number, pos0: number, head: boolean,
     xo: { cols?: boolean; layers?: [number, number]; skipEmbed?: boolean; posIdx?: GPUBuffer; posOff?: number; taps?: { after: number; row: number }[]; verify?: boolean } = {}) {
-    const c = this.cfg, B = this.bufs, H = c.hybrid!.deltaHeads;
+    const c = this.cfg, B = this.bufs, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H;
     const vf = xo.verify === true ? this.vfy : null;
     if (xo.verify && (!vf || xo.cols !== true || T < 2 || !head)) throw Error('decoder: a verify pass is a multi-column GEMV pass with a head, after ensureVerifyBufs()');
-    const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H);
+    const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H, Hk);
     const cols = xo.cols === true && T > 1;
     if (cols && T > PREFILL_GEMV_COLS) throw Error(`decoder: a multi-column GEMV pass takes at most ${PREFILL_GEMV_COLS} columns, got ${T}`);
     const gemmPath = T > 1 && !cols;
@@ -1487,12 +1544,12 @@ export class Qwen3Engine {
         const pj: GPUBufferBinding = vf ? { buffer: vf.projSave, offset: di * vf.projStride, size: T * projRows * 4 } : { buffer: B.proj };
         if (vf) { this.castNorm(pass, { buffer: B.x }, c.hidden, C, L.inNorm); this.gemv(pass, 'qkv', 'store', L.proj, { buffer: B.x16 }, pj, projRows, c.hidden, C); }
         else proj(L.proj, L.inNorm, projRows);
-        this.dispatch(pass, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(T, H))], [H, T, 1]);
+        this.dispatch(pass, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(T, H, Hk))], [H, T, 1]);
         if (vf) {
           const { state } = deltaLayerStateBytes(c);
           this.dispatch(pass, this.pipe('delta-rec-split', () => deltaRecWgsl(true, false, this.reduce)), [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H)), { buffer: vf.sOut, offset: di * state, size: state }], [4, H, 1]);
         } else this.dispatch(pass, rec, [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(T, H))], [4, H, 1]);
-        this.dispatch(pass, gnorm, [B.oraw, pj, L.gnw, B.a16, this.uniform(deltaGnormParams(T, H))], [H, T, 1]);
+        this.dispatch(pass, gnorm, [B.oraw, pj, L.gnw, B.a16, this.uniform(deltaGnormParams(T, H, Hk))], [H, T, 1]);
         outProj(L.o, H * 128);
         di++;
       } else {
@@ -1920,10 +1977,13 @@ export class Qwen3Engine {
 
   /** Prefill GEMM over GGUF weights (gguf/gemm.ts): `x16` holds T rows of K activations (f16, or f32 on the f32 tier). */
   private gemmGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x16: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number, out16: boolean) {
+    let xr: GPUBufferBinding | null = null;
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
       const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16 };
+      if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
+      const xin = m.rot ? (xr ??= this.rotateInput(pass, { buffer: x16 }, K, T, m.rot)) : x16;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0, T }));
-      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, x16, dst, u] : [m.buf, x16, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16));
+      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMM ${rows}x${K}`);
@@ -2171,9 +2231,9 @@ export class Qwen3Engine {
   /** Allocate the verify side buffers of a hybrid model once (about 25 MB on Qwen3.5-2B): projSave, the state snapshot, the C-column logits. */
   private ensureVerifyBufs() {
     if (this.vfy || !this.hy) return;
-    const c = this.cfg, H = c.hybrid!.deltaHeads, nd = c.hybrid!.layerTypes.filter((t) => t === 'delta').length;
+    const c = this.cfg, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H, nd = c.hybrid!.layerTypes.filter((t) => t === 'delta').length;
     const align = Math.max(256, this.device.limits.minStorageBufferOffsetAlignment);
-    const projStride = Math.ceil((PREFILL_GEMV_COLS * deltaProjStride(H) * 4) / align) * align;
+    const projStride = Math.ceil((PREFILL_GEMV_COLS * deltaProjStride(H, Hk) * 4) / align) * align;
     const { state } = deltaLayerStateBytes(c);
     const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
     this.vfy = {
@@ -2202,7 +2262,7 @@ export class Qwen3Engine {
    * itself, so the state is bit-identical to k single decode steps.
    */
   private encodeDeltaReplay(enc: GPUCommandEncoder, k: number, par: number) {
-    const c = this.cfg, H = c.hybrid!.deltaHeads, B = this.bufs, vf = this.vfy!, projRows = deltaProjStride(H);
+    const c = this.cfg, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H, B = this.bufs, vf = this.vfy!, projRows = deltaProjStride(H, Hk);
     const key = k + 16 * par;
     let ops = this.rollOps.get(key);
     if (!ops) {
@@ -2213,7 +2273,7 @@ export class Qwen3Engine {
         if (L.kind !== 'delta') continue;
         const [cin, cout] = par === 0 ? [L.conv[0], L.conv[1]] : [L.conv[1], L.conv[0]];
         const pj: GPUBufferBinding = { buffer: vf.projSave, offset: di * vf.projStride, size: k * projRows * 4 };
-        this.dispatch(null, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(k, H))], [H, k, 1]);
+        this.dispatch(null, prep, [pj, cin, L.convW, cout, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(k, H, Hk))], [H, k, 1]);
         this.dispatch(null, rec, [B.cv, B.gb, L.S, B.oraw, this.uniform(deltaRecParams(k, H))], [4, H, 1]);
         di++;
       }
@@ -2632,7 +2692,7 @@ export class Qwen3Engine {
     if (this.gres && this.gres.drafter === drafter && this.gres.K === K) return this.gres;
     this.releaseGres();
     this.ensureVerifyBufs();
-    const c = this.cfg, Hd = c.hybrid!.deltaHeads, C = K + 1, vf = this.vfy!, B = this.bufs, projRows = deltaProjStride(Hd);
+    const c = this.cfg, Hd = c.hybrid!.deltaHeads, Hkd = c.hybrid!.keyHeads ?? Hd, C = K + 1, vf = this.vfy!, B = this.bufs, projRows = deltaProjStride(Hd, Hkd);
     const { state } = deltaLayerStateBytes(c);
     const vec4s = state / 16;
     const eos = this.tok.eosIds.slice(0, 4);
@@ -2648,7 +2708,7 @@ export class Qwen3Engine {
     this.device.queue.writeBuffer(t2d, 0, t2dData);
     const reads = [0, 1, 2].map((i) => mk(`spec-read-${i}`, SPEC.WORDS * 4, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST));
     // The replay's params and the commit flag: spec-accept rewrites T (word 0) and the flag every round.
-    this.device.queue.writeBuffer(dyn, sl.PREP * SPEC_SLOT_BYTES, deltaPrepParams(0, Hd));
+    this.device.queue.writeBuffer(dyn, sl.PREP * SPEC_SLOT_BYTES, deltaPrepParams(0, Hd, Hkd));
     this.device.queue.writeBuffer(dyn, sl.REC * SPEC_SLOT_BYTES, deltaRecParams(0, Hd));
     this.device.queue.writeBuffer(dyn, sl.COMMIT * SPEC_SLOT_BYTES, new Uint32Array(4));
     const io = drafter.gpuResidentIO();

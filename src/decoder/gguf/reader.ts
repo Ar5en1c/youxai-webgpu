@@ -30,8 +30,13 @@ export const GGML_TYPES: Readonly<Record<number, GgmlTypeInfo>> = {
   30: { name: 'BF16', blockSize: 1, typeSize: 2 },
   // PrismML llama.cpp fork (ggml.h GGML_TYPE_Q1_0 = 41): block_q1_0 { ggml_half d; uint8_t qs[16]; }, 128 sign bits per f16 scale.
   41: { name: 'Q1_0', blockSize: 128, typeSize: 18 },
+  // Upstream llama.cpp (b11556+) GGML_TYPE_Q2_0 = 42: block_q2_0 { ggml_half d; uint8_t qs[16]; }, 64 two-bit codes per f16 scale (00 = -1, 01 = 0, 10 = +1, 11 = +2).
+  42: { name: 'Q2_0', blockSize: 64, typeSize: 18 },
+  // PrismML fork: PQ2_0 = 142 is the Q2_0 codec at group 128 (block_pq2_0 { ggml_half d; uint8_t qs[32]; }); PTQ1_0 = 143 packs dense trits (5 per byte, 28 B per 128).
+  142: { name: 'PQ2_0', blockSize: 128, typeSize: 34 },
+  143: { name: 'PTQ1_0', blockSize: 128, typeSize: 28 },
 };
-export const GGML = { F32: 0, F16: 1, Q4_0: 2, Q5_0: 6, Q8_0: 8, Q4_K: 12, Q5_K: 13, Q6_K: 14, IQ4_XS: 23, BF16: 30, Q1_0: 41 } as const;
+export const GGML = { F32: 0, F16: 1, Q4_0: 2, Q5_0: 6, Q8_0: 8, Q4_K: 12, Q5_K: 13, Q6_K: 14, IQ4_XS: 23, BF16: 30, Q1_0: 41, Q2_0: 42, PQ2_0: 142, PTQ1_0: 143 } as const;
 export const ggmlTypeName = (t: number): string => GGML_TYPES[t]?.name ?? `type${t}`;
 
 /** Bytes of one row of ne0 elements of type t. */

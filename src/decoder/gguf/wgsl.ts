@@ -45,6 +45,12 @@ export function typeFns(type: number, sfx: string, buf: string): string {
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
       codes = `let wd = ${buf}[ub + 1u + j]; return vec4<f32>((vec4<u32>(wd >> (4u * w)) >> vec4<u32>(0u, 1u, 2u, 3u)) & vec4<u32>(1u)) * 2.0 - vec4<f32>(1.0);`;
       break;
+    case GGML.Q2_0: case GGML.PQ2_0:
+      // ggml dequantize_row_q2_0: (code - 1) * d with 2-bit codes, 16 per word, lowest bits first. Unit j of the block is qs words 2j and 2j + 1;
+      // 4-weight group w (0..7) is byte (w & 3) of word 2j + (w >> 2).
+      scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[ub + 1u + 2u * j + (w >> 2u)]; return vec4<f32>((vec4<u32>(wd >> ((w & 3u) * 8u)) >> vec4<u32>(0u, 2u, 4u, 6u)) & vec4<u32>(3u)) - vec4<f32>(1.0);`;
+      break;
     case GGML.Q4_0:
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
       codes = `let wd = ${buf}[ub + 1u + (w & 3u)]; return vec4<f32>(${nib('wd', '((w >> 2u) * 4u)')}) - vec4<f32>(8.0);`;
@@ -117,6 +123,7 @@ fn unitSub${sfx}(u: u32) -> u32 { return ${upb > 1 ? `u & ${upb - 1}u` : '0u'}; 
 }
 
 export function ggmlGemvName(o: GgmlGemvOpts): string {
+  if (q2FastEligible(o)) { const v = Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-${gpuQuant(o.type).name}-q2f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`; }
   if (q1FastEligible(o)) { const v = Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-Q1_0-q1f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`; }
   return `ggml-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}-c${o.C}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`;
 }
@@ -125,6 +132,7 @@ export function ggmlGemvName(o: GgmlGemvOpts): string {
 export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
   const { C, mode } = o;
   if (C < 1 || C > 8) throw Error('ggml gemv: C 1..8');
+  if (q2FastEligible(o)) return ggmlQ2GemvWgsl(o, Q2_FAST[mode === 'swiglu' ? 'swiglu' : 'rw']);
   if (q1FastEligible(o)) return ggmlQ1GemvWgsl(o, Q1_FAST[mode === 'swiglu' ? 'swiglu' : 'rw']);
   return ggmlGemvGenericWgsl(o);
 }
@@ -224,7 +232,7 @@ export function q1FastEligible(o: GgmlGemvOpts): boolean {
   return o.type === GGML.Q1_0 && o.C === 1 && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === GGML.Q1_0);
 }
 /** Output rows one workgroup covers: R for the Q1_0 fast path, 1 for every other kernel. */
-export function ggmlGemvRowTile(o: GgmlGemvOpts): number { return q1FastEligible(o) ? Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : 1; }
+export function ggmlGemvRowTile(o: GgmlGemvOpts): number { return q2FastEligible(o) ? Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : q1FastEligible(o) ? Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : 1; }
 
 export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   if (o.type !== GGML.Q1_0 || o.C !== 1) throw Error('ggml q1 gemv: Q1_0, C = 1 only');
@@ -269,6 +277,96 @@ export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   for (const k of ks) {
     L.push(`    { let ub = rb${k} + ub0; a${k} = a${k} + unpack2x16float(wq[ub]).x * ${wordDot('wq[ub + j]')}; }`);
     if (sw) L.push(`    { let ub = rc${k} + ub0; u${k} = u${k} + unpack2x16float(wq2[ub]).x * ${wordDot('wq2[ub + j]')}; }`);
+  }
+  L.push('  }');
+  const accs = ks.flatMap((k) => (sw ? [`a${k}`, `u${k}`] : [`a${k}`]));
+  if (o.reduce === 'subgroup') {
+    for (const a of accs) L.push(`  let t_${a} = subgroupAdd(${a});`);
+  } else {
+    accs.forEach((a, i) => L.push(`  red[${i * 32}u + lane] = ${a};`));
+    L.push('  workgroupBarrier();');
+    for (const st of [16, 8, 4, 2, 1]) {
+      L.push(`  if (lane < ${st}u) {`);
+      accs.forEach((_, i) => L.push(`    red[${i * 32}u + lane] = red[${i * 32}u + lane] + red[${i * 32}u + lane + ${st}u];`));
+      L.push('  }');
+      L.push('  workgroupBarrier();');
+    }
+    accs.forEach((a, i) => L.push(`  let t_${a} = red[${i * 32}u];`));
+  }
+  for (const k of ks) {
+    L.push(`  if (lane == 0u && r${k} < params.rows) {`);
+    const at = `dst[params.dstOff + r${k}]`;
+    if (o.mode === 'store') L.push(`    ${at} = t_a${k};`);
+    else if (o.mode === 'add') L.push(`    ${at} = ${at} + t_a${k};`);
+    else { const e = `t_a${k} / (1.0 + exp(-t_a${k})) * t_u${k}`; L.push(`    ${at} = ${o.out16 ? `f16(${e})` : e};`); }
+    L.push('  }');
+  }
+  L.push('}');
+  return L.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Q2_0 / PQ2_0 decode fast path (C == 1; the ternary Bonsai-2 weights). Same structure as the Q1_0 fast path: R output rows per 32-lane workgroup, a lane
+// loads the 16 activations of its u32 word once (four vec4) and reuses them for all R rows. A word holds 16 two-bit codes (weight = (code - 1) * d); the
+// decode is a lookup of the 4 codes of each byte in a 256-entry vec4 table of (code - 1) values in workgroup memory (4 KiB, filled by the 32 lanes behind
+// one barrier), so the per-weight work is one table load and a dot instead of the shift, mask, convert and subtract of the generic kernel. The block scale
+// multiplies the unscaled dot of a word once. A block's words sit in adjacent lanes (Q2_0: 4 words, PQ2_0: 8). Accumulation is f32; the only change from the
+// generic kernel is the f32 summation order. Dispatch with ggmlGemvGrid(ceil(rows / ggmlGemvRowTile(o))).
+export interface Q2FastVariant {
+  /** Output rows per 32-lane workgroup. */
+  R: number;
+}
+/** Output rows per workgroup, store / add and swiglu (two accumulators per row). Chosen by the micro benchmark in scripts/bench-q2-gemv-chrome.mjs. */
+export const Q2_FAST: { rw: Q2FastVariant; swiglu: Q2FastVariant } = { rw: { R: 8 }, swiglu: { R: 8 } };
+
+export function q2FastEligible(o: GgmlGemvOpts): boolean {
+  const two = (t: number) => t === GGML.Q2_0 || t === GGML.PQ2_0;
+  return two(o.type) && o.C === 1 && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === o.type);
+}
+
+export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
+  if (!(o.type === GGML.Q2_0 || o.type === GGML.PQ2_0) || o.C !== 1) throw Error('ggml q2 gemv: Q2_0 / PQ2_0, C = 1 only');
+  if (o.mode === 'swiglu' && o.type2 !== undefined && o.type2 !== o.type) throw Error('ggml q2 gemv: swiglu requires the same type for both matrices');
+  if (!Number.isInteger(v.R) || v.R < 1) throw Error('ggml q2 gemv: R must be a positive integer');
+  if (o.out16 && !o.xf16) throw Error('ggml gemv: an f16 output needs f16 activations (shader-f16)');
+  if (o.out16 && o.mode !== 'swiglu') throw Error('ggml gemv: out16 is the swiglu output only');
+  if (o.reduce === 'subgroup' && !o.xf16) throw Error('ggml gemv: the subgroup tier runs shader-f16');
+  const q = gpuQuant(o.type), WB = q.blockElems / 16, BW = q.gpuWords; // qs words per block, words per GPU block
+  const sw = o.mode === 'swiglu', R = v.R, ks = Array.from({ length: R }, (_, k) => k);
+  const NV = sw ? 2 * R : R;
+  const L: string[] = [];
+  if (o.xf16) L.push('enable f16;');
+  if (o.reduce === 'subgroup') L.push('enable subgroups;');
+  L.push('struct P { rows: u32, units: u32, rowWords: u32, xStride4: u32, dstStride: u32, dstOff: u32, rowOff0: u32, rowOff1: u32, rowWords2: u32, p9: u32, p10: u32, p11: u32 }');
+  L.push('@group(0) @binding(0) var<storage, read> wq: array<u32>;');
+  let b = 1;
+  if (sw) L.push(`@group(0) @binding(${b++}) var<storage, read> wq2: array<u32>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
+  L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
+  L.push('var<workgroup> TB: array<vec4<f32>, 256>;');
+  L.push('@compute @workgroup_size(32)');
+  L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lane: u32) {');
+  // byte -> (code - 1) x4: weight 0 is the lowest two bits (ggml dequantize_row_q2_0). 8 entries per lane, then a uniform barrier.
+  L.push('  for (var e = 0u; e < 8u; e = e + 1u) { let n = lane * 8u + e; TB[n] = vec4<f32>(f32(n & 3u) - 1.0, f32((n >> 2u) & 3u) - 1.0, f32((n >> 4u) & 3u) - 1.0, f32(n >> 6u) - 1.0); }');
+  L.push('  workgroupBarrier();');
+  L.push(`  let row0 = (wid.x + nwg.x * wid.y) * ${R}u;`);
+  for (const k of ks) {
+    L.push(`  let r${k} = row0 + ${k}u;`);
+    L.push(`  let rb${k} = (min(r${k}, params.rows - 1u) + params.rowOff0) * params.rowWords;`);
+    if (sw) L.push(`  let rc${k} = (min(r${k}, params.rows - 1u) + params.rowOff1) * params.rowWords2;`);
+    L.push(`  var a${k} = 0.0;`);
+    if (sw) L.push(`  var u${k} = 0.0;`);
+  }
+  const wordDot = (wd: string) => `(dot(TB[${wd} & 255u], x0) + dot(TB[(${wd} >> 8u) & 255u], x1) + dot(TB[(${wd} >> 16u) & 255u], x2) + dot(TB[${wd} >> 24u], x3))`;
+  // lane = unit u = one 16-weight word; the WB words of a block sit in WB adjacent lanes; units = K / 32, so K / 16 words
+  L.push('  for (var u = lane; u < params.units * 2u; u = u + 32u) {');
+  L.push(`    let ub0 = (u / ${WB}u) * ${BW}u; let j = 1u + (u % ${WB}u);`);
+  for (let i = 0; i < 4; i++) L.push(`    let x${i} = ${o.xf16 ? 'vec4<f32>' : ''}(x[u * 4u + ${i}u]);`);
+  for (const k of ks) {
+    L.push(`    { let ub = rb${k} + ub0; let wd = wq[ub + j]; a${k} = a${k} + unpack2x16float(wq[ub]).x * ${wordDot('wd')}; }`);
+    if (sw) L.push(`    { let ub = rc${k} + ub0; let wd = wq2[ub + j]; u${k} = u${k} + unpack2x16float(wq2[ub]).x * ${wordDot('wd')}; }`);
   }
   L.push('  }');
   const accs = ks.flatMap((k) => (sw ? [`a${k}`, `u${k}`] : [`a${k}`]));

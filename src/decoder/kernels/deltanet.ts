@@ -33,10 +33,13 @@ export const DELTA_L2_EPS = 1e-6;
 export const DELTA_NORM_EPS = 1e-6;
 
 export const deltaHD = (H: number) => H * DN.DK;
-/** Conv channels: q, k and v, H * 128 each. */
-export const deltaConvCh = (H: number) => 3 * H * DN.DK;
+// H is the value head count; Hk (default H) the key head count. Qwen3.5-4B has Hk = 16 and H = 32: q and k carry Hk heads, v and z carry H heads, and
+// value head h reads key head h % Hk (llama.cpp's tiled order). The conv ring and the in-projection rows hold the native Hk-head q and k; the prep
+// kernel expands q and k to H heads in `cv` ([q | k | v] of H * 128 each), so the recurrence and everything after it is unchanged.
+/** Conv channels: q and k of Hk * 128 each, v of H * 128. */
+export const deltaConvCh = (H: number, Hk: number = H) => (2 * Hk + H) * DN.DK;
 /** f32 per token row of the projection output buffer: q | k | v | z | b | a. */
-export const deltaProjStride = (H: number) => 4 * H * DN.DK + 2 * H;
+export const deltaProjStride = (H: number, Hk: number = H) => (2 * Hk + 2 * H) * DN.DK + 2 * H;
 /** f32 words of the recurrent state. */
 export const deltaStateWords = (H: number) => H * DN.DK * DN.DV;
 
@@ -47,7 +50,7 @@ const f32s = (n: number) => Array.from({ length: n }, (_, i) => i);
 export function deltaPrepWgsl(guard = false): string {
   const sec = [0, 1, 2];
   return /* wgsl */ `
-struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, qscale: f32, p1: u32, p2: u32 }
+struct P { T: u32, H: u32, ps: u32, Hk: u32, eps: f32, qscale: f32, p1: u32, p2: u32 }
 @group(0) @binding(0) var<storage, read> proj: array<f32>;
 @group(0) @binding(1) var<storage, read> cin: array<f32>;
 @group(0) @binding(2) var<storage, read> cw: array<f32>;
@@ -61,11 +64,14 @@ var<workgroup> red: array<f32, 256>;
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) d: u32) {
   let h = wid.x; let t = wid.y;${guard ? '\n  if (t >= params.T) { return; } // Wave 14A replay: a grid of C - 1 rows, T = k (0 = no replay this round)' : ''}
   let HD = params.H * 128u;
-  let C = 3u * HD;
+  let kh = h % params.Hk;
+  let NQ = params.Hk * 128u;
+  let C = 2u * NQ + HD;
+  let Cx = 3u * HD;
   let last = t == params.T - 1u;
 ${sec.map(s => `  var y${s} = 0.0;
   {
-    let c = ${s}u * HD + h * 128u + d;
+    let c = ${s === 0 ? 'kh * 128u + d' : s === 1 ? 'NQ + kh * 128u + d' : '2u * NQ + h * 128u + d'};
     var acc = 0.0;
     for (var i = 0u; i < 4u; i = i + 1u) {
       let tt = i32(t) - 3 + i32(i);
@@ -74,7 +80,7 @@ ${sec.map(s => `  var y${s} = 0.0;
       acc = acc + cw[c * 4u + i] * x;
     }
     y${s} = acc / (1.0 + exp(-acc));
-    if (last) {
+    if (last${s === 2 ? '' : ' && h < params.Hk'}) {
       for (var sl = 0u; sl < 3u; sl = sl + 1u) {
         let tau = i32(params.T) - 3 + i32(sl);
         if (tau >= 0) { cout[sl * C + c] = proj[u32(tau) * params.ps + c]; } else { cout[sl * C + c] = cin[(params.T + sl) * C + c]; }
@@ -89,13 +95,13 @@ ${sec.map(s => `  var y${s} = 0.0;
   }
   let rq = inverseSqrt(red[0] + params.eps) * params.qscale;
   let rk = inverseSqrt(red[128] + params.eps);
-  let o = t * C + h * 128u + d;
+  let o = t * Cx + h * 128u + d;
   cv[o] = y0 * rq;
   cv[o + HD] = y1 * rk;
   cv[o + 2u * HD] = y2;
   if (d == 0u) {
-    let bz = proj[t * params.ps + 4u * HD + h];
-    let az = proj[t * params.ps + 4u * HD + params.H + h] + gp[params.H + h];
+    let bz = proj[t * params.ps + C + HD + h];
+    let az = proj[t * params.ps + C + HD + params.H + h] + gp[params.H + h];
     let sp = select(log(1.0 + exp(az)), az, az > 20.0);
     gb[t * 2u * params.H + h] = -exp(gp[h]) * sp;
     gb[t * 2u * params.H + params.H + h] = 1.0 / (1.0 + exp(-bz));
@@ -168,7 +174,7 @@ ${rows.map(i => `  ${split ? 'stOut' : 'st'}[sb + ${i * 128}u] = s${i};`).join('
 /** Gated RMSNorm per head: out[t][h*128 + d] = (o * rsqrt(mean(o^2) + eps) * w[d] * silu(z)) as f16 (default) or f32. Bindings: 0 oRaw, 1 proj, 2 w [128], 3 out, 4 params. Grid (H, T). */
 export function deltaGnormWgsl(f16 = true): string {
   return /* wgsl */ `
-${f16 ? 'enable f16;\n' : ''}struct P { T: u32, H: u32, ps: u32, p0: u32, eps: f32, p1: u32, p2: u32, p3: u32 }
+${f16 ? 'enable f16;\n' : ''}struct P { T: u32, H: u32, ps: u32, zo: u32, eps: f32, p1: u32, p2: u32, p3: u32 }
 @group(0) @binding(0) var<storage, read> oraw: array<f32>;
 @group(0) @binding(1) var<storage, read> proj: array<f32>;
 @group(0) @binding(2) var<storage, read> nw: array<f32>;
@@ -187,7 +193,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     workgroupBarrier();
   }
   let rn = inverseSqrt(red[0] / 128.0 + params.eps);
-  let z = proj[t * params.ps + 3u * HD + h * 128u + d];
+  let z = proj[t * params.ps + params.zo + h * 128u + d];
   let res = o * rn * nw[d] * (z / (1.0 + exp(-z)));
   outv[t * HD + h * 128u + d] = ${f16 ? 'f16(res)' : 'res'};
 }
@@ -352,15 +358,15 @@ ${rows.map(i => `  st[sb + ${i * 128}u] = s${i};`).join('\n')}
 }
 
 /** Uniform blocks (32 bytes). */
-export function deltaPrepParams(T: number, H: number): ArrayBuffer {
+export function deltaPrepParams(T: number, H: number, Hk: number = H): ArrayBuffer {
   const b = new ArrayBuffer(32), u = new Uint32Array(b), f = new Float32Array(b);
-  u[0] = T; u[1] = H; u[2] = deltaProjStride(H); f[4] = DELTA_L2_EPS; f[5] = 1 / Math.sqrt(DN.DK);
+  u[0] = T; u[1] = H; u[2] = deltaProjStride(H, Hk); u[3] = Hk; f[4] = DELTA_L2_EPS; f[5] = 1 / Math.sqrt(DN.DK);
   return b;
 }
 export function deltaRecParams(T: number, H: number, nChunks = 0): ArrayBuffer { return new Uint32Array([T, H, nChunks, 0, 0, 0, 0, 0]).buffer; }
-export function deltaGnormParams(T: number, H: number): ArrayBuffer {
+export function deltaGnormParams(T: number, H: number, Hk: number = H): ArrayBuffer {
   const b = new ArrayBuffer(32), u = new Uint32Array(b), f = new Float32Array(b);
-  u[0] = T; u[1] = H; u[2] = deltaProjStride(H); f[4] = DELTA_NORM_EPS;
+  u[0] = T; u[1] = H; u[2] = deltaProjStride(H, Hk); u[3] = deltaConvCh(H, Hk); f[4] = DELTA_NORM_EPS;
   return b;
 }
 export const deltaChunks = (T: number, chunk: number = DN.CHUNK) => Math.ceil(T / chunk);
@@ -399,22 +405,22 @@ export interface DeltaState {
   /** raw input ring [3][C], slot 0 oldest. */
   conv: Float32Array;
 }
-export const deltaNewState = (H: number): DeltaState => ({ S: new Float32Array(deltaStateWords(H)), conv: new Float32Array(3 * deltaConvCh(H)) });
+export const deltaNewState = (H: number, Hk: number = H): DeltaState => ({ S: new Float32Array(deltaStateWords(H)), conv: new Float32Array(3 * deltaConvCh(H, Hk)) });
 export const deltaCloneState = (s: DeltaState): DeltaState => ({ S: s.S.slice(), conv: s.conv.slice() });
 
 const silu = (x: number) => x / (1 + Math.exp(-x));
 const f32 = Math.fround;
 
-/** conv + silu + L2 norm + gates for T tokens; updates st.conv. proj is [T][stride]. Returns cv [T][C] (q | k | v) and gb [T][2H] (g | beta). */
-export function deltaPrepRef(proj: Float32Array, T: number, H: number, w: DeltaWeights, st: DeltaState): { cv: Float32Array; gb: Float32Array } {
-  const HD = deltaHD(H), C = 3 * HD, ps = deltaProjStride(H);
+/** conv + silu + L2 norm + gates for T tokens; updates st.conv. proj is [T][stride]. Returns cv [T][3 H 128] (q | k | v, q and k expanded to H heads: value head h takes key head h % Hk) and gb [T][2H] (g | beta). */
+export function deltaPrepRef(proj: Float32Array, T: number, H: number, w: DeltaWeights, st: DeltaState, Hk: number = H): { cv: Float32Array; gb: Float32Array } {
+  const HD = deltaHD(H), NQ = Hk * DN.DK, Cn = deltaConvCh(H, Hk), C = 3 * HD, ps = deltaProjStride(H, Hk);
   const cv = new Float32Array(T * C), gb = new Float32Array(T * 2 * H);
-  const inAt = (tt: number, c: number) => (tt >= 0 ? proj[tt * ps + c] : st.conv[(3 + tt) * C + c]);
+  const inAt = (tt: number, c: number) => (tt >= 0 ? proj[tt * ps + c] : st.conv[(3 + tt) * Cn + c]);
   for (let t = 0; t < T; t++) {
     for (let h = 0; h < H; h++) {
       const y = [new Float64Array(128), new Float64Array(128), new Float64Array(128)];
       for (let s = 0; s < 3; s++) for (let d = 0; d < 128; d++) {
-        const c = s * HD + h * 128 + d;
+        const kh = h % Hk, c = s === 0 ? kh * 128 + d : s === 1 ? NQ + kh * 128 + d : 2 * NQ + h * 128 + d;
         let acc = 0;
         for (let i = 0; i < 4; i++) acc += w.convW[c * 4 + i] * inAt(t - 3 + i, c);
         y[s][d] = silu(acc);
@@ -426,18 +432,18 @@ export function deltaPrepRef(proj: Float32Array, T: number, H: number, w: DeltaW
         const o = t * C + h * 128 + d;
         cv[o] = y[0][d] * rq; cv[o + HD] = y[1][d] * rk; cv[o + 2 * HD] = y[2][d];
       }
-      const bz = proj[t * ps + 4 * HD + h];
-      const az = proj[t * ps + 4 * HD + H + h] + w.dtBias[h];
+      const bz = proj[t * ps + Cn + HD + h];
+      const az = proj[t * ps + Cn + HD + H + h] + w.dtBias[h];
       const sp = az > 20 ? az : Math.log(1 + Math.exp(az));
       gb[t * 2 * H + h] = -Math.exp(w.aLog[h]) * sp;
       gb[t * 2 * H + H + h] = 1 / (1 + Math.exp(-bz));
     }
   }
   // next ring
-  const next = new Float32Array(3 * C);
+  const next = new Float32Array(3 * Cn);
   for (let sl = 0; sl < 3; sl++) {
     const tau = T - 3 + sl;
-    for (let c = 0; c < C; c++) next[sl * C + c] = tau >= 0 ? proj[tau * ps + c] : st.conv[(T + sl) * C + c];
+    for (let c = 0; c < Cn; c++) next[sl * Cn + c] = tau >= 0 ? proj[tau * ps + c] : st.conv[(T + sl) * Cn + c];
   }
   st.conv.set(next);
   return { cv, gb };
@@ -520,15 +526,15 @@ export function deltaRecChunkRef(cv: Float32Array, gb: Float32Array, T: number, 
 }
 
 /** Gated RMSNorm per head: out = o * rsqrt(mean(o^2) + eps) * w * silu(z). Returns f32 [T][HD] (the kernel stores f16 of this). */
-export function deltaGnormRef(oRaw: Float32Array, proj: Float32Array, T: number, H: number, w: DeltaWeights): Float32Array {
-  const HD = deltaHD(H), ps = deltaProjStride(H);
+export function deltaGnormRef(oRaw: Float32Array, proj: Float32Array, T: number, H: number, w: DeltaWeights, Hk: number = H): Float32Array {
+  const HD = deltaHD(H), ps = deltaProjStride(H, Hk), zo = deltaConvCh(H, Hk);
   const out = new Float32Array(T * HD);
   for (let t = 0; t < T; t++) for (let h = 0; h < H; h++) {
     let ss = 0;
     for (let d = 0; d < 128; d++) ss += oRaw[t * HD + h * 128 + d] ** 2;
     const rn = 1 / Math.sqrt(ss / 128 + DELTA_NORM_EPS);
     for (let d = 0; d < 128; d++) {
-      const z = proj[t * ps + 3 * HD + h * 128 + d];
+      const z = proj[t * ps + zo + h * 128 + d];
       out[t * HD + h * 128 + d] = oRaw[t * HD + h * 128 + d] * rn * w.normW[d] * silu(z);
     }
   }
@@ -536,10 +542,10 @@ export function deltaGnormRef(oRaw: Float32Array, proj: Float32Array, T: number,
 }
 
 /** Whole layer core (conv .. gated norm) for T tokens on the oracle; mode picks the recurrence. */
-export function deltaForwardRef(proj: Float32Array, T: number, H: number, w: DeltaWeights, st: DeltaState, mode: 'seq' | 'chunk32' | 'chunk64' = 'seq'): Float32Array {
-  const { cv, gb } = deltaPrepRef(proj, T, H, w, st);
+export function deltaForwardRef(proj: Float32Array, T: number, H: number, w: DeltaWeights, st: DeltaState, mode: 'seq' | 'chunk32' | 'chunk64' = 'seq', Hk: number = H): Float32Array {
+  const { cv, gb } = deltaPrepRef(proj, T, H, w, st, Hk);
   const o = mode === 'seq' ? deltaRecSeqRef(cv, gb, T, H, st) : deltaRecChunkRef(cv, gb, T, H, st, mode === 'chunk32' ? 32 : 64);
-  return deltaGnormRef(o, proj, T, H, w);
+  return deltaGnormRef(o, proj, T, H, w, Hk);
 }
 
 /** Deterministic test inputs (mulberry32 + Box-Muller) shaped like a trained layer's activations. */
@@ -549,8 +555,8 @@ export function deltaRandom(seed: number) {
   const n = () => Math.sqrt(-2 * Math.log(u() + 1e-12)) * Math.cos(2 * Math.PI * u());
   return { u, n };
 }
-export function deltaTestWeights(H: number, seed = 7): DeltaWeights {
-  const r = deltaRandom(seed), C = deltaConvCh(H);
+export function deltaTestWeights(H: number, seed = 7, Hk: number = H): DeltaWeights {
+  const r = deltaRandom(seed), C = deltaConvCh(H, Hk);
   return {
     convW: Float32Array.from({ length: C * 4 }, () => r.n() * 0.5),
     aLog: Float32Array.from({ length: H }, () => Math.log(0.5 + 15.5 * r.u())),
@@ -558,9 +564,9 @@ export function deltaTestWeights(H: number, seed = 7): DeltaWeights {
     normW: Float32Array.from({ length: 128 }, () => 1 + 0.2 * r.n()),
   };
 }
-export function deltaTestProj(T: number, H: number, seed = 11): Float32Array {
-  const r = deltaRandom(seed), ps = deltaProjStride(H), HD = deltaHD(H);
+export function deltaTestProj(T: number, H: number, seed = 11, Hk: number = H): Float32Array {
+  const r = deltaRandom(seed), ps = deltaProjStride(H, Hk), zo = deltaConvCh(H, Hk) + deltaHD(H);
   const p = new Float32Array(T * ps);
-  for (let t = 0; t < T; t++) for (let c = 0; c < ps; c++) p[t * ps + c] = c >= 4 * HD ? r.n() * 1.5 : r.n();
+  for (let t = 0; t < T; t++) for (let c = 0; c < ps; c++) p[t * ps + c] = c >= zo ? r.n() * 1.5 : r.n();
   return p;
 }

@@ -1,0 +1,258 @@
+{
+  "gate": "Wave 3 Gate 0.5, Ternary-Bonsai-2-4B (Q2_0) pure WebGPU on Apple M1 Chrome",
+  "measuredAt": "2026-12-17T05:32:16.511Z",
+  "branch": "feat/bonsai2-ternary-webgpu",
+  "colabComputeUnitsUsed": 0,
+  "megatronUsed": false,
+  "model": {
+    "file": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+    "bytes": 1212103520,
+    "quantFile": "Q2_0 (GGML type 42), blockwise Hadamard 512, qwen35 hybrid 24 DeltaNet + 8 attention layers",
+    "tiedOutput": true
+  },
+  "environment": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "weightBytesOnGpu": 1332406272,
+    "peakLiveBytes": 1889664016
+  },
+  "tiers": [
+    {
+      "tier": "fast-sg32-f16",
+      "resolvedTier": "fast-sg32-f16",
+      "loadMs": 6079.8,
+      "katCases": 173,
+      "katPassed": 173,
+      "katWhtCases": 5,
+      "parityExact": 12,
+      "parityPrompts": 12,
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "validationErrors": 0,
+      "wasmCalls": 0
+    },
+    {
+      "tier": "portable-wg-f16",
+      "resolvedTier": "portable-wg-f16",
+      "loadMs": 6258.9,
+      "katCases": 173,
+      "katPassed": 173,
+      "katWhtCases": 5,
+      "parityExact": 12,
+      "parityPrompts": 12,
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "validationErrors": 0,
+      "wasmCalls": 0
+    },
+    {
+      "tier": "portable-wg-f32",
+      "resolvedTier": "portable-wg-f32",
+      "loadMs": 6158.7,
+      "katCases": 173,
+      "katPassed": 173,
+      "katWhtCases": 5,
+      "parityExact": 12,
+      "parityPrompts": 12,
+      "dawnErrors": 0,
+      "deviceLost": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "validationErrors": 0,
+      "wasmCalls": 0
+    }
+  ],
+  "parity": {
+    "referenceRunner": "llama-server (Homebrew build 12774) /completion, temperature 0, top_k 1, 64 new tokens, Metal",
+    "promptsTotal": 12,
+    "exactOnFastTier": 12,
+    "exactOnWgF16": 12,
+    "exactOnWgF32": 12,
+    "allTiersIdenticalIds": true,
+    "prompts": [
+      {
+        "kind": "raw",
+        "promptTokens": 5,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "8dfa7262761e222f"
+      },
+      {
+        "kind": "raw",
+        "promptTokens": 4,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "48e0f77d80e538ea"
+      },
+      {
+        "kind": "raw",
+        "promptTokens": 13,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "5fa7cd7527588962"
+      },
+      {
+        "kind": "raw",
+        "promptTokens": 10,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "84115e154e939233"
+      },
+      {
+        "kind": "raw",
+        "promptTokens": 19,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "d61e3ef4e31418af"
+      },
+      {
+        "kind": "raw",
+        "promptTokens": 20,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "c00b7a2d525906bf"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 23,
+        "referenceTokens": 61,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "e030dce4ff3cfa60"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 25,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "ca01667d52cce646"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 35,
+        "referenceTokens": 20,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "f57ecd3a2789ee0b"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 27,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "1100b67e60eb9ea6"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 20,
+        "referenceTokens": 64,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "f75735ede0120e7e"
+      },
+      {
+        "kind": "chat",
+        "promptTokens": 26,
+        "referenceTokens": 14,
+        "tokenExactOnAllTiers": true,
+        "promptTokensEqual": true,
+        "idsSha16": "4935d25051adda29"
+      }
+    ]
+  },
+  "decode": {
+    "tokPerSecRuns": [
+      28.23,
+      28.29,
+      28.26
+    ],
+    "tokensPerRun": 192,
+    "medianTokPerSec": 28.26,
+    "passAtLeast": 38,
+    "tuneAtLeast": 32,
+    "verdict": "KILL"
+  },
+  "coldTtft": {
+    "promptTokens": 1630,
+    "trialsMs": [
+      11044.6,
+      11044.7,
+      11040.5
+    ],
+    "medianSeconds": 11.04,
+    "passAtMostSeconds": 6,
+    "tuneAtMostSeconds": 8,
+    "verdict": "KILL"
+  },
+  "cachedPrefixTtft": {
+    "prefixTokensReused": 1400,
+    "suffixTokens": 230,
+    "trialsMs": [
+      1768.5,
+      1748.1,
+      1760.5
+    ],
+    "medianSeconds": 1.76,
+    "passAtMostSeconds": 1.5,
+    "tuneAtMostSeconds": 3,
+    "verdict": "TUNE",
+    "firstTokenEqualsUncachedRun": true
+  },
+  "unitTests": {
+    "suite": "sdk/tests/bonsai2-ternary.node.ts",
+    "cases": 14,
+    "passed": 14
+  },
+  "gpuKat": {
+    "file": "src/decoder/gguf/selftest.ts",
+    "casesPerTier": 173,
+    "newCases": "Q2_0, PQ2_0, mixed Q2_0 pairs, Walsh-Hadamard forward, inverse and GDN regroup kernels"
+  },
+  "optionalSmoke2B": "skipped, Ternary-Bonsai-2-2B was not downloaded; the 4B file and the 2B file share this codepath",
+  "developmentNotes": {
+    "genericKernelsDecodeTokPerSec": 25.4,
+    "q2MultiRowGemvDecodeTokPerSec": 28.4,
+    "llamaCppMetalDecodeTokPerSecApprox": 25,
+    "whtMsPerToken": 0.7,
+    "nonGemvMsPerToken": 3,
+    "headGemvMs": 4.1,
+    "gateUpSwigluGemvMsPerToken": 10.9,
+    "downGemvMsPerToken": 5.8,
+    "inSituGemvGBps": 39,
+    "microbenchGemvGBps": 45,
+    "readRooflineGBps": 57.6,
+    "prefillGemmTflops": 1.15,
+    "prefillGemmMsOf11070": 10100,
+    "gpuBytesPerQ2Block": 20,
+    "padOverheadPercent": 11.1,
+    "fileBytesPerQ2Block": 18,
+    "triedAndRejected": "register blocked GEMM (0.57 to 0.80 TFLOPS vs 1.14 to 1.23 generic) and f32 workgroup tiles (0.51 TFLOPS vs 1.21)"
+  },
+  "gate05Verdict": "KILL",
+  "correctness": "PASS"
+}

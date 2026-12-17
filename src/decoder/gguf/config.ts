@@ -8,6 +8,7 @@
 import { readConfig, type ModelConfig } from '../config';
 import type { GgufFile, GgufValue } from './reader';
 import { gpuQuant } from './dequant';
+import { readHadamardMeta } from './hadamard';
 
 export const GGUF_DENSE_ARCHS = ['llama', 'qwen2', 'qwen3', 'phi3', 'smollm3'] as const;
 export const GGUF_HYBRID_ARCHS = ['qwen35'] as const;
@@ -71,6 +72,13 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
   }
   const scalingType = String(A('rope.scaling.type') ?? 'none');
   const cfg = readConfig(hf);
+  // Hadamard-folded weights (ternary Bonsai-2): validated here so a bad file fails before any weight is read; the engine reads the signs from the same KV.
+  const had = readHadamardMeta(kv);
+  if (had) {
+    if (arch !== 'qwen35') throw Error(`gguf: prism.hadamard is only wired for the qwen35 hybrid, not '${arch}'`);
+    if (hidden % had.blockSize !== 0) throw Error(`gguf: prism.hadamard block size ${had.blockSize} does not divide the hidden size ${hidden}`);
+    cfg.rotBlock = had.blockSize;
+  }
   const half = cfg.rotaryDim / 2;
   const ff = file.tensors.get('rope_freqs.weight');
   const short = file.tensors.get('rope_factors_short.weight');
