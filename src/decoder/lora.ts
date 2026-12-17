@@ -239,55 +239,166 @@ export function packLoraWeights(v: Float32Array, f16: boolean): Uint8Array {
   return new Uint8Array(words.buffer);
 }
 
+// ------------------------------------------------------------------------------------------------ engine row order (unequal head DeltaNets)
+/**
+ * The Hugging Face (and PEFT) value head order of a Gated DeltaNet is grouped: value head g reads key head floor(g / rep). The GGUF, and so this engine, holds value heads in llama.cpp's tiled order:
+ * value head e reads key head e % Hk. Engine block e (128 rows of v / z, or 128 input features of out_proj) is therefore HF block (e % Hk) * rep + floor(e / Hk), with rep = H / Hk. Equal head counts need no change.
+ */
+export function deltaHeadSource(H: number, Hk: number, e: number): number { return (e % Hk) * (H / Hk) + Math.floor(e / Hk); }
+
+/** The adapter pair of one module with its value head blocks re-ordered from grouped (HF) to tiled (engine) order; the same pair when the module has no value head axis or key and value heads are equal. */
+export function loraToEngineOrder(cfg: ModelConfig, layer: number, mod: string, p: LoraPair): LoraPair {
+  const hy = cfg.hybrid;
+  if (!hy || !isDeltaLayer(cfg, layer)) return p;
+  const H = hy.deltaHeads, Hk = hy.keyHeads ?? H;
+  if (Hk === H || !(mod === 'in_proj_qkv' || mod === 'in_proj_z' || mod === 'out_proj')) return p;
+  if (H % Hk !== 0) throw Error(`lora: DeltaNet value heads ${H} are not a multiple of key heads ${Hk}`);
+  const HD = 128;
+  if (mod === 'out_proj') {
+    // A [r, H * 128]: input feature block e of the engine is HF block deltaHeadSource(e)
+    const A = new Float32Array(p.A.length), K = p.inDim;
+    for (let j = 0; j < p.r; j++) for (let e = 0; e < H; e++) A.set(p.A.subarray(j * K + deltaHeadSource(H, Hk, e) * HD, j * K + (deltaHeadSource(H, Hk, e) + 1) * HD), j * K + e * HD);
+    return { ...p, A };
+  }
+  // B [rows, r]: the v rows of in_proj_qkv start at 2 * Hk * 128, every row of in_proj_z is a value head row
+  const B = new Float32Array(p.B), r = p.r, base = mod === 'in_proj_qkv' ? 2 * Hk * HD : 0;
+  for (let e = 0; e < H; e++) {
+    const g = deltaHeadSource(H, Hk, e);
+    B.set(p.B.subarray((base + g * HD) * r, (base + (g + 1) * HD) * r), (base + e * HD) * r);
+  }
+  return { ...p, B };
+}
+
+/** B [rows, r] -> [r, rows], the layout the up kernel reads coalesced. */
+export function transposeLoraB(B: Float32Array, rows: number, r: number): Float32Array {
+  const t = new Float32Array(B.length);
+  for (let o = 0; o < rows; o++) for (let j = 0; j < r; j++) t[j * rows + o] = B[o * r + j];
+  return t;
+}
+
 // ------------------------------------------------------------------------------------------------ WGSL
-export interface LoraKernelOpts { /** activations (x, h16) are f16 (the f16 tiers); false = f32 (portable-wg-f32). Also the adapter weight format. */ f16: boolean }
+/** f16: activations (x) are f16 (the f16 tiers); false = f32 (portable-wg-f32). Also the adapter weight format. tm: tokens per workgroup (weight reuse); rj: ranks per workgroup of the A pass (x reuse). */
+export interface LoraKernelOpts { f16: boolean; tm?: number; rj?: number }
 const LORA_WG = 64;
-export const LORA_WORKGROUP_BYTES = LORA_WG * 4;
+/** Largest workgroup memory any LoRA kernel declares (the A pass: rj * tm * 64 f32 partials, at its widest tile rj 4 x tm 8). Far under the 16,384 B portable limit. */
+export const LORA_RJ_MAX = 4, LORA_TM_MAX = 8;
+export const LORA_WORKGROUP_BYTES = LORA_RJ_MAX * LORA_TM_MAX * LORA_WG * 4;
+
+/** Token tile for a T token call: decode (T = 1) keeps one token and spends the workgroup on ranks; prefill reuses every adapter weight load across 8 tokens (4 for the short tails of a spec verify). */
+export const loraTm = (T: number): number => (T <= 1 ? 1 : T <= 4 ? 4 : LORA_TM_MAX);
+/** Ranks per A pass workgroup: 4, so one x load feeds four rank rows. */
+export const loraRj = (_T: number): number => LORA_RJ_MAX;
 
 const wload = (f16: boolean, name: string) => (f16
   ? `fn ${name}(i: u32) -> f32 { let v = unpack2x16float(W[i >> 1u]); return select(v.x, v.y, (i & 1u) == 1u); }`
   : `fn ${name}(i: u32) -> f32 { return W[i]; }`);
 
-/** Pass 1: h[t, j] = sum_k A[j, k] x[t, k]. One workgroup per (j, t); grid [r, T, 1]. */
+/**
+ * Pass 1: h[t, j] = sum_k A[j, k] x[t, k]. One workgroup per (rj ranks, tm tokens); grid [ceil(r / rj), ceil(T / tm), 1]. Each of the 64 threads walks K in pairs (one u32 of packed f16 weights or two f32),
+ * keeps rj * tm f32 partial sums in registers (the loops below are unrolled in the source), and the partials are tree reduced in workgroup memory. A weight word is read once per tm tokens and an x pair once per
+ * rj ranks. Rows and tokens past r and T are clamped on load and skipped on store. K must be even.
+ */
 export function loraDownWgsl(o: LoraKernelOpts): string {
-  return /* wgsl */ `${o.f16 ? 'enable f16;\n' : ''}struct P { K: u32, r: u32, T: u32, xStride: u32 }
-@group(0) @binding(0) var<storage, read> W: array<${o.f16 ? 'u32' : 'f32'}>;
-@group(0) @binding(1) var<storage, read> x: array<${o.f16 ? 'f16' : 'f32'}>;
+  const RJ = o.rj ?? LORA_RJ_MAX, TM = o.tm ?? 1, f16 = o.f16, N = RJ * TM;
+  const xl: string[] = [], wl: string[] = [], fm: string[] = [], rd: string[] = [], st: string[] = [];
+  for (let m = 0; m < TM; m++) xl.push(`    let xb${m} = min(t0 + ${m}u, params.T - 1u) * params.xStride + 2u * kp; let x${m} = vec2<f32>(f32(x[xb${m}]), f32(x[xb${m} + 1u]));`);
+  for (let j = 0; j < RJ; j++) {
+    wl.push(`    let w${j} = aw2(min(j0 + ${j}u, params.r - 1u) * K2 + kp);`);
+    for (let m = 0; m < TM; m++) fm.push(`    a${j * TM + m} = a${j * TM + m} + w${j}.x * x${m}.x + w${j}.y * x${m}.y;`);
+  }
+  const decl = Array.from({ length: N }, (_, i) => `  var a${i} = 0.0;`).join('\n');
+  const put = Array.from({ length: N }, (_, i) => `  red[${i * LORA_WG}u + t] = a${i};`).join('\n');
+  for (let i = 0; i < N; i++) rd.push(`    if (t < s) { red[${i * LORA_WG}u + t] = red[${i * LORA_WG}u + t] + red[${i * LORA_WG}u + t + s]; }`);
+  for (let j = 0; j < RJ; j++) for (let m = 0; m < TM; m++) st.push(`  if (t == ${j * TM + m}u && j0 + ${j}u < params.r && t0 + ${m}u < params.T) { h[(t0 + ${m}u) * params.r + j0 + ${j}u] = red[${(j * TM + m) * LORA_WG}u]; }`);
+  return /* wgsl */ `${f16 ? 'enable f16;\n' : ''}struct P { K: u32, r: u32, T: u32, xStride: u32 }
+@group(0) @binding(0) var<storage, read> W: array<${f16 ? 'u32' : 'f32'}>;
+@group(0) @binding(1) var<storage, read> x: array<${f16 ? 'f16' : 'f32'}>;
 @group(0) @binding(2) var<storage, read_write> h: array<f32>;
 @group(0) @binding(3) var<uniform> params: P;
-var<workgroup> red: array<f32, ${LORA_WG}>;
-${wload(o.f16, 'aw')}
+var<workgroup> red: array<f32, ${N * LORA_WG}>;
+${f16 ? 'fn aw2(i2: u32) -> vec2<f32> { return unpack2x16float(W[i2]); }' : 'fn aw2(i2: u32) -> vec2<f32> { return vec2<f32>(W[2u * i2], W[2u * i2 + 1u]); }'}
 @compute @workgroup_size(${LORA_WG})
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
-  let j = wid.x; let tok = wid.y;
-  let aBase = j * params.K; let xBase = tok * params.xStride;
-  var acc = 0.0;
-  for (var k = t; k < params.K; k = k + ${LORA_WG}u) { acc = acc + aw(aBase + k) * f32(x[xBase + k]); }
-  red[t] = acc;
+  let j0 = wid.x * ${RJ}u; let t0 = wid.y * ${TM}u; let K2 = params.K >> 1u;
+${decl}
+  for (var kp = t; kp < K2; kp = kp + ${LORA_WG}u) {
+${xl.join('\n')}
+${wl.join('\n')}
+${fm.join('\n')}
+  }
+${put}
   workgroupBarrier();
-  for (var s = ${LORA_WG / 2}u; s > 0u; s = s >> 1u) { if (t < s) { red[t] = red[t] + red[t + s]; } workgroupBarrier(); }
-  if (t == 0u) { h[tok * params.r + j] = red[0]; }
+  for (var s = ${LORA_WG / 2}u; s > 0u; s = s >> 1u) {
+${rd.join('\n')}
+    workgroupBarrier();
+  }
+${st.join('\n')}
 }
 `;
 }
 
-/** Pass 2: y[t * dstStride + dstOff + o] += scale * sum_j B[o, j] h[t, j]. One thread per (o, t); grid [ceil(rows / 64), T, 1]. */
-export function loraUpWgsl(o: LoraKernelOpts): string {
-  return /* wgsl */ `struct P { rows: u32, r: u32, T: u32, dstStride: u32, dstOff: u32, scale: f32, p6: u32, p7: u32 }
+/** Modules one site (one matmul input) can carry: q k v, in_proj_qkv + in_proj_z, gate + up. */
+export const LORA_SITE_MODS_MAX = 3;
+/** One module of a fused site: its output rows, rank, offset into the site's h row and into the packed transposed B, where its rows land in the destination, and its scale. `sel` picks y (0) or y2 (1). */
+export interface LoraSiteMod { rows: number; r: number; hOff: number; bOff: number; dstOff: number; scale: number; sel: number }
+export interface LoraSitePack { K: number; R: number; totalRows: number; nm: number; A: Float32Array; Bt: Float32Array; table: Uint32Array }
+
+/**
+ * Fuse the modules of one site: every module reads the same x, so their A matrices stack into one [sum r, K] matrix (ONE A pass dispatch, h rows of sum r), and their transposed B matrices pack into one flat
+ * array that ONE B pass dispatch walks through a small module table. `pairs` are in engine order, `dstOff` is where the module's rows land in the destination row, `sel` the destination binding.
+ */
+export function buildLoraSitePack(pairs: { p: LoraPair; dstOff: number; sel?: number }[]): LoraSitePack {
+  if (pairs.length < 1 || pairs.length > LORA_SITE_MODS_MAX) throw Error(`lora: a site carries 1 to ${LORA_SITE_MODS_MAX} modules, got ${pairs.length}`);
+  const K = pairs[0].p.inDim;
+  let R = 0, totalRows = 0, bLen = 0;
+  for (const { p } of pairs) { if (p.inDim !== K) throw Error('lora: the modules of one site must read the same input width'); R += p.r; totalRows += p.outDim; bLen += p.r * p.outDim + ((p.r * p.outDim) & 1); }
+  const A = new Float32Array(R * K), Bt = new Float32Array(bLen), table = new Uint32Array(LORA_SITE_MODS_MAX * 8), tf = new Float32Array(table.buffer);
+  let hOff = 0, bOff = 0;
+  pairs.forEach(({ p, dstOff, sel }, i) => {
+    A.set(p.A, hOff * K);
+    Bt.set(transposeLoraB(p.B, p.outDim, p.r), bOff);
+    table[i * 8] = p.outDim; table[i * 8 + 1] = p.r; table[i * 8 + 2] = hOff; table[i * 8 + 3] = bOff; table[i * 8 + 4] = dstOff; tf[i * 8 + 5] = p.scale; table[i * 8 + 6] = sel ?? 0;
+    hOff += p.r; bOff += p.r * p.outDim + ((p.r * p.outDim) & 1);
+  });
+  return { K, R, totalRows, nm: pairs.length, A, Bt, table };
+}
+
+/**
+ * Pass 2 (all modules of a site): y[t * dstStride + dstOff_m + o] += scale_m * sum_j Bt_m[j, o] h[t, hOff_m + j]. Bt_m is B transposed to [r, rows] (transposeLoraB), so the 64 threads of a workgroup read consecutive
+ * weights of every rank row. One thread per output row of the stacked modules and tm tokens: a weight is read once per tm tokens. Grid [ceil(totalRows / 64), ceil(T / tm), 1]. nd 2 adds a second destination
+ * binding y2 (the split SwiGLU writes gate and up rows to two scratch buffers); a one destination site binds only y.
+ * Bindings: 0 W (packed Bt), 1 h, 2 y, [3 y2], then the module table (read only storage) and the uniform { T, dstStride, nm, R }.
+ */
+export function loraUpWgsl(o: LoraKernelOpts & { nd?: 1 | 2 }): string {
+  const TM = o.tm ?? 1, nd = o.nd ?? 1, tabB = nd === 2 ? 4 : 3;
+  const decl = Array.from({ length: TM }, (_, m) => `  let hb${m} = min(t0 + ${m}u, params.T - 1u) * params.R + m.hOff; var a${m} = 0.0;`).join('\n');
+  const fm = Array.from({ length: TM }, (_, m) => `    a${m} = a${m} + b * h[hb${m} + j];`).join('\n');
+  const store = (m: number) => {
+    const at = `let at = (t0 + ${m}u) * params.dstStride + m.dstOff + o; let d = m.scale * a${m};`;
+    return nd === 2 ? `  if (t0 + ${m}u < params.T) { ${at} if (m.sel == 0u) { y[at] = y[at] + d; } else { y2[at] = y2[at] + d; } }`
+      : `  if (t0 + ${m}u < params.T) { ${at} y[at] = y[at] + d; }`;
+  };
+  return /* wgsl */ `struct Mod { rows: u32, r: u32, hOff: u32, bOff: u32, dstOff: u32, scale: f32, sel: u32, p7: u32 }
+struct P { T: u32, dstStride: u32, nm: u32, R: u32 }
 @group(0) @binding(0) var<storage, read> W: array<${o.f16 ? 'u32' : 'f32'}>;
 @group(0) @binding(1) var<storage, read> h: array<f32>;
 @group(0) @binding(2) var<storage, read_write> y: array<f32>;
-@group(0) @binding(3) var<uniform> params: P;
+${nd === 2 ? '@group(0) @binding(3) var<storage, read_write> y2: array<f32>;\n' : ''}@group(0) @binding(${tabB}) var<storage, read> tab: array<Mod>;
+@group(0) @binding(${tabB + 1}) var<uniform> params: P;
 ${wload(o.f16, 'bw')}
 @compute @workgroup_size(${LORA_WG})
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
-  let o = wid.x * ${LORA_WG}u + t; let tok = wid.y;
-  if (o >= params.rows) { return; }
-  var acc = 0.0;
-  let bBase = o * params.r; let hBase = tok * params.r;
-  for (var j = 0u; j < params.r; j = j + 1u) { acc = acc + bw(bBase + j) * h[hBase + j]; }
-  let at = tok * params.dstStride + params.dstOff + o;
-  y[at] = y[at] + params.scale * acc;
+  var o = wid.x * ${LORA_WG}u + t; let t0 = wid.y * ${TM}u;
+  var mi = 0u;
+  for (var k = 0u; k + 1u < params.nm; k = k + 1u) { let rk = tab[k].rows; if (mi == k && o >= rk) { o = o - rk; mi = k + 1u; } }
+  let m = tab[mi];
+  if (o >= m.rows) { return; }
+${decl}
+  for (var j = 0u; j < m.r; j = j + 1u) {
+    let b = bw(m.bOff + j * m.rows + o);
+${fm}
+  }
+${Array.from({ length: TM }, (_, i) => store(i)).join('\n')}
 }
 `;
 }
@@ -311,14 +422,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 }
 
 export const loraDownParams = (K: number, r: number, T: number, xStride: number): ArrayBuffer => new Uint32Array([K, r, T, xStride]).buffer;
-export function loraUpParams(rows: number, r: number, T: number, dstStride: number, dstOff: number, scale: number): ArrayBuffer {
-  const b = new ArrayBuffer(32), u = new Uint32Array(b), f = new Float32Array(b);
-  u[0] = rows; u[1] = r; u[2] = T; u[3] = dstStride; u[4] = dstOff; f[5] = scale;
-  return b;
-}
-export const loraDownGrid = (r: number, T: number): [number, number, number] => [r, T, 1];
-export const loraUpGrid = (rows: number, T: number): [number, number, number] => [Math.ceil(rows / LORA_WG), T, 1];
-export const loraName = (kind: 'down' | 'up' | 'silumul', f16: boolean): string => `lora-${kind}-${f16 ? 'f16' : 'f32'}`;
+export const loraUpParams = (T: number, dstStride: number, nm: number, R: number): ArrayBuffer => new Uint32Array([T, dstStride, nm, R]).buffer;
+export const loraDownGrid = (r: number, T: number, tm: number = loraTm(T), rj: number = LORA_RJ_MAX): [number, number, number] => [Math.ceil(r / rj), Math.ceil(T / tm), 1];
+export const loraUpGrid = (rows: number, T: number, tm: number = loraTm(T)): [number, number, number] => [Math.ceil(rows / LORA_WG), Math.ceil(T / tm), 1];
+export const loraName = (kind: 'down' | 'up' | 'silumul', f16: boolean, tm = 1, nd = 1): string => `lora-${kind}-${f16 ? 'f16' : 'f32'}${kind === 'silumul' ? '' : `-tm${tm}`}${kind === 'up' && nd === 2 ? '-nd2' : ''}`;
 
 // ------------------------------------------------------------------------------------------------ CPU references (f64 accumulate)
 /** y[t * dstStride + dstOff + o] += scale * (B (A x[t]))[o], every product and sum in f64, the operands rounded the way the GPU holds them (xRound / weights as given). */

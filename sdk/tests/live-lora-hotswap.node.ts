@@ -13,9 +13,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   parsePeftAdapter, createSyntheticLoraAdapter, exportPeftAdapter, readSafetensors, writeSafetensors, tensorToF32, loraModuleDims, loraLayerModules, loraScale, loraApplyRef, swigluLoraRef,
-  loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, packLoraWeights, LORA_WORKGROUP_BYTES, loraStats,
+  loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraTm, loraRj, buildLoraSitePack, loraToEngineOrder, deltaHeadSource, packLoraWeights, LORA_WORKGROUP_BYTES, LORA_RJ_MAX, LORA_TM_MAX, loraStats,
   hadamardForwardRef, ggufF16ToF32, ggufF32ToF16, type DecoderConfig,
 } from '../../src/decoder';
+import { gdnPermSource } from '../../src/decoder/gguf/hadamard';
 import { PrefixKvCache, createPrefixKvLayout } from '../../src/prefixCache';
 
 let passed = 0, failed = 0;
@@ -150,27 +151,93 @@ await check('LoRA math: T = 1 decode and T = 16 prefill, slice written at dstOff
   }
 });
 
-await check('LoRA math: the two-pass kernel algorithm (h = A x, then y += scale B h) as WGSL runs it, in f32 steps, stays within 1e-5 of the f64 reference, T = 1 and T = 16', () => {
+await check('LoRA math: the fused tiled two-pass kernel algorithm (stacked A pass: 64 lanes over K pairs, rj ranks x tm tokens in registers, tree reduce; B pass: packed transposed B walked through the module table, tm tokens per thread) stays within 1e-5 of the f64 reference for T = 1, 3, 13, 16, ranks that are not a multiple of 4, and a two module site', () => {
   const rnd = lcg(21), f = Math.fround;
-  for (const T of [1, 16]) {
-    const K = 300, r = 32, rows = 70, dstStride = 200, dstOff = 33, scale = 0.5;
-    const A = Float32Array.from({ length: r * K }, () => rnd() - 0.5), B = Float32Array.from({ length: rows * r }, () => rnd() - 0.5), x = Float32Array.from({ length: T * K }, () => (rnd() - 0.5) * 3);
+  for (const T of [1, 3, 13, 16]) for (const r of [8, 30, 32]) {
+    const K = 300, rowsA = 70, rowsB = 41, dstStride = 200, offA = 33, offB = 120, tm = loraTm(T), rj = loraRj(T);
+    const mk = (rows: number, scale: number) => ({ r, inDim: K, outDim: rows, scale, A: Float32Array.from({ length: r * K }, () => rnd() - 0.5), B: Float32Array.from({ length: rows * r }, () => rnd() - 0.5) });
+    const pA = mk(rowsA, 0.5), pB = mk(rowsB, -0.75), pack = buildLoraSitePack([{ p: pA, dstOff: offA }, { p: pB, dstOff: offB }]), R = pack.R, tab = pack.table, tabF = new Float32Array(tab.buffer);
+    assert(R === 2 * r && pack.totalRows === rowsA + rowsB && pack.nm === 2, 'site pack shape');
+    const x = Float32Array.from({ length: T * K }, () => (rnd() - 0.5) * 3);
     const y0 = Float32Array.from({ length: T * dstStride }, () => rnd()), got = Float32Array.from(y0), want = new Float64Array(y0);
-    const h = new Float32Array(T * r);
-    for (let tok = 0; tok < T; tok++) for (let j = 0; j < r; j++) {
-      // 64 lanes stride over K, then a tree reduction (kernel loraDownWgsl)
-      const red = new Float32Array(64);
-      for (let t = 0; t < 64; t++) { let a = 0; for (let k = t; k < K; k += 64) a = f(a + f(A[j * K + k] * x[tok * K + k])); red[t] = a; }
-      for (let s = 32; s > 0; s >>= 1) for (let t = 0; t < s; t++) red[t] = f(red[t] + red[t + s]);
-      h[tok * r + j] = red[0];
+    const h = new Float32Array(T * R);
+    // pass 1 over the stacked A: one workgroup per (rj ranks, tm tokens); out of range ranks and tokens are clamped on load and skipped on store
+    for (let gj = 0; gj < Math.ceil(R / rj); gj++) for (let gt = 0; gt < Math.ceil(T / tm); gt++) {
+      const red = Array.from({ length: rj * tm }, () => new Float32Array(64));
+      for (let t = 0; t < 64; t++) {
+        const acc = new Float32Array(rj * tm);
+        for (let kp = t; kp < K / 2; kp += 64) for (let jj = 0; jj < rj; jj++) {
+          const j = Math.min(gj * rj + jj, R - 1);
+          for (let m = 0; m < tm; m++) { const tok = Math.min(gt * tm + m, T - 1); acc[jj * tm + m] = f(acc[jj * tm + m] + f(f(pack.A[j * K + 2 * kp] * x[tok * K + 2 * kp]) + f(pack.A[j * K + 2 * kp + 1] * x[tok * K + 2 * kp + 1]))); }
+        }
+        for (let i = 0; i < rj * tm; i++) red[i][t] = acc[i];
+      }
+      for (let s = 32; s > 0; s >>= 1) for (let i = 0; i < rj * tm; i++) for (let t = 0; t < s; t++) red[i][t] = f(red[i][t] + red[i][t + s]);
+      for (let jj = 0; jj < rj; jj++) for (let m = 0; m < tm; m++) { const j = gj * rj + jj, tok = gt * tm + m; if (j < R && tok < T) h[tok * R + j] = red[jj * tm + m][0]; }
     }
-    for (let tok = 0; tok < T; tok++) for (let o = 0; o < rows; o++) {
-      let a = 0; for (let j = 0; j < r; j++) a = f(a + f(B[o * r + j] * h[tok * r + j]));
-      got[tok * dstStride + dstOff + o] = f(got[tok * dstStride + dstOff + o] + f(scale * a));
+    // pass 2: thread per stacked output row (module found by walking the table exactly as the kernel does), tm tokens per thread
+    for (let gt = 0; gt < Math.ceil(T / tm); gt++) for (let gi = 0; gi < Math.ceil(pack.totalRows / 64) * 64; gi++) {
+      let o = gi, mi = 0;
+      for (let k = 0; k + 1 < pack.nm; k++) { const rk = tab[k * 8]; if (mi === k && o >= rk) { o -= rk; mi = k + 1; } }
+      const rows = tab[mi * 8]; if (o >= rows) continue;
+      const mr = tab[mi * 8 + 1], hOff = tab[mi * 8 + 2], bOff = tab[mi * 8 + 3], dOff = tab[mi * 8 + 4], sc = tabF[mi * 8 + 5];
+      for (let m = 0; m < tm; m++) {
+        const tok = gt * tm + m; if (tok >= T) continue;
+        let a = 0; for (let j = 0; j < mr; j++) a = f(a + f(pack.Bt[bOff + j * rows + o] * h[Math.min(tok, T - 1) * R + hOff + j]));
+        got[tok * dstStride + dOff + o] = f(got[tok * dstStride + dOff + o] + f(sc * a));
+      }
     }
-    loraApplyRef(x, T, { r, inDim: K, outDim: rows, A, B }, scale, want, dstStride, dstOff);
-    assert(relErr(got, want) <= 1e-5, `T${T}: ${relErr(got, want)}`);
+    loraApplyRef(x, T, pA, pA.scale, want, dstStride, offA); loraApplyRef(x, T, pB, pB.scale, want, dstStride, offB);
+    assert(relErr(got, want) <= 1e-5, `T${T} r${r}: ${relErr(got, want)}`);
   }
+});
+
+await check('unequal head DeltaNet (Qwen3.5-4B / Ternary-Bonsai-2-4B geometry, 16 key heads, 32 value heads): dims, PEFT round trip, and HF grouped -> engine tiled value head order for in_proj_qkv, in_proj_z, out_proj', () => {
+  const g4b = { family: 'qwen3_5_text', hidden: 64, intermediate: 128, layers: 2, heads: 4, kvHeads: 2, headDim: 16,
+    hybrid: { layerTypes: ['delta', 'attn'], deltaHeads: 32, keyHeads: 16, convKernel: 4, attnOutputGate: true } } as unknown as DecoderConfig;
+  const H = 32, Hk = 16, rep = H / Hk, HD = 128;
+  assert(JSON.stringify(loraModuleDims(g4b, 0, 'in_proj_qkv')) === JSON.stringify({ inDim: 64, outDim: (2 * Hk + H) * HD }), 'in_proj_qkv rows = 2 * Hk * 128 + H * 128 = 8192');
+  assert(JSON.stringify(loraModuleDims(g4b, 0, 'in_proj_z')) === JSON.stringify({ inDim: 64, outDim: H * HD }), 'in_proj_z rows = H * 128');
+  assert(JSON.stringify(loraModuleDims(g4b, 0, 'out_proj')) === JSON.stringify({ inDim: H * HD, outDim: 64 }), 'out_proj reads H * 128 inputs');
+  // the head map is a permutation, and it agrees with the GGUF Hadamard fold's own tiled <-> grouped permutation (gdnPermSource)
+  const seen = new Set<number>();
+  for (let e = 0; e < H; e++) seen.add(deltaHeadSource(H, Hk, e));
+  assert(seen.size === H && [...seen].every((g) => g >= 0 && g < H), 'deltaHeadSource is a permutation of the value heads');
+  for (let g = 0; g < H; g++) {
+    const eng = Math.floor(gdnPermSource({ hd: HD, nk: Hk, rep }, g * HD) / HD);   // the tiled block that grouped block g came from
+    assert(deltaHeadSource(H, Hk, eng) === g, `grouped head ${g} <-> tiled head ${eng}`);
+    assert(eng % Hk === Math.floor(g / rep), `tiled head ${eng} reads key head ${eng % Hk}, grouped head ${g} reads key head ${Math.floor(g / rep)}`);
+  }
+  // PEFT files of exactly this geometry parse, validate against the model and survive an F16 export / parse round trip
+  const ad = createSyntheticLoraAdapter(g4b, { r: 4, alpha: 8, seed: 5, layers: [0], targets: ['in_proj_qkv', 'in_proj_z', 'out_proj'] });
+  assert(ad.modules.size === 3, 'three delta modules on layer 0');
+  const ex = exportPeftAdapter(ad, g4b, 'F32'), back = parsePeftAdapter(ex.adapterConfig, ex.safetensors, g4b);
+  for (const [k, p] of ad.modules) { const q = back.modules.get(k)!; assert(q.inDim === p.inDim && q.outDim === p.outDim && relErr(q.A, p.A) === 0 && relErr(q.B, p.B) === 0, `${k} round trip`); }
+  // semantics: the engine holds value heads tiled; an adapter trained on the HF (grouped) model must give the same function of the engine's own activations
+  const rnd = lcg(404), x = Float32Array.from({ length: 64 }, () => rnd() - 0.5);
+  // z = Wz x + B A x: HF block g of the result must equal engine block e with deltaHeadSource(e) = g
+  const z = ad.modules.get('0.in_proj_z')!, ze = loraToEngineOrder(g4b, 0, 'in_proj_z', z);
+  const zHf = new Float64Array(H * HD), zEng = new Float64Array(H * HD);
+  loraApplyRef(x, 1, z, 1, zHf, H * HD, 0); loraApplyRef(x, 1, ze, 1, zEng, H * HD, 0);
+  for (let e = 0; e < H; e++) { const g = deltaHeadSource(H, Hk, e); for (let i = 0; i < HD; i++) assert(Math.abs(zEng[e * HD + i] - zHf[g * HD + i]) < 1e-9, `z block ${e} <- ${g}`); }
+  // in_proj_qkv: q and k rows (2 * Hk * 128) are untouched, the v rows are re-ordered
+  const qkv = ad.modules.get('0.in_proj_qkv')!, qe = loraToEngineOrder(g4b, 0, 'in_proj_qkv', qkv), R = qkv.outDim;
+  const yHf = new Float64Array(R), yEng = new Float64Array(R);
+  loraApplyRef(x, 1, qkv, 1, yHf, R, 0); loraApplyRef(x, 1, qe, 1, yEng, R, 0);
+  for (let i = 0; i < 2 * Hk * HD; i++) assert(Math.abs(yEng[i] - yHf[i]) < 1e-9, `q / k row ${i} must not move`);
+  for (let e = 0; e < H; e++) { const g = deltaHeadSource(H, Hk, e); for (let i = 0; i < HD; i++) assert(Math.abs(yEng[2 * Hk * HD + e * HD + i] - yHf[2 * Hk * HD + g * HD + i]) < 1e-9, `v block ${e} <- ${g}`); }
+  // out_proj: the input features are value heads; with the engine's tiled activations the adapter must add exactly what the HF adapter adds to the grouped ones
+  const o = ad.modules.get('0.out_proj')!, oe = loraToEngineOrder(g4b, 0, 'out_proj', o);
+  const act = Float32Array.from({ length: H * HD }, () => rnd() - 0.5), actEng = new Float32Array(H * HD);
+  for (let e = 0; e < H; e++) actEng.set(act.subarray(deltaHeadSource(H, Hk, e) * HD, (deltaHeadSource(H, Hk, e) + 1) * HD), e * HD);
+  const oHf = new Float64Array(64), oEng = new Float64Array(64);
+  loraApplyRef(act, 1, o, 1, oHf, 64, 0); loraApplyRef(actEng, 1, oe, 1, oEng, 64, 0);
+  for (let i = 0; i < 64; i++) assert(Math.abs(oEng[i] - oHf[i]) < 1e-9, `out_proj row ${i}`);
+  // the permutation is not the identity here, and equal head counts (the 2B) keep the very same objects
+  assert(zHf.some((v, i) => Math.abs(v - zEng[i]) > 1e-6), 'the 16 / 32 re-order really moves rows');
+  const eq = hybrid, p0 = createSyntheticLoraAdapter(eq, { r: 4, seed: 2, layers: [0] }).modules.get('0.in_proj_z')!;
+  assert(loraToEngineOrder(eq, 0, 'in_proj_z', p0) === p0, 'equal key and value heads: no re-order');
+  assert(loraToEngineOrder(g4b, 1, 'q_proj', createSyntheticLoraAdapter(g4b, { r: 4, seed: 3, layers: [1] }).modules.get('1.q_proj')!) !== undefined, 'attention layers pass through');
 });
 
 await check('SwiGLU: the LoRA delta on gate_proj / up_proj is applied BEFORE silu(gate) * up; applying it after is a different (wrong) function', () => {
@@ -244,19 +311,25 @@ await check('prefix cache isolation: a snapshot saved under adapter A never matc
   assert(pc.slotInfo().length === 2, 'r32 short slot superseded by the r32 longer one, the unscoped one kept: ' + pc.slotInfo().length);
 });
 
-await check('kernel text per tier: no subgroup op, f32 text has no f16, workgroup memory <= 16,384 B (3 tiers: fast-sg32-f16, portable-wg-f16, portable-wg-f32)', () => {
+await check('kernel text per tier: no subgroup op, f32 text has no f16, workgroup memory <= 16,384 B at every token tile (3 tiers: fast-sg32-f16, portable-wg-f16, portable-wg-f32)', () => {
   const tiers = [{ name: 'fast-sg32-f16', f16: true }, { name: 'portable-wg-f16', f16: true }, { name: 'portable-wg-f32', f16: false }];
-  for (const t of tiers) for (const [n, code] of [['down', loraDownWgsl({ f16: t.f16 })], ['up', loraUpWgsl({ f16: t.f16 })], ['silumul', loraSiluMulWgsl(t.f16)]] as const) {
-    assert(!hasSubgroup(code), `${t.name} ${n}: subgroup op`);
-    if (!t.f16) assert(!hasF16(code), `${t.name} ${n}: f16 in the f32 text`);
-    else if (n !== 'up') assert(hasF16(code), `${t.name} ${n}: expected enable f16`);
-    assert(workgroupBytes(code) <= 16384, `${t.name} ${n}: ${workgroupBytes(code)} B workgroup memory`);
+  for (const t of tiers) for (const tm of [1, 4, 8]) for (const [n, code] of [['down', loraDownWgsl({ f16: t.f16, tm, rj: loraRj(tm) })], ['up', loraUpWgsl({ f16: t.f16, tm })], ['silumul', loraSiluMulWgsl(t.f16)]] as const) {
+    assert(!hasSubgroup(code), `${t.name} ${n} tm${tm}: subgroup op`);
+    if (!t.f16) assert(!hasF16(code), `${t.name} ${n} tm${tm}: f16 in the f32 text`);
+    else if (n !== 'up') assert(hasF16(code), `${t.name} ${n} tm${tm}: expected enable f16`);
+    assert(workgroupBytes(code) <= 16384, `${t.name} ${n} tm${tm}: ${workgroupBytes(code)} B workgroup memory`);
   }
-  assert(workgroupBytes(loraDownWgsl({ f16: false })) === LORA_WORKGROUP_BYTES && LORA_WORKGROUP_BYTES === 256, 'down kernel uses 256 B');
-  assert(loraDownGrid(32, 16).join() === '32,16,1' && loraUpGrid(2048, 16).join() === '32,16,1' && loraUpGrid(2049, 1).join() === '33,1,1', 'grids');
+  assert(workgroupBytes(loraDownWgsl({ f16: false, tm: LORA_TM_MAX, rj: LORA_RJ_MAX })) === LORA_WORKGROUP_BYTES && LORA_WORKGROUP_BYTES === 8192, 'widest down kernel (rj 4 x tm 8) uses 8,192 B');
+  assert(workgroupBytes(loraDownWgsl({ f16: false, tm: 1, rj: LORA_RJ_MAX })) === 1024, 'decode down kernel uses 1,024 B');
+  assert(loraTm(1) === 1 && loraTm(2) === 4 && loraTm(4) === 4 && loraTm(5) === 8 && loraTm(64) === 8, 'token tiles');
+  assert(loraDownGrid(32, 16, 8, 4).join() === '8,2,1' && loraDownGrid(30, 1).join() === '8,1,1' && loraUpGrid(2048, 16, 8).join() === '32,2,1' && loraUpGrid(2049, 1, 1).join() === '33,1,1' && loraUpGrid(70, 13).join() === '2,2,1', 'grids');
   assert(new Uint32Array(loraDownParams(300, 8, 16, 300)).join() === '300,8,16,300', 'down params');
-  const u = loraUpParams(70, 8, 16, 200, 33, 0.5), uu = new Uint32Array(u), uf = new Float32Array(u);
-  assert(uu[0] === 70 && uu[1] === 8 && uu[2] === 16 && uu[3] === 200 && uu[4] === 33 && uf[5] === 0.5, 'up params');
+  assert(new Uint32Array(loraUpParams(16, 200, 2, 64)).join() === '16,200,2,64', 'up params { T, dstStride, nm, R }');
+  for (const t of tiers) for (const nd of [1, 2] as const) for (const tm of [1, 4, 8]) {
+    const code = loraUpWgsl({ f16: t.f16, tm, nd });
+    assert((nd === 2) === /\by2\b/.test(code), `${t.name} nd${nd}: y2 binding only on the two destination variant`);
+    assert(workgroupBytes(code) === 0, 'the B pass uses no workgroup memory');
+  }
 });
 
 await check('engine wiring: LoRA off adds no dispatch (null test first, base call otherwise), prefix snapshots are scoped, unload frees scope, hooks sit on gemv AND gemm', () => {
@@ -272,6 +345,7 @@ await check('engine wiring: LoRA off adds no dispatch (null test first, base cal
   assert((ENGINE.match(/scope: this\.activeLora \?\? undefined/g) ?? []).length === 6, 'all six prefix match calls (three peek and hit pairs) are scoped');
   assert(/\{ \.\.\.options, scope: this\.activeLora \}/.test(ENGINE), 'save is scoped');
   assert(/invalidateByScope\(id\)/.test(ENGINE), 'unload drops the adapter snapshots');
+  assert(!/needs equal key and value heads/.test(ENGINE) && /loraToEngineOrder\(c, site\.layer, m\.mod, p0\)/.test(ENGINE) && /buildLoraSitePack\(pairs\)/.test(ENGINE), 'unequal head DeltaNet LoRA is accepted, re-ordered to tiled heads, sites fused (stacked A, packed transposed B, module table)');
   assert(/setActiveLora\(id: string \| null\)/.test(ENGINE) && /loadLoraAdapter\(id: string, source: LoraSource\)/.test(ENGINE) && /unloadLoraAdapter\(id: string\)/.test(ENGINE) && /getActiveLora\(\): string \| null/.test(ENGINE) && /listLoraAdapters\(\): string\[\]/.test(ENGINE), 'public API');
 });
 

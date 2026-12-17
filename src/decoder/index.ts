@@ -52,7 +52,7 @@ export {
 // Unmerged LoRA hot-swap (src/decoder/lora.ts): Qwen3Engine.loadLoraAdapter / setActiveLora / unloadLoraAdapter / getActiveLora / listLoraAdapters over PEFT adapters.
 export {
   parsePeftAdapter, createSyntheticLoraAdapter, exportPeftAdapter, readSafetensors, writeSafetensors, tensorToF32, loraModuleDims, loraLayerModules, loraScale, loraKey, loraStats, packLoraWeights, resolveLoraSource,
-  loraApplyRef, swigluLoraRef, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, LORA_WORKGROUP_BYTES, LORA_DENSE_MODULES, LORA_DELTA_MODULES,
+  loraApplyRef, swigluLoraRef, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraTm, loraRj, transposeLoraB, buildLoraSitePack, LORA_SITE_MODS_MAX, loraToEngineOrder, deltaHeadSource, LORA_RJ_MAX, LORA_TM_MAX, LORA_WORKGROUP_BYTES, LORA_DENSE_MODULES, LORA_DELTA_MODULES,
   type LoraSource, type LoraAdapterData, type LoraPair, type LoraKernelOpts, type LoraModuleName,
 } from './lora';
 export { verifyLoraKernels, type LoraSelfTestRow } from './gguf/loraSelftest';

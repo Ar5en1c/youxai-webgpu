@@ -36,8 +36,8 @@ import { type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import {
-  resolveLoraSource, loraKey, loraStats, packLoraWeights, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraLayerModules, loraModuleDims, isDeltaLayer,
-  type LoraSource, type LoraAdapterData,
+  resolveLoraSource, loraKey, loraStats, packLoraWeights, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraLayerModules, loraModuleDims, isDeltaLayer, loraTm, loraRj, loraToEngineOrder, buildLoraSitePack,
+  type LoraSource, type LoraAdapterData, type LoraPair,
 } from './lora';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
@@ -433,8 +433,9 @@ interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer,
 type HybridLayerW = DeltaLayerW | AttnLayerW;
 /** A weight matrix a LoRA can target: its layer, and the modules inside it with the output row offset each one adds into. */
 interface LoraSite { layer: number; kind: 'qkv' | 'proj' | 'o' | 'gateUp' | 'down'; mods: { mod: string; off: number; rows: number }[] }
-interface LoraGpuMod { A: GPUBuffer; B: GPUBuffer; r: number; inDim: number; outDim: number; scale: number }
-interface LoraGpu { id: string; mods: Map<string, LoraGpuMod>; bytes: number; params: number; gateUpLayers: Set<number>; r: number }
+/** One fused site of an adapter: the stacked A of its modules, the packed transposed B, the module table, the stacked rank R and row count (see buildLoraSitePack). */
+interface LoraGpuSite { A: GPUBuffer; B: GPUBuffer; tab: GPUBuffer; K: number; R: number; totalRows: number; nm: number; nd: 1 | 2 }
+interface LoraGpu { id: string; sites: Map<string, LoraGpuSite>; nMods: number; bytes: number; params: number; gateUpLayers: Set<number>; r: number }
 type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
 /** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
 /** The native MTP head on the GPU: matrices in the engine's 4-bit g32 layout, its hot head (gathered from the tied table), its own f16 KV cache, scratch. */
@@ -2066,17 +2067,17 @@ export class Qwen3Engine {
     }
   }
 
-  /** y[t, off + o] += scale * B (A x[t]) for every module of `site` the active adapter has. `x` is the matmul's own (unrotated) input, `dst` the matmul's output rows of `dstStride`. */
-  private loraAdd(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, x: GPUBufferBinding, dst: GPUBufferBinding, dstStride: number, K: number, T: number, only?: string) {
-    const f16 = this.hasF16, h = this.loraScratch!.h;
-    for (const m of site.mods) {
-      if (only && m.mod !== only) continue;
-      const g = ad.mods.get(loraKey(site.layer, m.mod));
-      if (!g) continue;
-      if (g.inDim !== K) throw Error(`decoder: LoRA ${ad.id} ${m.mod} of layer ${site.layer} reads ${g.inDim} inputs, the matmul has ${K}`);
-      this.dispatch(pass, this.pipe(loraName('down', f16), () => loraDownWgsl({ f16 })), [g.A, x, h, this.uniform(loraDownParams(K, g.r, T, K))], loraDownGrid(g.r, T));
-      this.dispatch(pass, this.pipe(loraName('up', f16), () => loraUpWgsl({ f16 })), [g.B, h, dst, this.uniform(loraUpParams(m.rows, g.r, T, dstStride, m.off, g.scale))], loraUpGrid(m.rows, T));
-    }
+  /** y[t, off + o] += scale * B (A x[t]) for every module of `site` the active adapter has, in two dispatches for the whole site (stacked A pass, then the B pass over the module table).
+   *  `x` is the matmul's own (unrotated) input, `dst` the matmul's output rows of `dstStride`; `dst2` is the second destination of the split gate / up site. */
+  private loraAdd(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, x: GPUBufferBinding, dst: GPUBufferBinding, dstStride: number, K: number, T: number, dst2?: GPUBufferBinding) {
+    const gs = ad.sites.get(`${site.layer}.${site.kind}`);
+    if (!gs) return;
+    if (gs.K !== K) throw Error(`decoder: LoRA ${ad.id} layer ${site.layer} ${site.kind} reads ${gs.K} inputs, the matmul has ${K}`);
+    if (gs.nd === 2 && !dst2) throw Error('decoder: the gate / up LoRA needs both destinations');
+    const f16 = this.hasF16, h = this.loraScratch!.h, tm = loraTm(T), rj = loraRj(T);
+    this.dispatch(pass, this.pipe(loraName('down', f16, tm), () => loraDownWgsl({ f16, tm, rj })), [gs.A, x, h, this.uniform(loraDownParams(K, gs.R, T, K))], loraDownGrid(gs.R, T, tm, rj));
+    this.dispatch(pass, this.pipe(loraName('up', f16, tm, gs.nd), () => loraUpWgsl({ f16, tm, nd: gs.nd })),
+      gs.nd === 2 ? [gs.B, h, dst, dst2!, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))] : [gs.B, h, dst, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))], loraUpGrid(gs.totalRows, T, tm));
   }
 
   /** The LoRA SwiGLU: when an active adapter targets gate_proj or up_proj of this layer, the delta has to land BEFORE silu(gate) * up, which the fused swiglu GEMV cannot do. gate and up each run as a
@@ -2084,11 +2085,11 @@ export class Qwen3Engine {
   private gateUpSplit(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, w: [GPUBuffer, GPUBuffer], x: GPUBufferBinding, dst: GPUBufferBinding, I: number, K: number, T: number, out16: boolean, gemm: boolean) {
     const gg = this.ggml.get(w[0]), sc = this.loraScratch;
     if (!gg || gg.kind !== 'gu2' || !sc || !sc.g || !sc.u) throw Error('decoder: a LoRA on gate_proj or up_proj needs a GGUF trunk (the split SwiGLU reads the gate and up matrices separately)');
-    for (const [part, buf, mod] of [['gate', sc.g, 'gate_proj'], ['up', sc.u, 'up_proj']] as const) {
+    for (const [part, buf] of [['gate', sc.g], ['up', sc.u]] as const) {
       if (gemm) this.gemmGgml(pass, gg, 'store', x.buffer, buf, I, K, T, false, part);
       else this.gemvGgml(pass, gg, 'store', x, { buffer: buf }, I, K, T, false, part);
-      this.loraAdd(pass, ad, site, x, { buffer: buf }, I, K, T, mod);
     }
+    this.loraAdd(pass, ad, site, x, { buffer: sc.g }, I, K, T, { buffer: sc.u });
     const o16 = out16 && this.hasF16;
     this.dispatch(pass, this.pipe(loraName('silumul', o16), () => loraSiluMulWgsl(o16)), [sc.g, sc.u, dst, this.uniform(new Uint32Array([T * I, 0, 0, 0]).buffer)], [Math.ceil((T * I) / 256), 1, 1]);
   }
@@ -2104,7 +2105,7 @@ export class Qwen3Engine {
     if (this.loras.has(id)) throw Error(`decoder: LoRA adapter '${id}' is already loaded; unloadLoraAdapter('${id}') first`);
     if (this.generating) throw Error('decoder: loadLoraAdapter() cannot run while generate() is active');
     const data: LoraAdapterData = await resolveLoraSource(source, this.cfg);
-    const c = this.cfg, hy = c.hybrid;
+    const c = this.cfg;
     if (data.modules.size === 0) throw Error('decoder: the LoRA adapter has no modules');
     let gateUpLayers = new Set<number>();
     for (const [key, p] of data.modules) {
@@ -2113,9 +2114,6 @@ export class Qwen3Engine {
       if (!d) throw Error(`decoder: LoRA module ${key} does not exist in this model`);
       if (p.inDim !== d.inDim || p.outDim !== d.outDim) throw Error(`decoder: LoRA ${key} is ${p.inDim} -> ${p.outDim}, the model's ${mod} is ${d.inDim} -> ${d.outDim}`);
       if (p.inDim % 2) throw Error(`decoder: LoRA ${key} has an odd input width ${p.inDim}`);
-      if (hy && isDeltaLayer(c, li) && (hy.keyHeads ?? hy.deltaHeads) !== hy.deltaHeads && (mod === 'in_proj_qkv' || mod === 'in_proj_z' || mod === 'out_proj')) {
-        throw Error(`decoder: LoRA on a DeltaNet layer (${key}) needs equal key and value heads; this model has ${hy.keyHeads} key and ${hy.deltaHeads} value heads, whose rows the GGUF reorders`);
-      }
       if (mod === 'gate_proj' || mod === 'up_proj') {
         if (!this.ggml.size) throw Error(`decoder: LoRA ${key} targets the MLP gate / up projection, which needs a GGUF trunk (the g32 fused SwiGLU GEMV cannot take a pre-activation delta)`);
         gateUpLayers.add(li);
@@ -2123,19 +2121,33 @@ export class Qwen3Engine {
     }
     this.buildLoraSites();
     const f16 = this.hasF16, st = loraStats(data, f16), usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
-    const mods = new Map<string, LoraGpuMod>();
+    const sites = new Map<string, LoraGpuSite>();
     const owned: GPUBuffer[] = [];
-    const up = (label: string, v: Float32Array): GPUBuffer => {
-      const bytes = packLoraWeights(v, f16), size = Math.max(16, Math.ceil(bytes.length / 4) * 4);
+    const up = (label: string, bytes: Uint8Array): GPUBuffer => {
+      const size = Math.max(16, Math.ceil(bytes.length / 4) * 4);
       const b = this.buf('weight', { label, size, usage });
       owned.push(b);
       const padded = new Uint8Array(size); padded.set(bytes);
       this.device.queue.writeBuffer(b, 0, padded);
       return b;
     };
-    for (const [key, p] of data.modules) mods.set(key, { A: up(`lora.${id}.${key}.A`, p.A), B: up(`lora.${id}.${key}.B`, p.B), r: p.r, inDim: p.inDim, outDim: p.outDim, scale: p.scale });
+    // Per site (one matmul input): PEFT value head order (grouped) -> engine order (tiled) on unequal head DeltaNets, the modules fused into one stacked A, one packed transposed B and a module table.
+    let rMaxSite = 0;
+    for (const site of new Set(this.loraSites.values())) {
+      const pairs: { p: LoraPair; dstOff: number; sel: number }[] = [];
+      for (const m of site.mods) {
+        const p0 = data.modules.get(loraKey(site.layer, m.mod));
+        if (p0) pairs.push({ p: loraToEngineOrder(c, site.layer, m.mod, p0), dstOff: m.off, sel: m.mod === 'up_proj' ? 1 : 0 });
+      }
+      if (!pairs.length) continue;
+      const pk = buildLoraSitePack(pairs), key = `${site.layer}.${site.kind}`;
+      sites.set(key, { A: up(`lora.${id}.${key}.A`, packLoraWeights(pk.A, f16)), B: up(`lora.${id}.${key}.B`, packLoraWeights(pk.Bt, f16)), tab: up(`lora.${id}.${key}.tab`, new Uint8Array(pk.table.buffer)), K: pk.K, R: pk.R, totalRows: pk.totalRows, nm: pk.nm, nd: site.kind === 'gateUp' ? 2 : 1 });
+      if (pk.R > rMaxSite) rMaxSite = pk.R;
+    }
+    let placed = 0; for (const g of sites.values()) placed += g.nm;
+    if (placed !== data.modules.size) { for (const b of owned) b.destroy(); throw Error(`decoder: ${data.modules.size - placed} LoRA modules match no weight matrix of this model`); }
     // Shared scratch: h [maxCols, r] (grown when a wider adapter arrives) and, for gate / up adapters, the f32 gate and up rows.
-    const needH = Math.max(16, this.maxCols * data.r * 4), needGU = gateUpLayers.size ? this.maxCols * c.intermediate * 4 : 0;
+    const needH = Math.max(16, this.maxCols * rMaxSite * 4), needGU = gateUpLayers.size ? this.maxCols * c.intermediate * 4 : 0;
     const sc = this.loraScratch;
     if (!sc || sc.h.size < needH || (needGU && !sc.g)) {
       const grow = !sc || sc.h.size < needH;
@@ -2147,7 +2159,7 @@ export class Qwen3Engine {
       this.loraScratch = { h, g, u };
     }
     let bytes = 0; for (const b of owned) bytes += b.size;
-    this.loras.set(id, { id, mods, bytes, params: st.params, gateUpLayers, r: data.r });
+    this.loras.set(id, { id, sites, nMods: data.modules.size, bytes, params: st.params, gateUpLayers, r: data.r });
     const first = data.modules.values().next().value!;
     return { id, r: data.r, modules: data.modules.size, params: st.params, gpuBytes: bytes, scaleExample: first.scale };
   }
@@ -2181,7 +2193,7 @@ export class Qwen3Engine {
   listLoraAdapters(): string[] { return [...this.loras.keys()]; }
   /** Adapter ids with their rank, module count, parameters and GPU bytes. */
   loraAdapterInfo(): { id: string; r: number; modules: number; params: number; gpuBytes: number }[] {
-    return [...this.loras.values()].map((l) => ({ id: l.id, r: l.r, modules: l.mods.size, params: l.params, gpuBytes: l.bytes }));
+    return [...this.loras.values()].map((l) => ({ id: l.id, r: l.r, modules: l.nMods, params: l.params, gpuBytes: l.bytes }));
   }
   unloadLoraAdapter(id: string): boolean {
     const l = this.loras.get(id);
@@ -2189,7 +2201,7 @@ export class Qwen3Engine {
     if (this.generating) throw Error('decoder: unloadLoraAdapter() cannot run while generate() is active');
     if (this.activeLora === id) this.setActiveLora(null);
     this.loraParked.delete(id);
-    for (const m of l.mods.values()) { this.vram.sub('weight', m.A.size + m.B.size); m.A.destroy(); m.B.destroy(); }
+    for (const g of l.sites.values()) { this.vram.sub('weight', g.A.size + g.B.size + g.tab.size); g.A.destroy(); g.B.destroy(); g.tab.destroy(); }
     this.loras.delete(id);
     // Prefix snapshots taken under this adapter can never match again: free them.
     this.prefixCache?.invalidateByScope(id);

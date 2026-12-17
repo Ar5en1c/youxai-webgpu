@@ -5,10 +5,12 @@
 Added
 - Unmerged LoRA hot-swap on the decoder engine: `loadLoraAdapter`, `setActiveLora`, `unloadLoraAdapter`, `getActiveLora`, `listLoraAdapters`. Reads PEFT adapters (F32, F16, BF16), targets q, k, v, o, gate, up and down projections plus `in_proj_qkv`, `in_proj_z` and `out_proj` on DeltaNet layers. With no adapter active no extra kernel runs. Prefix snapshots are scoped to the adapter that made them.
 - Live Chrome run on `Ternary-Bonsai-2-2B-Q2_0.gguf` with the adapters swapped in under 1 ms. Receipt: `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`.
+- LoRA kernels reworked: token and rank tiled A pass, transposed and token tiled B pass, and one dispatch pair per matmul input instead of per module. Fast tier decode overhead on Ternary-Bonsai-2-2B went from 17.6% to 13.8% (r8) and from 27.8% to 17.4% (r32); a cold 1,630 token r32 prefill went from 8.85 s to 5.08 s (plain 4.50 s).
+- LoRA on DeltaNet layers of models with fewer key than value heads (Qwen3.5-4B, 16 and 32): the adapter's value head blocks are re-ordered from the PEFT grouped order to the engine's tiled order at load.
 
 Known limits
-- gate and up adapters need a GGUF trunk. DeltaNet adapters on models with fewer key than value heads are rejected. An active adapter costs decode speed (19.1% with r8, 30.5% with r32 in the receipt run).
-- `portable-wg-f32` isn't bit exact run to run with this model, with or without an adapter.
+- gate and up adapters need a GGUF trunk. An active adapter costs decode speed (13.8% with r8, 17.4% with r32 on the fast tier in the receipt run).
+- The unequal head DeltaNet LoRA path has no live run on a real 4B model yet, only a CPU reference test.
 
 ## 0.2.0
 
