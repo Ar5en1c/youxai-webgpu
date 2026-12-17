@@ -205,7 +205,7 @@ await check('Q2 decode kernel is chosen for the 4B shapes and keeps the generic 
   const o = { type: GGML.Q2_0, C: 1, mode: 'store' as const, xf16: true, out16: false, reduce: 'subgroup' as const };
   assert(q2FastEligible(o) && ggmlGemvRowTile(o) > 1 && /q2f/.test(ggmlGemvName(o)), 'fast path at C=1');
   const o4 = { ...o, C: 4 };
-  assert(!/q2f/.test(ggmlGemvName(o4)) || ggmlGemvRowTile(o4) >= 1, 'C>1 name is defined');
+  assert(!q2FastEligible(o4) && !/q2f/.test(ggmlGemvName(o4)) && ggmlGemvRowTile(o4) === 1, 'C>1 falls back to generic');
   const f = typeFns(GGML.Q2_0, '', 'wq');
   assert(/unpack2x16float/.test(f) && />> *\(?\(?w & 3u\)? \* 8u\)?|\* 8u/.test(f), 'Q2_0 decoder text');
 });

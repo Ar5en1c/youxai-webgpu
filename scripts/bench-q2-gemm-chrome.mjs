@@ -39,9 +39,8 @@ const TOKENS = (process.env.TOKENS ?? '64').split(',').map(Number);
 const SHAPES = [['attn_qkv store 8192x2560', 'store', 8192, 2560], ['gate|up swiglu 9216x2560', 'swiglu', 9216, 2560], ['ffn_down add 2560x9216', 'add', 2560, 9216]];
 const out = [];
 for (const tier of ALL_TIERS.filter((t) => want.includes(t.name))) {
-  const r = await page.evaluate(async ({ tier, shapes, tokens, blk }) => {
+  const r = await page.evaluate(async ({ tier, shapes, tokens }) => {
     const dec = window.__dec;
-    for (const [k, v] of Object.entries(blk)) globalThis['__' + k] = v;
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     const dev = await adapter.requestDevice({ requiredFeatures: tier.feats.filter((f) => adapter.features.has(f)), requiredLimits: { maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize, maxBufferSize: adapter.limits.maxBufferSize } });
     const errs = []; dev.addEventListener('uncapturederror', (e) => errs.push(String(e.error?.message ?? e)));
@@ -57,7 +56,7 @@ for (const tier of ALL_TIERS.filter((t) => want.includes(t.name))) {
       const pu = dev.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       dev.queue.writeBuffer(pu, 0, dec.ggmlGemvParams({ rows: R, K, type: 42, xStride: K, dstStride: R, T }));
       const go = { type: 42, mode, xf16: tier.xf16, out16: mode === 'swiglu' && tier.xf16 };
-      const kernels = [['generic-tiled', dec.ggmlGemmWgsl(go), dec.ggmlGemmGrid(R, T, tier.xf16, mode)]];
+      const kernels = [['generic-tiled', dec.ggmlGemmWgsl(go), dec.ggmlGemmGrid(R, T, tier.xf16)]];
       for (const [name, code, grid] of kernels) {
         const p = dev.createComputePipeline({ layout: 'auto', compute: { module: dev.createShaderModule({ code }), entryPoint: 'main' } });
         const bg = dev.createBindGroup({ layout: p.getBindGroupLayout(0), entries: (w2 ? [w, w2, xb, db, pu] : [w, xb, db, pu]).map((b, k) => ({ binding: k, resource: { buffer: b } })) });

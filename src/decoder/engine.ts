@@ -136,8 +136,8 @@ export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: 
     oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * actBytes, x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes,
     h16: C * c.intermediate * actBytes, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
   };
-  // Hadamard-folded GGUFs (ternary Bonsai-2) rotate every matmul input into this buffer first.
-  if (c.rotBlock) raw.xrot = C * Math.max(c.hidden, c.intermediate, qd, H * 128) * actBytes;
+  // Hadamard-folded GGUFs (ternary Bonsai-2) rotate every matmul input (and f32 latent embeddings) into this buffer first.
+  if (c.rotBlock) raw.xrot = C * Math.max(c.hidden * 4, Math.max(c.hidden, c.intermediate, qd, H * 128) * actBytes);
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
   return out;
