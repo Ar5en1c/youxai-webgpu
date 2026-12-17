@@ -38,6 +38,7 @@ const AJV_FREE = new Set([
   'ggml-gemm-bias-qwen35',
   'q1-0-bonsai',
   'bonsai2-ternary',
+  'live-lora-hotswap',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

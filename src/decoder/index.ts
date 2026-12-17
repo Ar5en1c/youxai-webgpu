@@ -49,6 +49,14 @@ export {
   type LinearScoreHead,
 } from './scoreHead';
 
+// Unmerged LoRA hot-swap (src/decoder/lora.ts): Qwen3Engine.loadLoraAdapter / setActiveLora / unloadLoraAdapter / getActiveLora / listLoraAdapters over PEFT adapters.
+export {
+  parsePeftAdapter, createSyntheticLoraAdapter, exportPeftAdapter, readSafetensors, writeSafetensors, tensorToF32, loraModuleDims, loraLayerModules, loraScale, loraKey, loraStats, packLoraWeights, resolveLoraSource,
+  loraApplyRef, swigluLoraRef, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, LORA_WORKGROUP_BYTES, LORA_DENSE_MODULES, LORA_DELTA_MODULES,
+  type LoraSource, type LoraAdapterData, type LoraPair, type LoraKernelOpts, type LoraModuleName,
+} from './lora';
+export { verifyLoraKernels, type LoraSelfTestRow } from './gguf/loraSelftest';
+
 // Direct GGUF loading (src/decoder/gguf): standard Hugging Face `.gguf` files with no export step; the weights stay in GGML blocks on the GPU.
 import type { GgufSource } from './gguf/reader';
 import type { GgufLoadOptions } from './gguf/load';

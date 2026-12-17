@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Added
+- Unmerged LoRA hot-swap on the decoder engine: `loadLoraAdapter`, `setActiveLora`, `unloadLoraAdapter`, `getActiveLora`, `listLoraAdapters`. Reads PEFT adapters (F32, F16, BF16), targets q, k, v, o, gate, up and down projections plus `in_proj_qkv`, `in_proj_z` and `out_proj` on DeltaNet layers. With no adapter active no extra kernel runs. Prefix snapshots are scoped to the adapter that made them.
+- Live Chrome run on `Ternary-Bonsai-2-2B-Q2_0.gguf` with the adapters swapped in under 1 ms. Receipt: `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`.
+
+Known limits
+- gate and up adapters need a GGUF trunk. DeltaNet adapters on models with fewer key than value heads are rejected. An active adapter costs decode speed (19.1% with r8, 30.5% with r32 in the receipt run).
+- `portable-wg-f32` isn't bit exact run to run with this model, with or without an adapter.
+
 ## 0.2.0
 
 Added

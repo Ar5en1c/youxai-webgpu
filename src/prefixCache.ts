@@ -136,6 +136,11 @@ export interface PrefixSaveOptions {
   pinned?: boolean;
   /** Free a slot of the same tag and pinning that this one extends (default true). */
   supersede?: boolean;
+  /**
+   * An isolation scope (the decoder engine stores the active LoRA adapter id here). A slot matches, covers and is superseded only inside its own scope, so KV
+   * (and recurrent state) built under one adapter is never reused under another. Absent = the unscoped default every existing cache uses.
+   */
+  scope?: string;
 }
 
 export type PrefixSaveResult =
@@ -153,6 +158,8 @@ export interface PrefixMatchOptions {
   leaveTokens?: number;
   /** Look up without counting a hit or miss and without refreshing the slot's recency. */
   peek?: boolean;
+  /** Only slots saved with this exact scope (absent = only unscoped slots). */
+  scope?: string;
 }
 
 export interface PrefixMatch {
@@ -197,6 +204,7 @@ interface Slot<B> {
   tag: string | undefined;
   pinned: boolean;
   lastUsed: number;
+  scope: string | undefined;
 }
 
 function commonPrefix(a: Int32Array, b: readonly number[]): number {
@@ -268,6 +276,7 @@ export class PrefixKvCache<B> {
     let best: PrefixMatch | null = null;
     let bestUsed = -1;
     for (const slot of this.slots.values()) {
+      if (slot.scope !== options.scope) continue;
       const lcp = commonPrefix(slot.tokens, tokens);
       if (this.exactSlots && (lcp !== slot.tokens.length || slot.tokens.length > tokens.length - leave)) continue;
       let usable = partial && !this.exactSlots ? lcp : (lcp === slot.tokens.length ? lcp : 0);
@@ -300,6 +309,7 @@ export class PrefixKvCache<B> {
     if (n > this.layout.maxContext) return this.reject('too-long');
     // Already held as (a prefix of) a slot: reuse of it is exact, a second copy would be waste.
     for (const slot of this.slots.values()) {
+      if (slot.scope !== options.scope) continue;
       if ((this.exactSlots ? slot.tokens.length === n : slot.tokens.length >= n) && commonPrefix(slot.tokens, tokens) === n) {
         this.touch(slot.id);
         return { saved: false, reason: 'covered', slotId: slot.id };
@@ -313,7 +323,7 @@ export class PrefixKvCache<B> {
     if (supersede) {
       // A slot this one extends, with the same tag and pinning, holds nothing the new slot lacks.
       for (const slot of this.slots.values()) {
-        if (slot.tag === options.tag && slot.pinned === (options.pinned ?? false) && slot.tokens.length < n && commonPrefix(slot.tokens, tokens) === slot.tokens.length) removed.add(slot.id);
+        if (slot.scope === options.scope && slot.tag === options.tag && slot.pinned === (options.pinned ?? false) && slot.tokens.length < n && commonPrefix(slot.tokens, tokens) === slot.tokens.length) removed.add(slot.id);
       }
     }
     const lru = [...this.slots.values()].filter((s) => !s.pinned && !removed.has(s.id)).sort((a, b) => a.lastUsed - b.lastUsed);
@@ -350,7 +360,7 @@ export class PrefixKvCache<B> {
       throw error;
     }
     this.nextId += 1;
-    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick });
+    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick, scope: options.scope });
     this.bytesUsed += need;
     this.saves += 1;
     return { saved: true, slotId: id, tokens: n, bytes: need, evicted, superseded: [...removed] };
@@ -393,6 +403,16 @@ export class PrefixKvCache<B> {
     this.dropSlot(slotId);
     this.invalidations += 1;
     return true;
+  }
+
+  /** Drop every slot saved under `scope`. Returns how many. */
+  invalidateByScope(scope: string): number {
+    this.assertLive();
+    let n = 0;
+    for (const slot of [...this.slots.values()]) {
+      if (slot.scope === scope) { this.dropSlot(slot.id); this.invalidations += 1; n += 1; }
+    }
+    return n;
   }
 
   /** Drop every slot carrying `tag`, pinned or not. Returns how many. */

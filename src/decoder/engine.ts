@@ -35,6 +35,10 @@ import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, type GgmlGemmOpts } from './g
 import { type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
+import {
+  resolveLoraSource, loraKey, loraStats, packLoraWeights, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraLayerModules, loraModuleDims, isDeltaLayer,
+  type LoraSource, type LoraAdapterData,
+} from './lora';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
 import {
@@ -427,6 +431,10 @@ interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuff
 interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
   qkNorm: GPUBuffer; k: GPUBuffer; v: GPUBuffer }
 type HybridLayerW = DeltaLayerW | AttnLayerW;
+/** A weight matrix a LoRA can target: its layer, and the modules inside it with the output row offset each one adds into. */
+interface LoraSite { layer: number; kind: 'qkv' | 'proj' | 'o' | 'gateUp' | 'down'; mods: { mod: string; off: number; rows: number }[] }
+interface LoraGpuMod { A: GPUBuffer; B: GPUBuffer; r: number; inDim: number; outDim: number; scale: number }
+interface LoraGpu { id: string; mods: Map<string, LoraGpuMod>; bytes: number; params: number; gateUpLayers: Set<number>; r: number }
 type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
 /** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
 /** The native MTP head on the GPU: matrices in the engine's 4-bit g32 layout, its hot head (gathered from the tied table), its own f16 KV cache, scratch. */
@@ -654,6 +662,12 @@ export class Qwen3Engine {
   private rec: { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[] | null = null;
   private decodeDyn: { proU: GPUBuffer; pro: ArrayBuffer; attU: GPUBuffer; att: ArrayBuffer; grid: [number, number, number] } | null = null;
   /** Recorded passes by column count: C = 1 is the decode step, C > 1 a verify pass (all heads). */
+  /** Unmerged LoRA adapters on the GPU (lora.ts), the active id, the weight buffer -> layer / module map, the [T, r] and gate / up scratch, and the recorded decode passes parked per adapter. */
+  private loras = new Map<string, LoraGpu>();
+  private activeLora: string | null = null;
+  private loraSites = new Map<GPUBuffer, LoraSite>();
+  private loraScratch: { h: GPUBuffer; g: GPUBuffer | null; u: GPUBuffer | null } | null = null;
+  private loraParked = new Map<string, { passes: Qwen3Engine['passes']; rollOps: Qwen3Engine['rollOps']; passColDyn: Qwen3Engine['passColDyn'] }>();
   private passes = new Map<number, { ops: { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] }[]; dyn: NonNullable<Qwen3Engine['decodeDyn']> }>();
   private get decodeOps() { return (this.passes.get(1) ?? this.passes.get(1001))?.ops ?? null; }
   /** Weight buffers stored as signed bytes (a mixed precision export, meta down_bits '8': the down projections); every other matrix is 4 bit g32. */
@@ -1038,16 +1052,16 @@ export class Qwen3Engine {
   }
 
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
-  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean) {
+  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up') {
     const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
     // Hadamard-folded weights read the rotated activations; one rotation serves every folded matrix of this call (an unfolded part reads `x`).
     let xr: GPUBufferBinding | null = null;
-    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
+    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }, r0 = 0) => {
       // gate and up may be stored in different GGML types (a Q4_K gate with a Q6_K or F16 up); the up matrix then has its own row stride.
       const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, x, K, C, m.rot)) : x;
-      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0 }));
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0 }));
       this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
@@ -1058,6 +1072,10 @@ export class Qwen3Engine {
       let off = 0;
       for (const m of g.parts) { run(m, 'store', m.rows, off, false); off += m.rows; }
       if (off !== rows) throw Error(`decoder: q | k | v rows ${off} do not match ${rows}`);
+    } else if (part) {
+      // LoRA split path: one of gate | up as a plain store GEMV (its delta is added before the activation, see gateUpSplit).
+      if (g.gate.K !== K) throw Error('decoder: the gate | up matrices do not match the GEMV input');
+      if (part === 'gate') run(g.gate, 'store', rows, 0, false, undefined, g.gateRow0); else run(g.up, 'store', rows, 0, false, undefined, g.upRow0);
     } else {
       if (mode !== 'swiglu' || g.gate.K !== K) throw Error('decoder: the gate | up matrices are the swiglu GEMV');
       run(g.gate, 'swiglu', rows, 0, out16, { m: g.up, r0: g.gateRow0, r1: g.upRow0 });
@@ -1338,6 +1356,17 @@ export class Qwen3Engine {
    * f16 (the swiglu output, which only feeds the next GEMV).
    */
   private gemv(pass: GPUComputePassEncoder | null, role: 'qkv' | 'o' | 'gateUp' | 'down' | 'head', mode: GemvMode, w: [GPUBuffer, GPUBuffer],
+    x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16 = false) {
+    // LoRA off (the default): the call goes straight to the base GEMV, no extra kernel and no extra branch beyond this null test.
+    const site = this.activeLora !== null ? this.loraSites.get(w[0]) : undefined;
+    if (!site) { this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16); return; }
+    const ad = this.loras.get(this.activeLora!)!;
+    if (mode === 'swiglu' && site.kind === 'gateUp' && ad.gateUpLayers.has(site.layer)) { this.gateUpSplit(pass, ad, site, w, x, dst, rows, K, C, out16, false); return; }
+    this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16);
+    this.loraAdd(pass, ad, site, x, dst, rows, K, C);
+  }
+
+  private gemvBase(pass: GPUComputePassEncoder | null, role: 'qkv' | 'o' | 'gateUp' | 'down' | 'head', mode: GemvMode, w: [GPUBuffer, GPUBuffer],
     x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16 = false) {
     const gg = this.ggml.size ? this.ggml.get(w[0]) : undefined;
     if (gg) { this.gemvGgml(pass, gg, mode, x, dst, rows, K, C, out16); return; }
@@ -1874,9 +1903,9 @@ export class Qwen3Engine {
   private restoreBestSnapshot(ids: readonly number[], floor: number): number {
     const pc = this.prefixCache;
     if (!pc || ids.length <= 1) return 0;
-    const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1 });
+    const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1, scope: this.activeLora ?? undefined });
     if (!peek || peek.reuseTokens <= floor || !this.deltaSnaps.has(peek.slotId)) return 0;
-    const hit = pc.matchPrefix(ids, { leaveTokens: 1 });
+    const hit = pc.matchPrefix(ids, { leaveTokens: 1, scope: this.activeLora ?? undefined });
     if (!hit || hit.reuseTokens <= floor) return 0;
     const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
     this.restoreDeltaState(hit.slotId);
@@ -1963,10 +1992,16 @@ export class Qwen3Engine {
       this.dispatch(pass, cast, normW ? [x, this.bufs.x16, this.uniform(cu), normW] : [x, this.bufs.x16, this.uniform(cu)], [T, 1, 1]);
       xin = this.bufs.x16;
     }
-    if (gg) { this.gemmGgml(pass, gg, mode, xin, dst, rows, K, T, out16); return; }
-    if (o.w8 && !o.blk) throw Error('decoder: 8 bit weights need the blocked GEMM (gemm.blk)');
-    const p = this.pipe(gemmName(o), () => gemmWgsl(o, this.hasF16));
-    this.dispatch(pass, p, [w[0], w[1], xin, dst, this.uniform(gemmParams(rows, K, T))], gemmDispatch(o, rows, T));
+    const site = this.activeLora !== null ? this.loraSites.get(w[0]) : undefined;
+    const ad = site ? this.loras.get(this.activeLora!)! : null;
+    if (site && ad && mode === 'swiglu' && site.kind === 'gateUp' && ad.gateUpLayers.has(site.layer)) { this.gateUpSplit(pass, ad, site, w, { buffer: xin }, { buffer: dst }, rows, K, T, out16, true); return; }
+    if (gg) this.gemmGgml(pass, gg, mode, xin, dst, rows, K, T, out16);
+    else {
+      if (o.w8 && !o.blk) throw Error('decoder: 8 bit weights need the blocked GEMM (gemm.blk)');
+      const p = this.pipe(gemmName(o), () => gemmWgsl(o, this.hasF16));
+      this.dispatch(pass, p, [w[0], w[1], xin, dst, this.uniform(gemmParams(rows, K, T))], gemmDispatch(o, rows, T));
+    }
+    if (site && ad) this.loraAdd(pass, ad, site, { buffer: xin }, { buffer: dst }, rows, K, T);
   }
 
   /** qkv[t, r] += bias[r] for a layer that has a q | k | v bias (qwen2 GGUF); a no-op otherwise. */
@@ -1976,13 +2011,13 @@ export class Qwen3Engine {
   }
 
   /** Prefill GEMM over GGUF weights (gguf/gemm.ts): `x16` holds T rows of K activations (f16, or f32 on the f32 tier). */
-  private gemmGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x16: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number, out16: boolean) {
+  private gemmGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x16: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number, out16: boolean, part?: 'gate' | 'up') {
     let xr: GPUBufferBinding | null = null;
-    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }) => {
+    const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }, r0 = 0) => {
       const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16 };
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, { buffer: x16 }, K, T, m.rot)) : x16;
-      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : 0, rowOff1: up ? up.r1 : 0, T }));
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0, T }));
       this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16));
     };
     if (g.kind === 'mat') {
@@ -1993,10 +2028,173 @@ export class Qwen3Engine {
       let off = 0;
       for (const m of g.parts) { run(m, 'store', m.rows, off, false); off += m.rows; }
       if (off !== rows) throw Error(`decoder: q | k | v rows ${off} do not match ${rows}`);
+    } else if (part) {
+      if (g.gate.K !== K) throw Error('decoder: the gate | up matrices do not match the GEMM input');
+      if (part === 'gate') run(g.gate, 'store', rows, 0, false, undefined, g.gateRow0); else run(g.up, 'store', rows, 0, false, undefined, g.upRow0);
     } else {
       if (mode !== 'swiglu' || g.gate.K !== K) throw Error('decoder: the gate | up matrices are the swiglu GEMM');
       run(g.gate, 'swiglu', rows, 0, out16, { m: g.up, r0: g.gateRow0, r1: g.upRow0 });
     }
+  }
+
+  // -------------------------------------------------------------------------------- unmerged LoRA hot-swap (lora.ts)
+  /** Map every LoRA-targetable weight matrix (by its GPU buffer) to its layer and the modules inside it. Built once, on the first adapter load. */
+  private buildLoraSites(): void {
+    if (this.loraSites.size) return;
+    const c = this.cfg, qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim;
+    if (this.hy) {
+      const H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H, CH = (2 * Hk + H) * 128, HD = H * 128;
+      for (const [li, L] of this.hl.entries()) {
+        if (L.kind === 'delta') {
+          this.loraSites.set(L.proj[0], { layer: li, kind: 'proj', mods: [{ mod: 'in_proj_qkv', off: 0, rows: CH }, { mod: 'in_proj_z', off: CH, rows: HD }] });
+          this.loraSites.set(L.o[0], { layer: li, kind: 'o', mods: [{ mod: 'out_proj', off: 0, rows: c.hidden }] });
+        } else {
+          const q = c.hybrid!.attnOutputGate ? 2 * qd : qd;
+          this.loraSites.set(L.qkv[0], { layer: li, kind: 'qkv', mods: [{ mod: 'q_proj', off: 0, rows: q }, { mod: 'k_proj', off: q, rows: kvd }, { mod: 'v_proj', off: q + kvd, rows: kvd }] });
+          this.loraSites.set(L.o[0], { layer: li, kind: 'o', mods: [{ mod: 'o_proj', off: 0, rows: c.hidden }] });
+        }
+        this.loraSites.set(L.gateUp[0], { layer: li, kind: 'gateUp', mods: [{ mod: 'gate_proj', off: 0, rows: c.intermediate }, { mod: 'up_proj', off: 0, rows: c.intermediate }] });
+        this.loraSites.set(L.down[0], { layer: li, kind: 'down', mods: [{ mod: 'down_proj', off: 0, rows: c.hidden }] });
+      }
+    } else {
+      for (const [li, L] of this.layers.entries()) {
+        this.loraSites.set(L.qkv[0], { layer: li, kind: 'qkv', mods: [{ mod: 'q_proj', off: 0, rows: qd }, { mod: 'k_proj', off: qd, rows: kvd }, { mod: 'v_proj', off: qd + kvd, rows: kvd }] });
+        this.loraSites.set(L.o[0], { layer: li, kind: 'o', mods: [{ mod: 'o_proj', off: 0, rows: c.hidden }] });
+        this.loraSites.set(L.gateUp[0], { layer: li, kind: 'gateUp', mods: [{ mod: 'gate_proj', off: 0, rows: c.intermediate }, { mod: 'up_proj', off: 0, rows: c.intermediate }] });
+        this.loraSites.set(L.down[0], { layer: li, kind: 'down', mods: [{ mod: 'down_proj', off: 0, rows: c.hidden }] });
+      }
+    }
+  }
+
+  /** y[t, off + o] += scale * B (A x[t]) for every module of `site` the active adapter has. `x` is the matmul's own (unrotated) input, `dst` the matmul's output rows of `dstStride`. */
+  private loraAdd(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, x: GPUBufferBinding, dst: GPUBufferBinding, dstStride: number, K: number, T: number, only?: string) {
+    const f16 = this.hasF16, h = this.loraScratch!.h;
+    for (const m of site.mods) {
+      if (only && m.mod !== only) continue;
+      const g = ad.mods.get(loraKey(site.layer, m.mod));
+      if (!g) continue;
+      if (g.inDim !== K) throw Error(`decoder: LoRA ${ad.id} ${m.mod} of layer ${site.layer} reads ${g.inDim} inputs, the matmul has ${K}`);
+      this.dispatch(pass, this.pipe(loraName('down', f16), () => loraDownWgsl({ f16 })), [g.A, x, h, this.uniform(loraDownParams(K, g.r, T, K))], loraDownGrid(g.r, T));
+      this.dispatch(pass, this.pipe(loraName('up', f16), () => loraUpWgsl({ f16 })), [g.B, h, dst, this.uniform(loraUpParams(m.rows, g.r, T, dstStride, m.off, g.scale))], loraUpGrid(m.rows, T));
+    }
+  }
+
+  /** The LoRA SwiGLU: when an active adapter targets gate_proj or up_proj of this layer, the delta has to land BEFORE silu(gate) * up, which the fused swiglu GEMV cannot do. gate and up each run as a
+   *  store matmul into f32 scratch, take their deltas, then one silu-mul kernel writes the same f16 (or f32) activation the fused kernel would have. Layers the adapter leaves alone keep the fused kernel. */
+  private gateUpSplit(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, w: [GPUBuffer, GPUBuffer], x: GPUBufferBinding, dst: GPUBufferBinding, I: number, K: number, T: number, out16: boolean, gemm: boolean) {
+    const gg = this.ggml.get(w[0]), sc = this.loraScratch;
+    if (!gg || gg.kind !== 'gu2' || !sc || !sc.g || !sc.u) throw Error('decoder: a LoRA on gate_proj or up_proj needs a GGUF trunk (the split SwiGLU reads the gate and up matrices separately)');
+    for (const [part, buf, mod] of [['gate', sc.g, 'gate_proj'], ['up', sc.u, 'up_proj']] as const) {
+      if (gemm) this.gemmGgml(pass, gg, 'store', x.buffer, buf, I, K, T, false, part);
+      else this.gemvGgml(pass, gg, 'store', x, { buffer: buf }, I, K, T, false, part);
+      this.loraAdd(pass, ad, site, x, { buffer: buf }, I, K, T, mod);
+    }
+    const o16 = out16 && this.hasF16;
+    this.dispatch(pass, this.pipe(loraName('silumul', o16), () => loraSiluMulWgsl(o16)), [sc.g, sc.u, dst, this.uniform(new Uint32Array([T * I, 0, 0, 0]).buffer)], [Math.ceil((T * I) / 256), 1, 1]);
+  }
+
+  /**
+   * Upload an unmerged LoRA adapter next to the frozen trunk. `source` is parsed PEFT data, in-memory adapter_config.json + adapter_model.safetensors, or URLs of both; weights go to the GPU as f16
+   * (f32 on portable-wg-f32). The trunk is not touched and nothing is recompiled; the adapter becomes active only through setActiveLora(id).
+   * Targets: q/k/v/o/gate/up/down_proj on dense and attention layers; in_proj_qkv, in_proj_z, out_proj on Gated DeltaNet layers. A gate_proj / up_proj target needs a GGUF trunk.
+   */
+  async loadLoraAdapter(id: string, source: LoraSource): Promise<{ id: string; r: number; modules: number; params: number; gpuBytes: number; scaleExample: number }> {
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    if (typeof id !== 'string' || id === '') throw Error('decoder: a LoRA adapter id is a non-empty string');
+    if (this.loras.has(id)) throw Error(`decoder: LoRA adapter '${id}' is already loaded; unloadLoraAdapter('${id}') first`);
+    if (this.generating) throw Error('decoder: loadLoraAdapter() cannot run while generate() is active');
+    const data: LoraAdapterData = await resolveLoraSource(source, this.cfg);
+    const c = this.cfg, hy = c.hybrid;
+    if (data.modules.size === 0) throw Error('decoder: the LoRA adapter has no modules');
+    let gateUpLayers = new Set<number>();
+    for (const [key, p] of data.modules) {
+      const li = Number(key.slice(0, key.indexOf('.'))), mod = key.slice(key.indexOf('.') + 1);
+      const d = loraModuleDims(c, li, mod);
+      if (!d) throw Error(`decoder: LoRA module ${key} does not exist in this model`);
+      if (p.inDim !== d.inDim || p.outDim !== d.outDim) throw Error(`decoder: LoRA ${key} is ${p.inDim} -> ${p.outDim}, the model's ${mod} is ${d.inDim} -> ${d.outDim}`);
+      if (p.inDim % 2) throw Error(`decoder: LoRA ${key} has an odd input width ${p.inDim}`);
+      if (hy && isDeltaLayer(c, li) && (hy.keyHeads ?? hy.deltaHeads) !== hy.deltaHeads && (mod === 'in_proj_qkv' || mod === 'in_proj_z' || mod === 'out_proj')) {
+        throw Error(`decoder: LoRA on a DeltaNet layer (${key}) needs equal key and value heads; this model has ${hy.keyHeads} key and ${hy.deltaHeads} value heads, whose rows the GGUF reorders`);
+      }
+      if (mod === 'gate_proj' || mod === 'up_proj') {
+        if (!this.ggml.size) throw Error(`decoder: LoRA ${key} targets the MLP gate / up projection, which needs a GGUF trunk (the g32 fused SwiGLU GEMV cannot take a pre-activation delta)`);
+        gateUpLayers.add(li);
+      }
+    }
+    this.buildLoraSites();
+    const f16 = this.hasF16, st = loraStats(data, f16), usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
+    const mods = new Map<string, LoraGpuMod>();
+    const owned: GPUBuffer[] = [];
+    const up = (label: string, v: Float32Array): GPUBuffer => {
+      const bytes = packLoraWeights(v, f16), size = Math.max(16, Math.ceil(bytes.length / 4) * 4);
+      const b = this.buf('weight', { label, size, usage });
+      owned.push(b);
+      const padded = new Uint8Array(size); padded.set(bytes);
+      this.device.queue.writeBuffer(b, 0, padded);
+      return b;
+    };
+    for (const [key, p] of data.modules) mods.set(key, { A: up(`lora.${id}.${key}.A`, p.A), B: up(`lora.${id}.${key}.B`, p.B), r: p.r, inDim: p.inDim, outDim: p.outDim, scale: p.scale });
+    // Shared scratch: h [maxCols, r] (grown when a wider adapter arrives) and, for gate / up adapters, the f32 gate and up rows.
+    const needH = Math.max(16, this.maxCols * data.r * 4), needGU = gateUpLayers.size ? this.maxCols * c.intermediate * 4 : 0;
+    const sc = this.loraScratch;
+    if (!sc || sc.h.size < needH || (needGU && !sc.g)) {
+      const grow = !sc || sc.h.size < needH;
+      const sto = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+      const h = grow ? this.buf('activation', { label: 'lora-h', size: needH, usage: sto }) : sc!.h;
+      const g = sc?.g ?? (needGU ? this.buf('activation', { label: 'lora-gate', size: needGU, usage: sto }) : null);
+      const u = sc?.u ?? (needGU ? this.buf('activation', { label: 'lora-up', size: needGU, usage: sto }) : null);
+      if (grow && sc) { this.vram.sub('activation', sc.h.size); sc.h.destroy(); this.invalidateLoraRecordings(); }
+      this.loraScratch = { h, g, u };
+    }
+    let bytes = 0; for (const b of owned) bytes += b.size;
+    this.loras.set(id, { id, mods, bytes, params: st.params, gateUpLayers, r: data.r });
+    const first = data.modules.values().next().value!;
+    return { id, r: data.r, modules: data.modules.size, params: st.params, gpuBytes: bytes, scaleExample: first.scale };
+  }
+
+  /** Recorded decode passes bake bind groups that point at the scratch buffers; drop every parked recording (only needed when a scratch buffer is replaced). */
+  private invalidateLoraRecordings(): void {
+    this.passes = new Map(); this.rollOps = new Map(); this.passColDyn = new Map(); this.loraParked.clear();
+    this.releaseGres(); this.mtpChain = null;
+  }
+
+  /**
+   * Make adapter `id` the active one (null: the plain trunk, bit-exact with an engine that never loaded an adapter). A pointer swap plus the live-state reset: the first decode step per
+   * (adapter, pass shape) records its dispatches once, then they are parked and restored by later swaps. The live KV / recurrent state belongs to the previous adapter, so it is dropped here
+   * (a hybrid's DeltaNet state is zeroed lazily by the next generate / reset), and prefix snapshots carry their adapter id, so they never cross adapters.
+   */
+  setActiveLora(id: string | null): void {
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    if (id !== null && !this.loras.has(id)) throw Error(`decoder: LoRA adapter '${id}' is not loaded`);
+    if (id === this.activeLora) return;
+    if (this.generating) throw Error('decoder: setActiveLora() cannot run while generate() is active');
+    this.loraParked.set(this.activeLora ?? '', { passes: this.passes, rollOps: this.rollOps, passColDyn: this.passColDyn });
+    const next = this.loraParked.get(id ?? '');
+    this.loraParked.delete(id ?? '');
+    this.passes = next?.passes ?? new Map(); this.rollOps = next?.rollOps ?? new Map(); this.passColDyn = next?.passColDyn ?? new Map();
+    this.activeLora = id;
+    this.releaseGres(); this.mtpChain = null;
+    this.pos = 0; this.cached.length = 0; this.ropeOff = 0;
+    this.discardPendingDelta();
+  }
+  getActiveLora(): string | null { return this.activeLora; }
+  listLoraAdapters(): string[] { return [...this.loras.keys()]; }
+  /** Adapter ids with their rank, module count, parameters and GPU bytes. */
+  loraAdapterInfo(): { id: string; r: number; modules: number; params: number; gpuBytes: number }[] {
+    return [...this.loras.values()].map((l) => ({ id: l.id, r: l.r, modules: l.mods.size, params: l.params, gpuBytes: l.bytes }));
+  }
+  unloadLoraAdapter(id: string): boolean {
+    const l = this.loras.get(id);
+    if (!l) return false;
+    if (this.generating) throw Error('decoder: unloadLoraAdapter() cannot run while generate() is active');
+    if (this.activeLora === id) this.setActiveLora(null);
+    this.loraParked.delete(id);
+    for (const m of l.mods.values()) { this.vram.sub('weight', m.A.size + m.B.size); m.A.destroy(); m.B.destroy(); }
+    this.loras.delete(id);
+    // Prefix snapshots taken under this adapter can never match again: free them.
+    this.prefixCache?.invalidateByScope(id);
+    this.reconcileDeltaSnaps();
+    return true;
   }
 
   private async submitAndReadId(enc: GPUCommandEncoder): Promise<number> {
@@ -2073,9 +2271,9 @@ export class Qwen3Engine {
     for (let i = 0; i < live; i++) this.cached[i] = prompt[i] ?? -1;
     const pc = this.prefixCache;
     if (pc && prompt.length > 1 && live < prompt.length - 1) {
-      const peek = pc.matchPrefix(prompt, { peek: true, leaveTokens: 1 });
+      const peek = pc.matchPrefix(prompt, { peek: true, leaveTokens: 1, scope: this.activeLora ?? undefined });
       if (peek && peek.reuseTokens > live) {
-        const hit = pc.matchPrefix(prompt, { leaveTokens: 1 });
+        const hit = pc.matchPrefix(prompt, { leaveTokens: 1, scope: this.activeLora ?? undefined });
         if (hit && hit.reuseTokens > live) {
           const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
           this.pos = restored.restored;
@@ -2116,7 +2314,7 @@ export class Qwen3Engine {
     const scoped = typeof d.pushErrorScope === 'function';
     if (scoped) d.pushErrorScope('out-of-memory');
     let result: PrefixSaveResult;
-    try { result = pc.savePrefix(ids, undefined, options); } catch (e) { if (scoped) d.popErrorScope().catch(() => {}); throw e; }
+    try { result = pc.savePrefix(ids, undefined, this.activeLora === null ? options : { ...options, scope: this.activeLora }); } catch (e) { if (scoped) d.popErrorScope().catch(() => {}); throw e; }
     if (scoped) {
       d.popErrorScope().then((oom) => {
         if (oom && result.saved && this.prefixCache === pc) { try { pc.invalidate(result.slotId); } catch { /* disposed meanwhile */ } }
@@ -2164,9 +2362,9 @@ export class Qwen3Engine {
     const lim = Math.min(live.length, ids.length - 1);
     while (liveReuse < lim && live[liveReuse] === ids[liveReuse]) liveReuse++;
     if (ids.length > 1) {
-      const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1 });
+      const peek = pc.matchPrefix(ids, { peek: true, leaveTokens: 1, scope: this.activeLora ?? undefined });
       if (peek && peek.reuseTokens > liveReuse) {
-        const hit = pc.matchPrefix(ids, { leaveTokens: 1 });
+        const hit = pc.matchPrefix(ids, { leaveTokens: 1, scope: this.activeLora ?? undefined });
         if (hit && hit.reuseTokens > liveReuse) {
           const restored = pc.restorePrefix(hit.slotId, undefined, hit.reuseTokens);
           this.pos = restored.restored;

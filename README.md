@@ -53,6 +53,14 @@ The engine picks a kernel tier from the adapter: `fast-sg32-f16` (32 lane subgro
 
 Verified live with no overrides on Apple M1 (Metal), Windows 11 on an RTX 5070 (D3D12) and the SwiftShader CPU adapter, which routed itself to `portable-wg-f32` and produced 6 of 6 tokens identical to the RTX run. Caveats: no real Intel or AMD GPU was available, and `portable-wg-f32` can diverge from the f16 tiers on a near tie (Apply-2B matched on 9 of 10 prompts in the first M1 run). Receipt: [`PORTABLE_WGSL_TIER_RECEIPT.md`](PORTABLE_WGSL_TIER_RECEIPT.md).
 
+### 5. Live LoRA hot-swap on one frozen trunk
+
+`loadLoraAdapter(id, source)`, `setActiveLora(id | null)`, `unloadLoraAdapter(id)`, `getActiveLora()` and `listLoraAdapters()` keep one quantized trunk on the GPU and switch between small unmerged PEFT adapters (`adapter_config.json` plus `adapter_model.safetensors`, F32, F16 or BF16). The trunk never reloads. The adapter adds `scale * B (A x)` after each targeted matmul, reading the unrotated input, so an adapter trained on unpacked weights works on the Hadamard rotated Bonsai-2 files too.
+
+I ran it live on `Ternary-Bonsai-2-2B-Q2_0.gguf` (546,689,504 bytes) in Chrome on an Apple M1, with a rank 8 and a rank 32 synthetic adapter (15.6 MB and 62.5 MB on the GPU). The largest single swap call was 0.1 ms, which is the timer's resolution. After null, r8, r32, null the plain trunk gave the same tokens and the same SHA-256 of the raw logits as the first run on both f16 tiers. The 12 prompts still match `llama-server` token for token on all three tiers, with 0 WASM calls.
+
+It costs speed while an adapter is active. Plain decode was 31.32 tok/s in that run, 25.33 with r8 and 21.78 with r32. On a shared machine the same build measured 30.3 to 36.2 tok/s plain across three runs. Adapters are synthetic, so this tests the machinery and says nothing about trained quality. On `portable-wg-f32` the trunk itself isn't bit exact from run to run, and that happens on the v0.2.0 code too. Details and raw numbers: [`LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`](LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md).
+
 Full list of changes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Native MTP drafter (Apple M1, Chrome 158)
