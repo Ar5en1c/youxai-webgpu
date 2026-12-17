@@ -9,7 +9,7 @@
 import {
   GGML, GGML_TYPES, GPU_QUANTS, dequantTensor, repackForGpu, ggufF32ToF16, ggufF16ToF32, rowBytes, randomBlocks, gpuQuant, ggufToConfig, verifyGgmlKernels,
 } from '../../src/decoder';
-import { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlGemvName, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, typeFns, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlGemvName, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, typeFns, type GgmlMode } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl, ggmlGemmSharedBytes } from '../../src/decoder/gguf/gemm';
 import type { GgufFile, GgufTensorInfo } from '../../src/decoder';
 
@@ -180,6 +180,10 @@ export async function main(): Promise<number> {
     assert(ggmlGemvWgsl({ type: GGML.Q1_0, type2: GGML.Q1_0, C: 1, mode: 'swiglu', xf16: false, reduce: 'workgroup' }).includes('var<workgroup> SG:'), 'Q1_0 + Q1_0 swiglu takes the fast path');
     const nm = (o: Parameters<typeof ggmlGemvName>[0]) => ggmlGemvName(o);
     assert(nm({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }) !== nm({ type: GGML.Q1_0, C: 2, mode: 'store', xf16: true, reduce: 'workgroup' }) && nm({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }).includes('q1f'), 'pipeline names differ');
+    const mustThrow = (fn: () => unknown, label: string) => { let ok = false; try { fn(); } catch { ok = true; } assert(ok, label); };
+    mustThrow(() => ggmlQ1GemvWgsl({ type: GGML.Q1_0, type2: GGML.Q4_K, C: 1, mode: 'swiglu', xf16: true, out16: true, reduce: 'workgroup' }, { R: 4 }), 'direct ggmlQ1GemvWgsl rejects mixed swiglu');
+    mustThrow(() => ggmlQ1GemvWgsl({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }, { R: 0 }), 'direct ggmlQ1GemvWgsl rejects R < 1');
+    mustThrow(() => ggmlQ1GemvWgsl({ type: GGML.Q1_0, C: 1, mode: 'store', xf16: true, reduce: 'workgroup' }, { R: 2.5 }), 'direct ggmlQ1GemvWgsl rejects non-integer R');
   });
 
   await check('Q1_0 fast path index math (CPU mirror): partial last row tile (rows % R != 0), clamped reads, guarded writes, 2D grid fold, table dot equals the dequantized dot', () => {

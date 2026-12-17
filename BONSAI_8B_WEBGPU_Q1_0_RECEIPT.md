@@ -21,18 +21,20 @@ The file declares `rope.scaling.type = yarn`, factor 4, original context 16384, 
 
 ## Offline gates
 
-`npm run typecheck && npm test` pass (15 suites). New suite `q1-0-bonsai` has 10 checks:
+`npm run typecheck && npm test` pass (15 suites). New suite `q1-0-bonsai` has 12 checks:
 
 1. Hand computed block (bytes `0b10110001`, `0xff`, `0x00`, `0x80` at the end) against an independent byte and bit loop of `dequantize_row_q1_0`, plus random blocks.
 2. Quantizer round trip: `d = mean|x|`, sign bit for `x >= 0`, dequantizes to `+-d` exactly.
 3. Geometry (id 41, 128 / 18 B / 5 words, `rowBytes`, refusal of a row that is not a multiple of 128) and the 18 to 20 B repack byte positions.
-4. A CPU mirror of the WGSL index math (`(u >> 2) * 5`, `u & 3`, word `1 + j`, bit `4w + k`) equals the ggml-order dequantizer for 5 rows.
+4. A CPU mirror of the generic WGSL index math (`(u >> 2) * 5`, `u & 3`, word `1 + j`, bit `4w + k`) equals the ggml-order dequantizer for 5 rows.
 5. `unitWord` / `unitSub` text for Q1_0, the `U` variants, and unchanged text for Q4_0, Q4_K and F16; both pairs present in the GEMV and the GEMM for `[Q1_0, Q4_K]`, `[Q4_0, Q1_0]`, `[Q1_0, F16]`, `[Q4_K, Q1_0]`.
 6. Three tier text sweep (GEMV store, add, swiglu for C = 1, 2, 4, 8, the GEMM, the embed): zero `subgroup*` on portable-wg-f16, zero `f16` and zero `subgroup*` on portable-wg-f32, `subgroupAdd` on the fast tier, workgroup memory at most 16,384 B and equal to `ggmlGemmSharedBytes`.
-7. Bonsai shapes: head params, 2D fold `50,557 x 3` workgroups for 151,669 rows, head buffer 97,068,160 B (under 128 MiB), u32 index bound.
-8. `ModelConfig`: qwen3, 36 layers, hidden 4096, ffn 12288, 32 / 8 heads, head_dim 128, QK-norm, untied head, vocab 151,669.
-9. YaRN inverse frequencies and mscale against an independent restatement of the C code.
-10. `verifyGgmlKernels` with a recording mock device covers Q1_0 (GEMV store / add / swiglu, GEMM store / add / swiglu, embed) and the 5 mixed Q1_0 pairs on all three tiers.
+7. Q1_0 decode fast path (`C == 1` only, `R = 8` store/add, `R = 4` swiglu, 16-entry nibble table, hoisted per-word scale, clamped reads, guarded writes, unchanged generic text for `C > 1`, mixed pairs and other types, plus direct `ggmlQ1GemvWgsl` input guards).
+8. CPU mirror of the Q1_0 fast path index math: partial last row tiles (`rows % R != 0`), clamped reads, guarded writes, 2D grid fold, nibble table dot equals the dequantized dot.
+9. Bonsai shapes: head params, 2D fold `50,557 x 3` workgroups for 151,669 rows, head buffer 97,068,160 B (under 128 MiB), u32 index bound.
+10. `ModelConfig`: qwen3, 36 layers, hidden 4096, ffn 12288, 32 / 8 heads, head_dim 128, QK-norm, untied head, vocab 151,669.
+11. YaRN inverse frequencies and mscale against an independent restatement of the C code.
+12. `verifyGgmlKernels` with a recording mock device covers Q1_0 (GEMV store / add / swiglu, GEMM store / add / swiglu, embed) and the 5 mixed Q1_0 pairs on all three tiers.
 
 The two older suites now include Q1_0 in their type sweeps (`universal-gguf-small-models` 16 checks, `ggml-gemm-bias-qwen35` 14 checks).
 
@@ -96,25 +98,28 @@ After the first run: the temporary folder with the three GGUF files and the bund
 
 ## Q1_0 decode kernel (C == 1)
 
-Why the generic kernel was slow: a 128-weight Q1_0 block is 20 B but its 128 f16 activations are 256 B, and the generic kernel decoded every weight with shifts, masks and int to float converts plus an affine, one output row per 32-lane workgroup. A test kernel that kept the activation loads and the dot products but used a one-op decode (`f32(word >> i)`) ran at the memory roofline on M1 (58 GB/s, same as a plain u32 read), while the honest decode ran at 22 GB/s. So the limit was decode ALU, about 4 scalar ops per weight, not activation fetch.
+Why the generic kernel was slow: a 128-weight Q1_0 block is 20 B but its 128 f16 activations are 256 B, and the generic kernel decoded every weight with shifts, masks and int to float converts plus an affine, one output row per 32-lane workgroup. On the head shape (`151,669 x 4,096`, `fast-sg32-f16`), the generic kernel measured far below the plain coalesced u32 read roofline in `q1Micro` (M1 busy-host `11.2` vs `30.4 GB/s`; RTX 5070 `41.0` vs `501.0 GB/s` at `wg256` / `304.5 GB/s` at `wg32`), and exploratory one-op decode probes closed that gap, showing the limit was per-weight decode ALU rather than activation fetch.
 
 What the new path in `src/decoder/gguf/wgsl.ts` does (`ggmlQ1GemvWgsl`, used for Q1_0 with C == 1, and for a swiglu pair only when both matrices are Q1_0):
 
 - 8 output rows per workgroup for store and add, 4 for swiglu. A lane loads its 8 activation vec4 once and reuses them for every row.
-- Four sign bits per step come from a 16 entry `vec4<f32>` table of (+-1, +-1, +-1, +-1) in workgroup memory (256 B, filled by 16 lanes behind one uniform barrier). The same table in a `var<private>` array was 1.8x slower on M1 (26 vs 45 GB/s on the head); shift and mask decode and a sign-bit XOR decode were also slower.
+- Four sign bits per step come from a 16 entry `vec4<f32>` table of (+-1, +-1, +-1, +-1) in workgroup memory (256 B, filled by 16 lanes behind one uniform barrier). Exploratory alternatives (a `var<private>` table, shift and mask decode, and sign-bit XOR decode) all measured slower on M1 during tuning.
 - The unscaled sign dot of a 32-weight word is multiplied by the block scale once; there is no `- sc.z` term.
 - The 4 words of a block are read by 4 adjacent lanes, so a block's activations are 512 B contiguous. One lane per whole block was measured and was slower (activation loads stride 256 B between lanes).
 - Rows are clamped (`min(r, rows - 1)`) for weight reads and writes are guarded (`r < rows`), so `rows % R != 0` and the 151,669 row head are exact. The grid is `ggmlGemvGrid(ceil(rows / R))`; 151,669 rows is 18,959 groups of 8, a 1D grid (the 2D fold still applies past 65,535 groups).
-- Accumulation stays f32 on every tier (f16 activations are widened on load). An f16 `dot` was not tried: the f32 path already meets the 2e-3 bound with room (worst error 4.65e-4 on f16 tiers, 4.91e-7 on f32), and the decode, not the multiply add, was the cost. Tier hygiene is unchanged: portable-wg-f16 has no `subgroup*`, portable-wg-f32 has no `f16` and no `subgroup*`, and shared memory is `256 + 32 * accumulators * 4` bytes on the portable tiers (at most 1,280 B) and 256 B on the subgroup tier, far under 16,384 B.
+- Accumulation stays f32 on every tier (f16 activations are widened on load). An f16 `dot` was not tried: the f32 path already meets the 2e-3 bound with room (worst Q1_0 relative error 4.12e-4 on both f16 tiers on both GPUs, 5.22e-7 on M1 f32, and 5.97e-7 on RTX 5070 f32; for C == 1 Q1_0 GEMV alone on M1, 2.97e-4 on f16 tiers and 1.30e-7 on f32), and the decode, not the multiply add, was the cost. Tier hygiene is unchanged: portable-wg-f16 has no `subgroup*`, portable-wg-f32 has no `f16` and no `subgroup*`, and shared memory is `256 + 32 * accumulators * 4` bytes on the portable tiers (at most 1,280 B) and 256 B on the subgroup tier, far under 16,384 B.
 - Unchanged: C > 1, mixed gate | up pairs, GEMM prefill, embed, and every other type (the test pins their text byte for byte to the generic kernel).
 
-Micro benchmark (`scripts/bench-q1-gemv-chrome.mjs`, random weights, 8 rotating buffers, weight bytes over time), fast-sg32-f16, quiet M1 run for the head shape 151,669 x 4,096: generic 21.8 GB/s, 4 rows 36.2, 8 rows 45.4 (workgroup table). RTX 5070 head: generic 38.8 GB/s, R = 4 96.5, R = 8 141.2; gate | up swiglu 71.8, 143.6, 169.1. The rows per workgroup were chosen on M1: R = 8 is fastest for store and add on both GPUs; for swiglu R = 4 is fastest on M1 (43.9 vs 33.0 GB/s) while R = 8 is faster on the RTX 5070 (169 vs 144 GB/s), so the shared default is 4. R = 16 spills on both (swiglu 5 to 6 GB/s). Full tables per tier are in both receipts under `q1Micro`.
+Micro benchmark (`scripts/bench-q1-gemv-chrome.mjs`, random weights, up to 8 rotating buffers, weight bytes over time), `fast-sg32-f16`, matching `q1Micro` in both receipts:
+- **Apple M1 (`bonsai_8b_q1_0_m1_receipt.json`, load avg 2.3):** head (`151,669 x 4,096`) roofline `30.4 GB/s` (`wg256`), generic `11.2`, `R = 4` `18.3`, `R = 8` `25.9 GB/s` (`q1MicroNote` also records an earlier quiet-host head probe: generic `21.8` vs `R = 8` `45.4 GB/s`); gate | up `swiglu` (`12,288 x 4,096`) generic `10.0`, `R = 4` `22.7`, `R = 8` `18.9 GB/s`; `ffn_down` `add` (`4,096 x 12,288`) generic `12.0`, `R = 4` `18.1`, `R = 8` `22.4 GB/s`.
+- **RTX 5070 (`universal_gguf_rtx5070_receipt.json`):** head (`151,669 x 4,096`) roofline `501.0 GB/s` (`wg256`, `304.5 GB/s` `wg32`), generic `41.0`, `R = 4` `97.7`, `R = 8` `145.1 GB/s`; gate | up `swiglu` (`12,288 x 4,096`) generic `76.0`, `R = 4` `149.8`, `R = 8` `176.7 GB/s`; `ffn_down` `add` (`4,096 x 12,288`) generic `39.3`, `R = 4` `91.4`, `R = 8` `125.8 GB/s`. (On `portable-wg-f16`, head was `38.8 / 96.5 / 141.2 GB/s` and gate | up `swiglu` was `71.8 / 143.6 / 169.1 GB/s`.)
+- Row tile choice: `R = 8` wins for `store` and `add` on both GPUs; for `swiglu`, `R = 4` wins on M1 (`22.7` vs `18.9 GB/s`) while `R = 8` wins on RTX 5070 (`176.7` vs `149.8 GB/s`), so the shared default is `4`. Exploratory `R = 16` spilled on both GPUs. Full tables per tier are in both receipts under `q1Micro`.
 
 GEMM bonus check: the prefill GEMM already decodes each weight once per 64 token tile, so decode is about 1 op per 64 multiply adds there; a nibble table could save at most a few percent of TTFT. It was not changed or benchmarked, and the 141 token TTFT above is unchanged within noise.
 
 ## Honest caveats
 
-- Speed is better but not at the roofline. Counting the 1.28 GB of GPU weights per token, decode went from about 22 GB/s to about 41 GB/s on M1 (of roughly 68) and from 55.7 GB/s to about 144 GB/s on the RTX 5070 (of 672). A plain coalesced u32 read kernel reaches about 57 GB/s on this M1, so M1 still has up to about 1.4x on paper. These are not a speed claim against other engines; no rival engine was run on this model.
+- Speed is better but not at the roofline. Counting the 1.28 GB of GPU weights per token, end-to-end decode rose from about 22 GB/s (`17.2 tok/s`) to about 41 GB/s (`31.7 tok/s`) on M1 (of roughly 68 GB/s spec) and from about 55.7 GB/s (`43.5 tok/s`) to about 144 GB/s (`112.2 tok/s`) on the RTX 5070 (of 672 GB/s spec; plain coalesced u32 read microbenchmark reached 501.0 GB/s on head `wg256`). These are not a speed claim against other engines; no rival engine was run on this model.
 - Correctness evidence is: exact GPU known answer tests, identical tokens across 3 tiers and 2 GPUs (Apple M1 Metal, RTX 5070 D3D12), and text equality with mainline llama.cpp on 5 short prompts of 40 tokens. No long generation, no perplexity or benchmark score, and no run with the chat template (all prompts are raw continuations).
 - Context was 1024 tokens in every run. YaRN is verified against the formulas and through short outputs that match llama.cpp, not at long positions up to the file's 65,536.
 - `llama.cpp` here is the Homebrew mainline build, not the PrismML fork CLI.

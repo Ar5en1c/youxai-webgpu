@@ -228,6 +228,8 @@ export function ggmlGemvRowTile(o: GgmlGemvOpts): number { return q1FastEligible
 
 export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   if (o.type !== GGML.Q1_0 || o.C !== 1) throw Error('ggml q1 gemv: Q1_0, C = 1 only');
+  if (o.mode === 'swiglu' && o.type2 !== undefined && o.type2 !== GGML.Q1_0) throw Error('ggml q1 gemv: swiglu requires Q1_0 for both matrices');
+  if (!Number.isInteger(v.R) || v.R < 1) throw Error('ggml q1 gemv: R must be a positive integer');
   if (o.out16 && !o.xf16) throw Error('ggml gemv: an f16 output needs f16 activations (shader-f16)');
   if (o.out16 && o.mode !== 'swiglu') throw Error('ggml gemv: out16 is the swiglu output only');
   if (o.reduce === 'subgroup' && !o.xf16) throw Error('ggml gemv: the subgroup tier runs shader-f16');
