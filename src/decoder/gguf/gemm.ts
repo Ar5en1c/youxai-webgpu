@@ -10,7 +10,8 @@
 // Accumulation is f32. mode 'swiglu' stages gate rows r and up rows r side by side and writes silu(g) * u.
 //
 // Tiers (the kernel uses no subgroup operation, so fast-sg32-f16 and portable-wg-f16 run the same text):
-//   f16 tiers  (xf16)  64 x 64 tile, tile values staged as f16:   13,824 B workgroup memory at most (swiglu)
+//   f16 tiers  (xf16)  64 x 64 tile, tile values staged as f16:   13,824 B workgroup memory at most (swiglu); a chunk of <= 32 tokens (`short`)
+//                      takes a 32 x 64 tile instead (11,520 B at most), so a short turn does not pay for 64 token rows
 //   f32 tier   (!xf16) 32 x 32 tile (swiglu) or 64 x 32 (store, add), values staged as f32: 13,824 B           (core WebGPU 1.0: no `enable f16`)
 // Both are below the 16,384 B the specification guarantees. The weight tile is rounded to f16 on the f16 tiers (the same class of rounding as
 // the engine's g32 prefill GEMM); the f32 tier keeps f32 end to end.
@@ -28,21 +29,31 @@ export interface GgmlGemmOpts {
   out16?: boolean;
   /** Benchmark only: override the tokens x rows tile (multiples of 16; the grid must use the same tile). */
   tile?: { BM: number; BN: number };
+  /**
+   * A chunk of at most GGML_GEMM_SHORT_T tokens on an f16 tier: the 32 x 64 tile (ggmlGemmTile with T). The 64 x 64 tile costs the same for 2 tokens as for 64,
+   * so a short follow-up turn or suffix pays for 64 token rows; the 32 x 64 tile measured 1.7x faster at 9 to 32 tokens on Apple M1 (Fable audit, section 1.2).
+   */
+  short?: boolean;
 }
 
+/** Most tokens of a chunk that takes the short (32 x 64) tile on the f16 tiers. */
+export const GGML_GEMM_SHORT_T = 32;
+
 /** Tokens x rows per workgroup. The f32 tier uses 64 x 32 for store and add (13,824 B, measured 17% faster than 32 x 32 on Apple M1 at the 64 token prefill chunk) and 32 x 32 for swiglu (64 x 32 would need 18,432 B). */
-export function ggmlGemmTile(xf16: boolean, mode: GgmlMode = 'swiglu'): { BM: number; BN: number } { return xf16 ? { BM: 64, BN: 64 } : mode === 'swiglu' ? { BM: 32, BN: 32 } : { BM: 64, BN: 32 }; }
+export function ggmlGemmTile(xf16: boolean, mode: GgmlMode = 'swiglu', short = false): { BM: number; BN: number } { return xf16 ? { BM: short ? 32 : 64, BN: 64 } : mode === 'swiglu' ? { BM: 32, BN: 32 } : { BM: 64, BN: 32 }; }
+/** Whether a chunk of T tokens takes the short tile (f16 tiers only; the f32 tier keeps its tiles). */
+export const ggmlGemmShort = (xf16: boolean, T: number): boolean => xf16 && T <= GGML_GEMM_SHORT_T;
 
 const WS4 = 9; // staged row stride in vec4 (32 weights + 4 pad)
 
 /** Workgroup memory of the kernel in bytes. */
-export function ggmlGemmSharedBytes(o: Pick<GgmlGemmOpts, 'mode' | 'xf16'>): number {
-  const { BM, BN } = ggmlGemmTile(o.xf16, o.mode), el = (o.xf16 ? 8 : 16) * WS4;
+export function ggmlGemmSharedBytes(o: Pick<GgmlGemmOpts, 'mode' | 'xf16' | 'short'>): number {
+  const { BM, BN } = ggmlGemmTile(o.xf16, o.mode, o.short), el = (o.xf16 ? 8 : 16) * WS4;
   return (BN * (o.mode === 'swiglu' ? 2 : 1) + BM) * el;
 }
 
 export function ggmlGemmName(o: GgmlGemmOpts): string {
-  return `ggml-gemm-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}`;
+  return `ggml-gemm-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}${o.short && o.xf16 ? '-t32' : ''}`;
 }
 
 /** Bindings: 0 w (gate), [1 w2 (up), swiglu only], then x (T rows of K), dst, params (ggmlGemvParams with `T`). */
@@ -50,7 +61,7 @@ export function ggmlGemmWgsl(o: GgmlGemmOpts): string {
   if (o.out16 && !o.xf16) throw Error('ggml gemm: an f16 output needs f16 activations (shader-f16)');
   if (o.out16 && o.mode !== 'swiglu') throw Error('ggml gemm: out16 is the swiglu output only');
   const sw = o.mode === 'swiglu';
-  const { BM, BN } = o.tile ?? ggmlGemmTile(o.xf16, o.mode), TM = BM / 16, TN = BN / 16;
+  const { BM, BN } = o.tile ?? ggmlGemmTile(o.xf16, o.mode, o.short), TM = BM / 16, TN = BN / 16;
   const sT = o.xf16 ? 'f16' : 'f32';
   const WL = (BN * 8) / 256, XL = (BM * 8) / 256, NS = sw ? 2 : 1;
   const L: string[] = [];
@@ -122,8 +133,8 @@ export function ggmlGemmWgsl(o: GgmlGemmOpts): string {
 }
 
 /** Workgroup grid: output-row tiles x token tiles. */
-export function ggmlGemmGrid(rows: number, T: number, xf16: boolean, mode: GgmlMode = 'swiglu', tile?: { BM: number; BN: number }): [number, number, number] {
-  const { BM, BN } = tile ?? ggmlGemmTile(xf16, mode);
+export function ggmlGemmGrid(rows: number, T: number, xf16: boolean, mode: GgmlMode = 'swiglu', tile?: { BM: number; BN: number }, short = false): [number, number, number] {
+  const { BM, BN } = tile ?? ggmlGemmTile(xf16, mode, short);
   return [Math.ceil(rows / BN), Math.ceil(T / BM), 1];
 }
 

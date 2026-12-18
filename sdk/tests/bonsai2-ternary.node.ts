@@ -11,7 +11,7 @@ import {
   gdnPermSource, hadamardWgsl, signOffset,
 } from '../../src/decoder';
 import { deltaConvCh, deltaProjStride, deltaForwardRef, deltaNewState, deltaTestWeights, deltaTestProj } from '../../src/decoder/kernels/deltanet';
-import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvRowTile, q2FastEligible, typeFns } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvRowTile, q2FastEligible, q2McEligible, typeFns } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl, ggmlGemmSharedBytes } from '../../src/decoder/gguf/gemm';
 import type { GgufValue } from '../../src/decoder';
 
@@ -139,7 +139,7 @@ await check('prism.hadamard.* validation rejects what llama.cpp rejects', () => 
   bad((k) => k.set('prism.hadamard.version', 3), /version/);
   bad((k) => k.set('prism.hadamard.tied_output', false), /tied_output/);
   bad((k) => k.set('prism.hadamard.block_size', 6), /block_size/);
-  bad((k) => k.set('prism.hadamard.block_size', 1024), /block_size/);
+  bad((k) => k.set('prism.hadamard.block_size', 8192), /block_size/);
   bad((k) => k.set('prism.hadamard.transform', 'dct'), /transform/);
   bad((k) => k.set('prism.hadamard.axis', 'output'), /axis/);
   bad((k) => k.set('prism.hadamard.sign_values', [...Array(24)].map(() => 2)), /sign/);
@@ -201,11 +201,15 @@ await check('Hadamard kernels per tier: no subgroup op, no f16 on portable-wg-f3
   let threw = false; try { hadamardWgsl({ block: 1024, xf16: true }); } catch { threw = true; } assert(threw, 'block 1024 rejected');
 });
 
-await check('Q2 decode kernel is chosen for the 4B shapes and keeps the generic path for others', () => {
+await check('Q2 decode kernels: word-fold family (C 1..16) on the fast tier, the table kernel at C=1 and the generic path at C>1 elsewhere', () => {
   const o = { type: GGML.Q2_0, C: 1, mode: 'store' as const, xf16: true, out16: false, reduce: 'subgroup' as const };
-  assert(q2FastEligible(o) && ggmlGemvRowTile(o) > 1 && /q2f/.test(ggmlGemvName(o)), 'fast path at C=1');
-  const o4 = { ...o, C: 4 };
-  assert(!q2FastEligible(o4) && !/q2f/.test(ggmlGemvName(o4)) && ggmlGemvRowTile(o4) === 1, 'C>1 falls back to generic');
+  for (const C of [1, 4, 16]) { const oc = { ...o, C }; assert(q2McEligible(oc) && ggmlGemvRowTile(oc) > 1 && /q2mc/.test(ggmlGemvName(oc)), `word-fold kernel at C=${C}`); }
+  const w = { ...o, reduce: 'workgroup' as const };
+  assert(!q2McEligible(w) && q2FastEligible(w) && ggmlGemvRowTile(w) > 1 && /q2f/.test(ggmlGemvName(w)), 'table kernel at C=1 off the fast tier');
+  const w4 = { ...w, C: 4 };
+  assert(!q2FastEligible(w4) && !/q2f|q2mc/.test(ggmlGemvName(w4)) && ggmlGemvRowTile(w4) === 1, 'C>1 falls back to generic off the fast tier');
+  let threw = false; try { ggmlGemvWgsl({ ...o, C: 17 }); } catch { threw = true; }
+  assert(threw, 'C=17 is refused');
   const f = typeFns(GGML.Q2_0, '', 'wq');
   assert(/unpack2x16float/.test(f) && />> *\(?\(?w & 3u\)? \* 8u\)?|\* 8u/.test(f), 'Q2_0 decoder text');
 });

@@ -7,9 +7,13 @@ import { GGML } from './reader';
 import { dequantTensor, f32ToF16, f16ToF32, repackForGpu, GPU_QUANTS } from './dequant';
 import { ggmlGemvWgsl, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlMode } from './wgsl';
 import { ggmlGemmWgsl, ggmlGemmGrid } from './gemm';
-import { hadamardWgsl, hadamardParams, hadamardGrid, hadamardForwardRef, hadamardInverseRef, type GdnPerm } from './hadamard';
+import { hadamardWgsl, hadamardParams, hadamardGrid, hadamardStages, hadamardForwardRef, hadamardInverseRef, type GdnPerm } from './hadamard';
 
-export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string; /** 'gemv' | 'gemm' | 'embed' | 'wht' */ kernel?: string }
+export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string;
+  /** 'gemv' | 'gemm' | 'embed' | 'wht' | 'gemv-family' (column c of a C-column GEMV == the 1-column GEMV of column c, bit for bit) | 'gemm-short' (32 x 64 tile == 64 x 64 tile, bit for bit) */
+  kernel?: string;
+  /** gemv-family / gemm-short: outputs whose f32 bits differ (0 required). */
+  bitDiff?: number }
 
 /** xorshift32 so a run is reproducible. */
 function rng(seed: number): () => number {
@@ -52,6 +56,7 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
     // the new types: 256-weight K-quants with 32-weight legacy blocks and the ternary repacks (PTQ1_0 and PQ2_0 share a GPU block but not a type, so they take the generic kernel)
     [GGML.Q3_K, GGML.Q4_K], [GGML.Q4_K, GGML.Q3_K], [GGML.Q2_K, GGML.Q3_K], [GGML.Q3_K, GGML.Q6_K], [GGML.IQ4_NL, GGML.Q4_1], [GGML.Q5_1, GGML.Q4_1], [GGML.Q4_1, GGML.Q2_K], [GGML.PTQ1_0, GGML.PQ2_0], [GGML.TQ1_0, GGML.TQ2_0], [GGML.TQ2_0, GGML.PTQ1_0], [GGML.TQ1_0, GGML.Q4_K]];
   const tol = o.tol ?? (o.xf16 ? 2e-3 : 5e-5);
+  let colBase: number | undefined;
   const rows: SelfTestRow[] = [];
   const rows_ = 37, K = 512, H = 512, Tg = 70;
   const live: GPUBuffer[] = [];
@@ -80,13 +85,15 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
     device.queue.submit([enc.finish()]);
   };
   // One GEMV / GEMM case: `type` gate (and `type2` up when mixed), C columns / T tokens, compared with the CPU dequantizer in f64.
-  const matmulCase = async (kernel: 'gemv' | 'gemm', type: number, type2: number, C: number, mode: GgmlMode): Promise<void> => {
+  const matmulCase = async (kernel: 'gemv' | 'gemm', type: number, type2: number, C: number, mode: GgmlMode, short = false, keep?: Uint32Array[]): Promise<void> => {
     try {
       const sw = mode === 'swiglu', R = rows_;
-      const fileA = randomBlocks(type, (sw ? R : R) * K, 1000 + type * 7 + C), fileB = sw ? randomBlocks(type2, R * K, 2000 + type2 * 5 + C) : null;
+      const ws = keep ? 0 : C; // the family check keeps the weights of every C the same
+      const fileA = randomBlocks(type, (sw ? R : R) * K, 1000 + type * 7 + ws), fileB = sw ? randomBlocks(type2, R * K, 2000 + type2 * 5 + ws) : null;
       const wA = dequantTensor(type, fileA, R * K), wB = fileB ? dequantTensor(type2, fileB, R * K) : null;
-      const r = rng(77 + C);
-      const x = new Float32Array(C * K).map(() => f16ToF32(f32ToF16((r() - 0.5) * 2)));
+      const x = new Float32Array(C * K);
+      if (keep) for (let c = 0; c < C; c++) { const rc = rng(4242 + (colBase ?? 0) + c); for (let k = 0; k < K; k++) x[c * K + k] = f16ToF32(f32ToF16((rc() - 0.5) * 2)); }
+      else { const r = rng(77 + C); x.forEach((_, i) => { x[i] = f16ToF32(f32ToF16((r() - 0.5) * 2)); }); }
       const xin = o.xf16 ? new Uint16Array(Array.from(x, (v) => f32ToF16(v))) : x;
       const wb = mk(repackForGpu(type, fileA), GPUBufferUsage.STORAGE);
       const wb2 = fileB ? mk(repackForGpu(type2, fileB), GPUBufferUsage.STORAGE) : null;
@@ -99,12 +106,13 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
       const u = mk(new Uint8Array(ggmlGemvParams({ rows: R, K, type, type2: mixedPair ? type2 : undefined, xStride: K, dstStride: R, rowOff0: 0, rowOff1: 0, T: C })), GPUBufferUsage.UNIFORM);
       const entries = sw ? [wb, wb2!, xb, dst, u] : [wb, xb, dst, u];
       if (kernel === 'gemv') { const go = { type, type2: mixedPair ? type2 : undefined, C, mode, xf16: o.xf16, out16, reduce: o.reduce }; run(ggmlGemvWgsl(go), entries, ggmlGemvGrid(Math.ceil(R / ggmlGemvRowTile(go)))); }
-      else run(ggmlGemmWgsl({ type, type2: mixedPair ? type2 : undefined, mode, xf16: o.xf16, out16 }), entries, ggmlGemmGrid(R, C, o.xf16, mode));
+      else run(ggmlGemmWgsl({ type, type2: mixedPair ? type2 : undefined, mode, xf16: o.xf16, out16, ...(short ? { short } : {}) }), entries, ggmlGemmGrid(R, C, o.xf16, mode, undefined, short));
       let got: Float32Array;
       if (out16) {
         const raw = await read(dst, dstElems * 2 + 8);
         const u16 = new Uint16Array(raw.buffer, 0, dstElems); got = Float32Array.from(u16, (h) => f16ToF32(h));
       } else got = (await read(dst, dstElems * 4)).subarray(0, C * R);
+      if (keep) keep.push(new Uint32Array(Float32Array.from(got).buffer));
       let maxRel = 0, ref = 0;
       for (let c = 0; c < C; c++) for (let rr = 0; rr < R; rr++) {
         const dot = (w: Float32Array, row: number) => { let a = 0; for (let k = 0; k < K; k++) a += w[row * K + k] * x[c * K + k]; return a; };
@@ -116,7 +124,7 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
         maxRel = Math.max(maxRel, Math.abs(g - want));
       }
       maxRel /= Math.max(ref, 1e-9);
-      rows.push({ type: GPU_QUANTS[type].name, type2: mixedPair ? GPU_QUANTS[type2].name : undefined, kernel, mode, C, maxRel, ok: Number.isFinite(maxRel) && maxRel <= tol });
+      rows.push({ type: GPU_QUANTS[type].name, type2: mixedPair ? GPU_QUANTS[type2].name : undefined, kernel: kernel === 'gemm' && short ? 'gemm-t32' : kernel, mode, C, maxRel, ok: Number.isFinite(maxRel) && maxRel <= tol });
     } finally { release(); }
   };
   for (const type of types) {
@@ -141,21 +149,51 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
     await matmulCase('gemv', a, b, 1, 'swiglu'); await matmulCase('gemv', a, b, 4, 'swiglu');
     await matmulCase('gemm', a, b, Tg, 'swiglu');
   }
+  // Wave 2A: verify-width GEMVs of the ternary types (the Q2 word-fold family on fast-sg32-f16), and the bit-exact family: column c of a 16-column pass
+  // equals the 1-column pass of column c, bit for bit, so a verify column equals a plain decode step.
+  // (The bit check is the fast tier's: the portable tiers run the Q2 table kernel at C = 1 and the generic kernel above it, and verify at most 8 columns.)
+  const two = [GGML.Q2_0, GGML.PQ2_0, GGML.PTQ1_0].filter((t) => types.includes(t));
+  for (const type of two) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
+    for (const C of [8, 16]) await matmulCase('gemv', type, type, C, mode);
+    if (o.reduce !== 'subgroup' || !o.xf16) continue;
+    const wide: Uint32Array[] = [], one: Uint32Array[] = [];
+    colBase = 0; await matmulCase('gemv', type, type, 16, mode, false, wide);
+    for (let c = 0; c < 16; c++) { colBase = c; await matmulCase('gemv', type, type, 1, mode, false, one); }
+    colBase = undefined;
+    const n = rows.length; rows.splice(n - 17, 17); // the 17 runs above are inputs of the bit check, not rows of their own
+    // an f16 swiglu output was widened to f32 exactly, so equal f32 bits are equal f16 bits
+    let bitDiff = 0;
+    for (let c = 0; c < 16; c++) for (let r = 0; r < rows_; r++) if (wide[0][c * rows_ + r] !== one[c][r]) bitDiff++;
+    rows.push({ type: GPU_QUANTS[type].name, kernel: 'gemv-family', mode, C: 16, maxRel: bitDiff, bitDiff, ok: wide.length === 1 && one.length === 16 && bitDiff === 0 });
+  }
+  // Wave 2A: the short prefill tile (32 x 64 on the f16 tiers, chunks of <= 32 tokens) against f64, and against the 64 x 64 tile bit for bit
+  for (const type of [GGML.Q2_0, GGML.PQ2_0, GGML.Q4_K, GGML.Q1_0].filter((t) => types.includes(t))) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
+    const a: Uint32Array[] = [], b: Uint32Array[] = [];
+    colBase = 0; await matmulCase('gemm', type, type, 20, mode, true, a); await matmulCase('gemm', type, type, 20, mode, false, b); colBase = undefined;
+    rows.splice(rows.length - 1, 1); // keep the short tile's f64 row, drop the 64 x 64 one
+    let bitDiff = 0; for (let i = 0; i < a[0].length; i++) if (a[0][i] !== b[0][i]) bitDiff++;
+    rows.push({ type: GPU_QUANTS[type].name, kernel: 'gemm-short', mode, C: 20, maxRel: bitDiff, bitDiff, ok: bitDiff === 0 && a[0].length > 0 });
+  }
   // Hadamard (blockwise Walsh-Hadamard) kernels: forward with signs, forward with the GDN permutation, inverse (embedding rows); vs the CPU reference.
-  const whtCase = async (name: string, block: number, inverse: boolean, perm?: GdnPerm): Promise<void> => {
+  const whtCase = async (name: string, block: number, inverse: boolean, perm?: GdnPerm, f32io = false): Promise<void> => {
     try {
       const Kw = perm ? perm.hd * perm.nk * perm.rep : 2 * block, T = 3, r = rng(900 + block + (inverse ? 1 : 0) + (perm ? 7 : 0));
       const signs = Float32Array.from({ length: Kw }, () => (r() < 0.5 ? -1 : 1));
       const x = new Float32Array(T * Kw).map(() => f16ToF32(f32ToF16((r() - 0.5) * 2)));
-      const inF32 = inverse; // the inverse kernel reads the f32 gathered rows and writes f32
+      const inF32 = inverse || f32io; // the inverse kernel reads the f32 gathered rows and writes f32
       const xin = o.xf16 && !inF32 ? new Uint16Array(Array.from(x, (v) => f32ToF16(v))) : x;
-      const out16 = o.xf16 && !inverse;
+      const out16 = o.xf16 && !inF32;
       const xb = mk(new Uint8Array(xin.buffer, xin.byteOffset, xin.byteLength), GPUBufferUsage.STORAGE);
       const sb = mk(new Uint8Array(signs.buffer), GPUBufferUsage.STORAGE);
       const db = mk(new Uint8Array(T * Kw * (out16 ? 2 : 4) + 8), GPUBufferUsage.STORAGE);
       const ub = mk(new Uint8Array(hadamardParams({ K: Kw, T, xStride: Kw, dstStride: Kw, signOff: 0, perm })), GPUBufferUsage.UNIFORM);
-      const ho = { block, xf16: o.xf16, inverse, perm: !!perm, inF32: inverse, outF32: inverse };
-      run(hadamardWgsl(ho), [xb, sb, db, ub], hadamardGrid(Kw, T, block));
+      const ho = { block, xf16: o.xf16, inverse, perm: !!perm, inF32: inverse || f32io, outF32: inverse || f32io };
+      if (hadamardStages(block) === 1) run(hadamardWgsl(ho), [xb, sb, db, ub], hadamardGrid(Kw, T, block));
+      else {
+        const scratch = mk(new Uint8Array(T * Kw * 4), GPUBufferUsage.STORAGE);
+        run(hadamardWgsl({ ...ho, stage: 'a' }), [xb, sb, scratch, ub], hadamardGrid(Kw, T, block, 'a'));
+        run(hadamardWgsl({ ...ho, stage: 'b' }), [scratch, sb, db, ub], hadamardGrid(Kw, T, block, 'b'));
+      }
       let got: Float32Array;
       if (out16) { const raw = await read(db, T * Kw * 2 + 8); got = Float32Array.from(new Uint16Array(raw.buffer, 0, T * Kw), (h) => f16ToF32(h)); }
       else got = (await read(db, T * Kw * 4)).subarray(0, T * Kw);
@@ -166,10 +204,15 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
         for (let i = 0; i < Kw; i++) { m = Math.max(m, Math.abs(got[t * Kw + i] - want[i])); ref = Math.max(ref, Math.abs(want[i])); }
       }
       m /= Math.max(ref, 1e-9);
-      rows.push({ type: name, kernel: 'wht', mode: inverse ? 'inverse' : perm ? 'forward-perm' : 'forward', C: T, maxRel: m, ok: Number.isFinite(m) && m <= (o.xf16 && !inverse ? 2e-3 : 5e-5) });
+      // f32 in and out: the GPU runs the reference's additions in the reference's order (both stages of a block over 512 too), so 1e-5 (0 measured) is the bound
+      rows.push({ type: name, kernel: 'wht', mode: (inverse ? 'inverse' : perm ? 'forward-perm' : 'forward') + (f32io && !inverse ? '-f32io' : ''), C: T, maxRel: m, ok: Number.isFinite(m) && m <= (out16 ? 2e-3 : 1e-5) });
     } finally { release(); }
   };
   for (const block of [128, 512]) { await whtCase(`WHT${block}`, block, false); await whtCase(`WHT${block}`, block, true); }
   await whtCase('WHT128', 128, false, { hd: 16, nk: 4, rep: 2 });
+  // Wave 2A: blocks over 512 (stage 'a' + stage 'b'); 4096 is Ternary-Bonsai-2-9B's block. f32 io forward and the inverse must be within 1e-5 of the CPU reference.
+  for (const block of [1024, 2048, 4096]) { await whtCase(`WHT${block}`, block, false); await whtCase(`WHT${block}`, block, true); await whtCase(`WHT${block}`, block, false, undefined, true); }
+  await whtCase('WHT4096', 4096, false, { hd: 128, nk: 16, rep: 2 });
+  await whtCase('WHT4096', 4096, false, { hd: 128, nk: 16, rep: 2 }, true);
   return rows;
 }

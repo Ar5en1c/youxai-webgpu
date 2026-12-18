@@ -177,7 +177,7 @@ await check('kernel text of every new type per tier: no subgroup op off the subg
     for (const C of [1, 4]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
       const w = ggmlGemvWgsl({ type: IDS[n], C, mode, xf16: t.xf16, out16: mode === 'swiglu' && t.xf16, reduce: t.reduce });
       const tag = `${n} gemv ${t.name} C${C} ${mode}`;
-      assert(/fn uScale|var<workgroup> TB/.test(w), 'decoder present in ' + tag);
+      assert(/fn uScale|var<workgroup> TB|0x64006400u/.test(w), 'decoder present in ' + tag); // 0x64006400u: the inline f16 magic decode of the word-fold Q2 family
       if (t.reduce === 'workgroup') assert(!hasSubgroup(w), 'subgroup in ' + tag);
       if (!t.xf16) assert(!hasF16(w), 'f16 in ' + tag);
       assert(workgroupBytes(w) <= 16384, `workgroup ${workgroupBytes(w)} B in ${tag}`);

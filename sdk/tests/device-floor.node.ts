@@ -16,9 +16,9 @@ import { planRowSplit, ROW_SPLIT_ALIGN, WEBGPU_FLOOR_LIMITS } from '../../src/de
 import { GPU_QUANTS, gpuRowWords, repackForGpu, repackInto, gpuBytesOf, storedAsIs } from '../../src/decoder/gguf/dequant';
 import { GGML, GGML_TYPES, rowBytes } from '../../src/decoder/gguf/reader';
 import { unpermuteRopeRows } from '../../src/decoder/gguf/load';
-import { ggmlGemvWgsl, ggmlBiasWgsl, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvWgsl, ggmlQ2McWgsl, isTwoBitGpuType, ggmlBiasWgsl, ggmlEmbedWgsl, ggmlEmbedParams, GGML_GEMV_MAX_C, type GgmlMode } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl } from '../../src/decoder/gguf/gemm';
-import { hadamardWgsl } from '../../src/decoder/gguf/hadamard';
+import { hadamardWgsl, hadamardStages, HADAMARD_MAX_BLOCK } from '../../src/decoder/gguf/hadamard';
 import { wordWgsl } from '../../src/decoder/kernels/gemvMulti';
 import { word8Wgsl } from '../../src/decoder/kernels/gemv8';
 import { gemvWgsl } from '../../src/decoder/kernels/gemv';
@@ -142,8 +142,9 @@ function buildAll(names: Set<string>): Built[] {
   for (const tier of TIERS) {
     const { f16, reduce } = tier, T = tier.name;
     // GGUF GEMV: every type, every C, every mode, every second (up) type of a mixed gate | up pair
-    for (const type of TYPES) for (let C = 1; C <= 8; C++) for (const mode of MODES) {
-      const type2s = mode === 'swiglu' ? [undefined, ...TYPES.filter((x) => x !== type)] : [undefined];
+    // C runs to GGML_GEMV_MAX_C (16, the Wave 2A verify limit; the Q2 word-fold family on the fast tier); mixed gate | up pairs to 8
+    for (const type of TYPES) for (let C = 1; C <= GGML_GEMV_MAX_C; C++) for (const mode of MODES) {
+      const type2s = mode === 'swiglu' && C <= 8 ? [undefined, ...TYPES.filter((x) => x !== type)] : [undefined];
       for (const type2 of type2s) {
         add('ggmlGemvWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} C${C} ${mode}`,
           () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce }));
@@ -152,16 +153,22 @@ function buildAll(names: Set<string>): Built[] {
           () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } }));
       }
     }
+    // the Q2 word-fold multi-column family by name (fast-sg32-f16 only: subgroups and f16), with and without the fused LoRA epilogue
+    if (reduce === 'subgroup') for (const type of TYPES.filter(isTwoBitGpuType)) for (let C = 1; C <= GGML_GEMV_MAX_C; C++) for (const mode of MODES) for (const lora of [false, true]) {
+      add('ggmlQ2McWgsl', `${T} ${GPU_QUANTS[type].name} C${C} ${mode}${lora ? ' lora' : ''}`, () => ggmlQ2McWgsl({ type, C, mode, xf16: true, out16: mode === 'swiglu', reduce, ...(lora ? { lora: { nd: mode === 'swiglu' ? 2 : 1 } as const } : {}) }));
+    }
     // GGUF GEMM (prefill): every type and mode, mixed pairs
     for (const type of TYPES) for (const mode of MODES) {
       const type2s = mode === 'swiglu' ? [undefined, ...TYPES.filter((x) => x !== type)] : [undefined];
-      for (const type2 of type2s) add('ggmlGemmWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} ${mode}`,
-        () => ggmlGemmWgsl({ type, type2, mode, xf16: f16, out16: f16 && mode === 'swiglu' }));
+      for (const type2 of type2s) for (const short of f16 ? [false, true] : [false]) add('ggmlGemmWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} ${mode}${short ? ' t32' : ''}`,
+        () => ggmlGemmWgsl({ type, type2, mode, xf16: f16, out16: f16 && mode === 'swiglu', short }));
     }
-    // Hadamard rotations (block sizes the GGUF metadata may carry, power of two up to 512)
-    for (let block = 2; block <= 512; block *= 2) for (const inverse of [false, true]) for (const perm of [false, true]) for (const io of [false, true]) {
+    // Hadamard rotations (block sizes the GGUF metadata may carry, power of two up to HADAMARD_MAX_BLOCK; above 512 as stage 'a' then stage 'b')
+    for (let block = 2; block <= HADAMARD_MAX_BLOCK; block *= 2) for (const inverse of [false, true]) for (const perm of [false, true]) for (const io of [false, true]) {
       if (inverse && perm) continue;
-      add('hadamardWgsl', `${T} b${block}${inverse ? ' inv' : ''}${perm ? ' perm' : ''}${io ? ' f32io' : ''}`, () => hadamardWgsl({ block, xf16: f16, inverse, perm, inF32: io, outF32: io }));
+      for (const stage of hadamardStages(block) === 2 ? (['a', 'b'] as const) : [undefined]) {
+        add('hadamardWgsl', `${T} b${block}${stage ? ' s' + stage : ''}${inverse ? ' inv' : ''}${perm ? ' perm' : ''}${io ? ' f32io' : ''}`, () => hadamardWgsl({ block, xf16: f16, inverse, perm, inF32: io, outF32: io, stage }));
+      }
     }
     // g32 GEMV (word, 8 bit word, plain), every role geometry the engine uses and every C
     for (let C = 1; C <= 8; C++) for (const [wg, R] of [[64, 2], [128, 4], [64, 4], [64, 8], [256, 4]]) for (const mode of MODES) for (const out16 of [false, true]) {

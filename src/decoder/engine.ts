@@ -24,15 +24,15 @@ import { gemmWgsl, gemmName, gemmDispatch, gemmParams, GEMM_DEFAULT, type GemmOp
 import { attnPrefillWgsl, attnPrefillStorageBytes, ATTN_PREFILL_DEFAULT } from './kernels/attnPrefill';
 import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/attnTile';
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
-import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, signOffset, type GdnPerm, type HadamardMeta } from './gguf/hadamard';
+import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, hadamardStages, signOffset, type GdnPerm, type HadamardMeta, type HadamardKernelOpts } from './gguf/hadamard';
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
-import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, ggmlLoraTable, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
+import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, ggmlLoraTable, isTwoBitGpuType, GGML_GEMV_MAX_C, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
 import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type GgufLoadOptions, type GgufModel } from './gguf/load';
 import { gpuQuant, gpuRowWords, repackInto } from './gguf/dequant';
 import { planRowSplit, WEBGPU_FLOOR_LIMITS } from './gguf/rowSplit';
-import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, type GgmlGemmOpts } from './gguf/gemm';
+import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmShort, type GgmlGemmOpts } from './gguf/gemm';
 import { rowBytes as ggufRowBytes, type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
@@ -121,7 +121,7 @@ export function decoderScratchBytes(c: ModelConfig, maxContext: number, maxCols:
   const raw: Record<string, number> = {
     x: C * c.hidden * 4, qkv: C * (qd + 2 * kvd) * 4, q: C * qd * 4, attn: C * qd * 4, h: C * c.intermediate * 4,
     logits: 8 * c.vocab * 4, ids: C * 4, part: PREFILL_GEMV_COLS * c.heads * maxChunks * partStride(c.headDim) * 4,
-    argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8,
+    argPart: GGML_GEMV_MAX_C * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8,
     x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes, a16: C * qd * actBytes, h16: C * c.intermediate * actBytes,
   };
   const out: Record<string, number> = {};
@@ -139,10 +139,12 @@ export function hybridScratchBytes(c: ModelConfig, maxContext: number, maxCols: 
   const raw: Record<string, number> = {
     x: C * c.hidden * 4, proj: C * Math.max(deltaProjStride(H, c.hybrid!.keyHeads ?? H), a256QkvRows(c.heads, c.kvHeads)) * 4, cv: C * 3 * H * 128 * 4, gb: C * 2 * H * 4,
     oraw: C * H * 128 * 4, q: C * qd * 4, gate: C * qd * 4, a16: C * Math.max(qd, H * 128) * actBytes, x16: C * Math.max(c.hidden, c.intermediate, qd) * actBytes,
-    h16: C * c.intermediate * actBytes, logits: c.vocab * 4, ids: C * 4, argPart: 8 * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
+    h16: C * c.intermediate * actBytes, logits: c.vocab * 4, ids: C * 4, argPart: GGML_GEMV_MAX_C * Math.ceil(c.vocab / (256 * ARGMAX_PER)) * 8, part: c.heads * maxChunks * 65 * 16,
   };
   // Hadamard-folded GGUFs (ternary Bonsai-2) rotate every matmul input (and f32 latent embeddings) into this buffer first.
   if (c.rotBlock) raw.xrot = C * Math.max(c.hidden * 4, Math.max(c.hidden, c.intermediate, qd, H * 128) * actBytes);
+  // A block over 512 (Ternary-Bonsai-2-9B: 4096) runs as two dispatches through an f32 scratch of K floats a row (gguf/hadamard.ts HADAMARD_STAGE_BLOCK).
+  if (c.rotBlock && hadamardStages(c.rotBlock) === 2) raw.xwht = C * Math.max(c.hidden, c.intermediate, qd, H * 128) * 4;
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(raw)) out[k] = Math.max(16, Math.ceil(v / 16) * 16);
   return out;
@@ -486,6 +488,16 @@ const GEMV_M1: Record<string, Partial<GemvOpts>> = {
 };
 const PREFILL_GEMV_COLS = 8;
 /**
+ * The adaptive prompt-lookup cost model's prior: a C-column verify pass in plain decode steps, measured on the g32 Qwen3.5-2B (M1). Engines that are not
+ * GGUF still use it. A GGUF engine measures its own costs on its real layers instead (calibrateVerify): on the Bonsai GGUFs this table was wrong by up to
+ * 9x (7 drafts cost 18.4 steps against 2.04 here, Fable audit section 1.1).
+ */
+const G32_VERIFY_PRIOR = [0, 1.15, 1.20, 1.29, 1.47, 1.83, 1.99, 2.04, 2.44];
+/** Column counts calibrateVerify times (the others are interpolated). */
+const VERIFY_CAL_COLS = [2, 4, 8, 16];
+/** A GGUF engine turns prompt-lookup drafting off when a 2-column verify pass costs more than this many plain steps (no fast multi-column kernel). */
+const VERIFY_GATE_C2 = 1.5;
+/**
  * Prefill tokens per GEMM pass of a GGUF model (four 64 token tiles). Lane B sweep on Apple M1 Chrome, fast tier, cold 1630 token TTFT, engines
  * interleaved in one page: 256 vs 64 paired median 0.842 on Ternary-Bonsai-2-2B and 0.675 on the 4B, 12/12 llama.cpp parity at both chunks
  * (research/receipts/lora_fused_bonsai2_2b_m1_receipt.json). The portable tiers still submit at most portableSubmitChunk() tokens at a time.
@@ -712,6 +724,13 @@ export class Qwen3Engine {
   lastReusedTokens = 0;
   /** Drafting statistics of the last generate(). */
   lastStats: { passes: number; drafted: number; accepted: number; tokens: number; rollbacks?: number; plain?: number; restarts?: number; verifyMs?: number; byC?: number[]; accByC?: number[] } | null = null;
+  /**
+   * Wave 2A: what a verify pass of C columns costs on this GGUF engine, measured once on its real layers by calibrateVerify (the first prompt-lookup
+   * request runs it): stepMs is the pipelined plain decode step, passMs[C] the median wall time of a verify pass, cost[C] = passMs[C] / stepMs for C = 0 ..
+   * verifyCols (measured at 2, 4, 8, 16, linear in between). gated: cost[2] > 1.5, so draft > 0 runs as plain decoding. null until measured.
+   */
+  verifyCalibration: { stepMs: number; passMs: number[]; cost: number[]; gated: boolean; ms: number; cols: number } | null = null;
+  private vmax?: number;
   /** Wave 9A: what the last generate() teleported (spans fed, tokens forced, how often the discarded model guess matched the span's first token). */
   lastTeleportStats: { spans: number; forced: number; openTokens: number; firstTokenAgree: number } | null = null;
   /** Wave 9A: the last pruned prefill (null when the last generate() did not prune). */
@@ -1111,9 +1130,20 @@ export class Qwen3Engine {
   private rotateInput(pass: GPUComputePassEncoder | null, x: GPUBufferBinding, K: number, T: number, rot: NonNullable<GgmlMat['rot']>): GPUBufferBinding {
     const hd = this.hdmd;
     if (!hd || !this.bufs.xrot) throw Error('decoder: a Hadamard-folded weight needs the Hadamard metadata and the xrot scratch');
-    const o = { block: hd.meta.blockSize, xf16: this.hasF16, perm: !!rot.perm };
-    this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [x, hd.signs, this.bufs.xrot, this.uniform(hadamardParams({ K, T, xStride: K, dstStride: K, signOff: rot.signOff, perm: rot.perm }))], hadamardGrid(K, T, o.block));
+    const o: HadamardKernelOpts = { block: hd.meta.blockSize, xf16: this.hasF16, perm: !!rot.perm };
+    this.wht(pass, o, x, this.bufs.xrot, this.uniform(hadamardParams({ K, T, xStride: K, dstStride: K, signOff: rot.signOff, perm: rot.perm })), K, T);
     return { buffer: this.bufs.xrot };
+  }
+
+  /** One blockwise Walsh-Hadamard transform: one dispatch up to a 512 block, stage 'a' then stage 'b' through the xwht f32 scratch above (same uniform for both). */
+  private wht(pass: GPUComputePassEncoder | null, o: HadamardKernelOpts, src: GPUBuffer | GPUBufferBinding, dst: GPUBuffer, u: GPUBuffer, K: number, T: number) {
+    const signs = this.hdmd!.signs;
+    if (hadamardStages(o.block) === 1) { this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [src, signs, dst, u], hadamardGrid(K, T, o.block)); return; }
+    const scratch = this.bufs.xwht;
+    if (!scratch) throw Error(`decoder: a ${o.block} wide Hadamard block needs the xwht scratch`);
+    const a: HadamardKernelOpts = { ...o, stage: 'a' }, b: HadamardKernelOpts = { ...o, stage: 'b' };
+    this.dispatch(pass, this.pipe(hadamardName(a), () => hadamardWgsl(a)), [src, signs, scratch, u], hadamardGrid(K, T, o.block, 'a'));
+    this.dispatch(pass, this.pipe(hadamardName(b), () => hadamardWgsl(b)), [scratch, signs, dst, u], hadamardGrid(K, T, o.block, 'b'));
   }
 
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
@@ -1164,11 +1194,13 @@ export class Qwen3Engine {
           this.dispatch(pass, p, [sl.m.buf, ids, dst, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type, sl.row0, sl.row0 + sl.m.rows))], [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
         }
       };
-      if (m.latent && m.rot && this.hdmd && this.bufs.xrot) {
-        // A latent (Hadamard-rotated) table: gather the stored rows into the xrot scratch (f32), then h = s * (H z) per block into `out`.
-        const o = { block: this.hdmd.meta.blockSize, xf16: this.hasF16, inverse: true, inF32: true, outF32: true };
+      if (m.latent && this.hdmd && this.bufs.xrot) {
+        // A latent (Hadamard-rotated) table: gather the stored rows into the xrot scratch (f32), then h = s * (H z) per block into `out`. A version 1 file
+        // (untied output, Ternary-Bonsai-2-9B) lists token_embd only as an inverse weight, so it has no `rot`: its signs are the hidden width's vector.
+        const o: HadamardKernelOpts = { block: this.hdmd.meta.blockSize, xf16: this.hasF16, inverse: true, inF32: true, outF32: true };
+        const signOff = m.rot?.signOff ?? signOffset(this.hdmd.meta, c.hidden);
         gather(this.bufs.xrot);
-        this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [this.bufs.xrot, this.hdmd.signs, out, this.uniform(hadamardParams({ K: c.hidden, T, xStride: c.hidden, dstStride: c.hidden, signOff: m.rot.signOff }))], hadamardGrid(c.hidden, T, o.block));
+        this.wht(pass, o, this.bufs.xrot, out, this.uniform(hadamardParams({ K: c.hidden, T, xStride: c.hidden, dstStride: c.hidden, signOff })), c.hidden, T);
         return;
       }
       gather(out);
@@ -1436,10 +1468,9 @@ export class Qwen3Engine {
     const site = this.activeLora !== null ? this.loraSites.get(w[0]) : undefined;
     if (!site) { this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16); return; }
     const ad = this.loras.get(this.activeLora!)!;
-    // GGUF trunk: ONE extra dispatch per site, the A pass (h = A x, every module of the site stacked); the trunk GEMV then adds scale * B h to each row in its own
-    // epilogue (gate and up deltas before the activation), so the B pass, the split SwiGLU, its second Hadamard rotation and silu-mul are gone.
-    const gs = ad.sites.get(`${site.layer}.${site.kind}`), gg = gs && this.ggml.size ? this.ggml.get(w[0]) : undefined;
-    if (gs && gg) { this.loraDown(pass, gs, site, ad.id, x, K, C); this.gemvGgml(pass, gg, mode, x, dst, rows, K, C, out16, undefined, undefined, gs); return; }
+    // Decode runs the two-pass adapter path on every trunk, GGUF included: the A pass, then the B pass into the GEMV output. Lane B's fused GGUF epilogue
+    // (GgmlGemvOpts.lora, one dispatch fewer per module) stays built and tested, but in-page A/B on the M1 measured it slower (r8 13.51% -> 14.43%,
+    // r32 17.72% -> 21.99% overhead, LANE_B_LORA_FUSED_RECEIPT.md), so decode does not route to it.
     if (mode === 'swiglu' && site.kind === 'gateUp' && ad.gateUpLayers.has(site.layer)) { this.gateUpSplit(pass, ad, site, w, x, dst, rows, K, C, out16, false); return; }
     this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16);
     this.loraAdd(pass, ad, site, x, dst, rows, K, C);
@@ -1633,7 +1664,7 @@ export class Qwen3Engine {
     if (xo.verify && (!vf || xo.cols !== true || T < 2 || !head)) throw Error('decoder: a verify pass is a multi-column GEMV pass with a head, after ensureVerifyBufs()');
     const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H, Hk);
     const cols = xo.cols === true && T > 1;
-    if (cols && T > PREFILL_GEMV_COLS) throw Error(`decoder: a multi-column GEMV pass takes at most ${PREFILL_GEMV_COLS} columns, got ${T}`);
+    if (cols && T > this.verifyCols) throw Error(`decoder: a multi-column GEMV pass takes at most ${this.verifyCols} columns, got ${T}`);
     const gemmPath = T > 1 && !cols;
     const C = T; // columns of the GEMV path (1 for a decode step, T for a teleport pass)
     const [l0, l1] = xo.layers ?? [0, this.hl.length];
@@ -2124,11 +2155,13 @@ export class Qwen3Engine {
   private gemmGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x16: GPUBuffer, dst: GPUBuffer, rows: number, K: number, T: number, out16: boolean, part?: 'gate' | 'up') {
     let xr: GPUBufferBinding | null = null;
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }, r0 = 0) => {
-      const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16 };
+      // a chunk of <= 32 tokens on an f16 tier takes the 32 x 64 tile (gemm.ts GGML_GEMM_SHORT_T); longer chunks and the f32 tier keep their tiles
+      const short = ggmlGemmShort(this.hasF16, T);
+      const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16, ...(short ? { short } : {}) };
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, { buffer: x16 }, K, T, m.rot)) : x16;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0, T }));
-      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16, mode2));
+      this.dispatch(pass, this.pipe(ggmlGemmName(o), () => ggmlGemmWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemmGrid(rowsN, T, this.hasF16, mode2, undefined, short));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMM ${rows}x${K}`);
@@ -2546,8 +2579,8 @@ export class Qwen3Engine {
     this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array(tokens));
     const enc = this.device.createCommandEncoder();
     this.encodePass(enc, tokens.length);
-    const rb = this.device.createBuffer({ size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, 32);
+    const rb = this.device.createBuffer({ size: 4 * GGML_GEMV_MAX_C, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, Math.min(4 * GGML_GEMV_MAX_C, this.bufs.ids.size));
     this.device.queue.submit([enc.finish()]);
     await rb.mapAsync(GPUMapMode.READ);
     const out = new Uint32Array(rb.getMappedRange().slice(0, tokens.length * 4)); rb.unmap(); rb.destroy();
@@ -2560,13 +2593,13 @@ export class Qwen3Engine {
     if (this.vfy || !this.hy) return;
     const c = this.cfg, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H, nd = c.hybrid!.layerTypes.filter((t) => t === 'delta').length;
     const align = Math.max(256, this.device.limits.minStorageBufferOffsetAlignment);
-    const projStride = Math.ceil((PREFILL_GEMV_COLS * deltaProjStride(H, Hk) * 4) / align) * align;
+    const projStride = Math.ceil((this.verifyCols * deltaProjStride(H, Hk) * 4) / align) * align;
     const { state } = deltaLayerStateBytes(c);
     const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
     this.vfy = {
       projSave: this.buf('activation', { label: 'verify-proj', size: nd * projStride, usage: SU }), projStride,
       sOut: this.buf('activation', { label: 'verify-state-out', size: nd * state, usage: SU }),
-      logits: this.buf('activation', { label: 'verify-logits', size: PREFILL_GEMV_COLS * c.vocab * 4, usage: SU }),
+      logits: this.buf('activation', { label: 'verify-logits', size: this.verifyCols * c.vocab * 4, usage: SU }),
     };
   }
 
@@ -2944,6 +2977,93 @@ export class Qwen3Engine {
   }
 
   /**
+   * Most columns of a prompt-lookup verify pass (1 + drafts). 16 on a hybrid GGUF engine on the fast-sg32-f16 tier whose matmul weights are (at least 95% of
+   * the bytes) the ternary 2-bit types the word-fold multi-column kernel runs (gguf/wgsl.ts ggmlQ2McWgsl: Q2_0, PQ2_0, PTQ1_0); 8 everywhere else, as before.
+   */
+  get verifyCols(): number {
+    if (this.vmax === undefined) {
+      let two = 0, all = 0;
+      if (this.hy && this.ggml.size && this.reduce === 'subgroup' && this.hasF16) {
+        const seen = new Set<GgmlMat>();
+        const add = (m: GgmlMat) => { if (seen.has(m)) return; seen.add(m); const b = m.rows * m.K; all += b; if (isTwoBitGpuType(m.type)) two += b; };
+        for (const g of this.ggml.values()) {
+          if (g.kind === 'mat') add(g.m); else if (g.kind === 'qkv3') g.parts.forEach(add); else { add(g.gate); add(g.up); }
+        }
+      }
+      this.vmax = all > 0 && two / all >= 0.95 ? Math.min(GGML_GEMV_MAX_C, this.maxCols) : PREFILL_GEMV_COLS;
+    }
+    return this.vmax;
+  }
+
+  /**
+   * Wave 2A: measure what a verify pass costs on this GGUF engine's real layers (about 4 s on Apple M1, once; the first prompt-lookup request calls it):
+   * verifyDraftTokens at C = 2, 4, 8, 16 (those up to verifyCols), one warm-up pass then 4 timed passes each, every timed pass right after a burst of pipelined
+   * plain decode steps (the loop generate() runs); cost[C] is the median pass / step ratio, other C are interpolated. The engine is reset() before and after, so the live prefix (not the prefix cache snapshots) is dropped.
+   * Throws while a generate() is running.
+   */
+  async calibrateVerify(force = false): Promise<NonNullable<Qwen3Engine['verifyCalibration']>> {
+    if (this.verifyCalibration && !force) return this.verifyCalibration;
+    if (this.generating) throw Error('decoder: calibrateVerify() while generate() is running');
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    const t0 = performance.now(), V = this.verifyCols;
+    const ids = this.tok.encodeRawPrompt('The quick brown fox jumps over the lazy dog, and the five boxing wizards jump quickly.');
+    const tk = (i: number) => ids[i % ids.length];
+    const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2; };
+    this.generating = true;
+    try {
+      this.reset();
+      // pipelined plain decode, two steps in flight (the generate() loop): the interval between reads is the step
+      const stepFrom = (id?: number): Promise<number> => {
+        const e = this.device.createCommandEncoder();
+        if (id !== undefined) this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array([id]));
+        this.encodeStep(e);
+        return this.submitWithRead(e);
+      };
+      // Each timed pass is paired with a burst of 6 pipelined plain steps run just before it from the same position; the cost of C is the median of the
+      // pass / step ratios, so contention that drifts during the calibration lands on both sides of every ratio. A burst's step is its throughput over the
+      // last 4 reads (single read gaps of a 2 deep pipeline are bimodal: reads land in pairs).
+      let last = tk(0);
+      const burst = async (): Promise<number> => {
+        if (this.pos + 8 + V >= this.maxContext) { this.reset(); last = tk(0); }
+        let inflight: Promise<number> | null = stepFrom(last);
+        const reads: number[] = [];
+        for (let i = 0; i < 6; i++) { const next = i < 5 ? stepFrom(undefined) : null; last = await inflight!; reads.push(performance.now()); inflight = next; }
+        return (reads[5] - reads[1]) / 4;
+      };
+      const passMs: number[] = new Array(V + 1).fill(0), ratio: number[] = new Array(V + 1).fill(0), steps: number[] = [];
+      let k = 1;
+      for (const C of VERIFY_CAL_COLS.filter((c) => c <= V)) {
+        const t: number[] = [], q: number[] = [];
+        for (let rep = 0; rep < 5; rep++) {
+          const s = rep ? await burst() : 0; // rep 0 warms the C column pipelines
+          if (this.pos + C + 1 >= this.maxContext) { this.reset(); last = tk(0); }
+          const d = Array.from({ length: C - 1 }, () => tk(k++));
+          const s0 = performance.now();
+          const v = await this.verifyDraftTokens(last, d);
+          const ms = performance.now() - s0;
+          if (rep) { t.push(ms); q.push(ms / s); steps.push(s); }
+          last = v.tokens[v.tokens.length - 1];
+        }
+        passMs[C] = med(t); ratio[C] = med(q);
+      }
+      const stepMs = med(steps);
+      const cost: number[] = new Array(V + 1).fill(0);
+      cost[1] = 1;
+      const pts = [[1, 1], ...VERIFY_CAL_COLS.filter((c) => c <= V).map((c) => [c, ratio[c]])];
+      for (let C = 2; C <= V; C++) {
+        let a = pts[0], b = pts[pts.length - 1];
+        for (let q = 1; q < pts.length; q++) if (pts[q][0] >= C) { a = pts[q - 1]; b = pts[q]; break; }
+        cost[C] = b[0] === a[0] ? b[1] : a[1] + ((C - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
+      }
+      this.verifyCalibration = { stepMs, passMs, cost, gated: !(cost[2] <= VERIFY_GATE_C2), ms: performance.now() - t0, cols: V };
+      return this.verifyCalibration;
+    } finally {
+      this.reset();
+      this.generating = false;
+    }
+  }
+
+  /**
    * Exact greedy verify of draft tokens (prompt lookup today; a neural drafter plugs in here). Feeds [last, ...draft] at the current position in
    * one pass of C = 1 + draft.length columns (at most 8) and returns the greedy tokens it proves: preds[0..j], where draft[0..j) matched (j accepted
    * drafts plus the model's own next token). The write position ends after the fed tokens that were kept (last and the j accepted drafts).
@@ -2954,7 +3074,7 @@ export class Qwen3Engine {
    */
   async verifyDraftTokens(last: number, draft: readonly number[]): Promise<{ tokens: number[]; accepted: number; rolledBack: boolean }> {
     const C = 1 + draft.length;
-    if (C > PREFILL_GEMV_COLS) throw Error(`decoder: a verify pass takes at most ${PREFILL_GEMV_COLS - 1} draft tokens, got ${draft.length}`);
+    if (C > this.verifyCols) throw Error(`decoder: a verify pass takes at most ${this.verifyCols - 1} draft tokens, got ${draft.length}`);
     if (this.pos + C >= this.maxContext) throw Error('context full');
     if (this.hy && this.deltaPos !== this.pos) throw Error(`decoder: the DeltaNet state holds ${this.deltaPos} tokens but the write position is ${this.pos}`);
     const base = this.pos, par = this.convPar;
@@ -2963,8 +3083,8 @@ export class Qwen3Engine {
     const enc = this.device.createCommandEncoder();
     this.encodePass(enc, C);
     if (this.featOn) this.encodeFeatureCopy(enc, C);
-    if (!this.verifyRead) this.verifyRead = this.buf('activation', { size: 32, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-    enc.copyBufferToBuffer(this.bufs.ids, 0, this.verifyRead, 0, 32);
+    if (!this.verifyRead) this.verifyRead = this.buf('activation', { size: 4 * GGML_GEMV_MAX_C, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    enc.copyBufferToBuffer(this.bufs.ids, 0, this.verifyRead, 0, Math.min(4 * GGML_GEMV_MAX_C, this.bufs.ids.size));
     this.device.queue.submit([enc.finish()]);
     this.uniUsed = 0;
     await this.verifyRead.mapAsync(GPUMapMode.READ);
@@ -3289,7 +3409,17 @@ export class Qwen3Engine {
     // Drafting (exact greedy verify). Wave 10C: a hybrid (Gated DeltaNet) model drafts too, through the rewindable verify; it stays off with
     // the options that change its decode step (the end-token mask, the teleport, the repetition penalty) and with a pruned prefill.
     const hyNoDraft = this.hy && (maskOn || tp !== null || prune !== null || (o.repetitionPenalty ?? 1) > 1);
-    let draft = hyNoDraft ? 0 : Math.min(PREFILL_GEMV_COLS - 1, o.draft ?? this.opts.draft ?? 0);
+    // Prompt lookup (no drafter, or 'lookup') verifies up to verifyCols - 1 drafts (15 on a ternary GGUF on the fast tier); the neural drafters keep 7.
+    const lookupOnly = o.drafter === undefined || o.drafter === 'lookup';
+    let draft = hyNoDraft ? 0 : Math.min((lookupOnly ? this.verifyCols : PREFILL_GEMV_COLS) - 1, o.draft ?? this.opts.draft ?? 0);
+    // Wave 2A: no request reports the previous request's drafting statistics (Fable W5); a drafting loop below sets them again.
+    this.lastStats = null;
+    // Wave 2A: a GGUF engine prices its verify passes on its own layers once, and runs draft > 0 as plain decoding when a 2-column pass costs more than
+    // 1.5 plain steps (a quant type without a fast multi-column kernel), so asking for drafts never slows it down.
+    if (draft > 0 && lookupOnly && this.ggml.size) {
+      const cal = await this.calibrateVerify();
+      if (cal.gated) draft = 0;
+    }
     const promptIds = openToks.length ? ids.concat(openToks) : ids;
     // Native MTP drafting (drafter 'mtp', needs attachMtp): always GPU-resident, on the same Wave 14A loop as EAGL1.
     const useMtp = o.drafter === 'mtp' && draft > 0;
@@ -3561,7 +3691,7 @@ export class Qwen3Engine {
         // position (kernels/gemvMulti.ts), so d_i is accepted iff it equals column i-1's argmax and the
         // output equals plain greedy. K/V of rejected positions is overwritten before it is ever read;
         // a DeltaNet state is rewound by verifyDraftTokens (snapshot, then replay of the kept columns).
-        const st = { passes: 0, drafted: 0, accepted: 0, tokens: 0, rollbacks: 0, plain: 0, restarts: 0, verifyMs: 0, byC: [0, 0, 0, 0, 0, 0, 0, 0, 0], accByC: [0, 0, 0, 0, 0, 0, 0, 0, 0] };
+        const st = { passes: 0, drafted: 0, accepted: 0, tokens: 0, rollbacks: 0, plain: 0, restarts: 0, verifyMs: 0, byC: new Array(draft + 2).fill(0), accByC: new Array(draft + 2).fill(0) };
         this.lastStats = st;
         const first = this.submitWithRead(enc);
         prefilled = true;
@@ -3575,17 +3705,24 @@ export class Qwen3Engine {
         hist.push(last);
         // Wave 10C (hybrid only): a lookup miss, or a draft the cost model says will not pay, runs the normal two-deep pipelined decode instead
         // of a synchronous one-column pass (the circuit breaker). The cost model is self-calibrating: expected kept tokens of a C-column pass
-        // (geometric acceptance p, from decayed accept / reject counts) over its wall time relative to a pipelined step (measured, with the M1
-        // Qwen3.5-2B table as the prior). Dense models keep the original loop: every pass is a verify, misses included.
-        const adaptive = this.hy;
-        const prior = [0, 1.15, 1.20, 1.29, 1.47, 1.83, 1.99, 2.04, 2.44];
-        const passMs = new Float64Array(PREFILL_GEMV_COLS + 1), passSeen = new Uint32Array(PREFILL_GEMV_COLS + 1);
+        // (geometric acceptance p, from decayed accept / reject counts) over its wall time relative to a pipelined step (measured; before two passes of a
+        // C are seen, a GGUF engine uses its own calibrateVerify costs and any other engine the M1 Qwen3.5-2B table). Dense g32 models keep the original
+        // loop (every pass is a verify, misses included); dense GGUF models take the adaptive loop too (Wave 2A).
+        const adaptive = this.hy || this.ggml.size > 0;
+        const cal = this.ggml.size ? this.verifyCalibration : null;
+        const prior = (C: number) => (cal ? cal.cost[C] : G32_VERIFY_PRIOR[C]);
+        const passMs = new Float64Array(draft + 2), passSeen = new Uint32Array(draft + 2);
         let stepMs = 0;
         // acceptance evidence per match length bucket (n = 1, n = 2, n >= 3), Beta priors: a one-token match is weak evidence of a copy
         const accN = [0, 0, 0], rejN = [0, 0, 0], priorA = [1, 1, 2], priorR = [3, 1, 1];
         const bucket = (n: number) => (n >= 3 ? 2 : Math.max(0, n - 1));
         const look = (): { d: number[]; n: number } => (adaptive ? this.lookupN(hist, draft, 6) : { d: this.lookup(hist, draft), n: 3 });
-        const rel = (C: number) => (stepMs > 0 && passSeen[C] >= 2 ? passMs[C] / stepMs : prior[C]);
+        // Wave 2A, GGUF: a C not yet seen twice is priced at its calibrated cost times the decayed ratio of measured to calibrated cost over the passes run so
+        // far (clamped to 1..3; a C's first pass is left out, it can carry a one off stall), so live passes that cost more than calibration (contention,
+        // replays of kept columns) stop the loop from trying every untried C before it trusts its measurements.
+        let kNum = 0, kDen = 0, kN = 0;
+        const kCorr = () => (cal && kN >= 2 ? Math.min(3, Math.max(1, kNum / kDen)) : 1);
+        const rel = (C: number) => (stepMs > 0 && passSeen[C] >= 2 ? passMs[C] / stepMs : prior(C) * kCorr());
         const pickC = (dLen: number, n: number): number => {
           if (!adaptive) return dLen + 1;
           const b = bucket(n);
@@ -3617,6 +3754,7 @@ export class Qwen3Engine {
                 const t0 = performance.now();
                 const v = await this.verifyDraftTokens(last, d);
                 const ms = performance.now() - t0;
+                if (cal && passSeen[C] > 0) { kNum = 0.8 * kNum + ms / cal.stepMs; kDen = 0.8 * kDen + cal.cost[C]; kN++; }
                 passMs[C] = passSeen[C] ? 0.8 * passMs[C] + 0.2 * ms : ms; passSeen[C]++;
                 st.verifyMs += ms; st.byC[C]++; st.accByC[C] += v.accepted;
                 st.passes++; st.drafted += d.length;

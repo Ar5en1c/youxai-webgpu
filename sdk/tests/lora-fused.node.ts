@@ -10,7 +10,7 @@
 //   5. an f32 emulation of the fused epilogue over a site equals an f32 emulation of today's two-pass path bit for bit, and the f64 reference;
 //   6. 10 module adapter on the 16 / 32 head DeltaNet: PEFT export / parse of all 10 target modules, then for every site the engine builds, trunk + fused delta in
 //      the engine's tiled order equals the HF merged weights (W + scale * B A) applied in HF grouped order, to 1e-8 relative; skipping the head re-order is caught;
-//   7. engine wiring: the null test, one A pass then the fused GEMV, prefill keeps the two-pass path, the uniform table buffer, the staging buffer release.
+//   7. engine wiring: the null test, decode on the two-pass path (the fused GEMV is not routed since the Wave 2A rollback), prefill keeps the two-pass path, the uniform table buffer, the staging buffer release.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -79,7 +79,7 @@ export async function main(): Promise<number> {
       assert(!/loraDelta|lB\[|lT\.|lora/.test(nul), `${ggmlGemvName(o)}: LoRA text in the null kernel`);
       assert(!ggmlGemvName(o).includes('lora'), 'null name');
       const fz = ggmlGemvWgsl({ ...o, lora: { nd: o.mode === 'swiglu' ? 2 : 1 } });
-      const lines = nul.split('\n'), pi = lines.findIndex((l) => /var<uniform> params: P;/.test(l)), ei = lines.findIndex((l) => /^ {2}if \(lane == 0u && (row|r0) < params\.rows\) \{$/.test(l));
+      const lines = nul.split('\n'), pi = lines.findIndex((l) => /var<uniform> params: P;/.test(l)), ei = lines.findIndex((l) => /^ {2}if \((lane == 0u && (row|r0) < params\.rows|kl == 0u)\) \{$/.test(l));
       assert(pi > 0 && ei > pi, `${ggmlGemvName(o)}: cannot find the params binding / epilogue`);
       const head = lines.slice(0, pi + 1).join('\n') + '\n', mid = lines.slice(pi + 1, ei).join('\n');
       assert(fz.startsWith(head) && fz.includes(mid), `${ggmlGemvName(o)}: the fused kernel's prologue or main loop differs from the null kernel`);
@@ -100,10 +100,10 @@ export async function main(): Promise<number> {
       for (let i = 0; i < 8; i++) assert(trip![1].includes(`let b${i} = lbw(m.bOff + (j + ${i}u) * m.rows + o); let h${i} = lH[hb + j + ${i}u];`), `trip load ${i}`);
       assert(trip![1].includes(Array.from({ length: 8 }, (_, i) => `a = a + b${i} * h${i};`).join(' ')), 'trip adds in ascending j');
       assert(/var j = 0u;\s*for \(; j \+ 8u/.test(w) && /for \(; j < m\.r; j = j \+ 1u\) \{ a = a \+ lbw/.test(w), 'j runs 0 .. r in order');
-      if (mode === 'store') assert(/dst\[s\] = loraDelta\(tA, s, 0u, 0u\);|= loraDelta\(t_a0, params\.dstOff \+ row, 0u, 0u\);/.test(w), `${type} store`);
-      if (mode === 'add') assert(/dst\[s\] = loraDelta\(dst\[s\] \+ tA, s, 0u, 0u\);|= loraDelta\(dst\[0u \* params\.dstStride \+ params\.dstOff \+ row\] \+ t_a0, params\.dstOff \+ row, 0u, 0u\);/.test(w), `${type} add: (y + base) then + delta`);
+      if (mode === 'store') assert(/dst\[s\] = loraDelta\(tA, s, 0u, 0u\);|= loraDelta\(t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(t_a0_0, s, 0u, 0u\);/.test(w), `${type} store`);
+      if (mode === 'add') assert(/dst\[s\] = loraDelta\(dst\[s\] \+ tA, s, 0u, 0u\);|= loraDelta\(dst\[0u \* params\.dstStride \+ params\.dstOff \+ row\] \+ t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(dst\[0u \* params\.dstStride \+ s\] \+ t_a0_0, s, 0u, 0u\);/.test(w), `${type} add: (y + base) then + delta`);
       if (mode === 'swiglu') {
-        assert(/let g = loraDelta\((tA|t_a0), [^;]+, 0u, 0u\); let v = loraDelta\((tU|t_u0), [^;]+, 1u, 0u\);/.test(w), `${type} swiglu: gate (sel 0) and up (sel 1) deltas first`);
+        assert(/let g = loraDelta\((tA|t_a0|t_a0_0), [^;]+, 0u, 0u\); let v = loraDelta\((tU|t_u0|t_u0_0), [^;]+, 1u, 0u\);/.test(w), `${type} swiglu: gate (sel 0) and up (sel 1) deltas first`);
         assert(/g \/ \(1\.0 \+ exp\(-g\)\) \* v/.test(w), `${type} swiglu: silu(g) * u of the corrected values`);
       }
     }
@@ -277,12 +277,14 @@ export async function main(): Promise<number> {
     assert(worstNoReorder > 1e-3, `skipping the re-order must break the DeltaNet sites (rel err ${worstNoReorder})`);
   });
 
-  await check('engine wiring: null test unchanged; with an adapter, a GGUF site runs ONE A pass then the fused GEMV (B, h, uniform table bindings); prefill keeps the two-pass path; staging buffers are released after submit', () => {
+  await check('engine wiring: null test unchanged; decode keeps the two-pass adapter path (the fused GEMV is built but not routed, Wave 2A rollback after the Lane B A/B); the fused bindings stay wired in gemvGgml; prefill keeps the two-pass path; staging buffers are released after submit', () => {
     const body = (sig: string, n = 2600) => { const i = ENGINE.indexOf(sig); assert(i > 0, 'missing ' + sig); return ENGINE.slice(i, i + n); };
     const gv = body('  private gemv(pass');
     assert(/const site = this\.activeLora !== null \? this\.loraSites\.get\(w\[0\]\) : undefined;\s+if \(!site\) \{ this\.gemvBase\(pass, role, mode, w, x, dst, rows, K, C, out16\); return; \}/.test(gv), 'null test first, straight to gemvBase');
-    const fusedAt = gv.indexOf('if (gs && gg) { this.loraDown(pass, gs, site, ad.id, x, K, C); this.gemvGgml(pass, gg, mode, x, dst, rows, K, C, out16, undefined, undefined, gs); return; }');
-    assert(fusedAt > 0 && fusedAt < gv.indexOf('this.gateUpSplit('), 'GGUF sites take the fused path before the split SwiGLU');
+    const gvEnd = gv.indexOf('\n  }\n');
+    const gvBody = gv.slice(0, gvEnd);
+    assert(!/gs && gg/.test(gvBody) && !/this\.gemvGgml\(/.test(gvBody), 'decode does not route an adapter site to the fused GEMV');
+    assert(/this\.gateUpSplit\(pass, ad, site, w, x, dst, rows, K, C, out16, false\); return; \}\s+this\.gemvBase\(pass, role, mode, w, x, dst, rows, K, C, out16\);\s+this\.loraAdd\(pass, ad, site, x, dst, rows, K, C\);/.test(gvBody), 'decode: split SwiGLU or base GEMV then the two-pass loraAdd');
     const gg = body('  private gemvGgml(pass', 3200);
     assert(/if \(lora\) ent\.push\(lora\.B, this\.loraScratch!\.h, lora\.ltab\);/.test(gg), 'fused bindings: B, h, table');
     assert(/lora: \{ nd: m === 'swiglu' \? 2 : 1 \}/.test(gg), 'nd follows the mode of each dispatch');

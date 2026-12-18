@@ -1,0 +1,394 @@
+{
+ "when": "2026-12-18T13:34:03.396Z",
+ "mode": "dual",
+ "model": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+ "modelBytes": 949549920,
+ "modelMB": 949.5,
+ "modelSha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60",
+ "adapters": {
+  "A": {
+   "dir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_10mod_r32",
+   "safetensorsSha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84",
+   "safetensorsBytes": 121950976
+  },
+  "B": {
+   "dir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_dom_pi_10mod_r32",
+   "safetensorsSha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0",
+   "safetensorsBytes": 121950976
+  }
+ },
+ "repoHead": "c7de37ac2996a4668c639e72ab631c1fca005f78",
+ "hostStart": {
+  "when": "2026-12-18T13:34:03.396Z",
+  "loadavg": [
+   4.45,
+   3.8,
+   3.32
+  ],
+  "llamaServer": [],
+  "runDev": 0,
+  "topCpu": [
+   "95.5 /Applications/T3 Code (Beta).app/Contents/MacOS/T3 Code (Beta)",
+   "85.6 /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/XPCServices/ANECompilerService.xpc/Contents/MacOS/ANECompilerService",
+   "85.0 /System/Library/Frameworks/CoreSpotlight.framework/spotlightknowledged"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-18T13:36:37.123Z",
+  "loadavg": [
+   4.53,
+   4.11,
+   3.53
+  ],
+  "llamaServer": [],
+  "runDev": 0,
+  "topCpu": [
+   "96.3 /System/Library/Frameworks/CoreSpotlight.framework/spotlightknowledged",
+   "91.1 node",
+   "87.6 /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/XPCServices/ANECompilerService.xpc/Contents/MacOS/ANECompilerService"
+  ]
+ },
+ "env": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "adapter": {
+   "vendor": "apple",
+   "architecture": "metal-3"
+  },
+  "features": [
+   "chromium-experimental-subgroup-matrix",
+   "subgroup-size-control",
+   "shader-f16",
+   "subgroups"
+  ]
+ },
+ "jsHeapPeakMiB": 69.1,
+ "jsHeapPeakByPhaseMiB": {
+  "idle": 2.3,
+  "load": 55,
+  "base": 69.1,
+  "load-A": 28.2,
+  "load-B": 23.7,
+  "swap-A": 25.6,
+  "swap-B": 26.1,
+  "swap-null": 26.7
+ },
+ "pageHeapPeakMiB": 579.4,
+ "runs": [
+  {
+   "deviceLimits": "floor",
+   "loadMs": 5762.400000035763,
+   "tier": "fast-sg32-f16",
+   "deviceLimitsGranted": "floor",
+   "vramAfterLoad": {
+    "weightBytes": 1201129472,
+    "kvBytes": 122159104,
+    "activationBytes": 59806352,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1383094928,
+    "peakLiveBytes": 1383094928
+   },
+   "grantedLimits": {
+    "limit.maxStorageBufferBindingSize": "134217728",
+    "limit.maxBufferSize": "268435456",
+    "limit.maxStorageBuffersPerShaderStage": "8",
+    "limit.maxComputeWorkgroupStorageSize": "16384",
+    "limit.maxComputeInvocationsPerWorkgroup": "256",
+    "limit.maxComputeWorkgroupSizeX": "256",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256"
+   },
+   "steps": [
+    {
+     "step": "base",
+     "arm": "base",
+     "decode": {
+      "runs": [
+       37.253233991115486,
+       37.43772661668637,
+       37.38262738043575
+      ],
+      "median": 37.38262738043575
+     },
+     "samples": [
+      {
+       "prompt": "general",
+       "promptTokens": 24,
+       "newTokens": 96,
+       "ttftMs": 246.60000002384186,
+       "tokPerSec": 37.50197378827059,
+       "tokensSha256": "aed18ee28f46bc0e3fe30df3be16b6a24af3ae676c896f215f94d4c0196af5d1",
+       "text": "The sky appears blue primarily because of a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it hits gas molecules like nitrogen and oxygen. These tiny particles scatter shorter wavelengths of light—such as blue and violet—much more effectively than longer wavelengths like red or orange.\n\nAlthough violet light is scattered even more than blue, our eyes are more sensitive to blue, and the sun emits more blue light than violet. Consequently, the blue light dominates the scattered light that reaches"
+      },
+      {
+       "prompt": "apply",
+       "promptTokens": 1713,
+       "newTokens": 96,
+       "ttftMs": 11279.699999988079,
+       "tokPerSec": 35.70891595280836,
+       "tokensSha256": "73ecc22cbd804b4f2b8a3b1985abb4f8bb16ee34326f5986b98b2dd59ecf7070",
+       "text": "[{\"id\": \"f1\", \"answer\": \"1 month\", \"confidence\": 1}, {\"id\": \"f2\", \"answer\": \"Yes\", \"confidence\": 1}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1}, {\"id\": \"f4\", \"answer\": \"Kenji\", \"confidence\": 1}, {\"id\": \"f5\", \"answer\": null, \"confidence\": 1},"
+      },
+      {
+       "prompt": "dom",
+       "promptTokens": 638,
+       "newTokens": 43,
+       "ttftMs": 4059.5,
+       "tokPerSec": 35.61132779451334,
+       "tokensSha256": "d630ef83b6ce66cb9ba8cfd1d69b96f8db20e8510d7dce6cdd5151b21f6418e3",
+       "text": "{\"thought\":\"User wants to rent a moving truck, not a car. Need to navigate to the moving truck section.\",\"action\":\"click\",\"target\":\"e7\",\"value\":\"null\",\"requires_approval\":false}"
+      }
+     ],
+     "vram": {
+      "weightBytes": 1201129472,
+      "kvBytes": 122159104,
+      "activationBytes": 60084304,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1383372880,
+      "peakLiveBytes": 1383372880
+     },
+     "proof": {
+      "tokensSha256": "ca3c0bc3f2954a1529462fa01035ed10f57f2cab328402d1b49b3833bc3db16a",
+      "logitsSha256": "8dceaa582993d1066eef277fe66fa33a976defed25d41d770c5c8d801efe5a31",
+      "text": ":\n\n1. **WebGPU is a new, experimental API** for rendering graphics on the web. It is not yet supported by all browsers, and its features are still being refined.\n2. **WebGPU is designed for high"
+     }
+    },
+    {
+     "step": "A",
+     "swapMs": 0.2999999523162842,
+     "swapToFirstTokenMs": 68.19999998807907,
+     "arm": "A",
+     "decode": {
+      "runs": [
+       31.053622515189424,
+       31.005102414762536,
+       31.11372433766564
+      ],
+      "median": 31.053622515189424
+     },
+     "samples": [
+      {
+       "prompt": "general",
+       "promptTokens": 24,
+       "newTokens": 96,
+       "ttftMs": 269,
+       "tokPerSec": 31.00825798822385,
+       "tokensSha256": "d2487484cb19929abc1a9389815cbb6d8e892ad9042d991c77d7eff873d8f09b",
+       "text": "The sky appears blue primarily because of a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it collides with gas molecules like nitrogen and oxygen. These tiny particles scatter shorter wavelengths of light—such as blue and violet—much more effectively than longer wavelengths like red or orange.\n\nAlthough violet light is scattered even more than blue, our eyes are more sensitive to blue, and the sun emits more blue light than violet. As a result, the human brain perceives"
+      },
+      {
+       "prompt": "apply",
+       "promptTokens": 1713,
+       "newTokens": 96,
+       "ttftMs": 12099.5,
+       "tokPerSec": 29.515938606629057,
+       "tokensSha256": "b292de7cad31dd854b931196a15f46fb6b6e34244c22f3cc1d10e38dadd540ae",
+       "text": "[{\"id\": \"f1\", \"answer\": \"1 month\", \"confidence\": 1.0}, {\"id\": \"f2\", \"answer\": \"Yes\", \"confidence\": 1.0}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1.0}, {\"id\": \"f4\", \"answer\": \"Kenji\", \"confidence\": 1.0}, {\"id\": \"f5\", \"answer\":"
+      },
+      {
+       "prompt": "dom",
+       "promptTokens": 638,
+       "newTokens": 44,
+       "ttftMs": 4391.699999988079,
+       "tokPerSec": 29.11306702775897,
+       "tokensSha256": "a9fedadac88f853b8e35cbb31f208d33b9e4834038e09a2d56219d4d70b32f54",
+       "text": "{\"thought\":\"User wants to rent a moving truck, not a car. Need to navigate to the moving truck section first.\",\"action\":\"click\",\"target\":\"e7\",\"value\":null,\"requires_approval\":false}"
+      }
+     ],
+     "vram": {
+      "weightBytes": 1444976640,
+      "kvBytes": 122159104,
+      "activationBytes": 79319120,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1646454864,
+      "peakLiveBytes": 1646454864
+     }
+    },
+    {
+     "step": "B",
+     "swapMs": 0,
+     "swapToFirstTokenMs": 53.80000001192093,
+     "arm": "B",
+     "decode": {
+      "runs": [
+       30.853700014665908,
+       31.06729616691717,
+       31.046790201745413
+      ],
+      "median": 31.046790201745413
+     },
+     "samples": [
+      {
+       "prompt": "general",
+       "promptTokens": 24,
+       "newTokens": 96,
+       "ttftMs": 267.5,
+       "tokPerSec": 31.043722632628608,
+       "tokensSha256": "dbb97eed70a8acd5aef261b9c5b88752138214d30875d01c57f7b4dffe1edcf6",
+       "text": "The sky appears blue primarily because of a phenomenon called Rayleigh scattering. When sunlight reaches Earth's atmosphere, it hits gas molecules like nitrogen and oxygen. These tiny particles scatter shorter wavelengths of light, such as blue and violet, much more effectively than longer wavelengths like red or orange.\n\nAlthough violet light is scattered even more than blue, our eyes are more sensitive to blue, and the sun emits more blue light than violet. Consequently, our eyes perceive the scattered blue light as the"
+      },
+      {
+       "prompt": "apply",
+       "promptTokens": 1713,
+       "newTokens": 96,
+       "ttftMs": 12077,
+       "tokPerSec": 29.86482238289846,
+       "tokensSha256": "a50d3431fd501bc9c102f816073b630cf828f86bd6fda01b742de9122829c281",
+       "text": "[{\"id\": \"f1\", \"answer\": \"1 month\", \"confidence\": 1}, {\"id\": \"f2\", \"answer\": \"Yes\", \"confidence\": 1}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1}, {\"id\": \"f4\", \"answer\": \"Kenji\", \"confidence\": 1}, {\"id\": \"f5\": null, \"confidence\": 1}, {\"id\":"
+      },
+      {
+       "prompt": "dom",
+       "promptTokens": 638,
+       "newTokens": 30,
+       "ttftMs": 4405.299999952316,
+       "tokPerSec": 28.548926953789792,
+       "tokensSha256": "a518ce7dd9810cd866beaa39898ae09d9495e8eecfeda0e5d33736ca7dfac393",
+       "text": "{\"thought\":\"Click Rent a Moving Truck to advance the task.\",\"action\":\"click\",\"target\":\"e7\",\"value\":\"\",\"requires_approval\":false}"
+      }
+     ],
+     "vram": {
+      "weightBytes": 1444976640,
+      "kvBytes": 122159104,
+      "activationBytes": 79427024,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1646562768,
+      "peakLiveBytes": 1646562768
+     }
+    },
+    {
+     "step": "restore-null",
+     "swapMs": 0,
+     "swapToFirstTokenMs": 39,
+     "arm": "base",
+     "decode": {
+      "runs": [
+       34.36705092840271,
+       36.76896352055588,
+       36.876796654572196
+      ],
+      "median": 36.76896352055588
+     },
+     "samples": [
+      {
+       "prompt": "general",
+       "promptTokens": 24,
+       "newTokens": 96,
+       "ttftMs": 248.5,
+       "tokPerSec": 37.522711114445336,
+       "tokensSha256": "aed18ee28f46bc0e3fe30df3be16b6a24af3ae676c896f215f94d4c0196af5d1",
+       "text": "The sky appears blue primarily because of a phenomenon called Rayleigh scattering. When sunlight enters Earth's atmosphere, it hits gas molecules like nitrogen and oxygen. These tiny particles scatter shorter wavelengths of light—such as blue and violet—much more effectively than longer wavelengths like red or orange.\n\nAlthough violet light is scattered even more than blue, our eyes are more sensitive to blue, and the sun emits more blue light than violet. Consequently, the blue light dominates the scattered light that reaches"
+      },
+      {
+       "prompt": "apply",
+       "promptTokens": 1713,
+       "newTokens": 96,
+       "ttftMs": 11233,
+       "tokPerSec": 35.87342345679685,
+       "tokensSha256": "73ecc22cbd804b4f2b8a3b1985abb4f8bb16ee34326f5986b98b2dd59ecf7070",
+       "text": "[{\"id\": \"f1\", \"answer\": \"1 month\", \"confidence\": 1}, {\"id\": \"f2\", \"answer\": \"Yes\", \"confidence\": 1}, {\"id\": \"f3\", \"answer\": null, \"confidence\": 1}, {\"id\": \"f4\", \"answer\": \"Kenji\", \"confidence\": 1}, {\"id\": \"f5\", \"answer\": null, \"confidence\": 1},"
+      },
+      {
+       "prompt": "dom",
+       "promptTokens": 638,
+       "newTokens": 43,
+       "ttftMs": 4067.400000035763,
+       "tokPerSec": 35.13468295201412,
+       "tokensSha256": "d630ef83b6ce66cb9ba8cfd1d69b96f8db20e8510d7dce6cdd5151b21f6418e3",
+       "text": "{\"thought\":\"User wants to rent a moving truck, not a car. Need to navigate to the moving truck section.\",\"action\":\"click\",\"target\":\"e7\",\"value\":\"null\",\"requires_approval\":false}"
+      }
+     ],
+     "vram": {
+      "weightBytes": 1444976640,
+      "kvBytes": 122159104,
+      "activationBytes": 79427024,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1646562768,
+      "peakLiveBytes": 1646562768
+     },
+     "proof": {
+      "tokensSha256": "ca3c0bc3f2954a1529462fa01035ed10f57f2cab328402d1b49b3833bc3db16a",
+      "logitsSha256": "8dceaa582993d1066eef277fe66fa33a976defed25d41d770c5c8d801efe5a31",
+      "text": ":\n\n1. **WebGPU is a new, experimental API** for rendering graphics on the web. It is not yet supported by all browsers, and its features are still being refined.\n2. **WebGPU is designed for high"
+     },
+     "bitExactRestore": true
+    }
+   ],
+   "adapterLoads": {
+    "A": {
+     "id": "A",
+     "r": 32,
+     "modules": 200,
+     "params": 60948480,
+     "gpuBytes": 121923584,
+     "scaleExample": 2,
+     "loadMs": 1010.0999999642372,
+     "vramAfter": {
+      "weightBytes": 1323053056,
+      "kvBytes": 122159104,
+      "activationBytes": 79056976,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1524269136,
+      "peakLiveBytes": 1524269136
+     }
+    },
+    "B": {
+     "id": "B",
+     "r": 32,
+     "modules": 200,
+     "params": 60948480,
+     "gpuBytes": 121923584,
+     "scaleExample": 2,
+     "loadMs": 884.5,
+     "vramAfter": {
+      "weightBytes": 1444976640,
+      "kvBytes": 122159104,
+      "activationBytes": 79056976,
+      "prefixCacheBytes": 0,
+      "totalLiveBytes": 1646192720,
+      "peakLiveBytes": 1646192720
+     }
+    }
+   },
+   "adapters": [
+    {
+     "id": "A",
+     "r": 32,
+     "modules": 200,
+     "params": 60948480,
+     "gpuBytes": 121923584
+    },
+    {
+     "id": "B",
+     "r": 32,
+     "modules": 200,
+     "params": 60948480,
+     "gpuBytes": 121923584
+    }
+   ],
+   "vramPeak": {
+    "weightBytes": 1444976640,
+    "kvBytes": 122159104,
+    "activationBytes": 79427024,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1646562768,
+    "peakLiveBytes": 1646562768
+   },
+   "deviceErrors": 0,
+   "deviceErrorSamples": [],
+   "lostReason": null
+  }
+ ],
+ "pageHeapPeakBytes": 607596091,
+ "pageHeapPeakByPhaseMiB": {
+  "idle": 3,
+  "load": 111.8,
+  "base": 127.5,
+  "load-A": 525,
+  "load-B": 578.7,
+  "swap-A": 579.4,
+  "swap-B": 31.1,
+  "swap-null": 29.4
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

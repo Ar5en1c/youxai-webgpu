@@ -1,0 +1,194 @@
+{
+ "when": "2026-12-18T13:32:27.621Z",
+ "mode": "smoke",
+ "model": "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+ "modelBytes": 1997486976,
+ "modelMB": 1997.5,
+ "modelSha256": "3561df7ac7d26a71ffa991ac2db740b10841c3a350aa2676ccd3ff5d428b4e8b",
+ "adapters": {},
+ "repoHead": "c7de37ac2996a4668c639e72ab631c1fca005f78",
+ "hostStart": {
+  "when": "2026-12-18T13:32:27.621Z",
+  "loadavg": [
+   3.61,
+   3.47,
+   3.16
+  ],
+  "llamaServer": [],
+  "runDev": 0,
+  "topCpu": [
+   "98.2 /System/Library/Frameworks/CoreSpotlight.framework/spotlightknowledged",
+   "56.8 node",
+   "39.7 /System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-18T13:33:57.681Z",
+  "loadavg": [
+   4.49,
+   3.8,
+   3.32
+  ],
+  "llamaServer": [],
+  "runDev": 0,
+  "topCpu": [
+   "96.5 /System/Library/PrivateFrameworks/AppleNeuralEngine.framework/XPCServices/ANECompilerService.xpc/Contents/MacOS/ANECompilerService",
+   "96.1 /System/Library/Frameworks/CoreSpotlight.framework/spotlightknowledged",
+   "78.4 node"
+  ]
+ },
+ "env": {
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+  "adapter": {
+   "vendor": "apple",
+   "architecture": "metal-3"
+  },
+  "features": [
+   "chromium-experimental-subgroup-matrix",
+   "subgroup-size-control",
+   "shader-f16",
+   "subgroups"
+  ]
+ },
+ "jsHeapPeakMiB": 92.6,
+ "jsHeapPeakByPhaseMiB": {
+  "idle": 2.3,
+  "load-adapter": 60,
+  "run-adapter": 55.1,
+  "load-floor": 92.6,
+  "run-floor": 43.1,
+  "repack": 53.5
+ },
+ "pageHeapPeakMiB": 1354.5,
+ "runs": [
+  {
+   "deviceLimits": "adapter",
+   "loadMs": 10422.399999976158,
+   "loadReportedMs": 10422.300000011921,
+   "tier": "fast-sg32-f16",
+   "deviceLimitsGranted": "adapter",
+   "vramAfterLoad": {
+    "weightBytes": 2545666048,
+    "kvBytes": 122159104,
+    "activationBytes": 78680720,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 2746505872,
+    "peakLiveBytes": 2746505872
+   },
+   "grantedLimits": {
+    "limit.maxStorageBufferBindingSize": "4294967292",
+    "limit.maxBufferSize": "4294967292",
+    "limit.maxStorageBuffersPerShaderStage": "10",
+    "limit.maxComputeWorkgroupStorageSize": "32768",
+    "limit.maxComputeInvocationsPerWorkgroup": "1024",
+    "limit.maxComputeWorkgroupSizeX": "1024",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256"
+   },
+   "verifyCols": 16,
+   "decode": {
+    "runs": [
+     21.48791093532048,
+     21.47628308108565,
+     21.277665153045955
+    ],
+    "median": 21.47628308108565
+   },
+   "sample": {
+    "prompt": "general",
+    "promptTokens": 24,
+    "newTokens": 160,
+    "ttftMs": 455.89999997615814,
+    "tokPerSec": 21.58595690943782,
+    "tokensSha256": "f97629ccde2a7171db21be6e61a4f57266400759971271e43c532e11c96e2384",
+    "text": "The sky appears blue primarily due to a phenomenon called Rayleigh scattering. When sunlight passes through the Earth's atmosphere, it collides with gas molecules like nitrogen and oxygen. These molecules are much smaller than the wavelength of visible light, causing them to scatter shorter wavelengths more effectively than longer ones. Since blue light has a shorter wavelength than red or yellow light, it is scattered in all directions much more strongly, filling the sky with this color.\n\nThis scattering effect is most noticeable when looking directly up at the sky, where sunlight from all parts of the atmosphere reaches your eyes simultaneously. However, the color of the sky changes depending on the time of day because the path the sunlight travels through the atmosphere varies. During sunrise and sunset, sunlight must travel through a much thicker layer of the atmosphere to reach you"
+   },
+   "vramPeak": {
+    "weightBytes": 2545666048,
+    "kvBytes": 122159104,
+    "activationBytes": 78774544,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 2746599696,
+    "peakLiveBytes": 2746599696
+   },
+   "deviceErrors": 0,
+   "deviceErrorSamples": [],
+   "lostReason": null
+  },
+  {
+   "deviceLimits": "floor",
+   "loadMs": 10284.5,
+   "loadReportedMs": 10284.399999976158,
+   "tier": "fast-sg32-f16",
+   "deviceLimitsGranted": "floor",
+   "vramAfterLoad": {
+    "weightBytes": 2545666048,
+    "kvBytes": 122159104,
+    "activationBytes": 78680720,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 2746505872,
+    "peakLiveBytes": 2746505872
+   },
+   "grantedLimits": {
+    "limit.maxStorageBufferBindingSize": "134217728",
+    "limit.maxBufferSize": "268435456",
+    "limit.maxStorageBuffersPerShaderStage": "8",
+    "limit.maxComputeWorkgroupStorageSize": "16384",
+    "limit.maxComputeInvocationsPerWorkgroup": "256",
+    "limit.maxComputeWorkgroupSizeX": "256",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256"
+   },
+   "verifyCols": 16,
+   "decode": {
+    "runs": [
+     21.44219892291128,
+     21.592029650743413,
+     21.389833933916368
+    ],
+    "median": 21.44219892291128
+   },
+   "sample": {
+    "prompt": "general",
+    "promptTokens": 24,
+    "newTokens": 160,
+    "ttftMs": 459.80000001192093,
+    "tokPerSec": 21.51992962035596,
+    "tokensSha256": "f97629ccde2a7171db21be6e61a4f57266400759971271e43c532e11c96e2384",
+    "text": "The sky appears blue primarily due to a phenomenon called Rayleigh scattering. When sunlight passes through the Earth's atmosphere, it collides with gas molecules like nitrogen and oxygen. These molecules are much smaller than the wavelength of visible light, causing them to scatter shorter wavelengths more effectively than longer ones. Since blue light has a shorter wavelength than red or yellow light, it is scattered in all directions much more strongly, filling the sky with this color.\n\nThis scattering effect is most noticeable when looking directly up at the sky, where sunlight from all parts of the atmosphere reaches your eyes simultaneously. However, the color of the sky changes depending on the time of day because the path the sunlight travels through the atmosphere varies. During sunrise and sunset, sunlight must travel through a much thicker layer of the atmosphere to reach you"
+   },
+   "vramPeak": {
+    "weightBytes": 2545666048,
+    "kvBytes": 122159104,
+    "activationBytes": 78775696,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 2746600848,
+    "peakLiveBytes": 2746600848
+   },
+   "deviceErrors": 0,
+   "deviceErrorSamples": [],
+   "lostReason": null
+  }
+ ],
+ "repack": {
+  "repackMs": 6510.800000369549,
+  "readMs": 4174.999999701977,
+  "tensors": 274,
+  "rawBytes": 1985347584,
+  "gpuBytes": 2544500736,
+  "arch": "qwen35",
+  "hadamardBlock": 4096
+ },
+ "pageHeapPeakBytes": 1420323271,
+ "pageHeapPeakByPhaseMiB": {
+  "idle": 3,
+  "load-adapter": 111.9,
+  "run-adapter": 96.3,
+  "load-floor": 128,
+  "run-floor": 81.9,
+  "repack": 1354.5
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

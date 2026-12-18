@@ -21,7 +21,7 @@ export interface GgmlGemvOpts {
   type: number;
   /** swiglu only: GGML type of the second (up) matrix when it differs from `type` (a Q4_K gate with an F16 or Q6_K up). Default `type`. */
   type2?: number;
-  /** Activation columns per dispatch, 1..8. */
+  /** Activation columns per dispatch, 1..GGML_GEMV_MAX_C (16). */
   C: number;
   mode: GgmlMode;
   /** Activations (x) are f16 (portable-wg-f16, fast-sg32-f16) or f32 (portable-wg-f32). */
@@ -39,6 +39,9 @@ export interface GgmlGemvOpts {
    */
   lora?: { nd: 1 | 2 };
 }
+
+/** Most activation columns one GGUF GEMV dispatch takes (a verify pass of up to 15 drafts; the Q2 word-fold family runs every C up to this). */
+export const GGML_GEMV_MAX_C = 16;
 
 /** Modules of one fused LoRA site in the GEMV epilogue's uniform table (lora.ts LORA_SITE_MODS_MAX). */
 export const GGML_LORA_TABLE_MODS = 3;
@@ -232,6 +235,7 @@ fn unitSub${sfx}(u: u32) -> u32 { return ${upb > 1 ? `u & ${upb - 1}u` : '0u'}; 
 
 export function ggmlGemvName(o: GgmlGemvOpts): string {
   const lo = o.lora ? `-lora${o.lora.nd}` : '';
+  if (q2McEligible(o)) { const g = q2McGeom(o.mode, o.C); return `ggml-${gpuQuant(o.type).name}-q2mc-${o.mode}-c${o.C}-r${g.R}k${g.KL}w${g.wg}${o.out16 ? '-o16' : ''}-sg${lo}`; }
   if (q2FastEligible(o)) { const v = Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-${gpuQuant(o.type).name}-q2f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`; }
   if (q1FastEligible(o)) { const v = Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-Q1_0-q1f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`; }
   return `ggml-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}-c${o.C}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`;
@@ -240,7 +244,8 @@ export function ggmlGemvName(o: GgmlGemvOpts): string {
 /** Bindings: 0 w (gate), [1 w2 (up), swiglu only], then x, dst, params, and with `lora` the B, h and table bindings (ggmlLoraDecls). Params: see ggmlGemvParams. */
 export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
   const { C, mode } = o;
-  if (C < 1 || C > 8) throw Error('ggml gemv: C 1..8');
+  if (C < 1 || C > GGML_GEMV_MAX_C) throw Error(`ggml gemv: C 1..${GGML_GEMV_MAX_C}`);
+  if (q2McEligible(o)) return ggmlQ2McWgsl(o);
   if (q2FastEligible(o)) return ggmlQ2GemvWgsl(o, Q2_FAST[mode === 'swiglu' ? 'swiglu' : 'rw']);
   if (q1FastEligible(o)) return ggmlQ1GemvWgsl(o, Q1_FAST[mode === 'swiglu' ? 'swiglu' : 'rw']);
   return ggmlGemvGenericWgsl(o);
@@ -370,7 +375,7 @@ export function q1FastEligible(o: GgmlGemvOpts): boolean {
   return o.type === GGML.Q1_0 && o.C === 1 && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === GGML.Q1_0);
 }
 /** Output rows one workgroup covers: R for the Q1_0 fast path, 1 for every other kernel. */
-export function ggmlGemvRowTile(o: GgmlGemvOpts): number { return q2FastEligible(o) ? Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : q1FastEligible(o) ? Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : 1; }
+export function ggmlGemvRowTile(o: GgmlGemvOpts): number { if (q2McEligible(o)) { const g = q2McGeom(o.mode, o.C); return (g.wg / g.KL) * g.R; } return q2FastEligible(o) ? Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : q1FastEligible(o) ? Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw'].R : 1; }
 
 export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   if (o.type !== GGML.Q1_0 || o.C !== 1) throw Error('ggml q1 gemv: Q1_0, C = 1 only');
@@ -536,6 +541,122 @@ export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
     else { const e = `t_a${k} / (1.0 + exp(-t_a${k})) * t_u${k}`; L.push(`    ${at} = ${o.out16 ? `f16(${e})` : e};`); }
     L.push('  }');
   }
+  L.push('}');
+  return L.join('\n');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Q2_0 / PQ2_0 / PTQ1_0 word-fold multi-column GEMV (Lane 47C, `hmagic` decode), fast-sg32-f16 only, C = 1 .. GGML_GEMV_MAX_C.
+// Port of youxai-moonshot-lab/register-blocked-verify/bench/kernels.mjs wfWgsl (fmt 't2', deq 'hmagic') to the GGUF GPU blocks:
+//   Q2_0   one header word (f16 d in the low half) + 4 code words per 64 weights (5 words a block)
+//   PQ2_0  one header word + 8 code words per 128 weights (9 words a block; PTQ1_0 is repacked to it at load)
+// KL lanes share a row and walk its code words kl, kl + KL, ... (a KL lane segment reads KL consecutive words). A thread owns R rows x C columns
+// of f32 accumulators. A word holds 16 two-bit codes; the f16 magic decode turns two codes into the f16 values 1024 + code with one AND and one
+// OR per pair, and one f16 subtract of 1025 gives the exact integer code - 1. Times the f32 block scale that is the exact weight, so the inner loop
+// is one f32 FMA per weight per column, with no per-word correction.
+// Bit-exact family: per (row, column) the FMA sequence (words in the lane's order, codes 0..15 in order) and the KL lane reduction are the same at
+// every C and every R, so column c of a C-column pass equals the C = 1 pass on that column bit for bit: a verify column equals a plain decode
+// step. R (rows per thread) and wg change only which rows a workgroup owns.
+export interface Q2McGeom {
+  /** Rows per thread. */
+  R: number;
+  /** Lanes per row (16 or 32; fixed for the whole family, it sets the lane partition and the reduction). */
+  KL: number;
+  /** Threads per workgroup (a multiple of KL). */
+  wg: number;
+}
+/** Lanes per row of the family. One value for every C and mode, so every column stays bit-identical to a plain step. */
+export const Q2_MC_KL = 32;
+/**
+ * Geometry per mode and C (M1 Chrome, scripts/bench-q2-mc-chrome.mjs on the 2B Q2_0 and 4B PQ2_0 shapes). Live floats per thread stay near 16 R + R C <= 80
+ * (Fable audit, section 1.2): store / add R 4 up to C 4 and R 2 from C 5 to 16; swiglu holds two accumulator sets and two decoded words per row, so it runs
+ * R 2 up to C 6 and R 1 above (R 4 swiglu spills from C 3 on: 2.9 to 7 ms against 0.6 to 1 ms).
+ */
+export function q2McGeom(mode: GgmlMode, C: number): Q2McGeom {
+  const R = mode === 'swiglu' ? (C <= 6 ? 2 : 1) : C <= 4 ? 4 : 2;
+  return { R, KL: Q2_MC_KL, wg: 128 };
+}
+export function q2McEligible(o: GgmlGemvOpts): boolean {
+  return isTwoBitGpuType(o.type) && o.reduce === 'subgroup' && o.xf16 && o.C >= 1 && o.C <= GGML_GEMV_MAX_C && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === o.type);
+}
+
+export function ggmlQ2McWgsl(o: GgmlGemvOpts, g: Q2McGeom = q2McGeom(o.mode, o.C)): string {
+  if (!isTwoBitGpuType(o.type)) throw Error('ggml q2 mc gemv: Q2_0 / PQ2_0 / PTQ1_0 only');
+  if (o.mode === 'swiglu' && o.type2 !== undefined && o.type2 !== o.type) throw Error('ggml q2 mc gemv: swiglu requires the same type for both matrices');
+  if (o.reduce !== 'subgroup' || !o.xf16) throw Error('ggml q2 mc gemv: the fast-sg32-f16 tier only (subgroups and shader-f16)');
+  if (o.C < 1 || o.C > GGML_GEMV_MAX_C) throw Error(`ggml q2 mc gemv: C 1..${GGML_GEMV_MAX_C}`);
+  if (o.out16 && o.mode !== 'swiglu') throw Error('ggml gemv: out16 is the swiglu output only');
+  const { R, KL, wg } = g;
+  if (!Number.isInteger(R) || R < 1 || ![16, 32].includes(KL) || wg % KL || wg > 256) throw Error('ggml q2 mc gemv: bad geometry');
+  const q = gpuQuant(o.type), WB = q.blockElems / 16, BW = q.gpuWords; // code words per block, words per GPU block
+  const sw = o.mode === 'swiglu', C = o.C;
+  const rows = Array.from({ length: R }, (_, i) => i), cols = Array.from({ length: C }, (_, i) => i), comps = ['x', 'y', 'z', 'w'];
+  const mats = sw ? [['a', 'wq', 'rb', 'rowOff0', 'rowWords'], ['u', 'wq2', 'rc', 'rowOff1', 'rowWords2']] : [['a', 'wq', 'rb', 'rowOff0', 'rowWords']];
+  const L: string[] = [];
+  L.push('enable f16;', 'enable subgroups;');
+  L.push('struct P { rows: u32, units: u32, rowWords: u32, xStride4: u32, dstStride: u32, dstOff: u32, rowOff0: u32, rowOff1: u32, rowWords2: u32, p9: u32, p10: u32, p11: u32 }');
+  L.push('@group(0) @binding(0) var<storage, read> wq: array<u32>;');
+  let b = 1;
+  if (sw) L.push(`@group(0) @binding(${b++}) var<storage, read> wq2: array<u32>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<vec4<f16>>;`);
+  L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
+  L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(`@compute @workgroup_size(${wg})`);
+  L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lid: u32) {');
+  L.push(`  let kl = lid & ${KL - 1}u;`);
+  L.push(`  let row0 = ((wid.x + nwg.x * wid.y) * ${wg / KL}u + lid / ${KL}u) * ${R}u;`);
+  L.push('  let nW = params.units * 2u;');
+  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = (min(row0 + ${r}u, params.rows - 1u) + params.${off}) * params.${rw};`);
+  for (const r of rows) for (const c of cols) for (const [a] of mats) L.push(`  var ${a}${r}_${c} = 0.0;`);
+  const wShift = Math.log2(WB);
+  L.push(`  for (var wi = kl; wi < nW; wi = wi + ${KL}u) {`);
+  L.push(`    let bo = (wi >> ${wShift}u) * ${BW}u; let wo = bo + 1u + (wi & ${WB - 1}u);`);
+  // decode setup per row (and per matrix): the word, the block scale, and the two magic vectors (codes 0..3 | 8..11 and 4..7 | 12..15)
+  for (const r of rows) for (const [a, wbuf, rb] of mats) {
+    L.push(`    let w${a}${r} = ${wbuf}[${rb}${r} + wo]; let s${a}${r} = unpack2x16float(${wbuf}[${rb}${r} + bo]).x;`);
+    L.push(`    let T${a}${r} = ((vec4<u32>(w${a}${r}) >> vec4<u32>(0u, 2u, 4u, 6u)) & vec4<u32>(0x00030003u)) | vec4<u32>(0x64006400u);`);
+    L.push(`    let V${a}${r} = ((vec4<u32>(w${a}${r}) >> vec4<u32>(8u, 10u, 12u, 14u)) & vec4<u32>(0x00030003u)) | vec4<u32>(0x64006400u);`);
+  }
+  const hv = (T: string, h: string) => `vec4<f16>(${comps.map((cc) => `bitcast<vec2<f16>>(${T}.${cc}).${h}`).join(', ')})`;
+  for (let hh = 0; hh < 2; hh++) {
+    const h = hh ? 'y' : 'x';
+    L.push('    {');
+    for (const c of cols) L.push(`      let xa${c} = vec4<f32>(x[${c}u * params.xStride4 + wi * 4u + ${2 * hh}u]); let xb${c} = vec4<f32>(x[${c}u * params.xStride4 + wi * 4u + ${2 * hh + 1}u]);`);
+    for (const r of rows) for (const [a] of mats) {
+      L.push(`      { let lo = vec4<f32>(${hv(`T${a}${r}`, h)} - vec4<f16>(1025.0h)) * s${a}${r}; let hi = vec4<f32>(${hv(`V${a}${r}`, h)} - vec4<f16>(1025.0h)) * s${a}${r};`);
+      for (const c of cols) {
+        const t = `${a}${r}_${c}`, ch: string[] = [];
+        for (let k = 0; k < 4; k++) ch.push(`${t} = fma(lo.${comps[k]}, xa${c}.${comps[k]}, ${t});`);
+        for (let k = 0; k < 4; k++) ch.push(`${t} = fma(hi.${comps[k]}, xb${c}.${comps[k]}, ${t});`);
+        L.push('        ' + ch.join(' '));
+      }
+      L.push('      }');
+    }
+    L.push('    }');
+  }
+  L.push('  }');
+  for (const r of rows) for (const c of cols) for (const [a] of mats) {
+    const v = `${a}${r}_${c}`;
+    if (KL === 32) L.push(`  let t_${v} = subgroupAdd(${v});`);
+    else { L.push(`  var t_${v} = ${v};`); for (let m = 1; m < KL; m *= 2) L.push(`  t_${v} = t_${v} + subgroupShuffleXor(t_${v}, ${m}u);`); }
+  }
+  L.push('  if (kl == 0u) {');
+  for (const r of rows) {
+    L.push(`    if (row0 + ${r}u < params.rows) {`);
+    L.push(`      let s = params.dstOff + row0 + ${r}u;`);
+    for (const c of cols) {
+      const at = `dst[${c}u * params.dstStride + s]`, ta = `t_a${r}_${c}`, tu = `t_u${r}_${c}`;
+      if (o.lora) {
+        if (sw) { const e = 'g / (1.0 + exp(-g)) * v'; L.push(`      { let g = loraDelta(${ta}, s, 0u, ${c}u); let v = loraDelta(${tu}, s, 1u, ${c}u); ${at} = ${o.out16 ? `f16(${e})` : e}; }`); }
+        else L.push(`      ${at} = loraDelta(${o.mode === 'add' ? `${at} + ${ta}` : ta}, s, 0u, ${c}u);`);
+      } else if (o.mode === 'store') L.push(`      ${at} = ${ta};`);
+      else if (o.mode === 'add') L.push(`      ${at} = ${at} + ${ta};`);
+      else { const e = `${ta} / (1.0 + exp(-${ta})) * ${tu}`; L.push(`      ${at} = ${o.out16 ? `f16(${e})` : e};`); }
+    }
+    L.push('    }');
+  }
+  L.push('  }');
   L.push('}');
   return L.join('\n');
 }
