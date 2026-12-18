@@ -495,9 +495,14 @@ export function ggmlGemvParams(p: GgmlGemvParams): ArrayBuffer {
   return b;
 }
 
-/** out[c, k] = dequant(embed[ids[c], k]) as f32; one thread per 4 weights. Bindings: 0 w, 1 ids, 2 out (vec4<f32>), 3 params { H, cols, rowWords }. */
+/**
+ * out[c, k] = dequant(embed[ids[c], k]) as f32; one thread per 4 weights. Bindings: 0 w, 1 ids, 2 out (vec4<f32>), 3 params { H, cols, rowWords,
+ * rowStart, rowEnd }. `w` holds the table rows [rowStart, rowEnd) (one row slice of a table too large for one binding, gguf/rowSplit.ts): a column
+ * whose id is outside the range is left for another slice's dispatch, a column inside reads local row id - rowStart. A whole table is the range
+ * [0, rows), so the values written are the same as a gather that never checks.
+ */
 export function ggmlEmbedWgsl(type: number): string {
-  return `struct P { H: u32, cols: u32, rowWords: u32, p1: u32 }
+  return `struct P { H: u32, cols: u32, rowWords: u32, rowStart: u32, rowEnd: u32, p5: u32, p6: u32, p7: u32 }
 @group(0) @binding(0) var<storage, read> wq: array<u32>;
 @group(0) @binding(1) var<storage, read> ids: array<u32>;
 @group(0) @binding(2) var<storage, read_write> outv: array<vec4<f32>>;
@@ -509,17 +514,21 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let i = gid.x;
   if (i >= per * params.cols) { return; }
   let c = i / per; let k4 = i % per;
+  let id = ids[c];
+  if (id < params.rowStart || id >= params.rowEnd) { return; }
   let u = k4 / 8u; let w = k4 % 8u;
-  let ub = ids[c] * params.rowWords + unitWord(u); let j = unitSub(u);
+  let ub = (id - params.rowStart) * params.rowWords + unitWord(u); let j = unitSub(u);
   let s = uScale(ub, j);
   outv[i] = uCodes(ub, j, w) * select(s.x, s.y, w >= 4u) - s.z;
 }
 `;
 }
 
-export function ggmlEmbedParams(H: number, cols: number, K: number, type: number): ArrayBuffer {
+/** Uniform of ggmlEmbedWgsl. [rowStart, rowEnd) is the row range the bound buffer holds; the default is every id (a whole table). */
+export function ggmlEmbedParams(H: number, cols: number, K: number, type: number, rowStart = 0, rowEnd = 0xffffffff): ArrayBuffer {
   const q = gpuQuant(type), b = new ArrayBuffer(32), u = new Uint32Array(b);
   if (K % q.blockElems) throw Error(`ggml embed: K ${K} is not a whole number of ${q.name} blocks`);
-  u[0] = H; u[1] = cols; u[2] = (K / q.blockElems) * q.gpuWords;
+  if (!(rowStart >= 0 && rowEnd > rowStart && rowEnd <= 0xffffffff)) throw Error(`ggml embed: bad row range [${rowStart}, ${rowEnd})`);
+  u[0] = H; u[1] = cols; u[2] = (K / q.blockElems) * q.gpuWords; u[3] = rowStart; u[4] = rowEnd;
   return b;
 }

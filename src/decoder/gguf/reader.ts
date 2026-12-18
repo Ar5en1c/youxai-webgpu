@@ -56,6 +56,12 @@ export function rowBytes(t: number, ne0: number): number {
 export interface ByteSource {
   /** Exactly `length` bytes at `offset`, or fewer only at end of file. */
   read(offset: number, length: number): Promise<Uint8Array>;
+  /**
+   * Optional zero-garbage read: up to dst.length bytes at `offset` written INTO dst's memory, returning a view of the bytes read (fewer only at
+   * end of file). The view may sit on a NEW ArrayBuffer object over the same memory (a BYOB stream read transfers the buffer and detaches
+   * dst), so the caller keeps using the returned view's buffer as its scratch from then on.
+   */
+  readInto?(offset: number, dst: Uint8Array): Promise<Uint8Array>;
   readonly label: string;
   /** Total size when known (Blob / memory); URLs learn it lazily. */
   size?: number;
@@ -83,6 +89,36 @@ export function httpRangeSource(url: string, opts: { fetch?: typeof fetch; heade
       const cr = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '');
       if (cr) src.size = Number(cr[1]);
       return new Uint8Array(await r.arrayBuffer());
+    },
+    // The weight loader's path: the Range reply is read with a BYOB reader straight into the caller's scratch, so a model load allocates no
+    // per-request ArrayBuffer for the JS heap to collect. A runtime whose fetch body is not a byte stream falls back to one arrayBuffer() copy.
+    async readInto(o, dst) {
+      const n = dst.length;
+      if (n <= 0) return dst.subarray(0, 0);
+      const r = await f(url, { headers: { ...opts.headers, Range: `bytes=${o}-${o + n - 1}` } });
+      if (r.status === 416) return dst.subarray(0, 0);
+      if (r.status !== 206) throw Error(`gguf: ${url} answered ${r.status} to a Range request (want 206)`);
+      const cr = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '');
+      if (cr) src.size = Number(cr[1]);
+      let reader: ReadableStreamBYOBReader | null = null;
+      try { reader = r.body ? r.body.getReader({ mode: 'byob' }) : null; } catch { reader = null; }
+      if (!reader) {
+        const b = new Uint8Array(await r.arrayBuffer()), take = Math.min(b.length, n);
+        dst.set(b.subarray(0, take)); return dst.subarray(0, take);
+      }
+      let buf = dst.buffer as ArrayBuffer, got = 0;
+      const off = dst.byteOffset;
+      try {
+        while (got < n) {
+          const { value, done } = await reader.read(new Uint8Array(buf, off + got, n - got));
+          if (value) { buf = value.buffer as ArrayBuffer; got += value.byteLength; }
+          if (done) break;
+        }
+      } finally {
+        if (got >= n) await reader.cancel().catch(() => undefined); // a server that sends more than asked: drop the rest
+        reader.releaseLock();
+      }
+      return new Uint8Array(buf, off, got);
     },
   };
   return src;

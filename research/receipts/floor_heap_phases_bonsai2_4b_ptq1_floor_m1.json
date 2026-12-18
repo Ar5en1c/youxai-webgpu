@@ -1,0 +1,40 @@
+{
+ "when": "2026-12-18T07:47:49.712814Z",
+ "model": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+ "deviceLimits": "floor",
+ "source": "working tree",
+ "loadavgStart": "{ 3.65 3.43 3.48 }",
+ "method": "Chrome --enable-precise-memory-info --js-flags=--expose-gc; usedJSHeapSize polled every 2 ms; gc() before each phase",
+ "result": {
+  "parse": {
+   "base": 2.1,
+   "peak": 41.6,
+   "after": 41.6,
+   "afterGc": 27.6,
+   "headerBytes": 15728640
+  },
+  "tokb": {
+   "base": 27.6,
+   "peak": 76.3,
+   "after": 76.3,
+   "afterGc": 43.4
+  },
+  "hdr": {
+   "base": 35.5,
+   "peak": 91.3,
+   "after": 91.3,
+   "afterGc": 56
+  },
+  "full": {
+   "base": 27.6,
+   "peak": 152.3,
+   "after": 87.2,
+   "afterGc": 35.5,
+   "prePeak": 152.3,
+   "weightsPhasePeak": 138.7,
+   "atFirstWeight": 126.4
+  },
+  "errs": 0,
+  "tokens": 426
+ }
+}

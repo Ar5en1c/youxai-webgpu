@@ -148,7 +148,7 @@ const PK = (() => {
 /** PTQ1_0 -> PQ2_0 GPU blocks (36 B) for `n` blocks; same result as ptq1Codes + putPq2Block, about twice as fast. */
 function repackPtq1(raw: Uint8Array, n: number, out: Uint8Array): void {
   for (let b = 0, s = 0, d = 0; b < n; b++, s += 28, d += 36) {
-    out[d] = raw[s + 26]; out[d + 1] = raw[s + 27];
+    out[d] = raw[s + 26]; out[d + 1] = raw[s + 27]; out[d + 2] = 0; out[d + 3] = 0;
     const o = d + 4;
     // weights 0..79: digit dg of byte c is weight 16 dg + c, output byte 4 dg + (c >> 2), bits 2 (c & 3)
     for (let dg = 0; dg < 5; dg++) {
@@ -169,19 +169,45 @@ function repackPtq1(raw: Uint8Array, n: number, out: Uint8Array): void {
 
 /** Write one PQ2_0 GPU block (36 B) at `d`: the f16 scale (2 bytes at `dsrc`), 2 zero bytes, then 128 codes packed 4 per byte, lowest bits first. */
 function putPq2Block(out: Uint8Array, d: number, raw: Uint8Array, dsrc: number, w: Uint8Array, wo: number): void {
-  out[d] = raw[dsrc]; out[d + 1] = raw[dsrc + 1];
+  out[d] = raw[dsrc]; out[d + 1] = raw[dsrc + 1]; out[d + 2] = 0; out[d + 3] = 0;
   for (let j = 0; j < 32; j++) { const i = wo + 4 * j; out[d + 4 + j] = w[i] | (w[i + 1] << 2) | (w[i + 2] << 4) | (w[i + 3] << 6); }
 }
 
-/** Copy blocks into their GPU layout. `raw` holds nBlocks whole blocks of `type` as the file stores them. */
-export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
+/** True for the types whose file blocks are already word aligned, so the GPU copy is the file bytes (no repack). */
+export function storedAsIs(type: number): boolean {
+  return type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.IQ4_XS || type === GGML.Q4_1 || type === GGML.Q5_1 || type === GGML.Q2_K;
+}
+
+/** GPU bytes of `fileBytes` bytes of whole `type` blocks (as-is types round up to a word). */
+export function gpuBytesOf(type: number, fileBytes: number): number {
   const q = gpuQuant(type);
-  if (type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.IQ4_XS || type === GGML.Q4_1 || type === GGML.Q5_1 || type === GGML.Q2_K) {
+  if (storedAsIs(type)) return Math.ceil(fileBytes / 4) * 4;
+  if (fileBytes % q.fileBytes) throw Error(`gguf: ${q.name} tensor is ${fileBytes} B, not a multiple of ${q.fileBytes}`);
+  return (fileBytes / q.fileBytes) * q.gpuWords * 4;
+}
+
+/** Copy blocks into their GPU layout. `raw` holds nBlocks whole blocks of `type` as the file stores them. Allocates the result. */
+export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
+  if (storedAsIs(type) && raw.length % 4 === 0) return raw;
+  return repackInto(type, raw, new Uint8Array(gpuBytesOf(type, raw.length)));
+}
+
+/**
+ * repackForGpu into a caller-owned scratch: writes the GPU layout of `raw` (whole blocks) to the start of `out` and returns that view, so a
+ * streaming loader reuses one buffer for every chunk of every tensor. A word aligned as-is type returns `raw` itself (no copy). The bytes are
+ * the same as repackForGpu's, which is this function with a fresh `out`; every block is independent, so a run of blocks repacks the same
+ * whether it is a whole tensor or one chunk of it.
+ */
+export function repackInto(type: number, raw: Uint8Array, out: Uint8Array): Uint8Array {
+  const q = gpuQuant(type), need = gpuBytesOf(type, raw.length);
+  if (storedAsIs(type)) {
     if (raw.length % 4 === 0) return raw;
-    const o = new Uint8Array(Math.ceil(raw.length / 4) * 4); o.set(raw); return o;
+    if (out.length < need) throw Error(`gguf: repack scratch is ${out.length} B, ${q.name} needs ${need}`);
+    out.set(raw); out.fill(0, raw.length, need); return out.subarray(0, need);
   }
-  if (raw.length % q.fileBytes) throw Error(`gguf: ${q.name} tensor is ${raw.length} B, not a multiple of ${q.fileBytes}`);
-  const n = raw.length / q.fileBytes, gb = q.gpuWords * 4, out = new Uint8Array(n * gb);
+  if (out.length < need) throw Error(`gguf: repack scratch is ${out.length} B, ${q.name} needs ${need}`);
+  const n = raw.length / q.fileBytes, gb = q.gpuWords * 4;
+  out = out.subarray(0, need);
   if (type === GGML.PTQ1_0) {
     repackPtq1(raw, n, out);
     return out;
@@ -197,7 +223,7 @@ export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
       const s = b * 66, d = b * 72;
       for (let h = 0; h < 2; h++) {
         const o = d + 36 * h;
-        out[o] = raw[s + 64]; out[o + 1] = raw[s + 65];
+        out[o] = raw[s + 64]; out[o + 1] = raw[s + 65]; out[o + 2] = 0; out[o + 3] = 0;
         for (let l = 0; l < 4; l++) for (let kk = 0; kk < 8; kk++) {
           const i = s + 32 * h + 4 * kk, sh = 2 * l;
           out[o + 4 + 8 * l + kk] = ((raw[i] >> sh) & 3) | (((raw[i + 1] >> sh) & 3) << 2) | (((raw[i + 2] >> sh) & 3) << 4) | (((raw[i + 3] >> sh) & 3) << 6);
@@ -208,9 +234,10 @@ export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
   }
   for (let b = 0; b < n; b++) {
     const s = b * q.fileBytes, d = b * gb;
-    if (type === GGML.Q6_K) out.set(raw.subarray(s, s + 210), d);
-    else if (type === GGML.Q3_K) out.set(raw.subarray(s, s + 110), d);
-    else { out[d] = raw[s]; out[d + 1] = raw[s + 1]; out.set(raw.subarray(s + 2, s + q.fileBytes), d + 4); }
+    // a reused scratch holds the last chunk's bytes: the pad bytes are written as zero, as a fresh buffer has them
+    if (type === GGML.Q6_K) { out.set(raw.subarray(s, s + 210), d); out[d + 210] = 0; out[d + 211] = 0; }
+    else if (type === GGML.Q3_K) { out.set(raw.subarray(s, s + 110), d); out[d + 110] = 0; out[d + 111] = 0; }
+    else { out[d] = raw[s]; out[d + 1] = raw[s + 1]; out[d + 2] = 0; out[d + 3] = 0; out.set(raw.subarray(s + 2, s + q.fileBytes), d + 4); }
   }
   return out;
 }

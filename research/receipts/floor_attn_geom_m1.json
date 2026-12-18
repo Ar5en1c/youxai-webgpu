@@ -1,0 +1,105 @@
+{
+ "floorLimit": 16384,
+ "adapterLimit": 32768,
+ "attn256": [
+  {
+   "reduce": "subgroup",
+   "BQ": 8,
+   "BK": 32,
+   "bytes": 16640
+  },
+  {
+   "reduce": "subgroup",
+   "BQ": 8,
+   "BK": 16,
+   "bytes": 8320
+  },
+  {
+   "reduce": "subgroup",
+   "BQ": 4,
+   "BK": 16,
+   "bytes": 8320
+  },
+  {
+   "reduce": "workgroup",
+   "BQ": 8,
+   "BK": 32,
+   "bytes": 21248
+  },
+  {
+   "reduce": "workgroup",
+   "BQ": 8,
+   "BK": 16,
+   "bytes": 12928
+  },
+  {
+   "reduce": "workgroup",
+   "BQ": 4,
+   "BK": 16,
+   "bytes": 10880
+  }
+ ],
+ "attnTile": [
+  {
+   "headDim": 128,
+   "G": 1,
+   "reduce": "subgroup",
+   "bytes": 31488
+  },
+  {
+   "headDim": 128,
+   "G": 2,
+   "reduce": "subgroup",
+   "bytes": 31488
+  },
+  {
+   "headDim": 128,
+   "G": 4,
+   "reduce": "subgroup",
+   "bytes": 31488
+  },
+  {
+   "headDim": 128,
+   "G": 8,
+   "reduce": "subgroup",
+   "bytes": 31488
+  },
+  {
+   "headDim": 128,
+   "G": 16,
+   "reduce": "subgroup",
+   "bytes": 31488
+  },
+  {
+   "headDim": 128,
+   "G": 1,
+   "reduce": "workgroup",
+   "bytes": 32512
+  },
+  {
+   "headDim": 128,
+   "G": 2,
+   "reduce": "workgroup",
+   "bytes": 32512
+  },
+  {
+   "headDim": 128,
+   "G": 4,
+   "reduce": "workgroup",
+   "bytes": 32512
+  },
+  {
+   "headDim": 128,
+   "G": 8,
+   "reduce": "workgroup",
+   "bytes": 32512
+  },
+  {
+   "headDim": 128,
+   "G": 16,
+   "reduce": "workgroup",
+   "bytes": 32512
+  }
+ ],
+ "source": "src/decoder/kernels/attn256.ts attn256PrefillStorageBytes, src/decoder/kernels/attnTile.ts attnTileStorageBytes, working tree (no diff against 4f14025 in either file)"
+}

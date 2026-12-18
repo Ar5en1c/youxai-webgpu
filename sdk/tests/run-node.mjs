@@ -39,6 +39,9 @@ const AJV_FREE = new Set([
   'q1-0-bonsai',
   'bonsai2-ternary',
   'live-lora-hotswap',
+  'universal-quants',
+  'ptq1-repack',
+  'device-floor',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

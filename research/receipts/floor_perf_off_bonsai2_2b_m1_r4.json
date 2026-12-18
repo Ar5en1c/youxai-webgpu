@@ -1,0 +1,302 @@
+{
+  "when": "2026-12-18T07:40:16.533Z",
+  "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+  "modelBytes": 546689504,
+  "deviceLimits": "adapter",
+  "emulateFloor": false,
+  "floorAdapterWorkgroup": false,
+  "loadOnly": false,
+  "decoderSrc": "src/decoder/index.ts",
+  "commit": "4f14025",
+  "dirty": true,
+  "loadavgStart": [
+    4.58935546875,
+    3.4619140625,
+    3.5771484375
+  ],
+  "llamaServerAtStart": false,
+  "llamaServerAtEnd": false,
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "tiers": [
+    {
+      "loadMs": 3837.199999988079,
+      "loadReported": 3837,
+      "heap": {
+        "baseMB": 2.2,
+        "peakMB": 155.9,
+        "afterMB": 152.1,
+        "peakAboveBaseMB": 153.7,
+        "gcAvailable": true
+      },
+      "info": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "reduce": "subgroup",
+        "reduceReason": "self test passed",
+        "precision": "f16",
+        "precisionReason": "shader-f16 granted",
+        "tier": "fast-sg32-f16",
+        "deviceLimits": "adapter",
+        "limit.maxStorageBufferBindingSize": "4294967292",
+        "limit.maxBufferSize": "4294967292",
+        "limit.maxStorageBuffersPerShaderStage": "10",
+        "limit.maxComputeWorkgroupStorageSize": "32768",
+        "limit.maxComputeInvocationsPerWorkgroup": "1024",
+        "limit.maxComputeWorkgroupSizeX": "1024",
+        "limit.maxComputeWorkgroupsPerDimension": "65535",
+        "limit.minStorageBufferOffsetAlignment": "256"
+      },
+      "errs": {
+        "lostReason": null,
+        "errors": []
+      },
+      "vram": {
+        "weightBytes": 594476288,
+        "kvBytes": 46694400,
+        "activationBytes": 43488560,
+        "prefixCacheBytes": 138510336,
+        "totalLiveBytes": 823169584,
+        "peakLiveBytes": 843371056
+      },
+      "gg": {
+        "arch": "qwen35",
+        "name": "Ternary-Bonsai-2-2B",
+        "contextLength": 262144,
+        "quantTypes": {
+          "Q2_0": 151,
+          "F32": 54
+        },
+        "tensorBytes": 535265280,
+        "fileLabel": "http://127.0.0.1:55864/model.gguf",
+        "headerBytes": 15728640
+      },
+      "prefillLogits": {
+        "promptTokens": 5,
+        "sha256": "287f41bcddf3e8572daf496e1ae738e97a86a3e3ffb804fbf31ba5d917f1c7a5",
+        "nonZero": true,
+        "first4": [
+          4.894543647766113,
+          2.559427261352539,
+          -0.4731844663619995,
+          0.34456920623779297
+        ]
+      },
+      "short": {
+        "ids": [
+          11751,
+          13,
+          198,
+          760,
+          6511,
+          314,
+          9338,
+          369,
+          11751,
+          13,
+          198,
+          760,
+          6511,
+          314,
+          9338,
+          369
+        ],
+        "text": " Paris.\nThe capital of France is Paris.\nThe capital of France is"
+      },
+      "draftRun": {
+        "plainIds": [
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840
+        ],
+        "draftIds": [
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840,
+          7810,
+          11292,
+          5600,
+          13,
+          799,
+          1330,
+          2250,
+          2943,
+          4097,
+          4590,
+          7840
+        ],
+        "equal": true,
+        "plainToks": 51.192680534559926,
+        "draftToks": 23.110586615663813
+      },
+      "parity": [],
+      "perf": {
+        "decodeRuns": [
+          {
+            "toks": 49.89811379889366,
+            "n": 192
+          },
+          {
+            "toks": 50.16678486050534,
+            "n": 192
+          },
+          {
+            "toks": 50.15756302521008,
+            "n": 192
+          }
+        ],
+        "decodeToksMedian": 50.15756302521008,
+        "coldPromptTokens": 1630,
+        "coldTtftMs": [
+          4546.600000023842,
+          4571.900000035763,
+          4603.600000023842
+        ],
+        "coldTtftMsMedian": 4571.900000035763,
+        "cached": [
+          {
+            "saveRunTtftMs": 4622.099999964237,
+            "hitTtftMs": 738.8999999761581,
+            "reusedTokens": 1400,
+            "suffixTokens": 230,
+            "firstTok": 3571
+          },
+          {
+            "saveRunTtftMs": 748.8999999761581,
+            "hitTtftMs": 731.9000000357628,
+            "reusedTokens": 1400,
+            "suffixTokens": 230,
+            "firstTok": 3571
+          },
+          {
+            "saveRunTtftMs": 741.0999999642372,
+            "hitTtftMs": 748.1000000238419,
+            "reusedTokens": 1400,
+            "suffixTokens": 230,
+            "firstTok": 3571
+          }
+        ],
+        "cachedHitTtftMsMedian": 738.8999999761581,
+        "cachedFirstTokEqualsCold": true,
+        "coldSecondTtftMs": 753.7999999523163,
+        "coldSecondReused": 1400
+      },
+      "selftest": [],
+      "valErrors": [],
+      "scopeErr": null,
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "consoleGpu": [],
+      "tier": "fast-sg32-f16",
+      "loadavgBefore": [
+        4.58935546875,
+        3.4619140625,
+        3.5771484375
+      ],
+      "llamaServerRunning": false,
+      "tokenSha256": "14d5cc48c91cebc0ef865b4c1c10835e66400414661ac4cc7bca691189b90533",
+      "logitsSha256": "507293b3f3235ed5bc46cf93f6b2121b7216ab71e4083f462c27acf3ddb8d914"
+    }
+  ]
+}

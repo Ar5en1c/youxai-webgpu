@@ -29,10 +29,11 @@ import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256Prefil
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
 import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
-import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, type GgufLoadOptions, type GgufModel } from './gguf/load';
-import { gpuQuant, repackForGpu } from './gguf/dequant';
+import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type GgufLoadOptions, type GgufModel } from './gguf/load';
+import { gpuQuant, gpuRowWords, repackInto } from './gguf/dequant';
+import { planRowSplit, WEBGPU_FLOOR_LIMITS } from './gguf/rowSplit';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, type GgmlGemmOpts } from './gguf/gemm';
-import { type GgufSource, type GgufTensorInfo } from './gguf/reader';
+import { rowBytes as ggufRowBytes, type GgufSource, type GgufTensorInfo } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import {
@@ -415,6 +416,13 @@ export interface EngineOptions {
    * non-bit-identical ones (PREFILL.md: -14% TTFT on Qwen3-1.7B); 'hmul' (Wave 10E) the exact preset's tiles with f16 products,
    * the same outputs as 'fast' on the M1 and 5% faster than 'exact' on the Qwen3.5-2B prefill. An explicit `gemm.blk` overrides any. */
   prefillPrecision?: 'exact' | 'fast' | 'hmul';
+  /**
+   * Device limits to request. 'adapter' (default) asks for the adapter's maximum of the storage, buffer and workgroup limits, as every
+   * earlier build did. 'floor' names no requiredLimits, so the device gets the WebGPU 1.0 defaults (128 MiB storage binding, 256 MiB
+   * buffer, 8 storage buffers per stage, 16 KiB workgroup storage): what the weakest conforming adapter grants. Tables larger than a
+   * binding are then cut into whole-row slices (gguf/rowSplit.ts) on either setting; tokens and logits are bit-identical to 'adapter'.
+   */
+  deviceLimits?: 'adapter' | 'floor';
 }
 
 interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
@@ -423,7 +431,11 @@ interface GgmlMat { buf: GPUBuffer; type: number; rows: number; K: number;
   /** Hadamard-folded weight (ternary Bonsai-2): its input is multiplied by the sign vector at `signOff` (-1: none), permuted (GDN ssm_out) and transformed per block first. */
   rot?: { signOff: number; perm?: GdnPerm };
   /** A latent (rotated) embedding table: a looked up row takes the inverse transform. */
-  latent?: boolean }
+  latent?: boolean;
+  /** Whole-row slices (gguf/rowSplit.ts) of a table larger than one storage binding or buffer: each its own buffer of `m.rows` rows starting
+   *  at row `row0`. Absent when the matrix is one buffer (then `buf` is the matrix); when present `buf` is the first slice's, only the
+   *  embedding gather and the head GEMV (headGemv) read the matrix, and both run once per slice. */
+  slices?: { row0: number; m: GgmlMat }[] }
 /** A weight the GEMV runs: one matrix, q | k | v as three matrices into one fused qkv row, or gate | up (two matrices, or one tensor of 2 * intermediate rows). */
 type GgmlEntry = { kind: 'mat'; m: GgmlMat } | { kind: 'qkv3'; parts: GgmlMat[] } | { kind: 'gu2'; gate: GgmlMat; up: GgmlMat; gateRow0: number; upRow0: number };
 interface DeltaLayerW { kind: 'delta'; proj: [GPUBuffer, GPUBuffer]; o: [GPUBuffer, GPUBuffer]; gateUp: [GPUBuffer, GPUBuffer]; down: [GPUBuffer, GPUBuffer]; inNorm: GPUBuffer; postNorm: GPUBuffer;
@@ -781,6 +793,9 @@ export class Qwen3Engine {
     if (opts.precision !== undefined && opts.precision !== 'auto' && opts.precision !== 'f32') {
       throw Error(`decoder: precision must be 'auto' or 'f32', got ${String(opts.precision)}`);
     }
+    if (opts.deviceLimits !== undefined && opts.deviceLimits !== 'adapter' && opts.deviceLimits !== 'floor') {
+      throw Error(`decoder: deviceLimits must be 'adapter' or 'floor', got ${String(opts.deviceLimits)}`);
+    }
     const adapterHasF16 = adapter.features.has('shader-f16');
     const wantF16 = opts.precision !== 'f32' && adapterHasF16;
     // NVIDIA lane (Nov 18 2026): per-device default. The unrolled merge is bit-identical (same fold order);
@@ -800,7 +815,8 @@ export class Qwen3Engine {
     if (wantSubgroups) features.push('subgroups' as GPUFeatureName);
     if (opts.timestamps && adapter.features.has('timestamp-query')) features.push('timestamp-query');
     const L = adapter.limits;
-    const device = await adapter.requestDevice({
+    // 'floor': no requiredLimits, so the device enforces the WebGPU 1.0 defaults exactly (an exact floor emulation on any adapter).
+    const device = await adapter.requestDevice(opts.deviceLimits === 'floor' ? { requiredFeatures: features } : {
       requiredFeatures: features,
       requiredLimits: { maxStorageBufferBindingSize: L.maxStorageBufferBindingSize, maxBufferSize: L.maxBufferSize,
         maxStorageBuffersPerShaderStage: L.maxStorageBuffersPerShaderStage, maxComputeWorkgroupStorageSize: L.maxComputeWorkgroupStorageSize,
@@ -831,6 +847,13 @@ export class Qwen3Engine {
     e.adapterInfo.precision = d.hasF16 ? 'f16' : 'f32'; e.adapterInfo.precisionReason = d.precisionWhy;
     e.adapterInfo.tier = !d.hasF16 ? 'portable-wg-f32' : d.reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
     if (e.isPortableTier) e.adapterInfo.portablePrefillSubmitChunk = String(e.portableSubmitChunk());
+    // What the device was granted (deviceLimits 'floor' gets the WebGPU 1.0 defaults), so a receipt shows the limits the run lived under.
+    e.adapterInfo.deviceLimits = e.opts.deviceLimits ?? 'adapter';
+    const G = e.device.limits;
+    for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize', 'maxStorageBuffersPerShaderStage', 'maxComputeWorkgroupStorageSize',
+      'maxComputeInvocationsPerWorkgroup', 'maxComputeWorkgroupSizeX', 'maxComputeWorkgroupsPerDimension', 'minStorageBufferOffsetAlignment'] as const) {
+      e.adapterInfo[`limit.${k}`] = String(G?.[k]);
+    }
   }
 
   static async load(root: string, opts: EngineOptions = {}): Promise<Qwen3Engine> {
@@ -904,17 +927,52 @@ export class Qwen3Engine {
       this.hdmd = { meta: had, signs: upload('hadamard.signs', new Uint8Array(sv.buffer, sv.byteOffset, sv.byteLength)) };
     }
     const rotated = new Set<string>();
+    // Streaming upload (no tensor-sized JS arrays): every matrix goes file -> one reused raw scratch -> (RoPE unpermute scratch) -> one reused
+    // GPU-layout scratch -> queue.writeBuffer, in chunks of whole rows (whole heads when unpermuting) of at most STREAM_CHUNK bytes.
+    // writeBuffer copies the bytes before it returns, so the scratch is reused at once and the JS heap holds about 3 chunks whatever the model.
+    // A device always reports its limits; a missing object (a Node mock) is read as the WebGPU 1.0 floor.
+    const DL = this.device.limits;
+    const lim = { maxStorageBufferBindingSize: DL?.maxStorageBufferBindingSize ?? WEBGPU_FLOOR_LIMITS.maxStorageBufferBindingSize, maxBufferSize: DL?.maxBufferSize ?? WEBGPU_FLOOR_LIMITS.maxBufferSize };
+    let sRaw: Uint8Array = new Uint8Array(0), sGpu: Uint8Array = new Uint8Array(0), sPerm: Uint8Array = new Uint8Array(0);
+    const grow = (a: Uint8Array, n: number) => (a.length >= n ? a : new Uint8Array(Math.max(n, STREAM_CHUNK)));
     const mat = async (name: string, rowsWant: number, Kwant: number, permHeads = 0): Promise<GgmlMat> => {
       const t = tensor(name);
       if (t.ne.length !== 2) throw Error(`gguf: ${name} is not a matrix (ne ${t.ne.join('x')})`);
       const [K, rows] = t.ne;
       if (K !== Kwant || rows !== rowsWant) throw Error(`gguf: ${name} is ${K}x${rows}, the config needs ${Kwant}x${rowsWant}`);
       gpuQuant(t.type);
-      let raw = await m.readRaw(t);
-      if (permHeads) raw = unpermuteRopeRows(raw, t.type, K, rows, permHeads);
-      const buf = upload(name, repackForGpu(t.type, raw));
+      const fileRow = ggufRowBytes(t.type, K), gpuRow = gpuRowWords(t.type, K) * 4;
+      if (fileRow * rows !== t.byteLength) throw Error(`gguf: ${name} is ${t.byteLength} B, not ${rows} rows of ${fileRow} B`);
+      // Whole-row slices when the matrix is larger than one storage binding or one buffer (deviceLimits 'floor', or a small adapter).
+      const plan = planRowSplit(rows, gpuRow, lim);
+      if (!plan.single && name !== 'token_embd.weight' && name !== 'output.weight') {
+        throw Error(`gguf: ${name} is ${plan.totalBytes} B, larger than this device's ${plan.limitBytes} B storage binding; only token_embd and output are sliced`);
+      }
+      if (!plan.single && permHeads) throw Error(`gguf: ${name} would need both row slicing and the RoPE unpermute`);
+      const unit = permHeads ? rows / permHeads : 1;
+      if (!Number.isInteger(unit)) throw Error(`gguf: ${rows} rows of ${name} do not split into ${permHeads} heads`);
+      let chunkRows = Math.floor(STREAM_CHUNK / Math.max(fileRow, gpuRow));
+      chunkRows = Math.max(unit, chunkRows - (chunkRows % unit));
+      sRaw = grow(sRaw, chunkRows * fileRow); sGpu = grow(sGpu, chunkRows * gpuRow);
+      if (permHeads) sPerm = grow(sPerm, chunkRows * fileRow);
+      const bufs: GPUBuffer[] = [];
+      for (const [si, sl] of plan.slices.entries()) {
+        const b = this.buf('weight', { label: plan.single ? name : `${name}#${si}`, size: sl.bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        bufs.push(b);
+        for (let r = sl.row0, end = sl.row0 + sl.rows; r < end; r += chunkRows) {
+          const n = Math.min(chunkRows, end - r);
+          const cap = sRaw.length; // read before the call: a detached array reports length 0
+          let raw: Uint8Array = await m.readInto(t, r * fileRow, sRaw.subarray(0, n * fileRow));
+          sRaw = new Uint8Array(raw.buffer, 0, cap); // an in-place (BYOB) read may move the scratch to a new ArrayBuffer object
+          if (permHeads) raw = unpermuteRopeRows(raw, t.type, K, n, n / unit, sPerm);
+          const gpu = repackInto(t.type, raw, sGpu);
+          if (gpu.length !== n * gpuRow) throw Error(`gguf: ${name} chunk repacked to ${gpu.length} B, want ${n * gpuRow}`);
+          this.device.queue.writeBuffer(b, (r - sl.row0) * gpuRow, gpu);
+        }
+      }
       loaded += t.byteLength; this.opts.onProgress?.({ phase: 'weights', loaded, total });
-      const mm: GgmlMat = { buf, type: t.type, rows, K };
+      const mm: GgmlMat = { buf: bufs[0], type: t.type, rows, K };
+      if (!plan.single) mm.slices = plan.slices.map((sl, i) => ({ row0: sl.row0, m: { buf: bufs[i], type: t.type, rows: sl.rows, K } }));
       if (had && had.weightNames.has(name)) {
         if (K % had.blockSize) throw Error(`gguf: ${name} has ${K} inputs, not a whole number of ${had.blockSize} Hadamard blocks`);
         let perm: GdnPerm | undefined;
@@ -928,6 +986,7 @@ export class Qwen3Engine {
         rotated.add(name);
       }
       if (had && had.inverseNames.has(name)) mm.latent = true;
+      if (mm.slices) for (const sl of mm.slices) { sl.m.rot = mm.rot; sl.m.latent = mm.latent; }
       return mm;
     };
     const vec = async (name: string, n: number): Promise<GPUBuffer> => {
@@ -1053,7 +1112,7 @@ export class Qwen3Engine {
   }
 
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
-  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up') {
+  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up', dstStride?: number) {
     const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
     // Hadamard-folded weights read the rotated activations; one rotation serves every folded matrix of this call (an unfolded part reads `x`).
     let xr: GPUBufferBinding | null = null;
@@ -1062,7 +1121,7 @@ export class Qwen3Engine {
       const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, x, K, C, m.rot)) : x;
-      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0 }));
+      const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: dstStride ?? rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0 }));
       this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
@@ -1088,16 +1147,21 @@ export class Qwen3Engine {
     const c = this.cfg, g = this.ggml.get(this.embed[0]);
     if (g && g.kind === 'mat') {
       const m = g.m;
+      // One gather dispatch per row slice (one for a table that fits a binding): each writes the columns whose id is in its [rowStart, rowEnd).
+      const gather = (dst: GPUBuffer) => {
+        const p = this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type));
+        for (const sl of m.slices ?? [{ row0: 0, m }]) {
+          this.dispatch(pass, p, [sl.m.buf, ids, dst, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type, sl.row0, sl.row0 + sl.m.rows))], [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+        }
+      };
       if (m.latent && m.rot && this.hdmd && this.bufs.xrot) {
         // A latent (Hadamard-rotated) table: gather the stored rows into the xrot scratch (f32), then h = s * (H z) per block into `out`.
         const o = { block: this.hdmd.meta.blockSize, xf16: this.hasF16, inverse: true, inF32: true, outF32: true };
-        this.dispatch(pass, this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type)), [m.buf, ids, this.bufs.xrot, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type))],
-          [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+        gather(this.bufs.xrot);
         this.dispatch(pass, this.pipe(hadamardName(o), () => hadamardWgsl(o)), [this.bufs.xrot, this.hdmd.signs, out, this.uniform(hadamardParams({ K: c.hidden, T, xStride: c.hidden, dstStride: c.hidden, signOff: m.rot.signOff }))], hadamardGrid(c.hidden, T, o.block));
         return;
       }
-      this.dispatch(pass, this.pipe(`ggml-embed-${gpuQuant(m.type).name}`, () => ggmlEmbedWgsl(m.type)), [m.buf, ids, out, this.uniform(ggmlEmbedParams(c.hidden, T, m.K, m.type))],
-        [Math.ceil((T * c.hidden) / 4 / 64), 1, 1]);
+      gather(out);
       return;
     }
     this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], ids, out, this.uniform(new Uint32Array([c.hidden, T, 0, 0]).buffer)],
@@ -1427,11 +1491,24 @@ export class Qwen3Engine {
     pass?.end();
   }
 
+  /**
+   * logits[c * vocab + r] = head row r . x16[c] for C columns. A head that fits one binding is the plain 'head' GEMV, as before. A row-sliced
+   * head (gguf/rowSplit.ts) runs the same GGML GEMV once per slice, its destination bound at the slice's first row (row0 * 4 B, 256 B aligned
+   * since row0 is a multiple of 64) and its column stride the whole vocabulary, so the logits are the same values in the same places.
+   */
+  private headGemv(pass: GPUComputePassEncoder | null, logits: GPUBuffer, C: number) {
+    const c = this.cfg, g = this.ggml.size ? this.ggml.get(this.head[0]) : undefined;
+    if (!g || g.kind !== 'mat' || !g.m.slices) { this.gemv(pass, 'head', 'store', this.head, { buffer: this.bufs.x16 }, { buffer: logits }, c.vocab, c.hidden, C); return; }
+    for (const sl of g.m.slices) {
+      this.gemvGgml(pass, { kind: 'mat', m: sl.m }, 'store', { buffer: this.bufs.x16 }, { buffer: logits, offset: sl.row0 * 4 }, sl.m.rows, c.hidden, C, false, undefined, c.vocab);
+    }
+  }
+
   /** Logits and argmax of every column (verify passes): ids[c] = argmax of column c. */
   private encodeHeadAll(pass: GPUComputePassEncoder | null, C: number, logits: GPUBuffer = this.bufs.logits) {
     const c = this.cfg, B = this.bufs;
     this.castNorm(pass, { buffer: B.x }, c.hidden, C, this.finalNorm);
-    this.gemv(pass, 'head', 'store', this.head, { buffer: B.x16 }, { buffer: logits }, c.vocab, c.hidden, C);
+    this.headGemv(pass, logits, C);
     const parts = Math.ceil(c.vocab / (256 * ARGMAX_PER));
     const au = this.uniform(new Uint32Array([c.vocab, C, c.vocab, parts]).buffer);
     this.dispatch(pass, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [logits, B.argPart, au], [parts, C, 1]);
@@ -1449,7 +1526,7 @@ export class Qwen3Engine {
   private encodeHead(pass: GPUComputePassEncoder | null, col: number, penalize = false) {
     const c = this.cfg, B = this.bufs;
     this.castNorm(pass, { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 }, c.hidden, 1, this.finalNorm);
-    this.gemv(pass, 'head', 'store', this.head, { buffer: B.x16 }, { buffer: B.logits }, c.vocab, c.hidden, 1);
+    this.headGemv(pass, B.logits, 1);
     if (penalize && this.rec && this.opts.repetitionControl) {
       this.dispatch(pass, this.pipe('rep-penalty', () => REP_PENALTY_WGSL), [B.logits, B.ids, B.repRing, B.repCfg], [1, 1, 1]);
     }
