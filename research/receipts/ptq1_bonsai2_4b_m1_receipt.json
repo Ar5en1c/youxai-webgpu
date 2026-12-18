@@ -1,0 +1,2387 @@
+{
+  "when": "2026-12-18T06:25:54.845Z",
+  "mode": "compare-with-reference",
+  "model": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+  "modelBytes": 949549920,
+  "reference": "Ternary-Bonsai-2-4B-PQ2_0.gguf",
+  "referenceBytes": 1146465120,
+  "host": {
+    "platform": "darwin",
+    "cpus": 8,
+    "loadavgAtStart": [
+      1.55,
+      1.96,
+      2.14
+    ],
+    "llamaServerRunning": false,
+    "otherChromeMainProcessesBeforeLaunch": 1
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292,
+      "maxBufferSize": 4294967292
+    }
+  },
+  "protocol": {
+    "prompt": "The capital of France is",
+    "greedyTokens": 48,
+    "decodeRuns": 3,
+    "decodeTokensPerRun": 128,
+    "maxContext": 1024,
+    "llamaRefs": 0
+  },
+  "tiers": [
+    {
+      "models": {
+        "model": {
+          "loadMs": 6107.900000035763,
+          "loadReportedMs": 6107.800000011921,
+          "repack": {
+            "repackMs": 3017.2999997735023,
+            "readMs": 2035.7000001072884,
+            "tensors": 273,
+            "rawBytes": 937811968,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PTQ1_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PTQ1_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "fast-sg32-f16",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 16801488,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1306535632,
+            "peakLiveBytes": 1306535632
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "973b2c4010d8ee8f1b0e321bbff7a744c7199eaf95d749b70c810ccfbefd026f",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "778f1f6eba478274196514bbf34d0c14cab9ddb6ee0b82760d2d99537cbe87e6",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 28.194028194028196,
+              "n": 128,
+              "ttftMs": 400.80000001192093
+            },
+            {
+              "toks": 28.155275234516957,
+              "n": 128,
+              "ttftMs": 404.10000002384186
+            },
+            {
+              "toks": 27.90779440532944,
+              "n": 128,
+              "ttftMs": 406.60000002384186
+            }
+          ],
+          "decodeToksMedian": 28.155275234516957,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        },
+        "reference": {
+          "loadMs": 4908.400000035763,
+          "loadReportedMs": 4908.400000035763,
+          "repack": {
+            "repackMs": 1244.0000000596046,
+            "readMs": 2607.19999986887,
+            "tensors": 273,
+            "rawBytes": 1134727168,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PQ2_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PQ2_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "fast-sg32-f16",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 16801488,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1306535632,
+            "peakLiveBytes": 1306535632
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "973b2c4010d8ee8f1b0e321bbff7a744c7199eaf95d749b70c810ccfbefd026f",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "778f1f6eba478274196514bbf34d0c14cab9ddb6ee0b82760d2d99537cbe87e6",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 28.272484416740873,
+              "n": 128,
+              "ttftMs": 401
+            },
+            {
+              "toks": 28.220340866089725,
+              "n": 128,
+              "ttftMs": 402.19999998807907
+            },
+            {
+              "toks": 28.247959251538017,
+              "n": 128,
+              "ttftMs": 403.5
+            }
+          ],
+          "decodeToksMedian": 28.247959251538017,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 0.00035994961741273604,
+          "Q2_0": 0.0003426696743543869,
+          "PQ2_0": 0.0002936968819583028,
+          "PTQ1_0": 0.00026506143321830707,
+          "TQ1_0": 0.0003029686230187367,
+          "TQ2_0": 0.000248588948703405,
+          "Q4_0": 0.000338693122879387,
+          "Q4_1": 0.00027147377347640016,
+          "Q5_0": 0.00030589284299446963,
+          "Q5_1": 0.0004668766417588658,
+          "Q8_0": 0.0004167972656358626,
+          "IQ4_NL": 0.0003256657192877925,
+          "Q2_K": 0.00041819496130906007,
+          "Q3_K": 0.0005584234978196899,
+          "Q4_K": 0.00046470993231091624,
+          "Q5_K": 0.0003156575687262474,
+          "Q6_K": 0.00045542842882717556,
+          "IQ4_XS": 0.0004868406232145894,
+          "F16": 0.00034293376317994845,
+          "F32": 0.0005114340013893864,
+          "Q4_K+F16": 0.00033838781075717835,
+          "Q4_K+Q6_K": 0.00044619850682969136,
+          "Q5_0+Q8_0": 0.0004137453157529378,
+          "IQ4_XS+Q4_K": 0.000490519045097194,
+          "F16+Q4_0": 0.0003209329593183711,
+          "Q5_0+Q6_K": 0.0004582219321447516,
+          "F16+Q4_K": 0.0003251506542485904,
+          "Q1_0+Q4_K": 0.0002657749935274443,
+          "Q4_0+Q1_0": 0.0003191279610409424,
+          "Q1_0+F16": 0.000326565244376855,
+          "Q1_0+Q5_0": 0.0004120152923478292,
+          "Q4_K+Q1_0": 0.0003109621482159514,
+          "Q2_0+Q4_K": 0.00029087223509894895,
+          "Q2_0+F16": 0.00033848438530934585,
+          "Q1_0+Q2_0": 0.00030544352801621845,
+          "Q2_0+PQ2_0": 0.00036530558712057326,
+          "Q3_K+Q4_K": 0.0004931793059119021,
+          "Q4_K+Q3_K": 0.000502640422627609,
+          "Q2_K+Q3_K": 0.000381703640411227,
+          "Q3_K+Q6_K": 0.0004506331378270533,
+          "IQ4_NL+Q4_1": 0.0004045480644192045,
+          "Q5_1+Q4_1": 0.00031048464284817425,
+          "Q4_1+Q2_K": 0.00034195002378975027,
+          "PTQ1_0+PQ2_0": 0.00023324716740863238,
+          "TQ1_0+TQ2_0": 0.000280971937810085,
+          "TQ2_0+PTQ1_0": 0.00024243374504664443,
+          "TQ1_0+Q4_K": 0.00028980369395585566,
+          "WHT128": 0.00027108075048077435,
+          "WHT512": 0.00021910188927936182
+        }
+      },
+      "wasm": 0,
+      "tier": "fast-sg32-f16",
+      "loadavgBeforeTier": [
+        1.55,
+        1.96,
+        2.14
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "compare": {
+        "tokensEqual": true,
+        "logitsPrefillEqual": true,
+        "logitsDecodeEqual": true,
+        "loadMsModel": 6107.900000035763,
+        "loadMsReference": 4908.400000035763,
+        "repackMsModel": 3017.2999997735023,
+        "repackMsReference": 1244.0000000596046,
+        "decodeToksModel": 28.155275234516957,
+        "decodeToksReference": 28.247959251538017
+      },
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    },
+    {
+      "models": {
+        "model": {
+          "loadMs": 6306.799999952316,
+          "loadReportedMs": 6306.799999952316,
+          "repack": {
+            "repackMs": 3036.8999994397163,
+            "readMs": 2187.000000536442,
+            "tensors": 273,
+            "rawBytes": 937811968,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PTQ1_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PTQ1_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "portable-wg-f16",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 16801488,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1306535632,
+            "peakLiveBytes": 1306535632
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "c88481db1e30183573dc92f250e47bb52b5a2a3b0cc1978a4a0a8a57a02b964e",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "6fa054fb1e1b8c5fb04a629d9cfd153adeeb7b80e3588f9a1f5a724036974ad5",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 20.265849649774456,
+              "n": 128,
+              "ttftMs": 403.80000001192093
+            },
+            {
+              "toks": 20.211987140796687,
+              "n": 128,
+              "ttftMs": 405.30000001192093
+            },
+            {
+              "toks": 20.283651696006004,
+              "n": 128,
+              "ttftMs": 405.19999998807907
+            }
+          ],
+          "decodeToksMedian": 20.265849649774456,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        },
+        "reference": {
+          "loadMs": 4774.699999988079,
+          "loadReportedMs": 4774.699999988079,
+          "repack": {
+            "repackMs": 1234.2000000476837,
+            "readMs": 2520.4000000953674,
+            "tensors": 273,
+            "rawBytes": 1134727168,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PQ2_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PQ2_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "portable-wg-f16",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 16801488,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1306535632,
+            "peakLiveBytes": 1306535632
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "c88481db1e30183573dc92f250e47bb52b5a2a3b0cc1978a4a0a8a57a02b964e",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "6fa054fb1e1b8c5fb04a629d9cfd153adeeb7b80e3588f9a1f5a724036974ad5",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 20.029966091002287,
+              "n": 128,
+              "ttftMs": 396.69999998807907
+            },
+            {
+              "toks": 18.915980279617436,
+              "n": 128,
+              "ttftMs": 501.80000001192093
+            },
+            {
+              "toks": 19.843439946176918,
+              "n": 128,
+              "ttftMs": 415.5999999642372
+            }
+          ],
+          "decodeToksMedian": 19.843439946176918,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 0.00035994961741273604,
+          "Q2_0": 0.0003426696743543869,
+          "PQ2_0": 0.0002936968819583028,
+          "PTQ1_0": 0.00026506143321830707,
+          "TQ1_0": 0.0003029686230187367,
+          "TQ2_0": 0.000248588948703405,
+          "Q4_0": 0.000338693122879387,
+          "Q4_1": 0.00027147377347640016,
+          "Q5_0": 0.00030589284299446963,
+          "Q5_1": 0.0004668766417588658,
+          "Q8_0": 0.0004167972656358626,
+          "IQ4_NL": 0.0003256657192877925,
+          "Q2_K": 0.00041819496130906007,
+          "Q3_K": 0.0005584234978196899,
+          "Q4_K": 0.00046470993231091624,
+          "Q5_K": 0.0003156575687262474,
+          "Q6_K": 0.00045542842882717556,
+          "IQ4_XS": 0.0004868406232145894,
+          "F16": 0.00034293376317994845,
+          "F32": 0.0005114340013893864,
+          "Q4_K+F16": 0.00033838781075717835,
+          "Q4_K+Q6_K": 0.00044619850682969136,
+          "Q5_0+Q8_0": 0.0004137453157529378,
+          "IQ4_XS+Q4_K": 0.000490519045097194,
+          "F16+Q4_0": 0.0003209329593183711,
+          "Q5_0+Q6_K": 0.0004582219321447516,
+          "F16+Q4_K": 0.0003251506542485904,
+          "Q1_0+Q4_K": 0.0002657749935274443,
+          "Q4_0+Q1_0": 0.0003191279610409424,
+          "Q1_0+F16": 0.000326565244376855,
+          "Q1_0+Q5_0": 0.0004120152923478292,
+          "Q4_K+Q1_0": 0.0003109621482159514,
+          "Q2_0+Q4_K": 0.00029087223509894895,
+          "Q2_0+F16": 0.00033848438530934585,
+          "Q1_0+Q2_0": 0.00030544352801621845,
+          "Q2_0+PQ2_0": 0.00036530558712057326,
+          "Q3_K+Q4_K": 0.0004931793059119021,
+          "Q4_K+Q3_K": 0.000502640422627609,
+          "Q2_K+Q3_K": 0.000381703640411227,
+          "Q3_K+Q6_K": 0.0004506331378270533,
+          "IQ4_NL+Q4_1": 0.0004045480644192045,
+          "Q5_1+Q4_1": 0.00031048464284817425,
+          "Q4_1+Q2_K": 0.00034195002378975027,
+          "PTQ1_0+PQ2_0": 0.00023324716740863238,
+          "TQ1_0+TQ2_0": 0.000280971937810085,
+          "TQ2_0+PTQ1_0": 0.00024243374504664443,
+          "TQ1_0+Q4_K": 0.00028980369395585566,
+          "WHT128": 0.00027108075048077435,
+          "WHT512": 0.00021910188927936182
+        }
+      },
+      "wasm": 0,
+      "tier": "portable-wg-f16",
+      "loadavgBeforeTier": [
+        1.95,
+        2.06,
+        2.16
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "compare": {
+        "tokensEqual": true,
+        "logitsPrefillEqual": true,
+        "logitsDecodeEqual": true,
+        "loadMsModel": 6306.799999952316,
+        "loadMsReference": 4774.699999988079,
+        "repackMsModel": 3036.8999994397163,
+        "repackMsReference": 1234.2000000476837,
+        "decodeToksModel": 20.265849649774456,
+        "decodeToksReference": 19.843439946176918
+      },
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    },
+    {
+      "models": {
+        "model": {
+          "loadMs": 6985,
+          "loadReportedMs": 6984.899999976158,
+          "repack": {
+            "repackMs": 3048.7999997735023,
+            "readMs": 2139.0000002384186,
+            "tensors": 273,
+            "rawBytes": 937811968,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PTQ1_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PTQ1_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "portable-wg-f32",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 20864720,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1310598864,
+            "peakLiveBytes": 1310598864
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "127a55b6e8872abc8d3f0cc74d26252adaa438fa66f90f133bbd2adc593ffbd8",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "d261dbd9a8afabb4f02d1884dabf827c2cd0a03a34280e05cd6ea00da9c5ff9d",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 17.32274872472011,
+              "n": 128,
+              "ttftMs": 465.4000000357628
+            },
+            {
+              "toks": 17.77267765677575,
+              "n": 128,
+              "ttftMs": 481.30000001192093
+            },
+            {
+              "toks": 15.500848274722685,
+              "n": 128,
+              "ttftMs": 515.6999999880791
+            }
+          ],
+          "decodeToksMedian": 17.32274872472011,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        },
+        "reference": {
+          "loadMs": 5689.800000011921,
+          "loadReportedMs": 5689.600000023842,
+          "repack": {
+            "repackMs": 1286.4000008106232,
+            "readMs": 2875.6999989748,
+            "tensors": 273,
+            "rawBytes": 1134727168,
+            "gpuBytes": 1200365568,
+            "tensorsByType": {
+              "PQ2_0": 201,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "F32": 225,
+              "PQ2_0": 201
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-4B"
+          },
+          "tier": "portable-wg-f32",
+          "vram": {
+            "weightBytes": 1201129472,
+            "kvBytes": 88604672,
+            "activationBytes": 20864720,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1310598864,
+            "peakLiveBytes": 1310598864
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            11751,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            4042,
+            369,
+            6312,
+            11,
+            414,
+            707,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            9564,
+            369,
+            19241,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            14898,
+            369,
+            21047,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            17163,
+            369,
+            23327,
+            13,
+            198,
+            760,
+            6511,
+            314,
+            279,
+            3516,
+            14634,
+            369,
+            6924
+          ],
+          "tokensSha256": "9234f23b674a6004efaddb9d3f297693320bbcf5db7257d655a350aa30351278",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "127a55b6e8872abc8d3f0cc74d26252adaa438fa66f90f133bbd2adc593ffbd8",
+            "n": 248320,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "d261dbd9a8afabb4f02d1884dabf827c2cd0a03a34280e05cd6ea00da9c5ff9d",
+            "n": 248320,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 19.531850758240726,
+              "n": 128,
+              "ttftMs": 459.30000001192093
+            },
+            {
+              "toks": 19.499462613235067,
+              "n": 128,
+              "ttftMs": 460.80000001192093
+            },
+            {
+              "toks": 19.438577157446883,
+              "n": 128,
+              "ttftMs": 461.80000001192093
+            }
+          ],
+          "decodeToksMedian": 19.499462613235067,
+          "sampleText": " there lived a young girl named Elara. She was known for her curiosity and her love for the ocean. Elara spent her days exploring the shoreline, collecting shells, and listening to the waves.\n\nOne sunny afternoon, Elara found a strange, glowing object washed up on the beach. It was a small,",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": null
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 4.198853889545199e-7,
+          "Q2_0": 3.9472435774747037e-7,
+          "PQ2_0": 4.0107808113851425e-7,
+          "PTQ1_0": 5.337408033645304e-7,
+          "TQ1_0": 4.5175874491209144e-7,
+          "TQ2_0": 5.653900434882983e-7,
+          "Q4_0": 4.0287442276014e-7,
+          "Q4_1": 3.087496426206892e-7,
+          "Q5_0": 4.102555813952981e-7,
+          "Q5_1": 7.683230763272449e-7,
+          "Q8_0": 4.3565267426938107e-7,
+          "IQ4_NL": 4.564381585331338e-7,
+          "Q2_K": 4.186556715709142e-7,
+          "Q3_K": 4.094569786070211e-7,
+          "Q4_K": 4.906320955201941e-7,
+          "Q5_K": 5.337446427047865e-7,
+          "Q6_K": 6.37924179871221e-7,
+          "IQ4_XS": 4.212872967066177e-7,
+          "F16": 4.852449575886172e-7,
+          "F32": 4.85713916240668e-7,
+          "Q4_K+F16": 4.42139572841805e-7,
+          "Q4_K+Q6_K": 3.6113253077903597e-7,
+          "Q5_0+Q8_0": 3.9762135682116375e-7,
+          "IQ4_XS+Q4_K": 1.925294067299138e-7,
+          "F16+Q4_0": 3.2450210524852327e-7,
+          "Q5_0+Q6_K": 5.360339409389297e-7,
+          "F16+Q4_K": 2.5566815290126733e-7,
+          "Q1_0+Q4_K": 2.0935100972077627e-7,
+          "Q4_0+Q1_0": 2.5551176921626043e-7,
+          "Q1_0+F16": 3.805369231492128e-7,
+          "Q1_0+Q5_0": 5.219826828832143e-7,
+          "Q4_K+Q1_0": 4.1751724438761393e-7,
+          "Q2_0+Q4_K": 3.4516278222088076e-7,
+          "Q2_0+F16": 6.162003752436261e-7,
+          "Q1_0+Q2_0": 3.678413003526459e-7,
+          "Q2_0+PQ2_0": 2.612582155890125e-7,
+          "Q3_K+Q4_K": 3.6210488455760955e-7,
+          "Q4_K+Q3_K": 4.1844168234032015e-7,
+          "Q2_K+Q3_K": 3.8334825529194417e-7,
+          "Q3_K+Q6_K": 3.5647258100567333e-7,
+          "IQ4_NL+Q4_1": 6.780501651016224e-7,
+          "Q5_1+Q4_1": 5.877652082321824e-7,
+          "Q4_1+Q2_K": 4.037121196568518e-7,
+          "PTQ1_0+PQ2_0": 4.2551225139560045e-7,
+          "TQ1_0+TQ2_0": 4.017646070737929e-7,
+          "TQ2_0+PTQ1_0": 5.432057990664267e-7,
+          "TQ1_0+Q4_K": 4.217502630328198e-7,
+          "WHT128": 0,
+          "WHT512": 0
+        }
+      },
+      "wasm": 0,
+      "tier": "portable-wg-f32",
+      "loadavgBeforeTier": [
+        3.12,
+        2.37,
+        2.27
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "compare": {
+        "tokensEqual": true,
+        "logitsPrefillEqual": true,
+        "logitsDecodeEqual": true,
+        "loadMsModel": 6985,
+        "loadMsReference": 5689.800000011921,
+        "repackMsModel": 3048.7999997735023,
+        "repackMsReference": 1286.4000008106232,
+        "decodeToksModel": 17.32274872472011,
+        "decodeToksReference": 19.499462613235067
+      },
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    }
+  ],
+  "summary": [
+    {
+      "tier": "fast-sg32-f16",
+      "katFailed": 0,
+      "tokensEqual": true,
+      "logitsPrefillEqual": true,
+      "logitsDecodeEqual": true,
+      "llamaParityExact": null,
+      "llamaParityTotal": null,
+      "model": {
+        "loadMs": 6107.900000035763,
+        "repackMs": 3017.2999997735023,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 28.155275234516957
+      },
+      "reference": {
+        "loadMs": 4908.400000035763,
+        "repackMs": 1244.0000000596046,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 28.247959251538017
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        1.55,
+        1.96,
+        2.14
+      ]
+    },
+    {
+      "tier": "portable-wg-f16",
+      "katFailed": 0,
+      "tokensEqual": true,
+      "logitsPrefillEqual": true,
+      "logitsDecodeEqual": true,
+      "llamaParityExact": null,
+      "llamaParityTotal": null,
+      "model": {
+        "loadMs": 6306.799999952316,
+        "repackMs": 3036.8999994397163,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 20.265849649774456
+      },
+      "reference": {
+        "loadMs": 4774.699999988079,
+        "repackMs": 1234.2000000476837,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 19.843439946176918
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        1.95,
+        2.06,
+        2.16
+      ]
+    },
+    {
+      "tier": "portable-wg-f32",
+      "katFailed": 0,
+      "tokensEqual": true,
+      "logitsPrefillEqual": true,
+      "logitsDecodeEqual": true,
+      "llamaParityExact": null,
+      "llamaParityTotal": null,
+      "model": {
+        "loadMs": 6985,
+        "repackMs": 3048.7999997735023,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 17.32274872472011
+      },
+      "reference": {
+        "loadMs": 5689.800000011921,
+        "repackMs": 1286.4000008106232,
+        "gpuWeightBytes": 1201129472,
+        "gpuLayoutBytes": 1200365568,
+        "decodeToksMedian": 19.499462613235067
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        3.12,
+        2.37,
+        2.27
+      ]
+    }
+  ],
+  "ptq1RepackByteProof": {
+    "script": "scripts/verify-ptq1-repack.mjs",
+    "compared": "sha256 of repackForGpu(143, PTQ1_0 tensor) against sha256 of repackForGpu(142, PQ2_0 twin tensor), and the unpadded 34 B file blocks against the twin file bytes; every non 143 tensor raw bytes identical",
+    "ptq1File": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+    "pq2File": "Ternary-Bonsai-2-4B-PQ2_0.gguf",
+    "ptq1Bytes": 949549920,
+    "pq2Bytes": 1146465120,
+    "tensorsPtq1": 201,
+    "tensorsEqual": 201,
+    "tensorsDiffer": 0,
+    "otherTensorsEqual": 225,
+    "otherTensorsDiffer": 0,
+    "missing": 0,
+    "blocks": 32819200,
+    "weights": 4200857600,
+    "gpuBytes": 1181491200,
+    "repackMsNodeOnly": 4757,
+    "allEqual": true,
+    "bad": [],
+    "rows": [
+      {
+        "name": "token_embd.weight",
+        "blocks": 4966400,
+        "gpuSha256": "c42856295dd61d5143c21f7a7a871ebddd574c717ab649ec6f150436ca010338",
+        "equal": true
+      },
+      {
+        "name": "blk.0.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "9ab8ab9281acae6be783e3e0d74d88c4d1e4b5a1dc1789614acd89d41f7b3506",
+        "equal": true
+      },
+      {
+        "name": "blk.0.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "8d7241262087b297ebc4f16be95d02e1c202e19aada588d885edc71772e30545",
+        "equal": true
+      },
+      {
+        "name": "blk.0.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "d46ab1f1db51160b1fd8a4bf7247e9e8f58914cd91564b1cd4c2b7327aec92cf",
+        "equal": true
+      },
+      {
+        "name": "blk.0.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "e2db1c61eaad175b3f128586d8ea3ae49b068dfb4bde81cbaf95cf449baf1aac",
+        "equal": true
+      },
+      {
+        "name": "blk.0.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "e2efb6b518c689b8bfbf800a493546853f57c6715953c7563fcc45d6104f911b",
+        "equal": true
+      },
+      {
+        "name": "blk.0.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "ac33154901068a44c1d1f541829659bd8191ae361acb32fd61dafa017c959152",
+        "equal": true
+      },
+      {
+        "name": "blk.1.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "467c73a12f6cc0171a4c36308a59190200d53cc7097315d093032125360f9f78",
+        "equal": true
+      },
+      {
+        "name": "blk.1.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "40f194827b44600c923a25572d2017c910a6b86af14f0177376b2e6df377e74d",
+        "equal": true
+      },
+      {
+        "name": "blk.1.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "d2ae6afe1038d08052609f05e291a267e92c3681a7211e943c005abbbf3b4bdf",
+        "equal": true
+      },
+      {
+        "name": "blk.1.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "2710c20c61fb213388ed138422cf2e1e9c9f07c7dcf68751385122424e0954b6",
+        "equal": true
+      },
+      {
+        "name": "blk.1.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "c80993ca7eed5ce1b58996789b6d4e47d08aa2f1e6d9499930323f858c5dc12e",
+        "equal": true
+      },
+      {
+        "name": "blk.1.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "6fcd0e13ee4d826d3588888f717db4e4a97c7990b0d7ac607c3c02a5028734a0",
+        "equal": true
+      },
+      {
+        "name": "blk.2.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "c2b2463b3099fa8fe264d26618cea5c96544f64550b3eafce11d19df6509b0a4",
+        "equal": true
+      },
+      {
+        "name": "blk.2.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "b2b11d7b6689663faea169050fc954249439d43cbd908511f4680b88610336a2",
+        "equal": true
+      },
+      {
+        "name": "blk.2.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "872b62f6ec2b8903c03d30b47829a96c364248c48b0ca54a3b4596e2c097ead0",
+        "equal": true
+      },
+      {
+        "name": "blk.2.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "897a424131ea5d69c2280c60881a238edc1639f7788f75176b413b18a4c329c1",
+        "equal": true
+      },
+      {
+        "name": "blk.2.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "591bea26bcad4cea7448ed97595a25e977f528e84fa904d53af132d5b04a8dfa",
+        "equal": true
+      },
+      {
+        "name": "blk.2.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "adbcdf64bdb23263cd34d5ed5e856cba73adf4481796ccb7fa914d82a54d3d91",
+        "equal": true
+      },
+      {
+        "name": "blk.3.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "a8c13f191633dec30f8e22161b131b7645eaf000ecd1355250001628d75fa6d5",
+        "equal": true
+      },
+      {
+        "name": "blk.3.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "34b24155b08bfea444d9cd98a3a645ec227ee839682009f590ee0f8849de17de",
+        "equal": true
+      },
+      {
+        "name": "blk.3.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "ee9adb263791945ca07323feebf6533b7fdeba652547099fb570a7810377e90b",
+        "equal": true
+      },
+      {
+        "name": "blk.3.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "18bd0d39efc18240ab6345de4555c10fb26ffe40eabcb3f843dffaae488b1131",
+        "equal": true
+      },
+      {
+        "name": "blk.3.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "66d0b98998a76baab411737a09562b00c9508c330552df759ae7c907174a34f1",
+        "equal": true
+      },
+      {
+        "name": "blk.3.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "19a97eefd58f888253eb99b73925aeb3565f201ea855673d4d5484a6e3c99cbd",
+        "equal": true
+      },
+      {
+        "name": "blk.3.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "0ca1e852b60a3d07966d894f4a1205f88c8b055ab288290b3c835fffa98da9a7",
+        "equal": true
+      },
+      {
+        "name": "blk.4.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "693c600aca1118f73906c2a3b7a8f346782babf252ac1f0ca3fa4ab7303e86a6",
+        "equal": true
+      },
+      {
+        "name": "blk.4.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "afff835acef3871b9e6701ce0193d4be10f48982acb9baa2d5948900de62dc2d",
+        "equal": true
+      },
+      {
+        "name": "blk.4.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "e9b5d13370c35e399d003f822df80032f196716de990c1011971556cbc304114",
+        "equal": true
+      },
+      {
+        "name": "blk.4.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "ed619932e9c8fef76451031baa43e912d48d3d7eee2eb90fe62c5019a9403ded",
+        "equal": true
+      },
+      {
+        "name": "blk.4.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "939dd30b5d9bf95a48e455f5659317e4215b24967009bcfa4a9cc58aebd7b503",
+        "equal": true
+      },
+      {
+        "name": "blk.4.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "d96201db1b287d876dd4196a6dfdf397beeb53a116c0a34af1944cd8e6c1780d",
+        "equal": true
+      },
+      {
+        "name": "blk.5.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "4baa3570862a55b7c7996104aa675e6f19378a851db9e30a903812ffbac3115e",
+        "equal": true
+      },
+      {
+        "name": "blk.5.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "5b0f575c889c16279db3b06af37572703275aa1335c3be99623c484f697f0962",
+        "equal": true
+      },
+      {
+        "name": "blk.5.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "abc105f8476c4c33f9e6314091c8999653f97c6f4915aa601a638f52eb1d8345",
+        "equal": true
+      },
+      {
+        "name": "blk.5.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "47eef26e358c6158a5dc1cd3ff60ace63e7be8ea4dd3496ea852e0fcd0d9bb59",
+        "equal": true
+      },
+      {
+        "name": "blk.5.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "38432876d7afd53167ed9cdfd49857ef78384a606922a42ac586c4a31e7fb8ef",
+        "equal": true
+      },
+      {
+        "name": "blk.5.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "ae8bee210b100636f5f0d79d7bbf6737dea5c30e48fe53ec6778cd632b28315a",
+        "equal": true
+      },
+      {
+        "name": "blk.6.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "6678f8b15e6ddb57e89a10d56cac32a42fb201e6ffc3711a2edbaede4281f2b5",
+        "equal": true
+      },
+      {
+        "name": "blk.6.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "c3a9bf60b89f0d3060fd4e62045fa097f30ff0105d00874574b9fddaa8626428",
+        "equal": true
+      },
+      {
+        "name": "blk.6.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "520d56e0f64d2a2f359cf01c9982291783f09b700bbdc43baece7b569c7754ec",
+        "equal": true
+      },
+      {
+        "name": "blk.6.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "aefec37a81f446682a80d33b057a839456cbab33765c6ee1fc01baa45d01d4a8",
+        "equal": true
+      },
+      {
+        "name": "blk.6.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "f0565dbad00477c194eeb790c5b53b028a3c36f46f7ce672335287bd985ca3f3",
+        "equal": true
+      },
+      {
+        "name": "blk.6.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "7c5d26ac241740d0c60312ebb6493ac01903c86ef43bf35eab84081323fd51a4",
+        "equal": true
+      },
+      {
+        "name": "blk.7.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "9756f32946eaa6aadf147dc8e2a409602edd711cc6c564fac4f80a9c11ac788f",
+        "equal": true
+      },
+      {
+        "name": "blk.7.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "efa6c87fd1f575d47c0fed38a6650eea16bd34661305506fb229ee13519048ad",
+        "equal": true
+      },
+      {
+        "name": "blk.7.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "d834b4ee1761dde58bec7e0836a373e8fa710e82ccf121d8dfbddef349cdc2d8",
+        "equal": true
+      },
+      {
+        "name": "blk.7.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "1c00d001f9d4a657f96e9ca9048b90d99571d2c7baadc28e917de56612a13414",
+        "equal": true
+      },
+      {
+        "name": "blk.7.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "61604c85d1b7591363eccdcd8915901b664317ce931d8dc29345905020c02faf",
+        "equal": true
+      },
+      {
+        "name": "blk.7.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "2319615e5d40f6bba5b0d77c82f6476e1979575809eb21e8322c56c1b98fac6e",
+        "equal": true
+      },
+      {
+        "name": "blk.7.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "249ce6fecab8d14fca23bf629e523d755ede5c66161884ce7ab183d2d7fe2cb3",
+        "equal": true
+      },
+      {
+        "name": "blk.8.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "11dc40ccf4b50bbc83a6f626ccdef1e0e67bd73123a1ff830184550ee9aa0d0a",
+        "equal": true
+      },
+      {
+        "name": "blk.8.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "8ff922eb92e5cc036ea75a2045a79e60511d2f41b41d35d2aa7a0a658a74724a",
+        "equal": true
+      },
+      {
+        "name": "blk.8.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "3c5ad9d31adf0d1cc36dfc243d6677fa0223370de649eb60979643c5b75e6f76",
+        "equal": true
+      },
+      {
+        "name": "blk.8.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "6228bb110e4637b34913837e84e338323b87571525cb41bd49563d4998d886e5",
+        "equal": true
+      },
+      {
+        "name": "blk.8.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "ce7a3220be983ab3646189977e75b0d2381a5248a3ef31ac5f276232c9ad0ccf",
+        "equal": true
+      },
+      {
+        "name": "blk.8.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "bf8eb0c0d2e2855be9cef5d324af280ddd99ee0ffbc62347664866efbd37f197",
+        "equal": true
+      },
+      {
+        "name": "blk.9.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "16a89dc6f2598ab10f6d2cba4dc77904bbb0694542fd375b17d9b511465a4838",
+        "equal": true
+      },
+      {
+        "name": "blk.9.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "c5a325516872286c8aaf42d7908ea85bb7f36fa6f14dd5921472b4723e43851a",
+        "equal": true
+      },
+      {
+        "name": "blk.9.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "a7ae5809e9f6c768b1b2386b083e4d37ed5a0b4abd538059dcc1d525b1a68d40",
+        "equal": true
+      },
+      {
+        "name": "blk.9.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "76907dffcd4392d8419520422e79ce9c348eb08596b2b912447c485d719783f7",
+        "equal": true
+      },
+      {
+        "name": "blk.9.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "f247474bb3048a7f102149e29f49bf90b81000ce9cdbf49d942cd09d710bae52",
+        "equal": true
+      },
+      {
+        "name": "blk.9.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "32401c90f219f761a209a01e44ec24bf9af0daa89f209b8b2af697bda1b03702",
+        "equal": true
+      },
+      {
+        "name": "blk.10.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "8855d107fd5ef096c4d138e924d1a7aac5ba18f953657b7ed070164ba24870df",
+        "equal": true
+      },
+      {
+        "name": "blk.10.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "f96c4f0bcb38cf019edb534f38854c61d41429737ec06019fac32f2435091082",
+        "equal": true
+      },
+      {
+        "name": "blk.10.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "218a8b0e327816fe8c1bd4cd4b3598ccd875fb10cab7647e81d3e18da71b3e31",
+        "equal": true
+      },
+      {
+        "name": "blk.10.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "f7f5f8605854425e0e258a49663657fa4978a79d5715373d279079537bf1911b",
+        "equal": true
+      },
+      {
+        "name": "blk.10.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "5520c2a6bcb774e9fea058caeb2bef8ec4d574412149c766a2e4b7a11626a11e",
+        "equal": true
+      },
+      {
+        "name": "blk.10.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "e0f741f59af1a4276d8d314695fb23fdd5b36eb8846b821eb337dbe4e520f155",
+        "equal": true
+      },
+      {
+        "name": "blk.11.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "11cf46e55179906c49f9cd9ad4237ae261168da87407c0ac5d5b2065e03ad182",
+        "equal": true
+      },
+      {
+        "name": "blk.11.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "2abfa56e8ef25cfa96745d0514cdb681a02a93853cb090b771e4195b9b704186",
+        "equal": true
+      },
+      {
+        "name": "blk.11.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "7e80a73f2eaf65d8d88709488491b97f7673e7f517c7a168bc3bb68f7031dcab",
+        "equal": true
+      },
+      {
+        "name": "blk.11.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "7936cef3894996ebe2372243aebf8506d28f2a04f7e82dc70a05ebeb9e3c87df",
+        "equal": true
+      },
+      {
+        "name": "blk.11.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "fea0006266b1a83a906492b4f8b05b03fef7e1c454a763b9608fe20db2e0c8d2",
+        "equal": true
+      },
+      {
+        "name": "blk.11.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "f51df914643df62a888ff1ebf2699907ac998692699bff46420cd4870e02f951",
+        "equal": true
+      },
+      {
+        "name": "blk.11.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "7a2e13937f4f7df6376100b73c8b4b36c29d6eddbb9ff5fcdcee9edd8f597ee8",
+        "equal": true
+      },
+      {
+        "name": "blk.12.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "ec37bdc45911001ca49d91451f3a2b5b779a02e28106318ea08a9db4524d3552",
+        "equal": true
+      },
+      {
+        "name": "blk.12.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "9b6ecf17e3ba20715262c83a5b07e262d2a8898400b8258fd737e8d2e62939a0",
+        "equal": true
+      },
+      {
+        "name": "blk.12.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "7e8e7dabc67eddf8c67482b84af3cc12989d2699065f48711e577b9c8ad05db7",
+        "equal": true
+      },
+      {
+        "name": "blk.12.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "5ea5b3a3c3ddc38bb76dc6ae4eb684fc04b6142252e953822e2fb1f3f55e1cb2",
+        "equal": true
+      },
+      {
+        "name": "blk.12.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "35289635caa15f8b9fbc5d08a01397c81b4207035783aeea80b1f254cfd8f678",
+        "equal": true
+      },
+      {
+        "name": "blk.12.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "b8c7a0fe1b6f65819c3e6532d69323071e2dfe3f2878a945929516cadbdfe55d",
+        "equal": true
+      },
+      {
+        "name": "blk.13.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "e7766958b0e55eac98f5900ac8e34e3eba0dfb58f45a0c1b879b78ace73e6c46",
+        "equal": true
+      },
+      {
+        "name": "blk.13.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "ec45fa6d53e63e6a0232f939df619842ad0a3275906fde14a070740e48756fb9",
+        "equal": true
+      },
+      {
+        "name": "blk.13.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "cf7b010d4cd47285ef335ac6bc5f27fd5a9b174002e87bc15f8e11afbafee378",
+        "equal": true
+      },
+      {
+        "name": "blk.13.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "821f33517261765f2c823105f786d94ef0252c9f1d44c801f577b1172b0ebff3",
+        "equal": true
+      },
+      {
+        "name": "blk.13.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "73b74abec0f4680ba4f5215bfce3e59b1fefe46b0c20c3751dc0ee756208ba26",
+        "equal": true
+      },
+      {
+        "name": "blk.13.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "19d2540130284448f0d6944e9184974a185a23bec1d317feb238864e3d0a368a",
+        "equal": true
+      },
+      {
+        "name": "blk.14.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "8cb317723e8de409f1a6367ac260d87c93558b4e63cfebe884dcc231256b7c39",
+        "equal": true
+      },
+      {
+        "name": "blk.14.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "628d616fdb641005f6637ca7267dd7b1d92aac46a8d5bfccab76234740b9369a",
+        "equal": true
+      },
+      {
+        "name": "blk.14.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "53442fd1a432b9e1e693d925b34b85b14201cecf3fe62f630111bc680dcf9e3e",
+        "equal": true
+      },
+      {
+        "name": "blk.14.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "2d32041dd7940e9d618b9b10f480a79c55170345de3ea2a644f365eaa95f1305",
+        "equal": true
+      },
+      {
+        "name": "blk.14.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "fa98351d5f9971df505c8e809d08c2e4d3c26aefc8c2417982399b6d124d747c",
+        "equal": true
+      },
+      {
+        "name": "blk.14.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "7f7c20a1c8d6e1de57e466841d38f7d425824a878c51ec2c2331a850e5ae4f36",
+        "equal": true
+      },
+      {
+        "name": "blk.15.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "ad1556b06701450caa5b914e0a9bf900fc88f6d1a4cd4c80e92a68000c059588",
+        "equal": true
+      },
+      {
+        "name": "blk.15.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "5c53427f14d893ba2d1f0027b7c6749d9d6dec5493ba5b6e29c3f7f711b0a6be",
+        "equal": true
+      },
+      {
+        "name": "blk.15.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "561338b2950f3bb20dce6bf3474cecfb28088b4a79b7282b4632b7b1111fcfae",
+        "equal": true
+      },
+      {
+        "name": "blk.15.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "a76db0205fb7fea6b0ee53cb41920e0d0cfa52f835fe81b2502295e176b5d32b",
+        "equal": true
+      },
+      {
+        "name": "blk.15.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "d8cd10a9a30989829e3c9423ef487b2327337792348b99d8d688f7e577a82788",
+        "equal": true
+      },
+      {
+        "name": "blk.15.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "5b691a51f22e4592c7d246ea01da18e3a46002238281bb6c9bf6c9ff07c6cc4d",
+        "equal": true
+      },
+      {
+        "name": "blk.15.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "70d7c7c37448a8be3652b5c8c9dc35a6f0a2084cfd822617cd4dc03f8cf19cd6",
+        "equal": true
+      },
+      {
+        "name": "blk.16.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "9c491b8ec43762c5d21d10dcd32f5cd2546a1c5ff5f4d046b776cfff04d89833",
+        "equal": true
+      },
+      {
+        "name": "blk.16.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "ab280f93eb54382d8231e8ba32ef3b43dccfa3cb9c5d7ad75fbe4570a9834bb3",
+        "equal": true
+      },
+      {
+        "name": "blk.16.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "387182f024ffd37740d6a65e6e033ea6425f9c7f7a9c1b406dfae57d3c6af607",
+        "equal": true
+      },
+      {
+        "name": "blk.16.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "0667b58de70be3a7769bf9a0d4f4ab2cd9be8a3c9aafa9143ba2c00f392ffa04",
+        "equal": true
+      },
+      {
+        "name": "blk.16.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "228f9dadb2d0c36afedd949719882f4f14106af6e379806dc2fdd24c9444f5fd",
+        "equal": true
+      },
+      {
+        "name": "blk.16.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "3f58598ef3aae053c46d1fbc383a9dc7bdf1399f58517efdafcf41a5d94b6b3c",
+        "equal": true
+      },
+      {
+        "name": "blk.17.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "25d99e512a98897f9635382717d4315da9a5b52c5136537d0cee8983040f4414",
+        "equal": true
+      },
+      {
+        "name": "blk.17.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "7b2531c82f1a88d388d0b02958d561299b13542156cc19c445861ab8a34a9b92",
+        "equal": true
+      },
+      {
+        "name": "blk.17.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "3e176abd85c5ac1efeac689ecf588578029a619a9c604e8dc93b340c7b8a492c",
+        "equal": true
+      },
+      {
+        "name": "blk.17.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "1a549218641da2141f9b68bfb1793623a29890e36a3958e101d30edb978fcc8e",
+        "equal": true
+      },
+      {
+        "name": "blk.17.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "742f07b1ff3c17b51dab7b2c74eacb9ec9c50eb7ab973c321e057d547d988c90",
+        "equal": true
+      },
+      {
+        "name": "blk.17.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "30fe125e4fc53e9a89d97250ee814434e55c6753804bd7f0886fdfef4266d9e9",
+        "equal": true
+      },
+      {
+        "name": "blk.18.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "1d09276db909ebbbe8ff341ac88dc704b5d9a8ba262699d1726ab6a623f7314c",
+        "equal": true
+      },
+      {
+        "name": "blk.18.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "7ff27bd37d44136b1db0835ba9b3c643708db36dfa4e4a4db2f3797cde30890d",
+        "equal": true
+      },
+      {
+        "name": "blk.18.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "bb01bf7e730a45efc1529302575ab0d5346b7c837011e32d39bd643e39d91bb3",
+        "equal": true
+      },
+      {
+        "name": "blk.18.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "f17d904cb0ce6c3cb84bbef4df91f0e43ca2877b42c0512e8204be49ae8483ad",
+        "equal": true
+      },
+      {
+        "name": "blk.18.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "b05b84dd809e81022fd0da5b8ac722b707e3c6d52f1572ef62de831d273076c4",
+        "equal": true
+      },
+      {
+        "name": "blk.18.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "cf2fa2eff72a18d47fda9ffcae440b0bc2b7311f801ec9f3ea6dc8777bfa1ac9",
+        "equal": true
+      },
+      {
+        "name": "blk.19.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "63ee2ccb17c17a3917cbc4089f735ae00daf1cbfbf8475e9e207a29f7a690c0c",
+        "equal": true
+      },
+      {
+        "name": "blk.19.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "fe215da4a4417a9232553e854574587aac83da216615ef8ffabbe3ab2bb76186",
+        "equal": true
+      },
+      {
+        "name": "blk.19.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "90c2182c6a4d97ade0216042189c1d92095cee11e52ca9953d4c7ec5e6f7925b",
+        "equal": true
+      },
+      {
+        "name": "blk.19.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "531b0ce363e7ad054622b95520219c0169c47728a29358825391ffae4b0cbc18",
+        "equal": true
+      },
+      {
+        "name": "blk.19.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "6edb7a6632b7b17f447f40e59718afd3c76b885a778267f20926f5f8bda39ce1",
+        "equal": true
+      },
+      {
+        "name": "blk.19.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "2229ae0b904ac17ce617a6fde77b15382f3b02382fe4347159c098d2db2fe95d",
+        "equal": true
+      },
+      {
+        "name": "blk.19.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "ced4b2e30ee0476fa19ea9744be34e1442ea27c4ecf6586056f0804af4ccc4f0",
+        "equal": true
+      },
+      {
+        "name": "blk.20.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "e4bdcc7d3c31e104f612424baeacbdbcf252eafc1bbc66efac320a6575409128",
+        "equal": true
+      },
+      {
+        "name": "blk.20.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "d2152c7c22b7863d94ecb04fd9a13703cf70e23f1a5209a31a27e5c766050962",
+        "equal": true
+      },
+      {
+        "name": "blk.20.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "a5b80ba3a0b60552f2483cd464455c4e93e2a8f4f2805ae057f4d078a22b5e5d",
+        "equal": true
+      },
+      {
+        "name": "blk.20.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "a3ee53b97c47f006655fceff4affbca6d2f6b10773c4bfc24b06a66539f9fc16",
+        "equal": true
+      },
+      {
+        "name": "blk.20.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "e20daca68a9177c1788d87c4704258f3f5b03d74100f0a83b0f398c9e09dafbb",
+        "equal": true
+      },
+      {
+        "name": "blk.20.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "346d9c39626a34cf32f10aaf09bbbbdf40f3a88a3dbd35a82a64ebf4fcc2c443",
+        "equal": true
+      },
+      {
+        "name": "blk.21.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "faf67d284ff174a0f0f420f827bf42fc2df187bb460b9fd33d5e98205511b31b",
+        "equal": true
+      },
+      {
+        "name": "blk.21.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "bb08df77c53e67e47b98fa4c15b62dad2e19286b3ac5bed4dc07283de3fd8a51",
+        "equal": true
+      },
+      {
+        "name": "blk.21.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "919508f885e973410508dafc402984ac2e992c7efcd1df10bc87882ba8e80ef7",
+        "equal": true
+      },
+      {
+        "name": "blk.21.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "39b29d7d9f8e42e8323de66292e1f89d326114abab8a1209260ee741534284d9",
+        "equal": true
+      },
+      {
+        "name": "blk.21.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "6d44b96a45b39baed9e928770de129ddf12b83dce2ecb4dd7f3eb12cfce619e0",
+        "equal": true
+      },
+      {
+        "name": "blk.21.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "699e64754903afa3d21a6cd3ebb7d12546bca5d9eb545a06de643ea9ba7adfca",
+        "equal": true
+      },
+      {
+        "name": "blk.22.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "71c6548141c2cc66932a7308a75fb7bb70306d5d1c0f700e31d45d5eea5bcfbe",
+        "equal": true
+      },
+      {
+        "name": "blk.22.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "bc94de8d970a94c0bc5d19e8db45e1d319b5034ce9c40747c0addc2aab56870c",
+        "equal": true
+      },
+      {
+        "name": "blk.22.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "bc325a385f92a9e664ea2963ef042f2f6876df2c1d04bad0c3481ad5c876acd9",
+        "equal": true
+      },
+      {
+        "name": "blk.22.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "e7e3302b1d62bc5546e9e9adb5a5b89c6e5707b9ec0b2cb7a830ca0443a3f407",
+        "equal": true
+      },
+      {
+        "name": "blk.22.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "e8573cd14b882dd434da83a5bbdcbf630bb4515c93b867bc960b555601d465ac",
+        "equal": true
+      },
+      {
+        "name": "blk.22.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "517a0416a353b9b6fcf46efc4308ce68b136335ae0492d1cf35ddd43d200b9da",
+        "equal": true
+      },
+      {
+        "name": "blk.23.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "d5e6c81bba81d1a45cbb27511eb6b91c1a3b6b4614cac7985899e01feba9ca57",
+        "equal": true
+      },
+      {
+        "name": "blk.23.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "eee7ceefd2620ddca1fd1b4dc8da8c08f6dda246d57d71dbe1cdb6eacc45db22",
+        "equal": true
+      },
+      {
+        "name": "blk.23.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "95346bf5a55e8b69a1f1ad4a1ea92b60a565161dcec778bb4958550a00c507c3",
+        "equal": true
+      },
+      {
+        "name": "blk.23.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "5c91b5faff63a5336f9c621cdb8e591b26c32d5b6e00a51f877f820656302fd4",
+        "equal": true
+      },
+      {
+        "name": "blk.23.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "c158816b772320eabe313f578f819f1561bdc7e8ff9ad38d4fdafa2093e25200",
+        "equal": true
+      },
+      {
+        "name": "blk.23.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "6635b9dd9b7ee4f3ea585a8ca98c4146612cbefc08c274d1018615a118691573",
+        "equal": true
+      },
+      {
+        "name": "blk.23.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "e2543312f1d1e12b3c80dd12acddebbe86f66f90cff263fa13d8315178d0a8a9",
+        "equal": true
+      },
+      {
+        "name": "blk.24.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "63313aa1ad5a2cbca43442645cb3cb28a7f62af2caed60c738fdec97c2baccfb",
+        "equal": true
+      },
+      {
+        "name": "blk.24.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "91b73df470aebf753135cd7cc4476636ada8d89b12b21760039a843a31b69af1",
+        "equal": true
+      },
+      {
+        "name": "blk.24.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "3227d5a6a6232d6caf57f8566305480e8e011502adc7b1d60a374e18765cfc2c",
+        "equal": true
+      },
+      {
+        "name": "blk.24.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "1b6ae8a311810cd0f66d89c3be84fd1fcf3c30b477dc869868462cede7013585",
+        "equal": true
+      },
+      {
+        "name": "blk.24.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "fc5e62ef72e153d76a0dc28f4f975f1f0b216a148eacccde3d2b0f692aba4c47",
+        "equal": true
+      },
+      {
+        "name": "blk.24.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "4bd9bf586a80cc0d5b08a579ad5eb734363ac7999362a0fe663e9300f2e9fa81",
+        "equal": true
+      },
+      {
+        "name": "blk.25.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "ceb5b7c10847e5381b199bfb34765fcd6f6aedd86aa22cc14e0e94adbd577c8c",
+        "equal": true
+      },
+      {
+        "name": "blk.25.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "5e7b3f782b60d149487f7af6f385c36f1e32fd016c676568e0147f5d88da9736",
+        "equal": true
+      },
+      {
+        "name": "blk.25.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "9cc1e9c3e29900163f10998cdccd7ce952264525d29359a41cad7862c1eb2d54",
+        "equal": true
+      },
+      {
+        "name": "blk.25.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "f3f9ec4b227d19af7a45acec706ed31d7f566d78bdbe7a80cfb696b2aacb85a9",
+        "equal": true
+      },
+      {
+        "name": "blk.25.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "0bbbdaed2bcfab27d0e206a9aaa694f7ac0eaa17f8ada6fd2c0adeac42d4ccaa",
+        "equal": true
+      },
+      {
+        "name": "blk.25.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "101c8b99787804e3cff60a6b5bc9dc789396a6c1b59c1efc20c7b27f78bd56fc",
+        "equal": true
+      },
+      {
+        "name": "blk.26.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "7c091a97d7797320bb343216b4165a4af8f17fa37f2fbfa0bd6a6131ae3b53d3",
+        "equal": true
+      },
+      {
+        "name": "blk.26.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "ad4fb4d9db0bffcdbb3da05f97256862b043797c187f41098c79af39cc91fe9d",
+        "equal": true
+      },
+      {
+        "name": "blk.26.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "0c04bacb44a9d11eda73fbd3d48e81e8e6a68ce565a419adcfedf295f5bbc942",
+        "equal": true
+      },
+      {
+        "name": "blk.26.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "e6de43f107f16845ccd77f72e633f3381984f13613adca1842d41484e88229a7",
+        "equal": true
+      },
+      {
+        "name": "blk.26.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "19a09a97099ba64de9bd5ff4ce9ad62356924f9fd09321d5b1266483f864a84c",
+        "equal": true
+      },
+      {
+        "name": "blk.26.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "3b9a2568b8174ff35f17d4b5d261cc4921cd31cf06edf98376605239af7ad8b9",
+        "equal": true
+      },
+      {
+        "name": "blk.27.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "8b692f80bbb75629ba8382e403e7480d69ea74d2bc55068c7e70d37575011bf0",
+        "equal": true
+      },
+      {
+        "name": "blk.27.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "6cb6c1053f5f7efe44fc934f806cb12873ccf014c69db2c405ce70f726459dfb",
+        "equal": true
+      },
+      {
+        "name": "blk.27.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "79369428b7230dc79e1d646a2c1b1cf6b36e236886e64b9a1b5db13eb4f8b7d2",
+        "equal": true
+      },
+      {
+        "name": "blk.27.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "c30086f9b86f3eaa08679eabb896d73c1befaa712bff94e676f598d5a6a57deb",
+        "equal": true
+      },
+      {
+        "name": "blk.27.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "c30556dc77766749906cf30e03c55f81e1ed107716024206acc966c9cbe793f3",
+        "equal": true
+      },
+      {
+        "name": "blk.27.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "80b910159c6d403e92e354a29d03c59cd0d961b47dd7b84347c85a04d6c2d4df",
+        "equal": true
+      },
+      {
+        "name": "blk.27.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "249e6af59a3b4fa69cd73be39ad6603d7f90e07d381bdab0a2ca11332ee94dde",
+        "equal": true
+      },
+      {
+        "name": "blk.28.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "f6616282b39c6eebc20f8e86f18ff8d10498fcbc90d23cfd527e1b544e7dcf00",
+        "equal": true
+      },
+      {
+        "name": "blk.28.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "cbbc07a2c52d4d893ba83bf7930d3fd3b27eb9e745ba8001deaa02fa311acf09",
+        "equal": true
+      },
+      {
+        "name": "blk.28.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "62b4cbdeffb9420c0de4980b6ff3e7f7a8378cb41804972c8bd53b115f87685c",
+        "equal": true
+      },
+      {
+        "name": "blk.28.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "43a31a10b796b69a03f4e6f7f785ad3978f7179b6969db90cf71abc3e196ec15",
+        "equal": true
+      },
+      {
+        "name": "blk.28.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "d87a956b0169e329271b43c86eedfd2aa4bc6d71cdcd7bd7ff34b5562f20a396",
+        "equal": true
+      },
+      {
+        "name": "blk.28.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "f532bb7c53eb6b13c2fc48339b72683097722bdf493a803f1c51529c9fc34964",
+        "equal": true
+      },
+      {
+        "name": "blk.29.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "fbf0c54920c1f675637b603babd644e37cbf7c0cbf5ced5278ed55cf133a618a",
+        "equal": true
+      },
+      {
+        "name": "blk.29.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "a5668ba8da427239c8fdcaa1e6441c71df3e1974d6930e3c1fb2ecb131bbbd35",
+        "equal": true
+      },
+      {
+        "name": "blk.29.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "c7e8b41f3285522844a05a40037f93a95a304b58e2426f695cfc83e181ba1a49",
+        "equal": true
+      },
+      {
+        "name": "blk.29.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "94b076caa444f0036cd8a6a45fd402527e0871b62bf3cb178d3262c3a94ad647",
+        "equal": true
+      },
+      {
+        "name": "blk.29.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "28a4d2b38a2570666492a37f034364a71c90713434552771007ce3c65126df56",
+        "equal": true
+      },
+      {
+        "name": "blk.29.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "aac1dcd9e5d5f09942dedbbd12409f8866109ff6253b44a68cc1693e70cbe1b1",
+        "equal": true
+      },
+      {
+        "name": "blk.30.attn_gate.weight",
+        "blocks": 81920,
+        "gpuSha256": "53ebb094a6f672ec2c4bafb553709b91048ed8dee2d1b76f37a2297e1130e840",
+        "equal": true
+      },
+      {
+        "name": "blk.30.attn_qkv.weight",
+        "blocks": 163840,
+        "gpuSha256": "46ff1481854c2e8de76c0d9197a641c0979e375b6a860826afd500b3ace4966c",
+        "equal": true
+      },
+      {
+        "name": "blk.30.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "e0be240e73c48f0ef97eb05333bec3d245262d217c1fdd295a31d8cc73bb8d33",
+        "equal": true
+      },
+      {
+        "name": "blk.30.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "218ae9f1c41bbcc7e59cae6a08ebacca9af48f3938c837f418327f00f92308c6",
+        "equal": true
+      },
+      {
+        "name": "blk.30.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "6d89ba546b9d0e7636720826469a2fe4866da554885967986851d2e782a0135b",
+        "equal": true
+      },
+      {
+        "name": "blk.30.ssm_out.weight",
+        "blocks": 81920,
+        "gpuSha256": "a8bbaea0d40d0f2a266751c9fc5c12636ec3de9de1e6d08ea579fc091d9fec89",
+        "equal": true
+      },
+      {
+        "name": "blk.31.attn_k.weight",
+        "blocks": 20480,
+        "gpuSha256": "e683f52b387dfed94a14edd948f9189dc47c02fc5f06f2a6c989b22a5bb7dc8c",
+        "equal": true
+      },
+      {
+        "name": "blk.31.attn_output.weight",
+        "blocks": 81920,
+        "gpuSha256": "073f057d65689156193a982f81bc672d1f99dca64a545f9ae3b2ac8b5ca7a88f",
+        "equal": true
+      },
+      {
+        "name": "blk.31.attn_q.weight",
+        "blocks": 163840,
+        "gpuSha256": "07a9c08f5293bb204828ea18262eb0943016d923d209ae32afc872e1d0df4e11",
+        "equal": true
+      },
+      {
+        "name": "blk.31.attn_v.weight",
+        "blocks": 20480,
+        "gpuSha256": "63214255cec79335ea77499fae228ef69ba2d03d6f60509b24edead9e52b2b09",
+        "equal": true
+      },
+      {
+        "name": "blk.31.ffn_down.weight",
+        "blocks": 184320,
+        "gpuSha256": "355c6a68665f853c4da184be522b25bc277987d4f55ec8fa1c031011fba0b3cb",
+        "equal": true
+      },
+      {
+        "name": "blk.31.ffn_gate.weight",
+        "blocks": 184320,
+        "gpuSha256": "565700ec5bfb262db543ab9c9580da3ba3bdfd67b32f769c3ece7b356d04daca",
+        "equal": true
+      },
+      {
+        "name": "blk.31.ffn_up.weight",
+        "blocks": 184320,
+        "gpuSha256": "5a6bfcb033ea994ffce45998818a3c24b32e5bef989887a532c615e91ac82fc2",
+        "equal": true
+      }
+    ],
+    "runAt": "2026-12-18T06:28:33.691Z"
+  },
+  "f32TierRerun": {
+    "why": "the first f32 pass decoded PTQ1_0 slower than the PQ2_0 twin at a load average of 3.12; the tier was rerun alone with the same script and --only portable-wg-f32 --no-kat",
+    "when": "2026-12-18T06:27:55.084Z",
+    "loadavgBeforeTier": [
+      4.08,
+      2.98,
+      2.52
+    ],
+    "tokensEqual": true,
+    "logitsPrefillEqual": true,
+    "logitsDecodeEqual": true,
+    "decodeToksPtq1_0": 19.545076795187143,
+    "decodeToksPq2_0": 19.572185920319118,
+    "loadMsPtq1_0": 6054.600000023842,
+    "loadMsPq2_0": 4710.199999988079,
+    "repackMsPtq1_0": 3379.7999999523163,
+    "repackMsPq2_0": 1266.2999997735023,
+    "errors": {
+      "dawnAndValidation": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+    }
+  },
+  "localChecks": {
+    "typecheck": "npm run typecheck exit 0",
+    "npmTest": "npm test exit 0 with AJV_PATH set (the new suites are not in the run-node.mjs AJV_FREE list)",
+    "universalQuants": "node sdk/tests/run-node.mjs universal-quants: 9 passed, 0 failed (KQUANT_ORACLE_DIR set)",
+    "ptq1Repack": "node sdk/tests/run-node.mjs ptq1-repack: 4 passed, 0 failed",
+    "engineTsDiffLines": 0
+  }
+}

@@ -10,7 +10,16 @@
 //   Q8_0  34 B -> 36 B: d f16 @0, 2 pad bytes, qs int8[32] @4
 //   Q5_0  22 B -> 24 B: d f16 @0, 2 pad bytes, qh u32 @4, qs[16] @8
 //   Q6_K 210 B -> 212 B: the block, then 2 pad bytes (d f16 stays @208)
-// Q4_K (144 B), Q5_K (176 B), IQ4_XS (136 B), F16 and F32 are word aligned as stored.
+//   Q3_K 110 B -> 112 B: the block, then 2 pad bytes (hmask[32] @0, qs[64] @32, scales[12] @96, d f16 @108)
+//   IQ4_NL 18 B -> 20 B: d f16 @0, 2 pad bytes, qs[16] @4 (the Q4_0 layout)
+// Q4_K (144 B), Q5_K (176 B), Q2_K (84 B), Q4_1 (20 B), Q5_1 (24 B), IQ4_XS (136 B), F16 and F32 are word aligned as stored.
+//
+// Ternary types that are RE-ENCODED (lossless, a CPU repack at load, no re-quantization) into the PQ2_0 GPU block (36 B: d f16 @0, 2 zero bytes,
+// 32 bytes of 2-bit codes @4, code = trit + 1, 4 per byte, lowest bits first), so every kernel reads them with the PQ2_0 decoder:
+//   PTQ1_0 28 B per 128 (5 trits per byte, d @26)        -> 1 PQ2_0 block (9 words)
+//   TQ2_0  66 B per 256 (qs[64], d @64)                  -> 2 PQ2_0 blocks side by side (18 words), the f16 d written to both
+//   TQ1_0  54 B per 256 (qs[48], qh[4], d @52)           -> 2 PQ2_0 blocks side by side (18 words), the f16 d written to both
+// Weight 0..127 of a 256 block are in the first PQ2_0 block, 128..255 in the second, so a unit of 32 weights is wholly inside one PQ2_0 block.
 import { GGML, GGML_TYPES, ggmlTypeName } from './reader';
 
 export interface GpuQuant {
@@ -33,9 +42,19 @@ export const GPU_QUANTS: Readonly<Record<number, GpuQuant>> = {
   // Q2_0 (ternary Bonsai-2): 64 weights per block (2 units of 32), 18 B in the file, 20 B (5 words) on the GPU. PQ2_0 is the same codec at 128 per block.
   [GGML.Q2_0]: { id: GGML.Q2_0, name: 'Q2_0', blockElems: 64, fileBytes: 18, gpuWords: 5 },
   [GGML.PQ2_0]: { id: GGML.PQ2_0, name: 'PQ2_0', blockElems: 128, fileBytes: 34, gpuWords: 9 },
+  // PTQ1_0 (PrismML, 143): 128 trits per 28 B in the file, repacked at load into one PQ2_0 GPU block (9 words); see the layout notes above.
+  [GGML.PTQ1_0]: { id: GGML.PTQ1_0, name: 'PTQ1_0', blockElems: 128, fileBytes: 28, gpuWords: 9 },
+  // TQ1_0 / TQ2_0 (ggml 34 / 35): 256 ternary weights per block, repacked at load into TWO PQ2_0 GPU blocks (18 words) with a duplicated d.
+  [GGML.TQ1_0]: { id: GGML.TQ1_0, name: 'TQ1_0', blockElems: 256, fileBytes: 54, gpuWords: 18 },
+  [GGML.TQ2_0]: { id: GGML.TQ2_0, name: 'TQ2_0', blockElems: 256, fileBytes: 66, gpuWords: 18 },
   [GGML.Q4_0]: { id: GGML.Q4_0, name: 'Q4_0', blockElems: 32, fileBytes: 18, gpuWords: 5 },
+  [GGML.Q4_1]: { id: GGML.Q4_1, name: 'Q4_1', blockElems: 32, fileBytes: 20, gpuWords: 5 },
   [GGML.Q5_0]: { id: GGML.Q5_0, name: 'Q5_0', blockElems: 32, fileBytes: 22, gpuWords: 6 },
+  [GGML.Q5_1]: { id: GGML.Q5_1, name: 'Q5_1', blockElems: 32, fileBytes: 24, gpuWords: 6 },
   [GGML.Q8_0]: { id: GGML.Q8_0, name: 'Q8_0', blockElems: 32, fileBytes: 34, gpuWords: 9 },
+  [GGML.IQ4_NL]: { id: GGML.IQ4_NL, name: 'IQ4_NL', blockElems: 32, fileBytes: 18, gpuWords: 5 },
+  [GGML.Q2_K]: { id: GGML.Q2_K, name: 'Q2_K', blockElems: 256, fileBytes: 84, gpuWords: 21 },
+  [GGML.Q3_K]: { id: GGML.Q3_K, name: 'Q3_K', blockElems: 256, fileBytes: 110, gpuWords: 28 },
   [GGML.Q4_K]: { id: GGML.Q4_K, name: 'Q4_K', blockElems: 256, fileBytes: 144, gpuWords: 36 },
   [GGML.Q5_K]: { id: GGML.Q5_K, name: 'Q5_K', blockElems: 256, fileBytes: 176, gpuWords: 44 },
   [GGML.Q6_K]: { id: GGML.Q6_K, name: 'Q6_K', blockElems: 256, fileBytes: 210, gpuWords: 53 },
@@ -94,18 +113,103 @@ export function f32ToF16(x: number): number {
   return h;
 }
 
+// Trit digits of a ggml TQ1_0 / PTQ1_0 byte: digit k of byte b is (((b * 3^k) & 255) * 3) >> 8 in 0..2 (trit + 1), the trick of ggml's dequantize_row_tq1_0.
+const TRIT = (() => {
+  const t = new Uint8Array(256 * 5), p = [1, 3, 9, 27, 81];
+  for (let b = 0; b < 256; b++) for (let k = 0; k < 5; k++) t[b * 5 + k] = (((b * p[k]) & 255) * 3) >> 8;
+  return t;
+})();
+
+/** The 128 codes (trit + 1, 0..2) of one PTQ1_0 block of the file at `o` into `w`. Layout recovered from the PQ2_0 twins of the Bonsai-2 files (verified byte for byte). */
+function ptq1Codes(b: Uint8Array, o: number, w: Uint8Array): void {
+  // qs[0..15]: weight i (0..79) is digit i / 16 of byte i % 16
+  for (let i = 0; i < 16; i++) { const L = b[o + i] * 5; w[i] = TRIT[L]; w[16 + i] = TRIT[L + 1]; w[32 + i] = TRIT[L + 2]; w[48 + i] = TRIT[L + 3]; w[64 + i] = TRIT[L + 4]; }
+  // qs[16..23]: weight 80 + m (m 0..39) is digit m / 8 of byte 16 + m % 8
+  for (let i = 0; i < 8; i++) { const L = b[o + 16 + i] * 5; w[80 + i] = TRIT[L]; w[88 + i] = TRIT[L + 1]; w[96 + i] = TRIT[L + 2]; w[104 + i] = TRIT[L + 3]; w[112 + i] = TRIT[L + 4]; }
+  // qs[24..25]: weight 120 + m (m 0..7) is digit m / 2 of byte 24 + m % 2 (four digits each)
+  for (let i = 0; i < 2; i++) { const L = b[o + 24 + i] * 5; w[120 + i] = TRIT[L]; w[122 + i] = TRIT[L + 1]; w[124 + i] = TRIT[L + 2]; w[126 + i] = TRIT[L + 3]; }
+}
+
+/** The 256 codes (trit + 1, 0..2) of one TQ1_0 block at `o` into `w`, in ggml's dequantize_row_tq1_0 order: qs[0..31] x 5 digits x 32, qs[32..47] x 5 x 16, then qh[0..3] x 4 digits x 4. */
+function tq1Codes(b: Uint8Array, o: number, w: Uint8Array): void {
+  for (let n = 0; n < 5; n++) for (let m = 0; m < 32; m++) w[n * 32 + m] = TRIT[b[o + m] * 5 + n];
+  for (let n = 0; n < 5; n++) for (let m = 0; m < 16; m++) w[160 + n * 16 + m] = TRIT[b[o + 32 + m] * 5 + n];
+  for (let n = 0; n < 4; n++) for (let m = 0; m < 4; m++) w[240 + n * 4 + m] = TRIT[b[o + 48 + m] * 5 + n];
+}
+
+// PTQ1_0 repack tables: PK[(digit * 4 + k) * 256 + byte] = (digit of `byte`) << 2k, the code placed at bit 2k of the output byte that holds it, so one output
+// byte is the OR of four lookups (no intermediate 128-code array). 5120 B.
+const PK = (() => {
+  const t = new Uint8Array(5 * 4 * 256);
+  for (let dg = 0; dg < 5; dg++) for (let k = 0; k < 4; k++) for (let b = 0; b < 256; b++) t[(dg * 4 + k) * 256 + b] = TRIT[b * 5 + dg] << (2 * k);
+  return t;
+})();
+
+/** PTQ1_0 -> PQ2_0 GPU blocks (36 B) for `n` blocks; same result as ptq1Codes + putPq2Block, about twice as fast. */
+function repackPtq1(raw: Uint8Array, n: number, out: Uint8Array): void {
+  for (let b = 0, s = 0, d = 0; b < n; b++, s += 28, d += 36) {
+    out[d] = raw[s + 26]; out[d + 1] = raw[s + 27];
+    const o = d + 4;
+    // weights 0..79: digit dg of byte c is weight 16 dg + c, output byte 4 dg + (c >> 2), bits 2 (c & 3)
+    for (let dg = 0; dg < 5; dg++) {
+      const t = dg * 1024;
+      for (let g = 0; g < 4; g++) { const i = s + 4 * g; out[o + 4 * dg + g] = PK[t + raw[i]] | PK[t + 256 + raw[i + 1]] | PK[t + 512 + raw[i + 2]] | PK[t + 768 + raw[i + 3]]; }
+    }
+    // weights 80..119: digit dg of byte 16 + c (c 0..7) is weight 80 + 8 dg + c, output byte 20 + 2 dg + (c >> 2)
+    for (let dg = 0; dg < 5; dg++) {
+      const t = dg * 1024;
+      for (let g = 0; g < 2; g++) { const i = s + 16 + 4 * g; out[o + 20 + 2 * dg + g] = PK[t + raw[i]] | PK[t + 256 + raw[i + 1]] | PK[t + 512 + raw[i + 2]] | PK[t + 768 + raw[i + 3]]; }
+    }
+    // weights 120..127: digit dg (0..3) of byte 24 + c (c 0..1) is weight 120 + 2 dg + c: output bytes 30 (dg 0, 1) and 31 (dg 2, 3)
+    const x = raw[s + 24], y = raw[s + 25];
+    out[o + 30] = TRIT[x * 5] | (TRIT[y * 5] << 2) | (TRIT[x * 5 + 1] << 4) | (TRIT[y * 5 + 1] << 6);
+    out[o + 31] = TRIT[x * 5 + 2] | (TRIT[y * 5 + 2] << 2) | (TRIT[x * 5 + 3] << 4) | (TRIT[y * 5 + 3] << 6);
+  }
+}
+
+/** Write one PQ2_0 GPU block (36 B) at `d`: the f16 scale (2 bytes at `dsrc`), 2 zero bytes, then 128 codes packed 4 per byte, lowest bits first. */
+function putPq2Block(out: Uint8Array, d: number, raw: Uint8Array, dsrc: number, w: Uint8Array, wo: number): void {
+  out[d] = raw[dsrc]; out[d + 1] = raw[dsrc + 1];
+  for (let j = 0; j < 32; j++) { const i = wo + 4 * j; out[d + 4 + j] = w[i] | (w[i + 1] << 2) | (w[i + 2] << 4) | (w[i + 3] << 6); }
+}
+
 /** Copy blocks into their GPU layout. `raw` holds nBlocks whole blocks of `type` as the file stores them. */
 export function repackForGpu(type: number, raw: Uint8Array): Uint8Array {
   const q = gpuQuant(type);
-  if (type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.IQ4_XS) {
+  if (type === GGML.F32 || type === GGML.F16 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.IQ4_XS || type === GGML.Q4_1 || type === GGML.Q5_1 || type === GGML.Q2_K) {
     if (raw.length % 4 === 0) return raw;
     const o = new Uint8Array(Math.ceil(raw.length / 4) * 4); o.set(raw); return o;
   }
   if (raw.length % q.fileBytes) throw Error(`gguf: ${q.name} tensor is ${raw.length} B, not a multiple of ${q.fileBytes}`);
   const n = raw.length / q.fileBytes, gb = q.gpuWords * 4, out = new Uint8Array(n * gb);
+  if (type === GGML.PTQ1_0) {
+    repackPtq1(raw, n, out);
+    return out;
+  }
+  if (type === GGML.TQ1_0) {
+    const w = new Uint8Array(256);
+    for (let b = 0; b < n; b++) { const s = b * 54, d = b * 72; tq1Codes(raw, s, w); putPq2Block(out, d, raw, s + 52, w, 0); putPq2Block(out, d + 36, raw, s + 52, w, 128); }
+    return out;
+  }
+  if (type === GGML.TQ2_0) {
+    // ggml dequantize_row_tq2_0: weight 128 h + 32 l + k (h 0..1, l 0..3, k 0..31) is bits 2 l of qs[32 h + k]. In PQ2_0 block h that weight is code 32 l + k = bits 2 (k % 4) of byte 8 l + k / 4.
+    for (let b = 0; b < n; b++) {
+      const s = b * 66, d = b * 72;
+      for (let h = 0; h < 2; h++) {
+        const o = d + 36 * h;
+        out[o] = raw[s + 64]; out[o + 1] = raw[s + 65];
+        for (let l = 0; l < 4; l++) for (let kk = 0; kk < 8; kk++) {
+          const i = s + 32 * h + 4 * kk, sh = 2 * l;
+          out[o + 4 + 8 * l + kk] = ((raw[i] >> sh) & 3) | (((raw[i + 1] >> sh) & 3) << 2) | (((raw[i + 2] >> sh) & 3) << 4) | (((raw[i + 3] >> sh) & 3) << 6);
+        }
+      }
+    }
+    return out;
+  }
   for (let b = 0; b < n; b++) {
     const s = b * q.fileBytes, d = b * gb;
     if (type === GGML.Q6_K) out.set(raw.subarray(s, s + 210), d);
+    else if (type === GGML.Q3_K) out.set(raw.subarray(s, s + 110), d);
     else { out[d] = raw[s]; out[d + 1] = raw[s + 1]; out.set(raw.subarray(s + 2, s + q.fileBytes), d + 4); }
   }
   return out;
@@ -140,6 +244,94 @@ export function dequantTensor(type: number, b: Uint8Array, n: number): Float32Ar
       for (let blk = 0; blk < n / qk; blk++) {
         const o = blk * bb, d = h16(b, o);
         for (let j = 0; j < qk; j++) y[blk * qk + j] = (((b[o + 2 + (j >> 2)] >> ((j & 3) * 2)) & 3) - 1) * d;
+      }
+      return y;
+    }
+    case GGML.PTQ1_0: {
+      const w = new Uint8Array(128);
+      for (let blk = 0; blk < n / 128; blk++) { const o = blk * 28, d = h16(b, o + 26); ptq1Codes(b, o, w); for (let j = 0; j < 128; j++) y[blk * 128 + j] = (w[j] - 1) * d; }
+      return y;
+    }
+    case GGML.TQ1_0: {
+      const w = new Uint8Array(256);
+      for (let blk = 0; blk < n / 256; blk++) { const o = blk * 54, d = h16(b, o + 52); tq1Codes(b, o, w); for (let j = 0; j < 256; j++) y[blk * 256 + j] = (w[j] - 1) * d; }
+      return y;
+    }
+    case GGML.TQ2_0: {
+      // ggml-quants.c dequantize_row_tq2_0: for j in {0, 32}, l in 0..3, k in 0..31: y = ((qs[j + k] >> 2 l) & 3) - 1) * d
+      for (let blk = 0; blk < n / 256; blk++) {
+        const o = blk * 66, d = h16(b, o + 64);
+        let yo = blk * 256;
+        for (let j = 0; j < 64; j += 32) for (let l = 0; l < 4; l++) for (let k = 0; k < 32; k++) y[yo++] = (((b[o + j + k] >> (2 * l)) & 3) - 1) * d;
+      }
+      return y;
+    }
+    case GGML.Q4_1: {
+      for (let blk = 0; blk < n / 32; blk++) {
+        const o = blk * 20, d = h16(b, o), m = h16(b, o + 2);
+        for (let j = 0; j < 16; j++) { y[blk * 32 + j] = f(f(d * (b[o + 4 + j] & 15)) + m); y[blk * 32 + j + 16] = f(f(d * (b[o + 4 + j] >> 4)) + m); }
+      }
+      return y;
+    }
+    case GGML.Q5_1: {
+      for (let blk = 0; blk < n / 32; blk++) {
+        const o = blk * 24, d = h16(b, o), m = h16(b, o + 2), qh = (b[o + 4] | (b[o + 5] << 8) | (b[o + 6] << 16) | (b[o + 7] << 24)) >>> 0;
+        for (let j = 0; j < 16; j++) {
+          const x0 = (b[o + 8 + j] & 15) | (((qh >>> j) << 4) & 16), x1 = (b[o + 8 + j] >> 4) | ((qh >>> (j + 12)) & 16);
+          y[blk * 32 + j] = f(f(d * x0) + m); y[blk * 32 + j + 16] = f(f(d * x1) + m);
+        }
+      }
+      return y;
+    }
+    case GGML.IQ4_NL: {
+      for (let blk = 0; blk < n / 32; blk++) {
+        const o = blk * 18, d = h16(b, o);
+        for (let j = 0; j < 16; j++) { y[blk * 32 + j] = f(d * KVALUES_IQ4NL[b[o + 2 + j] & 15]); y[blk * 32 + j + 16] = f(d * KVALUES_IQ4NL[b[o + 2 + j] >> 4]); }
+      }
+      return y;
+    }
+    case GGML.Q2_K: {
+      // ggml-quants.c dequantize_row_q2_K: scales[16] (low nibble: scale, high nibble: min), qs[64], d, dmin; per 128 weights 4 shifts x 2 groups of 16.
+      for (let blk = 0; blk < n / 256; blk++) {
+        const o = blk * 84, d = h16(b, o + 80), dmin = h16(b, o + 82);
+        let is = 0, yo = blk * 256, q = o + 16;
+        for (let nn = 0; nn < 256; nn += 128) {
+          let shift = 0;
+          for (let j = 0; j < 4; j++) {
+            let sc = b[o + is++];
+            let dl = f(d * (sc & 15)), ml = f(dmin * (sc >> 4));
+            for (let l = 0; l < 16; l++) y[yo++] = f(f(dl * ((b[q + l] >> shift) & 3)) - ml);
+            sc = b[o + is++];
+            dl = f(d * (sc & 15)); ml = f(dmin * (sc >> 4));
+            for (let l = 0; l < 16; l++) y[yo++] = f(f(dl * ((b[q + l + 16] >> shift) & 3)) - ml);
+            shift += 2;
+          }
+          q += 32;
+        }
+      }
+      return y;
+    }
+    case GGML.Q3_K: {
+      // ggml-quants.c dequantize_row_q3_K: hmask[32], qs[64], scales[12] (6 bit, offset 32), d. A clear hmask bit subtracts 4.
+      const sc = new Int8Array(16);
+      for (let blk = 0; blk < n / 256; blk++) {
+        const o = blk * 110, d = h16(b, o + 108);
+        for (let i = 0; i < 16; i++) {
+          const lo = i < 8 ? b[o + 96 + i] & 15 : b[o + 96 + i - 8] >> 4, hi = (b[o + 104 + (i & 3)] >> (2 * (i >> 2))) & 3;
+          sc[i] = (lo | (hi << 4)) - 32;
+        }
+        let is = 0, yo = blk * 256, q = o + 32, m = 1;
+        for (let nn = 0; nn < 256; nn += 128) {
+          let shift = 0;
+          for (let j = 0; j < 4; j++) {
+            let dl = f(d * sc[is++]);
+            for (let l = 0; l < 16; l++) y[yo++] = f(dl * (((b[q + l] >> shift) & 3) - (b[o + l] & m ? 0 : 4)));
+            dl = f(d * sc[is++]);
+            for (let l = 0; l < 16; l++) y[yo++] = f(dl * (((b[q + l + 16] >> shift) & 3) - (b[o + l + 16] & m ? 0 : 4)));
+            shift += 2; m <<= 1;
+          }
+          q += 32;
+        }
       }
       return y;
     }

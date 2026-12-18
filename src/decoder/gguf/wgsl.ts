@@ -34,22 +34,74 @@ export interface GgmlGemvOpts {
 /** WGSL functions `uScale<sfx>(ub, j) -> vec3<f32>` and `uCodes<sfx>(ub, j, w) -> vec4<f32>` over the u32 array `buf`, plus `unitWord(u)` / `unitSub(u)`. */
 export function typeFns(type: number, sfx: string, buf: string): string {
   const q = gpuQuant(type), GW = q.gpuWords;
-  // units (32 weights) per block: 1 (Q4_0, Q5_0, Q8_0, F16, F32), 4 (Q1_0), 8 (K-quants, IQ4_XS)
+  // units (32 weights) per block: 1 (Q4_0, Q4_1, Q5_0, Q5_1, Q8_0, IQ4_NL, F16, F32), 4 (Q1_0, PQ2_0, PTQ1_0), 8 (K-quants, IQ4_XS, TQ1_0, TQ2_0)
   const upb = Math.max(1, q.blockElems / 32), upbShift = Math.log2(upb);
   const sh4 = 'vec4<u32>(0u, 8u, 16u, 24u)';
   const nib = (word: string, shift: string, mask = '15u') => `((vec4<u32>(${word} >> ${shift}) >> ${sh4}) & vec4<u32>(${mask}))`;
-  let scale = '', codes = '';
+  let scale = '', codes = '', fns = '';
   switch (type) {
     case GGML.Q1_0:
       // ggml dequantize_row_q1_0: a set bit is +d, a clear bit is -d (weight = d * (2 * bit - 1), exact in f32). Unit j of the block is qs word 1 + j.
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
       codes = `let wd = ${buf}[ub + 1u + j]; return vec4<f32>((vec4<u32>(wd >> (4u * w)) >> vec4<u32>(0u, 1u, 2u, 3u)) & vec4<u32>(1u)) * 2.0 - vec4<f32>(1.0);`;
       break;
-    case GGML.Q2_0: case GGML.PQ2_0:
+    case GGML.Q2_0: case GGML.PQ2_0: case GGML.PTQ1_0:
+      // PTQ1_0 is repacked to the PQ2_0 GPU block at load (dequant.ts repackForGpu), so it shares this decoder word for word.
       // ggml dequantize_row_q2_0: (code - 1) * d with 2-bit codes, 16 per word, lowest bits first. Unit j of the block is qs words 2j and 2j + 1;
       // 4-weight group w (0..7) is byte (w & 3) of word 2j + (w >> 2).
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
       codes = `let wd = ${buf}[ub + 1u + 2u * j + (w >> 2u)]; return vec4<f32>((vec4<u32>(wd >> ((w & 3u) * 8u)) >> vec4<u32>(0u, 2u, 4u, 6u)) & vec4<u32>(3u)) - vec4<f32>(1.0);`;
+      break;
+    case GGML.TQ1_0: case GGML.TQ2_0: {
+      // Repacked at load into TWO PQ2_0 GPU blocks (9 words each, same f16 d in both) per 256 weights: unit j (0..7) of the block is unit j & 3 of PQ2_0 block j >> 2.
+      const pb = `(ub + 9u * (j >> 2u))`;
+      scale = `let d = unpack2x16float(${buf}[${pb}]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[${pb} + 1u + 2u * (j & 3u) + (w >> 2u)]; return vec4<f32>((vec4<u32>(wd >> ((w & 3u) * 8u)) >> vec4<u32>(0u, 2u, 4u, 6u)) & vec4<u32>(3u)) - vec4<f32>(1.0);`;
+      break;
+    }
+    case GGML.Q4_1:
+      // ggml dequantize_row_q4_1: d * q + m with q 0..15; the unit contract is a * q - b, so b = -m (the f32 sum is the same).
+      scale = `let dm = unpack2x16float(${buf}[ub]); return vec3<f32>(dm.x, dm.x, -dm.y);`;
+      codes = `let wd = ${buf}[ub + 1u + (w & 3u)]; return vec4<f32>(${nib('wd', '((w >> 2u) * 4u)')});`;
+      break;
+    case GGML.Q5_1:
+      scale = `let dm = unpack2x16float(${buf}[ub]); return vec3<f32>(dm.x, dm.x, -dm.y);`;
+      codes = `let wd = ${buf}[ub + 2u + (w & 3u)]; let qh = ${buf}[ub + 1u];
+  let hb = (vec4<u32>(qh >> (4u * w)) >> vec4<u32>(0u, 1u, 2u, 3u)) & vec4<u32>(1u);
+  return vec4<f32>(${nib('wd', '((w >> 2u) * 4u)')} | (hb << vec4<u32>(4u)));`;
+      break;
+    case GGML.IQ4_NL:
+      // the Q4_0 block with the IQ4 codebook: weight = d * kvalues[nibble]
+      scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
+      codes = `let wd = ${buf}[ub + 1u + (w & 3u)];
+  let n = ${nib('wd', '((w >> 2u) * 4u)')};
+  return vec4<f32>(KV${sfx}[n.x], KV${sfx}[n.y], KV${sfx}[n.z], KV${sfx}[n.w]);`;
+      break;
+    case GGML.Q2_K:
+      // ggml dequantize_row_q2_K: weight = dl * q - ml per 16 weights with dl = d * (sc & 15), ml = dmin * (sc >> 4). A sub-block has its own min, which the
+      // (a, a2, b) unit contract cannot carry, so the scale is 1 and the codes return the finished weight (the same two f32 roundings as ggml).
+      // Words: scales[16] @0..3, qs[64] @4..19, d | dmin @20. Unit j: qs bytes 32 (j >> 2) + t, shift 2 (j & 3); sub-block scale byte 2 j + (t >> 4).
+      scale = 'return vec3<f32>(1.0, 1.0, 0.0);';
+      codes = `let wd = ${buf}[ub + 4u + 8u * (j >> 2u) + w];
+  let si = 2u * j + (w >> 2u);
+  let sb = (${buf}[ub + (si >> 2u)] >> ((si & 3u) * 8u)) & 255u;
+  let dd = unpack2x16float(${buf}[ub + 20u]);
+  return vec4<f32>(${nib('wd', '((j & 3u) * 2u)', '3u')}) * (dd.x * f32(sb & 15u)) - vec4<f32>(dd.y * f32(sb >> 4u));`;
+      break;
+    case GGML.Q3_K:
+      // ggml dequantize_row_q3_K: weight = d * (scale - 32) * (q2 - (hmask bit ? 0 : 4)). Words (112 B): hmask[32] @0..7, qs[64] @8..23, scales[12] @24..26, d @27 (low half).
+      // Unit j: qs bytes 32 (j >> 2) + t, shift 2 (j & 3); hmask byte t, bit j; the two 16-weight halves use scales 2 j and 2 j + 1.
+      fns = `fn q3sc${sfx}(ub: u32, i: u32) -> i32 {
+  let lb = ${buf}[ub + 24u + ((i & 7u) >> 2u)] >> ((i & 3u) * 8u);
+  let lo = select(lb & 15u, (lb >> 4u) & 15u, i >= 8u);
+  let hi = ((${buf}[ub + 26u] >> ((i & 3u) * 8u)) >> (2u * (i >> 2u))) & 3u;
+  return i32(lo | (hi << 4u)) - 32;
+}
+`;
+      scale = `let d = unpack2x16float(${buf}[ub + 27u]).x;
+  return vec3<f32>(d * f32(q3sc${sfx}(ub, 2u * j)), d * f32(q3sc${sfx}(ub, 2u * j + 1u)), 0.0);`;
+      codes = `let qw = ${buf}[ub + 8u + 8u * (j >> 2u) + w]; let hw = ${buf}[ub + w];
+  return vec4<f32>(${nib('qw', '((j & 3u) * 2u)', '3u')}) + 4.0 * vec4<f32>(${nib('hw', 'j', '1u')}) - vec4<f32>(4.0);`;
       break;
     case GGML.Q4_0:
       scale = `let d = unpack2x16float(${buf}[ub]).x; return vec3<f32>(d, d, 0.0);`;
@@ -111,7 +163,7 @@ export function typeFns(type: number, sfx: string, buf: string): string {
       break;
     default: throw Error('ggml wgsl: unsupported type ' + type);
   }
-  const pre = type === GGML.IQ4_XS ? `var<private> KV${sfx}: array<f32, 16> = array<f32, 16>(${KVALUES_IQ4NL.map((v) => `${v}.0`).join(', ')});\n` : '';
+  const pre = fns + (type === GGML.IQ4_XS || type === GGML.IQ4_NL ? `var<private> KV${sfx}: array<f32, 16> = array<f32, 16>(${KVALUES_IQ4NL.map((v) => `${v}.0`).join(', ')});\n` : '');
   return `${pre}fn uScale${sfx}(ub: u32, j: u32) -> vec3<f32> {
   ${scale}
 }
@@ -319,13 +371,16 @@ export interface Q2FastVariant {
 /** Output rows per workgroup, store / add and swiglu (two accumulators per row). Chosen by the micro benchmark in scripts/bench-q2-gemv-chrome.mjs. */
 export const Q2_FAST: { rw: Q2FastVariant; swiglu: Q2FastVariant } = { rw: { R: 8 }, swiglu: { R: 8 } };
 
+/** Types whose GPU block is the Q2_0 / PQ2_0 one the fast kernel reads: PTQ1_0 is repacked to PQ2_0 at load. TQ1_0 / TQ2_0 are two PQ2_0 blocks per 256 weights (not one 256-code block), so they take the generic kernel. */
+export const isTwoBitGpuType = (t: number): boolean => t === GGML.Q2_0 || t === GGML.PQ2_0 || t === GGML.PTQ1_0;
+
 export function q2FastEligible(o: GgmlGemvOpts): boolean {
-  const two = (t: number) => t === GGML.Q2_0 || t === GGML.PQ2_0;
+  const two = isTwoBitGpuType;
   return two(o.type) && o.C === 1 && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === o.type);
 }
 
 export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
-  if (!(o.type === GGML.Q2_0 || o.type === GGML.PQ2_0) || o.C !== 1) throw Error('ggml q2 gemv: Q2_0 / PQ2_0, C = 1 only');
+  if (!isTwoBitGpuType(o.type) || o.C !== 1) throw Error('ggml q2 gemv: Q2_0 / PQ2_0 / PTQ1_0, C = 1 only');
   if (o.mode === 'swiglu' && o.type2 !== undefined && o.type2 !== o.type) throw Error('ggml q2 gemv: swiglu requires the same type for both matrices');
   if (!Number.isInteger(v.R) || v.R < 1) throw Error('ggml q2 gemv: R must be a positive integer');
   if (o.out16 && !o.xf16) throw Error('ggml gemv: an f16 output needs f16 activations (shader-f16)');

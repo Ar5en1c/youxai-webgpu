@@ -295,8 +295,8 @@ export async function main(): Promise<number> {
       assert(rp.length === (raw.length / q.fileBytes) * gw * 4, `${q.name} repack size`);
       assert(rowBytes(type, 512) === (512 / q.blockElems) * q.fileBytes, `${q.name} rowBytes`);
     }
-    let threw = false; try { gpuQuant(10); } catch (e) { threw = /not supported/.test(String(e)); }
-    assert(threw, 'an unsupported type (Q2_K) must be refused by name');
+    let threw = false; try { gpuQuant(15); } catch (e) { threw = /not supported/.test(String(e)); }
+    assert(threw, 'an unsupported type (Q8_K) must be refused by name');
     for (const h of [0, 1, 0x3c00, 0x7bff, 0x0400, 0x0001, 0x8001, 0xc000]) { const x = ggufF16ToF32(h); assert(ggufF32ToF16(x) === h, `f16 round trip ${h}`); }
   });
 

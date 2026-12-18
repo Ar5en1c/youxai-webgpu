@@ -1,0 +1,1529 @@
+{
+  "when": "2026-12-18T06:16:12.145Z",
+  "mode": "llama-parity",
+  "model": "Qwen3-1.7B-Q3_K_M.gguf",
+  "modelBytes": 939539008,
+  "reference": null,
+  "referenceBytes": null,
+  "host": {
+    "platform": "darwin",
+    "cpus": 8,
+    "loadavgAtStart": [
+      2.05,
+      2.17,
+      2.31
+    ],
+    "llamaServerRunning": false,
+    "otherChromeMainProcessesBeforeLaunch": 1
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292,
+      "maxBufferSize": 4294967292
+    }
+  },
+  "protocol": {
+    "prompt": "The capital of France is",
+    "greedyTokens": 48,
+    "decodeRuns": 3,
+    "decodeTokensPerRun": 128,
+    "maxContext": 1024,
+    "llamaRefs": 12
+  },
+  "tiers": [
+    {
+      "models": {
+        "model": {
+          "loadMs": 2783.600000023842,
+          "loadReportedMs": 2783.5,
+          "repack": {
+            "repackMs": 221.49999982118607,
+            "readMs": 1958.199999988079,
+            "tensors": 197,
+            "rawBytes": 933091328,
+            "gpuBytes": 942403584,
+            "tensorsByType": {
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "fileTensorTypes": {
+              "F32": 113,
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "arch": "qwen3",
+            "name": "Qwen3-1.7B"
+          },
+          "tier": "fast-sg32-f16",
+          "vram": {
+            "weightBytes": 942899200,
+            "kvBytes": 117440512,
+            "activationBytes": 13136912,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1073476624,
+            "peakLiveBytes": 1073476624
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            12095,
+            11,
+            323,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            374,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            15920,
+            315,
+            279,
+            2701,
+            374,
+            830,
+            30,
+            362,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            425,
+            13,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            374,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            13,
+            356,
+            13
+          ],
+          "tokensSha256": "ba91cd5ffacb718e088b46c34abcbf12ce1f720e1774ec789c95ed7f49fdcae4",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "14de87bc9abfb77374f2aab8672d065d950efe98767dfb7b6add224d6b14f557",
+            "n": 151936,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "c121c3482dd3f9229b87e58c31bc934b61cae682cd1a5f0ee70d5b54e47d50fd",
+            "n": 151936,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 37.860720247628784,
+              "n": 128,
+              "ttftMs": 267.39999997615814
+            },
+            {
+              "toks": 38.067262154683114,
+              "n": 128,
+              "ttftMs": 194.69999998807907
+            },
+            {
+              "toks": 38.08895420382576,
+              "n": 128,
+              "ttftMs": 197.4000000357628
+            }
+          ],
+          "decodeToksMedian": 38.067262154683114,
+          "sampleText": " there lived a young girl named Lila. She was known for her kindness and her love for the sea, which was a big part of her life. Every day, she would go out to the sea, collecting shells and looking at the waves that danced across the water. But Lila was not just a simple girl",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": [
+            {
+              "kind": "raw",
+              "promptTokens": 5,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Paris, and the capital of the United States is Washington, D.C. Which of the fo"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 4,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": ", I was a very confused person. I was in a situation where I had to make a decis"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 13,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "    if n < 0:\n        raise ValueError(\"Negative indices are not supported.\")\n  "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 7,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Red\n2. Blue\n3. Green\nNow, create a new color by mixing the first two colors (re"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 20,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": 25,
+              "exact": false,
+              "text": " the Apollo 11 mission, which was the first time humans landed on the Moon. The "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 17,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " The boiling point of water at sea level is 100°C.\nThe answer is \\boxed{100}.\nTh"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 19,
+              "promptTokensEqual": true,
+              "refTokens": 37,
+              "ourTokens": 37,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "The ocean covers over 70% of Earth's surface and is home to diverse marine life,"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 28,
+              "promptTokensEqual": true,
+              "refTokens": 19,
+              "ourTokens": 19,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "17 × 23 = 391\n\nAnswer: 391"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 8,
+              "ourTokens": 8,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Le temps est nice aujourd'hui."
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Certainly! Here's a simple Python function that reverses a string:\n\n```python\nde"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 32,
+              "promptTokensEqual": true,
+              "refTokens": 22,
+              "ourTokens": 22,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "```json\n{\n  \"name\": \"Ada\",\n  \"age\": 36\n}\n```"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Sure! Here are three programming languages and their strengths:\n\n1. **Python**  "
+            }
+          ]
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 0.00035994961741273604,
+          "Q2_0": 0.0003426696743543869,
+          "PQ2_0": 0.0002936968819583028,
+          "PTQ1_0": 0.00026506143321830707,
+          "TQ1_0": 0.0003029686230187367,
+          "TQ2_0": 0.000248588948703405,
+          "Q4_0": 0.000338693122879387,
+          "Q4_1": 0.00027147377347640016,
+          "Q5_0": 0.00030589284299446963,
+          "Q5_1": 0.0004668766417588658,
+          "Q8_0": 0.0004167972656358626,
+          "IQ4_NL": 0.0003256657192877925,
+          "Q2_K": 0.00041819496130906007,
+          "Q3_K": 0.0005584234978196899,
+          "Q4_K": 0.00046470993231091624,
+          "Q5_K": 0.0003156575687262474,
+          "Q6_K": 0.00045542842882717556,
+          "IQ4_XS": 0.0004868406232145894,
+          "F16": 0.00034293376317994845,
+          "F32": 0.0005114340013893864,
+          "Q4_K+F16": 0.00033838781075717835,
+          "Q4_K+Q6_K": 0.00044619850682969136,
+          "Q5_0+Q8_0": 0.0004137453157529378,
+          "IQ4_XS+Q4_K": 0.000490519045097194,
+          "F16+Q4_0": 0.0003209329593183711,
+          "Q5_0+Q6_K": 0.0004582219321447516,
+          "F16+Q4_K": 0.0003251506542485904,
+          "Q1_0+Q4_K": 0.0002657749935274443,
+          "Q4_0+Q1_0": 0.0003191279610409424,
+          "Q1_0+F16": 0.000326565244376855,
+          "Q1_0+Q5_0": 0.0004120152923478292,
+          "Q4_K+Q1_0": 0.0003109621482159514,
+          "Q2_0+Q4_K": 0.00029087223509894895,
+          "Q2_0+F16": 0.00033848438530934585,
+          "Q1_0+Q2_0": 0.00030544352801621845,
+          "Q2_0+PQ2_0": 0.00036530558712057326,
+          "Q3_K+Q4_K": 0.0004931793059119021,
+          "Q4_K+Q3_K": 0.000502640422627609,
+          "Q2_K+Q3_K": 0.000381703640411227,
+          "Q3_K+Q6_K": 0.0004506331378270533,
+          "IQ4_NL+Q4_1": 0.0004045480644192045,
+          "Q5_1+Q4_1": 0.00031048464284817425,
+          "Q4_1+Q2_K": 0.00034195002378975027,
+          "PTQ1_0+PQ2_0": 0.00023324716740863238,
+          "TQ1_0+TQ2_0": 0.000280971937810085,
+          "TQ2_0+PTQ1_0": 0.00024243374504664443,
+          "TQ1_0+Q4_K": 0.00028980369395585566,
+          "WHT128": 0.00027108075048077435,
+          "WHT512": 0.00021910188927936182
+        }
+      },
+      "wasm": 0,
+      "tier": "fast-sg32-f16",
+      "loadavgBeforeTier": [
+        2.05,
+        2.17,
+        2.31
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    },
+    {
+      "models": {
+        "model": {
+          "loadMs": 2805.5,
+          "loadReportedMs": 2805.399999976158,
+          "repack": {
+            "repackMs": 225.1000002026558,
+            "readMs": 1919.499999821186,
+            "tensors": 197,
+            "rawBytes": 933091328,
+            "gpuBytes": 942403584,
+            "tensorsByType": {
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "fileTensorTypes": {
+              "F32": 113,
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "arch": "qwen3",
+            "name": "Qwen3-1.7B"
+          },
+          "tier": "portable-wg-f16",
+          "vram": {
+            "weightBytes": 942899200,
+            "kvBytes": 117440512,
+            "activationBytes": 13136912,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1073476624,
+            "peakLiveBytes": 1073476624
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            12095,
+            11,
+            323,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            374,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            15920,
+            315,
+            279,
+            2701,
+            374,
+            830,
+            30,
+            362,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            425,
+            13,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            374,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            13,
+            356,
+            13
+          ],
+          "tokensSha256": "ba91cd5ffacb718e088b46c34abcbf12ce1f720e1774ec789c95ed7f49fdcae4",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "097d2486a995055b8991dcbed42542aa0f0e8c51181a1b213e9f901ed18bf101",
+            "n": 151936,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "33914d793bec2ffba98401198233f7b903cdbd619f8a0761c54a51748938bf74",
+            "n": 151936,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 36.399071393520444,
+              "n": 128,
+              "ttftMs": 311
+            },
+            {
+              "toks": 36.33866491135667,
+              "n": 128,
+              "ttftMs": 200.30000001192093
+            },
+            {
+              "toks": 36.368843069873996,
+              "n": 128,
+              "ttftMs": 188.80000001192093
+            }
+          ],
+          "decodeToksMedian": 36.368843069873996,
+          "sampleText": " there lived a young girl named Lila. She was known for her kindness and her love for the sea, which was a big part of her life. Every day, she would go out to the sea, collecting shells and looking at the waves that danced across the water. But Lila was not just a simple girl",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": [
+            {
+              "kind": "raw",
+              "promptTokens": 5,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Paris, and the capital of the United States is Washington, D.C. Which of the fo"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 4,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": ", I was a very confused person. I was in a situation where I had to make a decis"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 13,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "    if n < 0:\n        raise ValueError(\"Negative indices are not supported.\")\n  "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 7,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Red\n2. Blue\n3. Green\nNow, create a new color by mixing the first two colors (re"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 20,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " the Apollo 11 mission, which was the first time humans landed on the Moon. The "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 17,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " The boiling point of water at sea level is 100°C.\nThe answer is \\boxed{100}.\nTh"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 19,
+              "promptTokensEqual": true,
+              "refTokens": 37,
+              "ourTokens": 37,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "The ocean covers over 70% of Earth's surface and is home to diverse marine life,"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 28,
+              "promptTokensEqual": true,
+              "refTokens": 19,
+              "ourTokens": 19,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "17 × 23 = 391\n\nAnswer: 391"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 8,
+              "ourTokens": 8,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Le temps est nice aujourd'hui."
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Certainly! Here's a simple Python function that reverses a string:\n\n```python\nde"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 32,
+              "promptTokensEqual": true,
+              "refTokens": 22,
+              "ourTokens": 22,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "```json\n{\n  \"name\": \"Ada\",\n  \"age\": 36\n}\n```"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Sure! Here are three programming languages and their strengths:\n\n1. **Python**  "
+            }
+          ]
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 0.00035994961741273604,
+          "Q2_0": 0.0003426696743543869,
+          "PQ2_0": 0.0002936968819583028,
+          "PTQ1_0": 0.00026506143321830707,
+          "TQ1_0": 0.0003029686230187367,
+          "TQ2_0": 0.000248588948703405,
+          "Q4_0": 0.000338693122879387,
+          "Q4_1": 0.00027147377347640016,
+          "Q5_0": 0.00030589284299446963,
+          "Q5_1": 0.0004668766417588658,
+          "Q8_0": 0.0004167972656358626,
+          "IQ4_NL": 0.0003256657192877925,
+          "Q2_K": 0.00041819496130906007,
+          "Q3_K": 0.0005584234978196899,
+          "Q4_K": 0.00046470993231091624,
+          "Q5_K": 0.0003156575687262474,
+          "Q6_K": 0.00045542842882717556,
+          "IQ4_XS": 0.0004868406232145894,
+          "F16": 0.00034293376317994845,
+          "F32": 0.0005114340013893864,
+          "Q4_K+F16": 0.00033838781075717835,
+          "Q4_K+Q6_K": 0.00044619850682969136,
+          "Q5_0+Q8_0": 0.0004137453157529378,
+          "IQ4_XS+Q4_K": 0.000490519045097194,
+          "F16+Q4_0": 0.0003209329593183711,
+          "Q5_0+Q6_K": 0.0004582219321447516,
+          "F16+Q4_K": 0.0003251506542485904,
+          "Q1_0+Q4_K": 0.0002657749935274443,
+          "Q4_0+Q1_0": 0.0003191279610409424,
+          "Q1_0+F16": 0.000326565244376855,
+          "Q1_0+Q5_0": 0.0004120152923478292,
+          "Q4_K+Q1_0": 0.0003109621482159514,
+          "Q2_0+Q4_K": 0.00029087223509894895,
+          "Q2_0+F16": 0.00033848438530934585,
+          "Q1_0+Q2_0": 0.00030544352801621845,
+          "Q2_0+PQ2_0": 0.00036530558712057326,
+          "Q3_K+Q4_K": 0.0004931793059119021,
+          "Q4_K+Q3_K": 0.000502640422627609,
+          "Q2_K+Q3_K": 0.000381703640411227,
+          "Q3_K+Q6_K": 0.0004506331378270533,
+          "IQ4_NL+Q4_1": 0.0004045480644192045,
+          "Q5_1+Q4_1": 0.00031048464284817425,
+          "Q4_1+Q2_K": 0.00034195002378975027,
+          "PTQ1_0+PQ2_0": 0.00023324716740863238,
+          "TQ1_0+TQ2_0": 0.000280971937810085,
+          "TQ2_0+PTQ1_0": 0.00024243374504664443,
+          "TQ1_0+Q4_K": 0.00028980369395585566,
+          "WHT128": 0.00027108075048077435,
+          "WHT512": 0.00021910188927936182
+        }
+      },
+      "wasm": 0,
+      "tier": "portable-wg-f16",
+      "loadavgBeforeTier": [
+        1.37,
+        2,
+        2.24
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    },
+    {
+      "models": {
+        "model": {
+          "loadMs": 2838.7999999523163,
+          "loadReportedMs": 2838.699999988079,
+          "repack": {
+            "repackMs": 224.80000013113022,
+            "readMs": 1961.2999998927116,
+            "tensors": 197,
+            "rawBytes": 933091328,
+            "gpuBytes": 942403584,
+            "tensorsByType": {
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "fileTensorTypes": {
+              "F32": 113,
+              "Q6_K": 1,
+              "Q3_K": 112,
+              "Q4_K": 81,
+              "Q5_K": 3
+            },
+            "arch": "qwen3",
+            "name": "Qwen3-1.7B"
+          },
+          "tier": "portable-wg-f32",
+          "vram": {
+            "weightBytes": 942899200,
+            "kvBytes": 117440512,
+            "activationBytes": 14975376,
+            "prefixCacheBytes": 0,
+            "totalLiveBytes": 1075315088,
+            "peakLiveBytes": 1075315088
+          },
+          "deviceErrors": 0,
+          "deviceErrorSamples": [],
+          "lostReason": null,
+          "promptTokens": 5,
+          "tokens": [
+            12095,
+            11,
+            323,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            374,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            15920,
+            315,
+            279,
+            2701,
+            374,
+            830,
+            30,
+            362,
+            13,
+            12095,
+            374,
+            279,
+            6722,
+            315,
+            9625,
+            13,
+            425,
+            13,
+            6515,
+            11,
+            422,
+            727,
+            13,
+            374,
+            279,
+            6722,
+            315,
+            279,
+            3639,
+            4180,
+            13,
+            356,
+            13
+          ],
+          "tokensSha256": "ba91cd5ffacb718e088b46c34abcbf12ce1f720e1774ec789c95ed7f49fdcae4",
+          "tokenCount": 48,
+          "logitsPrefill": {
+            "sha": "a4de6cc38df4647b105db243d577e194cf60f0ff57f269169498ef4399402b7f",
+            "n": 151936,
+            "finite": true
+          },
+          "logitsDecode": {
+            "sha": "0540cdb56a06830eec999acb0749d5b44f07242854aa508916fdee94ffb29f56",
+            "n": 151936,
+            "finite": true
+          },
+          "decodeToksRuns": [
+            {
+              "toks": 33.125537963644156,
+              "n": 128,
+              "ttftMs": 288.89999997615814
+            },
+            {
+              "toks": 33.2086917866287,
+              "n": 128,
+              "ttftMs": 197.69999998807907
+            },
+            {
+              "toks": 30.468787486292218,
+              "n": 128,
+              "ttftMs": 197.60000002384186
+            }
+          ],
+          "decodeToksMedian": 33.125537963644156,
+          "sampleText": " there lived a young girl named Lila. She was known for her kindness and her love for the sea, which was a big part of her life. Every day, she would go out to the sea, collecting shells and looking at the waves that danced across the water. But Lila was not just a simple girl",
+          "sampleTokens": 64,
+          "sampleStop": "length",
+          "parity": [
+            {
+              "kind": "raw",
+              "promptTokens": 5,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Paris, and the capital of the United States is Washington, D.C. Which of the fo"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 4,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": ", I was a very confused person. I was in a situation where I had to make a decis"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 13,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "    if n < 0:\n        raise ValueError(\"Negative indices are not supported.\")\n  "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 7,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " Red\n2. Blue\n3. Green\nNow, create a new color by mixing the first two colors (re"
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 20,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": 25,
+              "exact": false,
+              "text": " the Apollo 11 mission, which was the first time humans landed on the Moon. The "
+            },
+            {
+              "kind": "raw",
+              "promptTokens": 17,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": " The boiling point of water at sea level is 100°C.\nThe answer is \\boxed{100}.\nTh"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 19,
+              "promptTokensEqual": true,
+              "refTokens": 37,
+              "ourTokens": 37,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "The ocean covers over 70% of Earth's surface and is home to diverse marine life,"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 28,
+              "promptTokensEqual": true,
+              "refTokens": 19,
+              "ourTokens": 19,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "17 × 23 = 391\n\nAnswer: 391"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 8,
+              "ourTokens": 8,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Le temps est nice aujourd'hui."
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Certainly! Here's a simple Python function that reverses a string:\n\n```python\nde"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 32,
+              "promptTokensEqual": true,
+              "refTokens": 22,
+              "ourTokens": 22,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "```json\n{\n  \"name\": \"Ada\",\n  \"age\": 36\n}\n```"
+            },
+            {
+              "kind": "chat",
+              "promptTokens": 22,
+              "promptTokensEqual": true,
+              "refTokens": 64,
+              "ourTokens": 64,
+              "firstDiff": -1,
+              "exact": true,
+              "text": "Sure! Here are three programming languages and their strengths:\n\n1. **Python**  "
+            }
+          ]
+        }
+      },
+      "kat": {
+        "cases": 286,
+        "failed": 0,
+        "failures": [],
+        "valErrors": [],
+        "scope": null,
+        "worstRelErrByType": {
+          "Q1_0": 4.198853889545199e-7,
+          "Q2_0": 3.9472435774747037e-7,
+          "PQ2_0": 4.0107808113851425e-7,
+          "PTQ1_0": 5.337408033645304e-7,
+          "TQ1_0": 4.5175874491209144e-7,
+          "TQ2_0": 5.653900434882983e-7,
+          "Q4_0": 4.0287442276014e-7,
+          "Q4_1": 3.087496426206892e-7,
+          "Q5_0": 4.102555813952981e-7,
+          "Q5_1": 7.683230763272449e-7,
+          "Q8_0": 4.3565267426938107e-7,
+          "IQ4_NL": 4.564381585331338e-7,
+          "Q2_K": 4.186556715709142e-7,
+          "Q3_K": 4.094569786070211e-7,
+          "Q4_K": 4.906320955201941e-7,
+          "Q5_K": 5.337446427047865e-7,
+          "Q6_K": 6.37924179871221e-7,
+          "IQ4_XS": 4.212872967066177e-7,
+          "F16": 4.852449575886172e-7,
+          "F32": 4.85713916240668e-7,
+          "Q4_K+F16": 4.42139572841805e-7,
+          "Q4_K+Q6_K": 3.6113253077903597e-7,
+          "Q5_0+Q8_0": 3.9762135682116375e-7,
+          "IQ4_XS+Q4_K": 1.925294067299138e-7,
+          "F16+Q4_0": 3.2450210524852327e-7,
+          "Q5_0+Q6_K": 5.360339409389297e-7,
+          "F16+Q4_K": 2.5566815290126733e-7,
+          "Q1_0+Q4_K": 2.0935100972077627e-7,
+          "Q4_0+Q1_0": 2.5551176921626043e-7,
+          "Q1_0+F16": 3.805369231492128e-7,
+          "Q1_0+Q5_0": 5.219826828832143e-7,
+          "Q4_K+Q1_0": 4.1751724438761393e-7,
+          "Q2_0+Q4_K": 3.4516278222088076e-7,
+          "Q2_0+F16": 6.162003752436261e-7,
+          "Q1_0+Q2_0": 3.678413003526459e-7,
+          "Q2_0+PQ2_0": 2.612582155890125e-7,
+          "Q3_K+Q4_K": 3.6210488455760955e-7,
+          "Q4_K+Q3_K": 4.1844168234032015e-7,
+          "Q2_K+Q3_K": 3.8334825529194417e-7,
+          "Q3_K+Q6_K": 3.5647258100567333e-7,
+          "IQ4_NL+Q4_1": 6.780501651016224e-7,
+          "Q5_1+Q4_1": 5.877652082321824e-7,
+          "Q4_1+Q2_K": 4.037121196568518e-7,
+          "PTQ1_0+PQ2_0": 4.2551225139560045e-7,
+          "TQ1_0+TQ2_0": 4.017646070737929e-7,
+          "TQ2_0+PTQ1_0": 5.432057990664267e-7,
+          "TQ1_0+Q4_K": 4.217502630328198e-7,
+          "WHT128": 0,
+          "WHT512": 0
+        }
+      },
+      "wasm": 0,
+      "tier": "portable-wg-f32",
+      "loadavgBeforeTier": [
+        1.46,
+        1.94,
+        2.21
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      }
+    }
+  ],
+  "summary": [
+    {
+      "tier": "fast-sg32-f16",
+      "katFailed": 0,
+      "tokensEqual": null,
+      "logitsPrefillEqual": null,
+      "logitsDecodeEqual": null,
+      "llamaParityExact": 11,
+      "llamaParityTotal": 12,
+      "model": {
+        "loadMs": 2783.600000023842,
+        "repackMs": 221.49999982118607,
+        "gpuWeightBytes": 942899200,
+        "gpuLayoutBytes": 942403584,
+        "decodeToksMedian": 38.067262154683114
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        2.05,
+        2.17,
+        2.31
+      ]
+    },
+    {
+      "tier": "portable-wg-f16",
+      "katFailed": 0,
+      "tokensEqual": null,
+      "logitsPrefillEqual": null,
+      "logitsDecodeEqual": null,
+      "llamaParityExact": 12,
+      "llamaParityTotal": 12,
+      "model": {
+        "loadMs": 2805.5,
+        "repackMs": 225.1000002026558,
+        "gpuWeightBytes": 942899200,
+        "gpuLayoutBytes": 942403584,
+        "decodeToksMedian": 36.368843069873996
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        1.37,
+        2,
+        2.24
+      ]
+    },
+    {
+      "tier": "portable-wg-f32",
+      "katFailed": 0,
+      "tokensEqual": null,
+      "logitsPrefillEqual": null,
+      "logitsDecodeEqual": null,
+      "llamaParityExact": 11,
+      "llamaParityTotal": 12,
+      "model": {
+        "loadMs": 2838.7999999523163,
+        "repackMs": 224.80000013113022,
+        "gpuWeightBytes": 942899200,
+        "gpuLayoutBytes": 942403584,
+        "decodeToksMedian": 33.125537963644156
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0
+      },
+      "loadavgBeforeTier": [
+        1.46,
+        1.94,
+        2.21
+      ]
+    }
+  ],
+  "refsSource": {
+    "tool": "llama-server (Homebrew build 12774, Metal, -ngl 99), scripts/make-llama-refs.mjs, 12 prompts x 64 greedy tokens, stopped before every Chrome run",
+    "modelSha256": "8070f21b9763ef653289e20252592d0aab6680948f36eb5b4362d403fef09170",
+    "modelUrl": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q3_K_M.gguf"
+  },
+  "divergenceDiagnosis": {
+    "note": "Probe run after the parity run (scratch script, not committed): prompt index 4 (the Moon landing prompt), the only prompt that diverges. Log-probabilities are natural-log softmax of the model logits at the next-token position; positions are indexes into the 64 reference tokens; ours are teacher-forced on the llama.cpp Metal reference tokens.",
+    "prompt": "In 1969, humans first walked on the Moon. The mission that achieved this was",
+    "firstDiffTokenIndex": 25,
+    "llamaCppMetal": {
+      "positions": [
+        {
+          "position": 24,
+          "top": [
+            {
+              "token": " was",
+              "logprob": -0.6723
+            },
+            {
+              "token": ",",
+              "logprob": -2.2169
+            },
+            {
+              "token": " is",
+              "logprob": -2.5606
+            },
+            {
+              "token": " took",
+              "logprob": -2.7353
+            }
+          ]
+        },
+        {
+          "position": 25,
+          "top": [
+            {
+              "token": " a",
+              "logprob": -1.1457
+            },
+            {
+              "token": " the",
+              "logprob": -1.1515
+            },
+            {
+              "token": " launched",
+              "logprob": -2.0663
+            },
+            {
+              "token": " an",
+              "logprob": -3.8117
+            }
+          ]
+        },
+        {
+          "position": 26,
+          "top": [
+            {
+              "token": " joint",
+              "logprob": -1.5568
+            },
+            {
+              "token": " landmark",
+              "logprob": -1.8937
+            },
+            {
+              "token": " historic",
+              "logprob": -2.3728
+            },
+            {
+              "token": " significant",
+              "logprob": -2.471
+            }
+          ]
+        }
+      ]
+    },
+    "llamaCppCpuBackend": {
+      "firstDiffVsMetalRefTokenIndex": 6,
+      "text": " the Apollo 11 mission. The Apollo 11 mission was the first successful manned mission to the Moon, and it was the first ",
+      "positions": [
+        {
+          "position": 24,
+          "top": [
+            {
+              "token": " it",
+              "logprob": -0.4439
+            },
+            {
+              "token": " the",
+              "logprob": -1.5781
+            },
+            {
+              "token": " in",
+              "logprob": -3.7317
+            },
+            {
+              "token": " was",
+              "logprob": -3.8583
+            }
+          ]
+        },
+        {
+          "position": 25,
+          "top": [
+            {
+              "token": " was",
+              "logprob": -0.7079
+            },
+            {
+              "token": " took",
+              "logprob": -2.1668
+            },
+            {
+              "token": " lasted",
+              "logprob": -2.5533
+            },
+            {
+              "token": " involved",
+              "logprob": -2.7014
+            }
+          ]
+        },
+        {
+          "position": 26,
+          "top": [
+            {
+              "token": " the",
+              "logprob": -0.6734
+            },
+            {
+              "token": " a",
+              "logprob": -2.094
+            },
+            {
+              "token": " launched",
+              "logprob": -2.4166
+            },
+            {
+              "token": " also",
+              "logprob": -2.4223
+            }
+          ]
+        }
+      ]
+    },
+    "ours": {
+      "portable-wg-f32": [
+        {
+          "position": 24,
+          "top4": [
+            {
+              "token": " was",
+              "logprob": -0.6746
+            },
+            {
+              "token": ",",
+              "logprob": -2.2072
+            },
+            {
+              "token": " is",
+              "logprob": -2.5621
+            },
+            {
+              "token": " took",
+              "logprob": -2.7235
+            }
+          ]
+        },
+        {
+          "position": 25,
+          "top4": [
+            {
+              "token": " the",
+              "logprob": -1.1468
+            },
+            {
+              "token": " a",
+              "logprob": -1.1468
+            },
+            {
+              "token": " launched",
+              "logprob": -2.0729
+            },
+            {
+              "token": " an",
+              "logprob": -3.8108
+            }
+          ]
+        },
+        {
+          "position": 26,
+          "top4": [
+            {
+              "token": " joint",
+              "logprob": -1.5599
+            },
+            {
+              "token": " landmark",
+              "logprob": -1.8917
+            },
+            {
+              "token": " historic",
+              "logprob": -2.3819
+            },
+            {
+              "token": " significant",
+              "logprob": -2.4662
+            }
+          ]
+        }
+      ],
+      "portable-wg-f16": [
+        {
+          "position": 24,
+          "top4": [
+            {
+              "token": " was",
+              "logprob": -0.6709
+            },
+            {
+              "token": ",",
+              "logprob": -2.2186
+            },
+            {
+              "token": " is",
+              "logprob": -2.5685
+            },
+            {
+              "token": " took",
+              "logprob": -2.7342
+            }
+          ]
+        },
+        {
+          "position": 25,
+          "top4": [
+            {
+              "token": " a",
+              "logprob": -1.1328
+            },
+            {
+              "token": " the",
+              "logprob": -1.162
+            },
+            {
+              "token": " launched",
+              "logprob": -2.0705
+            },
+            {
+              "token": " an",
+              "logprob": -3.7987
+            }
+          ]
+        },
+        {
+          "position": 26,
+          "top4": [
+            {
+              "token": " joint",
+              "logprob": -1.5505
+            },
+            {
+              "token": " landmark",
+              "logprob": -1.8893
+            },
+            {
+              "token": " historic",
+              "logprob": -2.3765
+            },
+            {
+              "token": " significant",
+              "logprob": -2.468
+            }
+          ]
+        }
+      ],
+      "fast-sg32-f16": [
+        {
+          "position": 24,
+          "top4": [
+            {
+              "token": " was",
+              "logprob": -0.6714
+            },
+            {
+              "token": ",",
+              "logprob": -2.217
+            },
+            {
+              "token": " is",
+              "logprob": -2.5678
+            },
+            {
+              "token": " took",
+              "logprob": -2.7294
+            }
+          ]
+        },
+        {
+          "position": 25,
+          "top4": [
+            {
+              "token": " a",
+              "logprob": -1.1362
+            },
+            {
+              "token": " the",
+              "logprob": -1.1571
+            },
+            {
+              "token": " launched",
+              "logprob": -2.0725
+            },
+            {
+              "token": " an",
+              "logprob": -3.8026
+            }
+          ]
+        },
+        {
+          "position": 26,
+          "top4": [
+            {
+              "token": " joint",
+              "logprob": -1.5536
+            },
+            {
+              "token": " landmark",
+              "logprob": -1.8909
+            },
+            {
+              "token": " historic",
+              "logprob": -2.3796
+            },
+            {
+              "token": " significant",
+              "logprob": -2.4681
+            }
+          ]
+        }
+      ]
+    },
+    "readout": "At token 25 the top two candidates are 0.0058 nats apart in llama.cpp Metal and 0 nats apart in this engine on the f32 tier (a tie). Over positions 24 to 26 the largest log-probability difference to llama.cpp Metal on a shared top-4 token is {\"portable-wg-f32\":0.0118,\"portable-wg-f16\":0.013,\"fast-sg32-f16\":0.0095} nats. llama.cpp CPU backend diverges from llama.cpp Metal on the same prompt at token 6.",
+    "worstAbsLogprobDiffVsLlamaMetal": {
+      "portable-wg-f32": 0.0118,
+      "portable-wg-f16": 0.013,
+      "fast-sg32-f16": 0.0095
+    },
+    "top2GapNats": {
+      "llamaCppMetalPos25": 0.0058,
+      "oursF32Pos25": 0
+    }
+  },
+  "cpuDequantOracle10k": {
+    "reference": "gguf-py gguf.quants.dequantize from vendor/prism-llama.cpp/gguf-py (numpy 1.26.4), random blocks with finite random f16 scales, seed 20261217, 10000 blocks per type",
+    "compare": "bit equality of the float32 results against dequantTensor in src/decoder/gguf/dequant.ts",
+    "rows": [
+      {
+        "type": "Q4_1",
+        "ggmlId": 3,
+        "blocks": 10000,
+        "weights": 320000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "8deb0b008668f985",
+        "oracleF32Sha256Prefix": "329579e6c8443e13",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "Q5_1",
+        "ggmlId": 7,
+        "blocks": 10000,
+        "weights": 320000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "55e31e48485e79b4",
+        "oracleF32Sha256Prefix": "f6407b0c9577b3c7",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "IQ4_NL",
+        "ggmlId": 20,
+        "blocks": 10000,
+        "weights": 320000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "80acaf82ef0e6dbf",
+        "oracleF32Sha256Prefix": "14d6be0df7f3c431",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "Q2_K",
+        "ggmlId": 10,
+        "blocks": 10000,
+        "weights": 2560000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "b8735ff13d113dd6",
+        "oracleF32Sha256Prefix": "1d19fc3512f09160",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "Q3_K",
+        "ggmlId": 11,
+        "blocks": 10000,
+        "weights": 2560000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "fe711c07f1c3eba7",
+        "oracleF32Sha256Prefix": "bc9e0d55fdf12efb",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "TQ1_0",
+        "ggmlId": 34,
+        "blocks": 10000,
+        "weights": 2560000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "eca99d2eef654458",
+        "oracleF32Sha256Prefix": "088206715cd1683f",
+        "nonFiniteInOracle": 0
+      },
+      {
+        "type": "TQ2_0",
+        "ggmlId": 35,
+        "blocks": 10000,
+        "weights": 2560000,
+        "bitMismatches": 0,
+        "rawSha256Prefix": "098a36ecfcd312d7",
+        "oracleF32Sha256Prefix": "a5a259d3e6af6e29",
+        "nonFiniteInOracle": 0
+      }
+    ]
+  },
+  "status": {
+    "q3kExperimental": "Qwen3-1.7B Q3_K_M llama.cpp parity is below 12 of 12 on two of three tiers; the divergence is a near tie (see divergenceDiagnosis). Treat Q3_K as experimental until the owner accepts the diagnosis."
+  }
+}

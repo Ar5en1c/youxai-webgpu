@@ -1,0 +1,126 @@
+{
+  "when": "2026-12-18T06:13:03.364Z",
+  "mode": "smoke",
+  "model": "Ternary-Bonsai-2-9B-PTQ1_0.gguf",
+  "modelBytes": 1997486976,
+  "reference": null,
+  "referenceBytes": null,
+  "host": {
+    "platform": "darwin",
+    "cpus": 8,
+    "loadavgAtStart": [
+      1.95,
+      2.14,
+      2.31
+    ],
+    "llamaServerRunning": false,
+    "otherChromeMainProcessesBeforeLaunch": 1
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292,
+      "maxBufferSize": 4294967292
+    }
+  },
+  "protocol": {
+    "prompt": "The capital of France is",
+    "greedyTokens": 48,
+    "decodeRuns": 3,
+    "decodeTokensPerRun": 128,
+    "maxContext": 1024,
+    "llamaRefs": 0
+  },
+  "tiers": [
+    {
+      "models": {
+        "model": {
+          "loadError": "gguf: unsupported prism.hadamard.block_size 4096 (a power of two up to 512)",
+          "loadMs": null,
+          "repack": {
+            "repackMs": 7810.499999940395,
+            "readMs": 4558.900000035763,
+            "tensors": 274,
+            "rawBytes": 1985347584,
+            "gpuBytes": 2544500736,
+            "tensorsByType": {
+              "PTQ1_0": 202,
+              "F32": 72
+            },
+            "fileTensorTypes": {
+              "PTQ1_0": 202,
+              "F32": 225
+            },
+            "arch": "qwen35",
+            "name": "Ternary-Bonsai-2-9B"
+          },
+          "decodeToksMedian": null,
+          "deviceErrors": 0
+        }
+      },
+      "wasm": 0,
+      "tier": "fast-sg32-f16",
+      "loadavgBeforeTier": [
+        1.95,
+        2.14,
+        2.31
+      ],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "errorTotals": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0,
+        "loadFailed": true
+      }
+    }
+  ],
+  "summary": [
+    {
+      "tier": "fast-sg32-f16",
+      "katFailed": null,
+      "tokensEqual": null,
+      "logitsPrefillEqual": null,
+      "logitsDecodeEqual": null,
+      "llamaParityExact": null,
+      "llamaParityTotal": null,
+      "model": {
+        "loadError": "gguf: unsupported prism.hadamard.block_size 4096 (a power of two up to 512)",
+        "repackMs": 7810.499999940395,
+        "gpuLayoutBytes": 2544500736
+      },
+      "errors": {
+        "dawnAndValidation": 0,
+        "console": 0,
+        "page": 0,
+        "wasmCalls": 0,
+        "loadFailed": true
+      },
+      "loadavgBeforeTier": [
+        1.95,
+        2.14,
+        2.31
+      ]
+    }
+  ],
+  "status": {
+    "engineLoad": "blocked before any GPU work: gguf: unsupported prism.hadamard.block_size 4096 (a power of two up to 512)",
+    "meaning": "Ternary-Bonsai-2-9B uses prism.hadamard.block_size 4096 and src/decoder/gguf/hadamard.ts accepts powers of two up to 512 only. This is separate from PTQ1_0. Decode tok/s, coherent output and GPU buffer bytes from the engine could not be measured; the standalone repack of every weight tensor ran in Chrome."
+  }
+}

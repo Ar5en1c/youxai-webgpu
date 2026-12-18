@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // GPU known-answer test for the GGML kernels (browser or any WebGPU host): random blocks of every supported type are uploaded in their
-// GPU layout, run through the GEMV (store / add / swiglu), the prefill GEMM (store / add / swiglu, a token count that is not a tile multiple),
+// GPU layout (types: the Q1_0 / Q2_0 / PQ2_0 ternary family, PTQ1_0 / TQ1_0 / TQ2_0, Q4_0 .. Q8_0, IQ4_NL, Q2_K .. Q6_K, IQ4_XS, F16, F32), run through the GEMV (store / add / swiglu), the prefill GEMM (store / add / swiglu, a token count that is not a tile multiple),
 // mixed-type gate | up swiglu pairs and the embedding kernels, and compared with the CPU reference dequantizer
 // (dequant.ts, ggml loop order) accumulated in f64. Used by the live Chrome verification on all three tiers.
 import { GGML } from './reader';
@@ -31,7 +31,14 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
     const o = b * q.fileBytes;
     if (type === GGML.Q1_0 || type === GGML.Q2_0 || type === GGML.PQ2_0 || type === GGML.Q4_0 || type === GGML.Q5_0 || type === GGML.Q8_0) put16(o, 0.002 + r() * 0.02);
     else if (type === GGML.Q4_K || type === GGML.Q5_K) { put16(o, 0.0005 + r() * 0.004); put16(o + 2, 0.0005 + r() * 0.004); }
+    else if (type === GGML.Q4_1 || type === GGML.Q5_1) { put16(o, 0.002 + r() * 0.02); put16(o + 2, (r() - 0.5) * 0.2); }
+    else if (type === GGML.Q2_K) { put16(o + 80, 0.0005 + r() * 0.004); put16(o + 82, 0.0005 + r() * 0.004); }
+    else if (type === GGML.Q3_K) put16(o + 108, 0.0005 + r() * 0.004);
     else if (type === GGML.IQ4_XS) put16(o, 0.0002 + r() * 0.002);
+    else if (type === GGML.IQ4_NL) put16(o, 0.0002 + r() * 0.002);
+    else if (type === GGML.PTQ1_0) put16(o + 26, 0.002 + r() * 0.02);
+    else if (type === GGML.TQ1_0) put16(o + 52, 0.002 + r() * 0.02);
+    else if (type === GGML.TQ2_0) put16(o + 64, 0.002 + r() * 0.02);
     else put16(o + 208, 0.0005 + r() * 0.004);
   }
   return out;
@@ -39,9 +46,11 @@ export function randomBlocks(type: number, nElems: number, seed: number): Uint8A
 
 /** Run the known-answer test on `device`; `xf16` and `reduce` pick the tier (portable-wg-f32: false / workgroup). Returns one row per case. */
 export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; reduce: 'subgroup' | 'workgroup'; types?: number[]; tol?: number; mixed?: [number, number][] }): Promise<SelfTestRow[]> {
-  const types = o.types ?? [GGML.Q1_0, GGML.Q2_0, GGML.PQ2_0, GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
+  const types = o.types ?? [GGML.Q1_0, GGML.Q2_0, GGML.PQ2_0, GGML.PTQ1_0, GGML.TQ1_0, GGML.TQ2_0, GGML.Q4_0, GGML.Q4_1, GGML.Q5_0, GGML.Q5_1, GGML.Q8_0, GGML.IQ4_NL, GGML.Q2_K, GGML.Q3_K, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32];
   // gate | up pairs of different types (covers 256+32, 256+256, 32+32, 32+256 and the 128-weight Q1_0 mixes)
-  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16], [GGML.Q1_0, GGML.Q5_0], [GGML.Q4_K, GGML.Q1_0], [GGML.Q2_0, GGML.Q4_K], [GGML.Q2_0, GGML.F16], [GGML.Q1_0, GGML.Q2_0], [GGML.Q2_0, GGML.PQ2_0]];
+  const mixed = o.mixed ?? [[GGML.Q4_K, GGML.F16], [GGML.Q4_K, GGML.Q6_K], [GGML.Q5_0, GGML.Q8_0], [GGML.IQ4_XS, GGML.Q4_K], [GGML.F16, GGML.Q4_0], [GGML.Q5_0, GGML.Q6_K], [GGML.F16, GGML.Q4_K], [GGML.Q1_0, GGML.Q4_K], [GGML.Q4_0, GGML.Q1_0], [GGML.Q1_0, GGML.F16], [GGML.Q1_0, GGML.Q5_0], [GGML.Q4_K, GGML.Q1_0], [GGML.Q2_0, GGML.Q4_K], [GGML.Q2_0, GGML.F16], [GGML.Q1_0, GGML.Q2_0], [GGML.Q2_0, GGML.PQ2_0],
+    // the new types: 256-weight K-quants with 32-weight legacy blocks and the ternary repacks (PTQ1_0 and PQ2_0 share a GPU block but not a type, so they take the generic kernel)
+    [GGML.Q3_K, GGML.Q4_K], [GGML.Q4_K, GGML.Q3_K], [GGML.Q2_K, GGML.Q3_K], [GGML.Q3_K, GGML.Q6_K], [GGML.IQ4_NL, GGML.Q4_1], [GGML.Q5_1, GGML.Q4_1], [GGML.Q4_1, GGML.Q2_K], [GGML.PTQ1_0, GGML.PQ2_0], [GGML.TQ1_0, GGML.TQ2_0], [GGML.TQ2_0, GGML.PTQ1_0], [GGML.TQ1_0, GGML.Q4_K]];
   const tol = o.tol ?? (o.xf16 ? 2e-3 : 5e-5);
   const rows: SelfTestRow[] = [];
   const rows_ = 37, K = 512, H = 512, Tg = 70;
