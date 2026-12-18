@@ -4,7 +4,7 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet (v0.3.0 is a source release, build the package with `npm run build:pkg`) and the API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. `youxai-webgpu@0.2.0` is on npm. v0.3.0 isn't published yet, so build it from this repository with `npm run build:pkg`. The API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
 
@@ -46,6 +46,19 @@ Weights now stream through a 16 MiB scratch. Peak JS heap during `loadGguf` fell
 ### 5. Dual adapter hot swap at the floor
 
 One `deviceLimits: 'floor'` engine held the 949.5 MB 4B `PTQ1_0` trunk with two r32 adapters resident (Apply and DOM-PI). Every `setActiveLora` call took at most 0.30 ms across base, Apply and DOM-PI. Restoring the base gave the same token and raw logits SHA-256 as before the swaps, with 0 errors and 0 WASM calls. Decode runs 31.05 tok/s with an adapter against 37.38 for the base, since an active adapter still takes the two pass path. Receipt: [`WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`](WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md).
+
+### 6. Native MTP drafting straight from the GGUF (Wave 2B)
+
+`Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf` (prism-ml) stores Qwen3.5's own next token layer after the trunk: `blk.32`, plain `Q8_0`, 128,176,128 bytes. `loadGguf` now loads that layer and `drafter: 'mtp'` drafts with it. You don't need `attachMtp` or a second file. Its 426 trunk tensors are byte identical to the plain `PQ2_0` file, and with drafting off its tokens match the `PQ2_0` and `PTQ1_0` files on 12 of 12 prompts.
+
+```ts
+const engine = await loadGguf('https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf/resolve/main/Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf', { maxContext: 2048 });
+for await (const chunk of engine.generate([{ role: 'user', content: 'Fill this form as JSON.' }], { drafter: 'mtp', maxNewTokens: 256 })) console.log(chunk.text);
+```
+
+An MPS Python job was running on the M1 the whole time, so every speed number is an in-page interleaved A/B. Over 12 prompts the median paired speedup was 1.345 (geometric mean 1.401), and every MTP output was SHA-256 equal to plain greedy. By category: math 1.766, prose 1.482, JSON 1.382, code 1.348, job application 1.248, RAG 1.200. The default drafts one token a round and 0.854 of those drafts land. The draft head reads the first 65,536 rows of the tied embedding, which keeps 95% to 97% of the full vocabulary head's acceptance.
+
+It drafts at the WebGPU floor too: 1.183 median paired, with a 101.1 MB peak JS heap above base during the load. With the 10 module r32 Apply adapter mounted it ran 1.396, still exact. On the portable tiers `drafter: 'mtp'` falls back to plain decode: they have no multi-column verify kernel, so a verify pass there costs about what the draft saves. An acceptance gate turns drafting off for any adapter whose drafts stop landing, then re-probes every 8 requests. Receipt: [`WAVE2B_4B_MTP_RECEIPT.md`](WAVE2B_4B_MTP_RECEIPT.md).
 
 ## What's new in v0.2.0
 
@@ -290,11 +303,13 @@ Model files (on Hugging Face, not in git):
 
 ## Use it
 
-Install directly from GitHub (the package is not on npm yet):
+Install the published v0.2.0 from npm:
 
 ```bash
-npm install github:Ar5en1c/youxai-webgpu
+npm install youxai-webgpu
 ```
+
+v0.3.0 isn't on npm yet. Build it from a clone of this repository with `npm run build:pkg`.
 
 Qwen3.5-2B with the native MTP drafter (same options as the MTP table above):
 

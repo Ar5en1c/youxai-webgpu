@@ -40,7 +40,7 @@ import {
   resolveLoraSource, loraKey, loraStats, packLoraWeights, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraLayerModules, loraModuleDims, isDeltaLayer, loraTm, loraRj, loraToEngineOrder, buildLoraSitePack,
   type LoraSource, type LoraAdapterData, type LoraPair,
 } from './lora';
-import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from './kernels/mtp';
+import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from './kernels/mtp';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
 import {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
@@ -289,6 +289,8 @@ export interface DecoderGenerateOptions extends DecoderPrefixRequest {
    * 'mtp' (hybrid models, needs attachMtp): Qwen3.5's own 1-layer MTP head drafts `draft` tokens per round (2 is the measured best), always
    * GPU-resident (gpuResident defaults to 2 and gpuResidentDepth to 2 for it). Its KV rows are filled during the prefill (any prompt length up
    * to maxContext, chunked) and carried across reused prefixes; a request whose reused prefix it cannot make exact decodes plain (lastMtpInfo).
+   * Wave 2B: a GGUF that stores its own MTP layer (loadGguf, EngineOptions.ggufMtp) needs no attachMtp, and drafts mtpDefaultDraft (1) tokens
+   * a round when the request names no `draft`.
    */
   drafter?: 'lookup' | 'eagle' | 'hybrid' | 'mtp';
   /** Wave 11A, with drafter 'hybrid': the most prompt lookup tokens per verify pass (default 7). */
@@ -425,6 +427,24 @@ export interface EngineOptions {
    * binding are then cut into whole-row slices (gguf/rowSplit.ts) on either setting; tokens and logits are bit-identical to 'adapter'.
    */
   deviceLimits?: 'adapter' | 'floor';
+  /**
+   * Wave 2B: a GGUF that stores Qwen3.5's native MTP layer after its trunk (`qwen35.nextn_predict_layers` 1, as in
+   * Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf) gets that layer loaded as the `drafter: 'mtp'` head (default true), streamed like every other
+   * weight. false skips its tensors. The trunk is the same either way and a request without drafter 'mtp' never runs the head.
+   */
+  ggufMtp?: boolean;
+  /**
+   * Draft vocabulary of the GGUF MTP head: its argmax runs over the first `ggufMtpHot` rows of the tied output table (a multiple of 256, or the
+   * whole vocabulary; BPE ids are roughly in merge order, so a prefix holds the frequent tokens). Default GGUF_MTP_HOT (65,536) or the whole
+   * vocabulary when smaller: on Ternary-Bonsai-2-4B it keeps 95% to 97% of the whole table's accepted drafts at about a fifth of its head GEMV time (Wave 2B sweep and profile).
+   * A draft outside the prefix is never proposed; every emitted token is still the trunk's own argmax, so this changes speed only.
+   */
+  ggufMtpHot?: number;
+  /**
+   * Wave 2B: the accepted share of drafted tokens below which drafter 'mtp' on a GGUF MTP layer stops drafting for the active adapter (or the base model)
+   * at that draft count and decodes plain, re-probing every GGUF_MTP_REPROBE requests. Default GGUF_MTP_MIN_ACC (0.4).
+   */
+  ggufMtpMinAcc?: number;
 }
 
 interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
@@ -465,6 +485,9 @@ interface MtpState {
   promptH: GPUBuffer; promptTok: GPUBuffer; boundH: GPUBuffer;
   owned: { b: GPUBuffer; cat: DecoderVramCategory; size: number }[];
   weightBytes: number; fileBytes: number;
+  /** Wave 2B, an MTP layer loaded from the GGUF itself: its matrices are GGML entries (this.ggml), and the draft head is the tied output table,
+   *  either whole ('full', headGemv with its row slices) or its first hotN rows (one GGML GEMV). Absent for an attachMtp() head (g32). */
+  gguf?: { head: 'full' | GgmlEntry; keys: GPUBuffer[] };
 }
 
 /** A prefix snapshot's MTP half: MTP K / V rows 0..at-1 (head-major, K then V) and the boundary row H_{at-1}. */
@@ -503,6 +526,26 @@ const VERIFY_GATE_C2 = 1.5;
  * (research/receipts/lora_fused_bonsai2_2b_m1_receipt.json). The portable tiers still submit at most portableSubmitChunk() tokens at a time.
  */
 const GGML_PREFILL_CHUNK = 256;
+/**
+ * Wave 2B: default draft vocabulary of a GGUF MTP head (EngineOptions.ggufMtpHot): the first 65,536 rows of the tied table. Ternary-Bonsai-2-4B, 12 prompts,
+ * 128 tokens: accepted drafts per pass 0.854 / 1.547 / 2.030 / 2.397 at K = 1..4 against 0.882 / 1.592 / 2.119 / 2.519 with all 248,320 rows, the head
+ * GEMV about 1.2 ms against 6.4 ms on the M1.
+ */
+const GGUF_MTP_HOT = 65536;
+/**
+ * Wave 2B: drafts per round of a GGUF MTP request that names no `draft` (Engine.mtpDefaultDraft). In-page interleaved A/B on the M1 (Ternary-Bonsai-2-4B,
+ * 6 categories, paired ratios against MTP OFF, research/receipts/wave2b_4b_mtp_k_ab_dev_m1.json): K = 1 was 1.20x to 1.54x everywhere; K = 2 and 3 win on JSON but drop to 1.03x and 0.85x on prose.
+ */
+const GGUF_MTP_DRAFT = 1;
+/**
+ * Wave 2B acceptance gate. A K = 1 MTP round yields 1 + a tokens; the 4B K = 1 A/B (research/receipts/wave2b_4b_mtp_k_ab_dev_m1.json) divided by the
+ * receipt's acceptance puts a round at 1.20 to 1.45 plain steps, mean 1.38, so drafting loses below an accepted share a of about 0.38. A GGUF MTP request that drafted at least
+ * GGUF_MTP_GATE_MIN_DRAFTS tokens records its accepted share per adapter (the base model is '') and draft count K; while the last recorded share is under the gate, the
+ * next GGUF_MTP_REPROBE requests on that adapter and K decode plain (lastMtpGated) and the one after drafts again to measure afresh. The lowest share in the
+ * Wave 2B suite at K = 1 was 0.640 (prose-story) and 0.753 with the apply_10mod_r32 adapter, so at the default K the gate never closed there.
+ * The 0.4 bar is sized for K = 1; larger K need more (prose-story at K = 4 accepts 0.29 of its drafts and closes it).
+ */
+const GGUF_MTP_MIN_ACC = 0.4, GGUF_MTP_GATE_MIN_DRAFTS = 16, GGUF_MTP_REPROBE = 8;
 /** Wave 9A: most query columns a pruned prefill scores keys with (sizes its score buffer). */
 const PRUNE_MAX_QUERIES = 32;
 
@@ -763,6 +806,10 @@ export class Qwen3Engine {
   private readonly mtpSnaps = new Map<number, MtpSnap>();
   /** What the last generate() with drafter 'mtp' did with the MTP KV rows: tokens reused, rows filled in the prefill, and why it fell back to plain decoding (null: it did not). */
   lastMtpInfo: { reusedTokens: number; boundaryRow: boolean; promptRows: number; fallback: string | null } | null = null;
+  /** Wave 2B: the last generate() asked for drafter 'mtp' on a GGUF MTP layer and decoded plain: no word-fold verify kernels on this engine, or the acceptance gate (ggufMtpMinAcc) was closed for the active adapter and K. */
+  lastMtpGated = false;
+  /** Wave 2B: per adapter ('' for the base model) and K accepted share of the last GGUF MTP request that drafted enough, and how many requests it gated since. */
+  private mtpAccGate = new Map<string, { rate: number; gated: number }>();
   /** Wave 11A: encode the feature copy after every verify pass (only inside a neural drafting generate()). */
   private featOn = false;
   /** Wave 11A: drafting statistics of the last neural generate(). */
@@ -938,7 +985,9 @@ export class Qwen3Engine {
     const c = this.cfg, file = m.file, T = file.tensors;
     const tensor = (name: string): GgufTensorInfo => { const t = T.get(name); if (!t) throw Error(`gguf: tensor ${name} is missing`); return t; };
     let total = 0, loaded = 0;
-    for (const t of T.values()) if (/\.weight$/.test(t.name)) total += Math.max(0, t.byteLength);
+    // Wave 2B: a file's native MTP layer (blk.{layers}, after the trunk) loads only for the drafter; ggufMtp false skips it (and its bytes in the progress total).
+    const mtpPrefix = m.info.nextnLayers > 0 ? `blk.${c.layers}.` : null, loadMtp = mtpPrefix !== null && this.opts.ggufMtp !== false;
+    for (const t of T.values()) if (/\.weight$/.test(t.name) && (loadMtp || !mtpPrefix || !t.name.startsWith(mtpPrefix))) total += Math.max(0, t.byteLength);
     const upload = (label: string, bytes: Uint8Array): GPUBuffer => {
       const padded = bytes.length % 4 ? (() => { const p = new Uint8Array(Math.ceil(bytes.length / 4) * 4); p.set(bytes); return p; })() : bytes;
       const b = this.buf('weight', { label, size: padded.length, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -1028,6 +1077,7 @@ export class Qwen3Engine {
     if (c.hybrid) {
       await this.loadGgufHybridLayers(m, { mat, vec, upload, pair });
       if (had) for (const n of had.weightNames) if (!rotated.has(n)) throw Error(`gguf: prism.hadamard lists ${n}, which the engine did not load as a matrix`);
+      if (loadMtp) await this.loadGgufMtp(m, { mat, vec, upload, pair }, emb);
       this.bytesLoaded = loaded; return;
     }
     if (had) throw Error('gguf: prism.hadamard is only wired for the qwen35 hybrid layers');
@@ -1124,6 +1174,93 @@ export class Qwen3Engine {
           v: this.buf('kv', { label: p + 'v', size: kvB, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST }) });
       }
     }
+  }
+
+  /**
+   * Wave 2B: the native MTP layer a GGUF stores after its trunk (blk.{layers}: nextn.eh_proj / enorm / hnorm / shared_head_norm plus one gated
+   * full-attention block; plain Q8_0 in Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf, outside prism.hadamard.weight_names) as the drafter of drafter
+   * 'mtp'. The forward is the attachMtp() head's: fc([enorm(embed(x_{t+1})), hnorm(H_t)]) (embedding first, H_t the trunk's final-norm row),
+   * one attention layer with its own KV cache, shared_head_norm, then the tied output table. Its matrices stream through the loader's scratch
+   * like the trunk's and run through the same GGML GEMV kernels; the embedding gather and the head are the trunk's own (row slices included).
+   */
+  private async loadGgufMtp(m: GgufModel, h: {
+    mat: (name: string, rows: number, K: number, permHeads?: number) => Promise<GgmlMat>;
+    vec: (name: string, n: number) => Promise<GPUBuffer>;
+    upload: (label: string, bytes: Uint8Array) => GPUBuffer;
+    pair: (g: GgmlEntry, key: GPUBuffer) => [GPUBuffer, GPUBuffer];
+  }, emb: GgmlMat): Promise<void> {
+    const c = this.cfg, H = c.hidden, qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, p = `blk.${c.layers}.`, T = m.file.tensors;
+    if (m.info.nextnLayers !== 1) throw Error(`gguf: the file has ${m.info.nextnLayers} nextn (MTP) layers; the engine drafts with exactly one`);
+    if (!c.hybrid) throw Error('gguf: nextn (MTP) layers are wired for the qwen35 hybrid only');
+    if (!T.has(p + 'nextn.eh_proj.weight')) throw Error(`gguf: nextn_predict_layers is 1 but ${p}nextn.eh_proj.weight is missing`);
+    if (H % 64 !== 0 || c.headDim !== 256 || a256QkvRows(c.heads, c.kvHeads) !== 2 * qd + 2 * kvd) throw Error('gguf: the MTP layer needs hidden % 64 == 0 and 256 wide gated attention heads');
+    let fileBytes = 0;
+    for (const t of T.values()) if (t.name.startsWith(p)) fileBytes += Math.max(0, t.byteLength);
+    const keys: GPUBuffer[] = [];
+    const reg = (g: GgmlEntry, mats: GgmlMat[]): [GPUBuffer, GPUBuffer] => { for (const x of mats) keys.push(x.buf); return h.pair(g, mats[0].buf); };
+    const one = async (name: string, rows: number, K: number) => { const x = await h.mat(p + name, rows, K); return reg({ kind: 'mat', m: x }, [x]); };
+    const fc = await one('nextn.eh_proj.weight', H, 2 * H);
+    const q = await h.mat(p + 'attn_q.weight', 2 * qd, H), k = await h.mat(p + 'attn_k.weight', kvd, H), v = await h.mat(p + 'attn_v.weight', kvd, H);
+    const qkv = reg({ kind: 'qkv3', parts: [q, k, v] }, [q, k, v]);
+    const o = await one('attn_output.weight', H, qd);
+    const gate = await h.mat(p + 'ffn_gate.weight', c.intermediate, H), up = await h.mat(p + 'ffn_up.weight', c.intermediate, H);
+    const gateUp = reg({ kind: 'gu2', gate, up, gateRow0: 0, upRow0: 0 }, [gate, up]);
+    const down = await one('ffn_down.weight', H, c.intermediate);
+    for (const x of [fc, qkv, o, gateUp, down]) { const g = this.ggml.get(x[0])!; for (const mm of g.kind === 'mat' ? [g.m] : g.kind === 'qkv3' ? g.parts : [g.gate, g.up]) if (mm.rot) throw Error('gguf: a Hadamard-folded MTP matrix is not wired'); }
+    const vk = async (name: string) => { const b = await h.vec(p + name, H); keys.push(b); return b; };
+    const inNorm = await vk('attn_norm.weight'), postNorm = await vk('post_attention_norm.weight'), norm = await vk('nextn.shared_head_norm.weight');
+    const ne = await vk('nextn.enorm.weight'), nh = await vk('nextn.hnorm.weight');
+    const qn = await m.readF32(p + 'attn_q_norm.weight'), kn = await m.readF32(p + 'attn_k_norm.weight');
+    if (qn.length !== c.headDim || kn.length !== c.headDim) throw Error(`gguf: ${p}attn_q_norm / attn_k_norm are not head_dim ${c.headDim} long`);
+    const both = new Float32Array(2 * c.headDim); both.set(qn, 0); both.set(kn, c.headDim);
+    const qkNorm = h.upload(p + 'qk_norm', new Uint8Array(both.buffer)); keys.push(qkNorm);
+    // The draft head: the tied output table, whole (headGemv, row slices included) or its first hotN rows (inside the first slice, one GEMV).
+    const hotN = this.opts.ggufMtpHot ?? Math.min(c.vocab, GGUF_MTP_HOT);
+    if (!Number.isInteger(hotN) || hotN < 256 || hotN > c.vocab || (hotN !== c.vocab && hotN % 256 !== 0)) throw Error(`gguf: ggufMtpHot ${hotN} is not a multiple of 256 in 256..${c.vocab}`);
+    let head: 'full' | GgmlEntry = 'full';
+    if (hotN < c.vocab) {
+      const base = emb.slices ? emb.slices[0].m : emb;
+      if (hotN > base.rows) throw Error(`gguf: ggufMtpHot ${hotN} is larger than the first ${base.rows} row slice of the output table`);
+      head = { kind: 'mat', m: { buf: base.buf, type: base.type, rows: hotN, K: base.K, rot: emb.rot, latent: emb.latent } };
+    }
+    const owned: MtpState['owned'] = [];
+    const mk = (label: string, size: number, cat: DecoderVramCategory = 'activation') => {
+      const sz = Math.max(16, Math.ceil(size / 16) * 16);
+      const b = this.buf(cat, { label, size: sz, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+      owned.push({ b, cat, size: sz });
+      return b;
+    };
+    const hotRows = mk('mtp.hot_rows', hotN * 4, 'weight');
+    this.device.queue.writeBuffer(hotRows, 0, Int32Array.from({ length: hotN }, (_, i) => i));
+    let weightBytes = 0;
+    for (const b of keys) weightBytes += b.size;
+    this.mtp = {
+      fc, qkv, o, gateUp, down, inNorm, postNorm, qkNorm, norm, ne, nh,
+      hot: this.head, hotRows, hotN, ...this.mtpBuffers(mk, hotN),
+      owned, weightBytes, fileBytes, gguf: { head, keys },
+    };
+    this.mtpDrafter = this.makeMtpDrafter();
+    if (!this.featBuf) this.featBuf = this.buf('activation', { label: 'eagle-features', size: PREFILL_GEMV_COLS * H * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+  }
+
+  /** The MTP head's own KV cache and per-column scratch (attachMtp and the GGUF MTP layer). */
+  private mtpBuffers(mk: (label: string, size: number, cat: DecoderVramCategory) => GPUBuffer, hotN: number) {
+    const c = this.cfg, H = c.hidden, A: DecoderVramCategory = 'activation', kvB = c.kvHeads * this.maxContext * c.headDim * 2;
+    return {
+      k: mk('mtp.k', kvB, 'kv'), v: mk('mtp.v', kvB, 'kv'),
+      tok: mk('mtp.tok', 64, A), draft: mk('mtp.draft', 64, A), idx: mk('mtp.idx', 64, A),
+      e: mk('mtp.e', PREFILL_GEMV_COLS * H * 4, A), hid: mk('mtp.hid', PREFILL_GEMV_COLS * H * 4, A), fuse: mk('mtp.fuse', PREFILL_GEMV_COLS * 2 * H * (this.hasF16 ? 2 : 4), A),
+      z: mk('mtp.z', PREFILL_GEMV_COLS * H * 4, A), logits: mk('mtp.logits', hotN * 4, A),
+      promptH: mk('mtp.promptH', this.maxCols * H * 4, A), promptTok: mk('mtp.promptTok', this.maxContext * 4, A), boundH: mk('mtp.boundH', H * 4, A),
+    };
+  }
+
+  /** The MTP draft head over x16 (one column) into mtp.logits: the attachMtp() hot head, or the GGUF layer's tied table (whole or its prefix). */
+  private encodeMtpDraftHead(pass: GPUComputePassEncoder | null) {
+    const m = this.mtp!, gg = m.gguf, H = this.cfg.hidden;
+    if (!gg) this.gemv(pass, 'head', 'store', m.hot, { buffer: this.bufs.x16 }, { buffer: m.logits }, m.hotN, H, 1);
+    else if (gg.head === 'full') this.headGemv(pass, m.logits, 1);
+    else this.gemvGgml(pass, gg.head, 'store', { buffer: this.bufs.x16 }, { buffer: m.logits }, m.hotN, H, 1, false);
   }
 
   /** Rotate the T rows of K activations of `x` into the `xrot` scratch (sign vector, GDN head permutation, blockwise Walsh-Hadamard) for a folded weight. */
@@ -2675,6 +2812,7 @@ export class Qwen3Engine {
   async attachMtp(source: string | ArrayBuffer | Uint8Array, hotN = MTP_DEFAULT_HOT): Promise<{ fileBytes: number; weightBytes: number; vramBytes: number; hotN: number }> {
     if (!this.hy) throw Error('mtp: the native MTP head drafts for hybrid (Qwen3.5) models only');
     if (this.generating) throw Error('mtp: attachMtp() cannot run while generate() is active');
+    if (this.ggml.size) throw Error('mtp: attachMtp() takes a g32 head file; a GGUF engine drafts with the MTP layer of its own file (loadGguf, ggufMtp)');
     const d = this.device, c = this.cfg, H = c.hidden, qd = c.heads * c.headDim;
     let bytes: Uint8Array;
     if (typeof source === 'string') {
@@ -2714,17 +2852,10 @@ export class Qwen3Engine {
       }
       pass.end(); d.queue.submit([enc.finish()]); this.uniUsed = 0;
     }
-    const kvB = c.kvHeads * this.maxContext * c.headDim * 2;
-    const A: DecoderVramCategory = 'activation';
     this.mtp = {
       fc: pair('mtp.fc'), qkv: pair('mtp.qkv'), o: pair('mtp.o'), gateUp: pair('mtp.gate_up'), down: pair('mtp.down'),
       inNorm: up('mtp.input_norm'), postNorm: up('mtp.post_norm'), qkNorm, norm: up('mtp.norm'), ne: up('mtp.ne'), nh: up('mtp.nh'),
-      hot: [hotQ, hotS], hotRows, hotN,
-      k: mk('mtp.k', kvB, 'kv'), v: mk('mtp.v', kvB, 'kv'),
-      tok: mk('mtp.tok', 64, A), draft: mk('mtp.draft', 64, A), idx: mk('mtp.idx', 64, A),
-      e: mk('mtp.e', PREFILL_GEMV_COLS * H * 4, A), hid: mk('mtp.hid', PREFILL_GEMV_COLS * H * 4, A), fuse: mk('mtp.fuse', PREFILL_GEMV_COLS * 2 * H * (this.hasF16 ? 2 : 4), A),
-      z: mk('mtp.z', PREFILL_GEMV_COLS * H * 4, A), logits: mk('mtp.logits', hotN * 4, A),
-      promptH: mk('mtp.promptH', this.maxCols * H * 4, A), promptTok: mk('mtp.promptTok', this.maxContext * 4, A), boundH: mk('mtp.boundH', H * 4, A),
+      hot: [hotQ, hotS], hotRows, hotN, ...this.mtpBuffers(mk, hotN),
       owned, weightBytes: 0, fileBytes: bytes.byteLength,
     };
     this.mtp.weightBytes = weightBytes;
@@ -2741,13 +2872,20 @@ export class Qwen3Engine {
     for (const s of this.mtpSnaps.values()) { s.kv.destroy(); s.h.destroy(); this.vram.sub('prefix', s.bytes); }
     this.mtpSnaps.clear();
     if (this.mtp) for (const o of this.mtp.owned) { o.b.destroy(); this.vram.sub(o.cat, o.size); }
+    if (this.mtp?.gguf) for (const b of this.mtp.gguf.keys) { this.ggml.delete(b); this.vram.sub('weight', b.size); b.destroy(); }
     this.mtp = null; this.mtpDrafter = null; this.mtpChain = null; this.mtpFill = null;
     this.mtpTrack.invalidate();
   }
 
+  /**
+   * Wave 2B: drafts per round of a request with drafter 'mtp' and no `draft`, for a GGUF MTP layer (null otherwise: an attachMtp() head keeps
+   * needing an explicit draft). GGUF_MTP_DRAFT, the K the in-page A/B on Ternary-Bonsai-2-4B found never slower than plain on any category.
+   */
+  get mtpDefaultDraft(): number | null { return this.mtp?.gguf ? GGUF_MTP_DRAFT : null; }
+
   /** The attached MTP head: hot head rows and bytes (null when none is attached). */
-  get mtpHead(): { hotN: number; fileBytes: number; weightBytes: number } | null {
-    return this.mtp ? { hotN: this.mtp.hotN, fileBytes: this.mtp.fileBytes, weightBytes: this.mtp.weightBytes } : null;
+  get mtpHead(): { hotN: number; fileBytes: number; weightBytes: number; source: 'gguf' | 'file' } | null {
+    return this.mtp ? { hotN: this.mtp.hotN, fileBytes: this.mtp.fileBytes, weightBytes: this.mtp.weightBytes, source: this.mtp.gguf ? 'gguf' : 'file' } : null;
   }
 
   /** The GPU-resident face of the MTP head: what ensureGres / encodeGresRound call on a drafter (the Wave 14A loop, unchanged). */
@@ -2779,6 +2917,7 @@ export class Qwen3Engine {
    */
   private buildMtpChain(g: GresState) {
     const m = this.mtp!, c = this.cfg, B = this.bufs, H = c.hidden, qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), K = g.K, CS = K + 1;
+    const pickOnly = !!m.gguf;
     const nSlots = CS + 1 + 2 * (K - 1), W = 64;
     const dyn = this.buf('activation', { label: 'mtp-dyn-uniforms', size: nSlots * 256, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
     g.owned.push({ b: dyn, size: nSlots * 256 });
@@ -2795,29 +2934,34 @@ export class Qwen3Engine {
     const prol = this.pipe('a256-prologue', () => attn256PrologueWgsl(false, this.hasF16));
     const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4, this.reduce, this.hasF16)), mrg = this.pipe('a256-merge', () => attn256MergeWgsl(this.hasF16));
     const layer = (C: number, tok: GPUBufferBinding, hid: GPUBufferBinding, proSlot: number, attSlot0: number, pick: boolean, draftSlot: number) => {
-      this.dispatch(null, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
+      this.encodeEmbed(null, tok.buffer, m.e, C);
       const fu = new ArrayBuffer(16); { const uu = new Uint32Array(fu), ff = new Float32Array(fu); uu[0] = H; uu[1] = C; ff[2] = c.eps; }
       this.dispatch(null, this.pipe('mtp-fuse', () => mtpFuseWgsl(this.hasF16)), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
       this.gemv(null, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
       this.castNorm(null, { buffer: m.z }, H, C, m.inNorm);
       this.gemv(null, 'qkv', 'store', m.qkv, { buffer: B.x16 }, { buffer: B.proj }, qkvRows, H, C);
       this.dispatch(null, prol, [B.proj, B.q, B.gate, m.k, m.v, this.rope, m.qkNorm, slot(proSlot)], [c.heads + 2 * c.kvHeads, C, 1]);
-      for (let t = 0; t < C; t++) {
+      // Wave 2B (GGUF MTP layer): the sync pass runs attention, o and the MLP for the kept column alone (mtpPickColWgsl moves it to column 0,
+      // mtpPosWgsl puts its row pos - 1 in slot attSlot0); the other columns only needed the K / V rows the prologue just stored.
+      const one = pick && pickOnly, CA = one ? 1 : C, zz: GPUBufferBinding = { buffer: one ? zLast : m.z };
+      if (one) this.dispatch(null, this.pipe(`mtp-pickcol-h${H}-q${qd}`, () => mtpPickColWgsl(H, qd, SPEC.FEAT)), [g.spec, m.z, zLast, B.q, B.gate], [Math.ceil(Math.max(H, qd) / 256), 1, 1]);
+      for (let t = 0; t < CA; t++) {
         const grid: [number, number, number] = [this.maxChunks, c.kvHeads, 1];
         g.attnGrids.push(grid);
         this.dispatch(null, dec, [{ buffer: B.q, offset: t * qd * 4, size: qd * 4 }, m.k, m.v, B.part, slot(attSlot0 + t)], grid);
         this.dispatch(null, mrg, [B.part, { buffer: B.gate, offset: t * qd * 4, size: qd * 4 }, { buffer: B.a16, offset: t * qd * actB, size: qd * actB }, slot(attSlot0 + t)], [c.heads, 1, 1]);
       }
-      this.gemv(null, 'o', 'add', m.o, { buffer: B.a16 }, { buffer: m.z }, H, qd, C);
-      this.castNorm(null, { buffer: m.z }, H, C, m.postNorm);
-      this.gemv(null, 'gateUp', 'swiglu', m.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, H, C, true);
-      this.gemv(null, 'down', 'add', m.down, { buffer: B.h16 }, { buffer: m.z }, H, c.intermediate, C);
-      if (pick) {
+      this.gemv(null, 'o', 'add', m.o, { buffer: B.a16 }, zz, H, qd, CA);
+      this.castNorm(null, zz, H, CA, m.postNorm);
+      this.gemv(null, 'gateUp', 'swiglu', m.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, H, CA, true);
+      this.gemv(null, 'down', 'add', m.down, { buffer: B.h16 }, zz, H, c.intermediate, CA);
+      if (one) this.castNorm(null, { buffer: zLast }, H, 1, m.norm);
+      else if (pick) {
         this.dispatch(null, this.pipe(`mtp-pick-h${H}`, () => mtpPickWgsl(H, SPEC.FEAT)), [g.spec, m.z, zLast], [Math.ceil(H / 256), 1, 1]);
         this.castNorm(null, { buffer: zLast }, H, 1, m.norm);
       } else this.castNorm(null, { buffer: m.z, offset: 0, size: H * 4 }, H, 1, m.norm);
       this.dispatch(null, this.featPipe(), [B.x16, m.hid, this.uniform(new Uint32Array([H / 2, 0, 0, 0]).buffer)], [Math.ceil(H / 2 / 64), 1, 1]);
-      this.gemv(null, 'head', 'store', m.hot, { buffer: B.x16 }, { buffer: m.logits }, m.hotN, H, 1);
+      this.encodeMtpDraftHead(null);
       const parts = Math.ceil(m.hotN / (256 * ARGMAX_PER));
       const au = this.uniform(new Uint32Array([m.hotN, 1, m.hotN, parts]).buffer);
       this.dispatch(null, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [m.logits, B.argPart, au], [parts, 1, 1]);
@@ -2827,7 +2971,7 @@ export class Qwen3Engine {
     const saved = this.rec;
     this.rec = [];
     try {
-      this.dispatch(null, this.pipe(`mtp-pos-k${K}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT)), [g.spec, dyn], [1, 1, 1]);
+      this.dispatch(null, this.pipe(`mtp-pos-k${K}${pickOnly ? '-p1' : ''}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT, pickOnly)), [g.spec, dyn], [1, 1, 1]);
       // Sync pass: tokens = the last verify's argmaxes (B.ids), hiddens = its final-norm rows (featBuf); only the first k = FEAT + 1 columns are real.
       layer(CS, { buffer: B.ids }, { buffer: this.featBuf! }, 0, 1, true, 0);
       const syncOps = this.rec.length;
@@ -2857,7 +3001,7 @@ export class Qwen3Engine {
    */
   private encodeMtpLayer(pass: GPUComputePassEncoder, C: number, p0: number, hid: GPUBufferBinding) {
     const m = this.mtp!, c = this.cfg, B = this.bufs, H = c.hidden, qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads);
-    this.dispatch(pass, this.pipe('embed', () => EMBED_WGSL), [this.embed[0], this.embed[1], m.tok, m.e, this.uniform(new Uint32Array([H, C, 0, 0]).buffer)], [Math.ceil((C * H) / 4 / 64), 1, 1]);
+    this.encodeEmbed(pass, m.tok, m.e, C);
     const fu = new ArrayBuffer(16); { const u = new Uint32Array(fu), f = new Float32Array(fu); u[0] = H; u[1] = C; f[2] = c.eps; }
     this.dispatch(pass, this.pipe('mtp-fuse', () => mtpFuseWgsl(this.hasF16)), [m.e, hid, m.ne, m.nh, m.fuse, this.uniform(fu)], [C, 2, 1]);
     this.gemv(pass, 'qkv', 'store', m.fc, { buffer: m.fuse }, { buffer: m.z }, H, 2 * H, C);
@@ -3411,7 +3555,11 @@ export class Qwen3Engine {
     const hyNoDraft = this.hy && (maskOn || tp !== null || prune !== null || (o.repetitionPenalty ?? 1) > 1);
     // Prompt lookup (no drafter, or 'lookup') verifies up to verifyCols - 1 drafts (15 on a ternary GGUF on the fast tier); the neural drafters keep 7.
     const lookupOnly = o.drafter === undefined || o.drafter === 'lookup';
-    let draft = hyNoDraft ? 0 : Math.min((lookupOnly ? this.verifyCols : PREFILL_GEMV_COLS) - 1, o.draft ?? this.opts.draft ?? 0);
+    // Wave 2B: drafter 'mtp' with no draft count on a GGUF MTP layer drafts mtpDefaultDraft tokens a round, unless the engine was loaded with a
+    // draft count above 0 (loadGguf's own default is draft 0, drafting off, which a request naming drafter 'mtp' overrides).
+    const mtpK = o.drafter === 'mtp' && !((this.opts.draft ?? 0) > 0) ? this.mtpDefaultDraft : null;
+    const draftAsked = o.draft ?? mtpK ?? this.opts.draft ?? 0;
+    let draft = hyNoDraft ? 0 : Math.min((lookupOnly ? this.verifyCols : PREFILL_GEMV_COLS) - 1, draftAsked);
     // Wave 2A: no request reports the previous request's drafting statistics (Fable W5); a drafting loop below sets them again.
     this.lastStats = null;
     // Wave 2A: a GGUF engine prices its verify passes on its own layers once, and runs draft > 0 as plain decoding when a 2-column pass costs more than
@@ -3419,6 +3567,19 @@ export class Qwen3Engine {
     if (draft > 0 && lookupOnly && this.ggml.size) {
       const cal = await this.calibrateVerify();
       if (cal.gated) draft = 0;
+    }
+    // Wave 2B: a GGUF MTP layer drafts only where the word-fold multi-column verify kernels run (verifyCols 16: fast tier, ternary 2-bit trunk, also at the
+    // WebGPU floor). Anywhere else (the portable tiers, other weight types) drafter 'mtp' decodes plain (lastMtpGated): in development runs calibrateVerify
+    // priced a 2-column verify on portable-wg-f16 at about 1.5 plain steps, about break-even for K = 1, and single runs went both ways. On the word-fold path the acceptance gate
+    // (GGUF_MTP_MIN_ACC) turns drafting off for an adapter whose drafts stop landing.
+    this.lastMtpGated = false;
+    const mtpGateKey = `${this.activeLora ?? ''}|${Math.min(draft, 4)}`;
+    if (draft > 0 && o.drafter === 'mtp' && this.mtp?.gguf) {
+      const g = this.mtpAccGate.get(mtpGateKey);
+      if (this.verifyCols <= PREFILL_GEMV_COLS) { draft = 0; this.lastMtpGated = true; }
+      else if (g && g.rate < (this.opts.ggufMtpMinAcc ?? GGUF_MTP_MIN_ACC)) {
+        if (g.gated < GGUF_MTP_REPROBE) { g.gated++; draft = 0; this.lastMtpGated = true; } else g.gated = 0;
+      }
     }
     const promptIds = openToks.length ? ids.concat(openToks) : ids;
     // Native MTP drafting (drafter 'mtp', needs attachMtp): always GPU-resident, on the same Wave 14A loop as EAGL1.
@@ -3683,6 +3844,10 @@ export class Qwen3Engine {
           return;
         } finally {
           this.featOn = false;
+          if (useMtp && this.mtp?.gguf && st.eagleDrafted >= GGUF_MTP_GATE_MIN_DRAFTS) {
+            const g = this.mtpAccGate.get(mtpGateKey);
+            if (g) g.rate = st.eagleAccepted / st.eagleDrafted; else this.mtpAccGate.set(mtpGateKey, { rate: st.eagleAccepted / st.eagleDrafted, gated: 0 });
+          }
         }
       }
       if (draft > 0) {

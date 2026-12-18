@@ -90,10 +90,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
  * sync pass covers MTP rows pos - k .. pos - k + K (columns past k - 1 are scratch that later writes overwrite before any read), and chain step s
  * (1..K-1) sits at row pos + s - 1. Slots: 0 sync prologue, 1..K+1 sync column attention, then (prologue, attention) per chain step.
  */
-export function mtpPosWgsl(K: number, posWord: number, featWord: number): string {
+export function mtpPosWgsl(K: number, posWord: number, featWord: number, pickOnly = false): string {
   const CS = K + 1, W = 64;
   let chain = '';
   for (let s = 1; s < K; s++) chain += `  dyn[${(CS + 2 * s - 1) * W + 2}u] = pos + ${s - 1}u;\n  dyn[${(CS + 2 * s) * W + 2}u] = pos + ${s - 1}u;\n`;
+  // pickOnly (Wave 2B, the GGUF MTP layer): the sync pass attends for the kept column alone, at row p0 + feat = pos - 1, through slot 1.
+  const att = pickOnly ? `  dyn[${W + 2}u] = pos - 1u;` : `  for (var t = 0u; t < ${CS}u; t = t + 1u) { dyn[(1u + t) * ${W}u + 2u] = p0 + t; }`;
   return /* wgsl */ `
 @group(0) @binding(0) var<storage, read> st: array<u32>;
 @group(0) @binding(1) var<storage, read_write> dyn: array<u32>;
@@ -102,7 +104,29 @@ fn main() {
   let pos = st[${posWord}u];
   let p0 = pos - (st[${featWord}u] + 1u);
   dyn[2u] = p0;
-  for (var t = 0u; t < ${CS}u; t = t + 1u) { dyn[(1u + t) * ${W}u + 2u] = p0 + t; }
+${att}
 ${chain}}
+`;
+}
+
+/**
+ * Wave 2B, the GGUF MTP sync pass: only the last kept column (st[feat]) needs the layer's attention, o and MLP (the others only store their K / V
+ * rows), so its rows move to column 0 and those run on one column: out = z row feat; q and gate row feat are copied to row 0 in place (element i
+ * reads index feat * qd + i and writes index i, never another thread's source). Grid ceil(max(H, qd) / 256).
+ */
+export function mtpPickColWgsl(H: number, qd: number, featWord: number): string {
+  return /* wgsl */ `
+@group(0) @binding(0) var<storage, read> st: array<u32>;
+@group(0) @binding(1) var<storage, read> z: array<f32>;
+@group(0) @binding(2) var<storage, read_write> o: array<f32>;
+@group(0) @binding(3) var<storage, read_write> q: array<f32>;
+@group(0) @binding(4) var<storage, read_write> gate: array<f32>;
+@compute @workgroup_size(256)
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  let i = gid.x;
+  let f = st[${featWord}u];
+  if (i < ${H}u) { o[i] = z[f * ${H}u + i]; }
+  if (i < ${qd}u) { q[i] = q[f * ${qd}u + i]; gate[i] = gate[f * ${qd}u + i]; }
+}
 `;
 }

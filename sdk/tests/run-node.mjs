@@ -44,6 +44,7 @@ const AJV_FREE = new Set([
   'device-floor',
   'lora-fused',
   'wave2a-hmagic',
+  'gguf-mtp-bonsai4b',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

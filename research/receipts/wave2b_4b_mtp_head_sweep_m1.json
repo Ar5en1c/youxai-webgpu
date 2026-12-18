@@ -1,0 +1,3402 @@
+{
+ "about": "Wave 2B head size sweep: Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf, Apple M1, Chrome 159, one engine per ggufMtpHot value (16,384, 32,768, 65,536 and the full 248,320 rows), the 12 prompt suite of scripts/bench-wave2b-mtp-chrome.mjs at K = 1, 2, 3 and 4, 128 new tokens, every run SHA-256 checked against plain greedy (exact). Run with a development harness on the final drafting path, before the Wave 2B gates existed.",
+ "byHot": {
+  "16384": {
+   "head": {
+    "hotN": 16384,
+    "fileBytes": 128176128,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.7671232876712328,
+       "tau": 1.7534246575342465,
+       "passes": 73,
+       "accepted": 56,
+       "drafted": 73,
+       "kHist": [
+        0,
+        17,
+        56
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.1290322580645162,
+       "tau": 2.064516129032258,
+       "passes": 62,
+       "accepted": 70,
+       "drafted": 124,
+       "kHist": [
+        0,
+        20,
+        14,
+        28
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.4528301886792452,
+       "tau": 2.4150943396226414,
+       "passes": 53,
+       "accepted": 77,
+       "drafted": 159,
+       "kHist": [
+        0,
+        16,
+        14,
+        6,
+        17
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.5,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 78,
+       "drafted": 208,
+       "kHist": [
+        0,
+        19,
+        11,
+        6,
+        9,
+        7
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "code-ts",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.7432432432432432,
+       "tau": 1.7297297297297298,
+       "passes": 74,
+       "accepted": 55,
+       "drafted": 74,
+       "kHist": [
+        0,
+        19,
+        55
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.1864406779661016,
+       "tau": 2.169491525423729,
+       "passes": 59,
+       "accepted": 70,
+       "drafted": 118,
+       "kHist": [
+        0,
+        16,
+        16,
+        27
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.3888888888888888,
+       "tau": 2.3703703703703702,
+       "passes": 54,
+       "accepted": 75,
+       "drafted": 162,
+       "kHist": [
+        0,
+        16,
+        14,
+        11,
+        13
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.5,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 78,
+       "drafted": 208,
+       "kHist": [
+        0,
+        17,
+        11,
+        12,
+        5,
+        7
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-resume",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.855072463768116,
+       "tau": 1.855072463768116,
+       "passes": 69,
+       "accepted": 59,
+       "drafted": 69,
+       "kHist": [
+        0,
+        10,
+        59
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.5098039215686274,
+       "tau": 2.5098039215686274,
+       "passes": 51,
+       "accepted": 77,
+       "drafted": 102,
+       "kHist": [
+        0,
+        10,
+        5,
+        36
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.1219512195121952,
+       "tau": 3.1219512195121952,
+       "passes": 41,
+       "accepted": 87,
+       "drafted": 123,
+       "kHist": [
+        0,
+        7,
+        4,
+        7,
+        23
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.5135135135135136,
+       "tau": 3.4594594594594597,
+       "passes": 37,
+       "accepted": 93,
+       "drafted": 148,
+       "kHist": [
+        0,
+        9,
+        2,
+        4,
+        5,
+        17
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-job",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.9482758620689655,
+       "tau": 1.9655172413793103,
+       "passes": 58,
+       "accepted": 55,
+       "drafted": 58,
+       "kHist": [
+        0,
+        3,
+        55
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "2": {
+       "accPerPass": 1.6904761904761905,
+       "tau": 2.7142857142857144,
+       "passes": 42,
+       "accepted": 71,
+       "drafted": 84,
+       "kHist": [
+        0,
+        3,
+        7,
+        32
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "3": {
+       "accPerPass": 2.4242424242424243,
+       "tau": 3.4545454545454546,
+       "passes": 33,
+       "accepted": 80,
+       "drafted": 99,
+       "kHist": [
+        0,
+        3,
+        4,
+        2,
+        24
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "4": {
+       "accPerPass": 2.896551724137931,
+       "tau": 3.9310344827586206,
+       "passes": 29,
+       "accepted": 84,
+       "drafted": 116,
+       "kHist": [
+        0,
+        3,
+        1,
+        7,
+        3,
+        15
+       ],
+       "exact": true,
+       "n": 114
+      }
+     }
+    },
+    {
+     "name": "apply-form",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.803921568627451,
+       "tau": 1.8235294117647058,
+       "passes": 51,
+       "accepted": 41,
+       "drafted": 51,
+       "kHist": [
+        0,
+        10,
+        41
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "2": {
+       "accPerPass": 1.4210526315789473,
+       "tau": 2.4473684210526314,
+       "passes": 38,
+       "accepted": 54,
+       "drafted": 76,
+       "kHist": [
+        0,
+        7,
+        8,
+        23
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "3": {
+       "accPerPass": 1.967741935483871,
+       "tau": 3,
+       "passes": 31,
+       "accepted": 61,
+       "drafted": 93,
+       "kHist": [
+        0,
+        3,
+        7,
+        9,
+        12
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "4": {
+       "accPerPass": 2.066666666666667,
+       "tau": 3.1,
+       "passes": 30,
+       "accepted": 62,
+       "drafted": 120,
+       "kHist": [
+        0,
+        4,
+        8,
+        7,
+        4,
+        7
+       ],
+       "exact": true,
+       "n": 93
+      }
+     }
+    },
+    {
+     "name": "apply-cover",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.6710526315789473,
+       "tau": 1.6842105263157894,
+       "passes": 76,
+       "accepted": 51,
+       "drafted": 76,
+       "kHist": [
+        0,
+        25,
+        51
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.098360655737705,
+       "tau": 2.098360655737705,
+       "passes": 61,
+       "accepted": 67,
+       "drafted": 122,
+       "kHist": [
+        0,
+        19,
+        17,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.2456140350877194,
+       "tau": 2.245614035087719,
+       "passes": 57,
+       "accepted": 71,
+       "drafted": 171,
+       "kHist": [
+        0,
+        17,
+        17,
+        15,
+        8
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.2857142857142858,
+       "tau": 2.2857142857142856,
+       "passes": 56,
+       "accepted": 72,
+       "drafted": 224,
+       "kHist": [
+        0,
+        18,
+        15,
+        15,
+        5,
+        3
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "rag-quote",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.7543859649122807,
+       "tau": 1.7719298245614035,
+       "passes": 57,
+       "accepted": 43,
+       "drafted": 57,
+       "kHist": [
+        0,
+        14,
+        43
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "2": {
+       "accPerPass": 1.3255813953488371,
+       "tau": 2.3488372093023258,
+       "passes": 43,
+       "accepted": 57,
+       "drafted": 86,
+       "kHist": [
+        0,
+        11,
+        7,
+        25
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "3": {
+       "accPerPass": 1.7777777777777777,
+       "tau": 2.8055555555555554,
+       "passes": 36,
+       "accepted": 64,
+       "drafted": 108,
+       "kHist": [
+        0,
+        9,
+        6,
+        5,
+        16
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "4": {
+       "accPerPass": 2.125,
+       "tau": 3.15625,
+       "passes": 32,
+       "accepted": 68,
+       "drafted": 128,
+       "kHist": [
+        0,
+        9,
+        4,
+        6,
+        0,
+        13
+       ],
+       "exact": true,
+       "n": 101
+      }
+     }
+    },
+    {
+     "name": "rag-job",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.6976744186046512,
+       "tau": 1.7209302325581395,
+       "passes": 43,
+       "accepted": 30,
+       "drafted": 43,
+       "kHist": [
+        0,
+        13,
+        30
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "2": {
+       "accPerPass": 1.2121212121212122,
+       "tau": 2.242424242424242,
+       "passes": 33,
+       "accepted": 40,
+       "drafted": 66,
+       "kHist": [
+        0,
+        9,
+        8,
+        16
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "3": {
+       "accPerPass": 1.6071428571428572,
+       "tau": 2.642857142857143,
+       "passes": 28,
+       "accepted": 45,
+       "drafted": 84,
+       "kHist": [
+        0,
+        9,
+        5,
+        2,
+        12
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "4": {
+       "accPerPass": 1.92,
+       "tau": 2.96,
+       "passes": 25,
+       "accepted": 48,
+       "drafted": 100,
+       "kHist": [
+        0,
+        7,
+        5,
+        2,
+        5,
+        6
+       ],
+       "exact": true,
+       "n": 74
+      }
+     }
+    },
+    {
+     "name": "prose-tech",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.6623376623376623,
+       "tau": 1.6623376623376624,
+       "passes": 77,
+       "accepted": 51,
+       "drafted": 77,
+       "kHist": [
+        0,
+        26,
+        51
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.015625,
+       "tau": 2,
+       "passes": 64,
+       "accepted": 65,
+       "drafted": 128,
+       "kHist": [
+        0,
+        24,
+        15,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.1311475409836065,
+       "tau": 2.098360655737705,
+       "passes": 61,
+       "accepted": 69,
+       "drafted": 183,
+       "kHist": [
+        0,
+        23,
+        16,
+        13,
+        9
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.2413793103448276,
+       "tau": 2.206896551724138,
+       "passes": 58,
+       "accepted": 72,
+       "drafted": 232,
+       "kHist": [
+        0,
+        21,
+        15,
+        13,
+        5,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "prose-story",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.6621621621621622,
+       "tau": 1.6756756756756757,
+       "passes": 74,
+       "accepted": 49,
+       "drafted": 74,
+       "kHist": [
+        0,
+        25,
+        49
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "2": {
+       "accPerPass": 0.9523809523809523,
+       "tau": 1.9682539682539681,
+       "passes": 63,
+       "accepted": 60,
+       "drafted": 126,
+       "kHist": [
+        0,
+        20,
+        26,
+        17
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "3": {
+       "accPerPass": 1.05,
+       "tau": 2.066666666666667,
+       "passes": 60,
+       "accepted": 63,
+       "drafted": 180,
+       "kHist": [
+        0,
+        21,
+        22,
+        10,
+        7
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "4": {
+       "accPerPass": 1.1206896551724137,
+       "tau": 2.1379310344827585,
+       "passes": 58,
+       "accepted": 65,
+       "drafted": 232,
+       "kHist": [
+        0,
+        19,
+        22,
+        10,
+        5,
+        2
+       ],
+       "exact": true,
+       "n": 124
+      }
+     }
+    },
+    {
+     "name": "math-word",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.7916666666666666,
+       "tau": 1.7777777777777777,
+       "passes": 72,
+       "accepted": 57,
+       "drafted": 72,
+       "kHist": [
+        0,
+        15,
+        57
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.4615384615384615,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 76,
+       "drafted": 104,
+       "kHist": [
+        0,
+        10,
+        8,
+        34
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.9333333333333333,
+       "tau": 2.8444444444444446,
+       "passes": 45,
+       "accepted": 87,
+       "drafted": 135,
+       "kHist": [
+        0,
+        12,
+        4,
+        4,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.4,
+       "tau": 3.2,
+       "passes": 40,
+       "accepted": 96,
+       "drafted": 160,
+       "kHist": [
+        0,
+        8,
+        6,
+        2,
+        10,
+        14
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "math-algebra",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.7916666666666666,
+       "tau": 1.7777777777777777,
+       "passes": 72,
+       "accepted": 57,
+       "drafted": 72,
+       "kHist": [
+        0,
+        15,
+        57
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.4615384615384615,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 76,
+       "drafted": 104,
+       "kHist": [
+        0,
+        7,
+        14,
+        31
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.8043478260869565,
+       "tau": 2.782608695652174,
+       "passes": 46,
+       "accepted": 83,
+       "drafted": 138,
+       "kHist": [
+        0,
+        8,
+        10,
+        11,
+        17
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.142857142857143,
+       "tau": 3.0476190476190474,
+       "passes": 42,
+       "accepted": 90,
+       "drafted": 168,
+       "kHist": [
+        0,
+        5,
+        11,
+        12,
+        1,
+        13
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    }
+   ],
+   "errs": {
+    "lostReason": null,
+    "errors": []
+   }
+  },
+  "32768": {
+   "head": {
+    "hotN": 32768,
+    "fileBytes": 128176128,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.8428571428571429,
+       "tau": 1.8285714285714285,
+       "passes": 70,
+       "accepted": 59,
+       "drafted": 70,
+       "kHist": [
+        0,
+        11,
+        59
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.4339622641509433,
+       "tau": 2.4150943396226414,
+       "passes": 53,
+       "accepted": 76,
+       "drafted": 106,
+       "kHist": [
+        0,
+        8,
+        14,
+        31
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.0952380952380953,
+       "tau": 3.0476190476190474,
+       "passes": 42,
+       "accepted": 88,
+       "drafted": 126,
+       "kHist": [
+        0,
+        5,
+        7,
+        9,
+        21
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.175,
+       "tau": 3.2,
+       "passes": 40,
+       "accepted": 87,
+       "drafted": 160,
+       "kHist": [
+        0,
+        6,
+        9,
+        8,
+        6,
+        11
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "code-ts",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.7432432432432432,
+       "tau": 1.7297297297297298,
+       "passes": 74,
+       "accepted": 55,
+       "drafted": 74,
+       "kHist": [
+        0,
+        19,
+        55
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.263157894736842,
+       "tau": 2.245614035087719,
+       "passes": 57,
+       "accepted": 72,
+       "drafted": 114,
+       "kHist": [
+        0,
+        14,
+        14,
+        29
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.4807692307692308,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 77,
+       "drafted": 156,
+       "kHist": [
+        0,
+        14,
+        13,
+        11,
+        14
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.5294117647058822,
+       "tau": 2.5098039215686274,
+       "passes": 51,
+       "accepted": 78,
+       "drafted": 204,
+       "kHist": [
+        0,
+        16,
+        10,
+        12,
+        8,
+        5
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-resume",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.9253731343283582,
+       "tau": 1.9104477611940298,
+       "passes": 67,
+       "accepted": 62,
+       "drafted": 67,
+       "kHist": [
+        0,
+        5,
+        62
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.7446808510638299,
+       "tau": 2.723404255319149,
+       "passes": 47,
+       "accepted": 82,
+       "drafted": 94,
+       "kHist": [
+        0,
+        4,
+        4,
+        39
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.4864864864864864,
+       "tau": 3.4594594594594597,
+       "passes": 37,
+       "accepted": 92,
+       "drafted": 111,
+       "kHist": [
+        0,
+        3,
+        3,
+        4,
+        27
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 3.193548387096774,
+       "tau": 4.129032258064516,
+       "passes": 31,
+       "accepted": 99,
+       "drafted": 124,
+       "kHist": [
+        0,
+        3,
+        1,
+        2,
+        6,
+        19
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-job",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.9482758620689655,
+       "tau": 1.9655172413793103,
+       "passes": 58,
+       "accepted": 55,
+       "drafted": 58,
+       "kHist": [
+        0,
+        3,
+        55
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "2": {
+       "accPerPass": 1.7560975609756098,
+       "tau": 2.7804878048780486,
+       "passes": 41,
+       "accepted": 72,
+       "drafted": 82,
+       "kHist": [
+        0,
+        2,
+        6,
+        33
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "3": {
+       "accPerPass": 2.4242424242424243,
+       "tau": 3.4545454545454546,
+       "passes": 33,
+       "accepted": 80,
+       "drafted": 99,
+       "kHist": [
+        0,
+        3,
+        4,
+        2,
+        24
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "4": {
+       "accPerPass": 3.0357142857142856,
+       "tau": 4.071428571428571,
+       "passes": 28,
+       "accepted": 85,
+       "drafted": 112,
+       "kHist": [
+        0,
+        1,
+        1,
+        7,
+        6,
+        13
+       ],
+       "exact": true,
+       "n": 114
+      }
+     }
+    },
+    {
+     "name": "apply-form",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.9166666666666666,
+       "tau": 1.9375,
+       "passes": 48,
+       "accepted": 44,
+       "drafted": 48,
+       "kHist": [
+        0,
+        4,
+        44
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "2": {
+       "accPerPass": 1.7878787878787878,
+       "tau": 2.8181818181818183,
+       "passes": 33,
+       "accepted": 59,
+       "drafted": 66,
+       "kHist": [
+        0,
+        2,
+        3,
+        28
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "3": {
+       "accPerPass": 2.4074074074074074,
+       "tau": 3.4444444444444446,
+       "passes": 27,
+       "accepted": 65,
+       "drafted": 81,
+       "kHist": [
+        0,
+        1,
+        4,
+        5,
+        17
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "4": {
+       "accPerPass": 2.68,
+       "tau": 3.72,
+       "passes": 25,
+       "accepted": 67,
+       "drafted": 100,
+       "kHist": [
+        0,
+        1,
+        6,
+        4,
+        3,
+        11
+       ],
+       "exact": true,
+       "n": 93
+      }
+     }
+    },
+    {
+     "name": "apply-cover",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.7297297297297297,
+       "tau": 1.7297297297297298,
+       "passes": 74,
+       "accepted": 54,
+       "drafted": 74,
+       "kHist": [
+        0,
+        20,
+        54
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.098360655737705,
+       "tau": 2.098360655737705,
+       "passes": 61,
+       "accepted": 67,
+       "drafted": 122,
+       "kHist": [
+        0,
+        18,
+        19,
+        24
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.2456140350877194,
+       "tau": 2.245614035087719,
+       "passes": 57,
+       "accepted": 71,
+       "drafted": 171,
+       "kHist": [
+        0,
+        16,
+        19,
+        14,
+        8
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.2857142857142858,
+       "tau": 2.2857142857142856,
+       "passes": 56,
+       "accepted": 72,
+       "drafted": 224,
+       "kHist": [
+        0,
+        18,
+        16,
+        14,
+        4,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "rag-quote",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.8867924528301887,
+       "tau": 1.9056603773584906,
+       "passes": 53,
+       "accepted": 47,
+       "drafted": 53,
+       "kHist": [
+        0,
+        6,
+        47
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "2": {
+       "accPerPass": 1.5,
+       "tau": 2.525,
+       "passes": 40,
+       "accepted": 60,
+       "drafted": 80,
+       "kHist": [
+        0,
+        6,
+        8,
+        26
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "3": {
+       "accPerPass": 2.125,
+       "tau": 3.15625,
+       "passes": 32,
+       "accepted": 68,
+       "drafted": 96,
+       "kHist": [
+        0,
+        4,
+        7,
+        2,
+        19
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "4": {
+       "accPerPass": 2.4482758620689653,
+       "tau": 3.4827586206896552,
+       "passes": 29,
+       "accepted": 71,
+       "drafted": 116,
+       "kHist": [
+        0,
+        5,
+        5,
+        4,
+        2,
+        13
+       ],
+       "exact": true,
+       "n": 101
+      }
+     }
+    },
+    {
+     "name": "rag-job",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.825,
+       "tau": 1.85,
+       "passes": 40,
+       "accepted": 33,
+       "drafted": 40,
+       "kHist": [
+        0,
+        7,
+        33
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "2": {
+       "accPerPass": 1.4333333333333333,
+       "tau": 2.466666666666667,
+       "passes": 30,
+       "accepted": 43,
+       "drafted": 60,
+       "kHist": [
+        0,
+        7,
+        3,
+        20
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "3": {
+       "accPerPass": 2.0416666666666665,
+       "tau": 3.0833333333333335,
+       "passes": 24,
+       "accepted": 49,
+       "drafted": 72,
+       "kHist": [
+        0,
+        4,
+        4,
+        3,
+        13
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "4": {
+       "accPerPass": 2.4761904761904763,
+       "tau": 3.5238095238095237,
+       "passes": 21,
+       "accepted": 52,
+       "drafted": 84,
+       "kHist": [
+        0,
+        3,
+        3,
+        4,
+        3,
+        8
+       ],
+       "exact": true,
+       "n": 74
+      }
+     }
+    },
+    {
+     "name": "prose-tech",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.6842105263157895,
+       "tau": 1.6842105263157894,
+       "passes": 76,
+       "accepted": 52,
+       "drafted": 76,
+       "kHist": [
+        0,
+        24,
+        52
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.0476190476190477,
+       "tau": 2.0317460317460316,
+       "passes": 63,
+       "accepted": 66,
+       "drafted": 126,
+       "kHist": [
+        0,
+        22,
+        16,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.1666666666666667,
+       "tau": 2.1333333333333333,
+       "passes": 60,
+       "accepted": 70,
+       "drafted": 180,
+       "kHist": [
+        0,
+        22,
+        16,
+        12,
+        10
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.2413793103448276,
+       "tau": 2.206896551724138,
+       "passes": 58,
+       "accepted": 72,
+       "drafted": 232,
+       "kHist": [
+        0,
+        21,
+        15,
+        13,
+        5,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "prose-story",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.64,
+       "tau": 1.6533333333333333,
+       "passes": 75,
+       "accepted": 48,
+       "drafted": 75,
+       "kHist": [
+        0,
+        27,
+        48
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "2": {
+       "accPerPass": 1.0163934426229508,
+       "tau": 2.0327868852459017,
+       "passes": 61,
+       "accepted": 62,
+       "drafted": 122,
+       "kHist": [
+        0,
+        18,
+        24,
+        19
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "3": {
+       "accPerPass": 1.05,
+       "tau": 2.066666666666667,
+       "passes": 60,
+       "accepted": 63,
+       "drafted": 180,
+       "kHist": [
+        0,
+        21,
+        22,
+        10,
+        7
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "4": {
+       "accPerPass": 1.1206896551724137,
+       "tau": 2.1379310344827585,
+       "passes": 58,
+       "accepted": 65,
+       "drafted": 232,
+       "kHist": [
+        0,
+        19,
+        22,
+        10,
+        5,
+        2
+       ],
+       "exact": true,
+       "n": 124
+      }
+     }
+    },
+    {
+     "name": "math-word",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.8695652173913043,
+       "tau": 1.855072463768116,
+       "passes": 69,
+       "accepted": 60,
+       "drafted": 69,
+       "kHist": [
+        0,
+        9,
+        60
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.56,
+       "tau": 2.56,
+       "passes": 50,
+       "accepted": 78,
+       "drafted": 100,
+       "kHist": [
+        0,
+        7,
+        8,
+        35
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.0476190476190474,
+       "tau": 3.0476190476190474,
+       "passes": 42,
+       "accepted": 86,
+       "drafted": 126,
+       "kHist": [
+        0,
+        9,
+        4,
+        5,
+        24
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.6666666666666665,
+       "tau": 3.5555555555555554,
+       "passes": 36,
+       "accepted": 96,
+       "drafted": 144,
+       "kHist": [
+        0,
+        7,
+        5,
+        0,
+        5,
+        19
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "math-algebra",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.8169014084507042,
+       "tau": 1.8028169014084507,
+       "passes": 71,
+       "accepted": 58,
+       "drafted": 71,
+       "kHist": [
+        0,
+        13,
+        58
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.5098039215686274,
+       "tau": 2.5098039215686274,
+       "passes": 51,
+       "accepted": 77,
+       "drafted": 102,
+       "kHist": [
+        0,
+        7,
+        11,
+        33
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.8666666666666667,
+       "tau": 2.8444444444444446,
+       "passes": 45,
+       "accepted": 84,
+       "drafted": 135,
+       "kHist": [
+        0,
+        7,
+        9,
+        12,
+        17
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.2195121951219514,
+       "tau": 3.1219512195121952,
+       "passes": 41,
+       "accepted": 91,
+       "drafted": 164,
+       "kHist": [
+        0,
+        4,
+        11,
+        11,
+        2,
+        13
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    }
+   ],
+   "errs": {
+    "lostReason": null,
+    "errors": []
+   }
+  },
+  "65536": {
+   "head": {
+    "hotN": 65536,
+    "fileBytes": 128176128,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.8428571428571429,
+       "tau": 1.8285714285714285,
+       "passes": 70,
+       "accepted": 59,
+       "drafted": 70,
+       "kHist": [
+        0,
+        11,
+        59
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.5294117647058822,
+       "tau": 2.5098039215686274,
+       "passes": 51,
+       "accepted": 78,
+       "drafted": 102,
+       "kHist": [
+        0,
+        5,
+        14,
+        32
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.175,
+       "tau": 3.2,
+       "passes": 40,
+       "accepted": 87,
+       "drafted": 120,
+       "kHist": [
+        0,
+        5,
+        5,
+        8,
+        22
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.2564102564102564,
+       "tau": 3.282051282051282,
+       "passes": 39,
+       "accepted": 88,
+       "drafted": 156,
+       "kHist": [
+        0,
+        7,
+        6,
+        7,
+        8,
+        11
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "code-ts",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.7671232876712328,
+       "tau": 1.7534246575342465,
+       "passes": 73,
+       "accepted": 56,
+       "drafted": 73,
+       "kHist": [
+        0,
+        17,
+        56
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.3035714285714286,
+       "tau": 2.2857142857142856,
+       "passes": 56,
+       "accepted": 73,
+       "drafted": 112,
+       "kHist": [
+        0,
+        13,
+        13,
+        30
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.5294117647058822,
+       "tau": 2.5098039215686274,
+       "passes": 51,
+       "accepted": 78,
+       "drafted": 153,
+       "kHist": [
+        0,
+        12,
+        13,
+        13,
+        13
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.6326530612244898,
+       "tau": 2.6122448979591835,
+       "passes": 49,
+       "accepted": 80,
+       "drafted": 196,
+       "kHist": [
+        0,
+        13,
+        10,
+        14,
+        6,
+        6
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-resume",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.984375,
+       "tau": 2,
+       "passes": 64,
+       "accepted": 63,
+       "drafted": 64,
+       "kHist": [
+        0,
+        1,
+        63
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.8666666666666667,
+       "tau": 2.8444444444444446,
+       "passes": 45,
+       "accepted": 84,
+       "drafted": 90,
+       "kHist": [
+        0,
+        2,
+        2,
+        41
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.764705882352941,
+       "tau": 3.764705882352941,
+       "passes": 34,
+       "accepted": 94,
+       "drafted": 102,
+       "kHist": [
+        0,
+        0,
+        2,
+        4,
+        28
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 3.4482758620689653,
+       "tau": 4.413793103448276,
+       "passes": 29,
+       "accepted": 100,
+       "drafted": 116,
+       "kHist": [
+        0,
+        2,
+        1,
+        0,
+        5,
+        21
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-job",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.9824561403508771,
+       "tau": 2,
+       "passes": 57,
+       "accepted": 56,
+       "drafted": 57,
+       "kHist": [
+        0,
+        1,
+        56
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "2": {
+       "accPerPass": 1.9736842105263157,
+       "tau": 3,
+       "passes": 38,
+       "accepted": 75,
+       "drafted": 76,
+       "kHist": [
+        0,
+        0,
+        1,
+        37
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "3": {
+       "accPerPass": 2.6451612903225805,
+       "tau": 3.6774193548387095,
+       "passes": 31,
+       "accepted": 82,
+       "drafted": 93,
+       "kHist": [
+        0,
+        1,
+        3,
+        2,
+        25
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "4": {
+       "accPerPass": 3.52,
+       "tau": 4.56,
+       "passes": 25,
+       "accepted": 88,
+       "drafted": 100,
+       "kHist": [
+        0,
+        1,
+        0,
+        3,
+        2,
+        19
+       ],
+       "exact": true,
+       "n": 114
+      }
+     }
+    },
+    {
+     "name": "apply-form",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.9166666666666666,
+       "tau": 1.9375,
+       "passes": 48,
+       "accepted": 44,
+       "drafted": 48,
+       "kHist": [
+        0,
+        4,
+        44
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "2": {
+       "accPerPass": 1.7878787878787878,
+       "tau": 2.8181818181818183,
+       "passes": 33,
+       "accepted": 59,
+       "drafted": 66,
+       "kHist": [
+        0,
+        2,
+        3,
+        28
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "3": {
+       "accPerPass": 2.4074074074074074,
+       "tau": 3.4444444444444446,
+       "passes": 27,
+       "accepted": 65,
+       "drafted": 81,
+       "kHist": [
+        0,
+        1,
+        4,
+        5,
+        17
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "4": {
+       "accPerPass": 2.68,
+       "tau": 3.72,
+       "passes": 25,
+       "accepted": 67,
+       "drafted": 100,
+       "kHist": [
+        0,
+        0,
+        6,
+        6,
+        3,
+        10
+       ],
+       "exact": true,
+       "n": 93
+      }
+     }
+    },
+    {
+     "name": "apply-cover",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.7638888888888888,
+       "tau": 1.7777777777777777,
+       "passes": 72,
+       "accepted": 55,
+       "drafted": 72,
+       "kHist": [
+        0,
+        17,
+        55
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.1694915254237288,
+       "tau": 2.169491525423729,
+       "passes": 59,
+       "accepted": 69,
+       "drafted": 118,
+       "kHist": [
+        0,
+        15,
+        19,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.3272727272727274,
+       "tau": 2.327272727272727,
+       "passes": 55,
+       "accepted": 73,
+       "drafted": 165,
+       "kHist": [
+        0,
+        15,
+        16,
+        15,
+        9
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.4150943396226414,
+       "tau": 2.4150943396226414,
+       "passes": 53,
+       "accepted": 75,
+       "drafted": 212,
+       "kHist": [
+        0,
+        15,
+        14,
+        15,
+        5,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "rag-quote",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.8867924528301887,
+       "tau": 1.9056603773584906,
+       "passes": 53,
+       "accepted": 47,
+       "drafted": 53,
+       "kHist": [
+        0,
+        6,
+        47
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "2": {
+       "accPerPass": 1.7027027027027026,
+       "tau": 2.72972972972973,
+       "passes": 37,
+       "accepted": 63,
+       "drafted": 74,
+       "kHist": [
+        0,
+        2,
+        7,
+        28
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "3": {
+       "accPerPass": 2.125,
+       "tau": 3.15625,
+       "passes": 32,
+       "accepted": 68,
+       "drafted": 96,
+       "kHist": [
+        0,
+        4,
+        7,
+        2,
+        19
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "4": {
+       "accPerPass": 2.5714285714285716,
+       "tau": 3.607142857142857,
+       "passes": 28,
+       "accepted": 72,
+       "drafted": 112,
+       "kHist": [
+        0,
+        4,
+        5,
+        4,
+        1,
+        14
+       ],
+       "exact": true,
+       "n": 101
+      }
+     }
+    },
+    {
+     "name": "rag-job",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.8717948717948718,
+       "tau": 1.8974358974358974,
+       "passes": 39,
+       "accepted": 34,
+       "drafted": 39,
+       "kHist": [
+        0,
+        5,
+        34
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "2": {
+       "accPerPass": 1.7037037037037037,
+       "tau": 2.740740740740741,
+       "passes": 27,
+       "accepted": 46,
+       "drafted": 54,
+       "kHist": [
+        0,
+        3,
+        2,
+        22
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "3": {
+       "accPerPass": 2.65,
+       "tau": 3.7,
+       "passes": 20,
+       "accepted": 53,
+       "drafted": 60,
+       "kHist": [
+        0,
+        1,
+        1,
+        2,
+        16
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "4": {
+       "accPerPass": 3.2941176470588234,
+       "tau": 4.352941176470588,
+       "passes": 17,
+       "accepted": 56,
+       "drafted": 68,
+       "kHist": [
+        0,
+        0,
+        1,
+        2,
+        5,
+        9
+       ],
+       "exact": true,
+       "n": 74
+      }
+     }
+    },
+    {
+     "name": "prose-tech",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.7066666666666667,
+       "tau": 1.7066666666666668,
+       "passes": 75,
+       "accepted": 53,
+       "drafted": 75,
+       "kHist": [
+        0,
+        22,
+        53
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.0476190476190477,
+       "tau": 2.0317460317460316,
+       "passes": 63,
+       "accepted": 66,
+       "drafted": 126,
+       "kHist": [
+        0,
+        22,
+        16,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.2033898305084745,
+       "tau": 2.169491525423729,
+       "passes": 59,
+       "accepted": 71,
+       "drafted": 177,
+       "kHist": [
+        0,
+        21,
+        16,
+        11,
+        11
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.280701754385965,
+       "tau": 2.245614035087719,
+       "passes": 57,
+       "accepted": 73,
+       "drafted": 228,
+       "kHist": [
+        0,
+        20,
+        15,
+        12,
+        6,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "prose-story",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.64,
+       "tau": 1.6533333333333333,
+       "passes": 75,
+       "accepted": 48,
+       "drafted": 75,
+       "kHist": [
+        0,
+        27,
+        48
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "2": {
+       "accPerPass": 1.0163934426229508,
+       "tau": 2.0327868852459017,
+       "passes": 61,
+       "accepted": 62,
+       "drafted": 122,
+       "kHist": [
+        0,
+        21,
+        18,
+        22
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "3": {
+       "accPerPass": 1.0847457627118644,
+       "tau": 2.1016949152542375,
+       "passes": 59,
+       "accepted": 64,
+       "drafted": 177,
+       "kHist": [
+        0,
+        22,
+        18,
+        11,
+        8
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "4": {
+       "accPerPass": 1.1578947368421053,
+       "tau": 2.175438596491228,
+       "passes": 57,
+       "accepted": 66,
+       "drafted": 228,
+       "kHist": [
+        0,
+        20,
+        18,
+        11,
+        6,
+        2
+       ],
+       "exact": true,
+       "n": 124
+      }
+     }
+    },
+    {
+     "name": "math-word",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.9692307692307692,
+       "tau": 1.9692307692307693,
+       "passes": 65,
+       "accepted": 63,
+       "drafted": 65,
+       "kHist": [
+        0,
+        2,
+        63
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.826086956521739,
+       "tau": 2.782608695652174,
+       "passes": 46,
+       "accepted": 84,
+       "drafted": 92,
+       "kHist": [
+        0,
+        2,
+        4,
+        40
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.4473684210526314,
+       "tau": 3.3684210526315788,
+       "passes": 38,
+       "accepted": 93,
+       "drafted": 114,
+       "kHist": [
+        0,
+        4,
+        3,
+        3,
+        28
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 3.129032258064516,
+       "tau": 4.129032258064516,
+       "passes": 31,
+       "accepted": 97,
+       "drafted": 124,
+       "kHist": [
+        0,
+        2,
+        5,
+        0,
+        4,
+        20
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "math-algebra",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.9104477611940298,
+       "tau": 1.9104477611940298,
+       "passes": 67,
+       "accepted": 61,
+       "drafted": 67,
+       "kHist": [
+        0,
+        6,
+        61
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.6326530612244898,
+       "tau": 2.6122448979591835,
+       "passes": 49,
+       "accepted": 80,
+       "drafted": 98,
+       "kHist": [
+        0,
+        5,
+        8,
+        36
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2,
+       "tau": 2.909090909090909,
+       "passes": 44,
+       "accepted": 88,
+       "drafted": 132,
+       "kHist": [
+        0,
+        6,
+        8,
+        10,
+        20
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.375,
+       "tau": 3.2,
+       "passes": 40,
+       "accepted": 95,
+       "drafted": 160,
+       "kHist": [
+        0,
+        4,
+        10,
+        8,
+        3,
+        15
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    }
+   ],
+   "errs": {
+    "lostReason": null,
+    "errors": []
+   }
+  },
+  "full": {
+   "head": {
+    "hotN": 248320,
+    "fileBytes": 128176128,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.8970588235294118,
+       "tau": 1.8823529411764706,
+       "passes": 68,
+       "accepted": 61,
+       "drafted": 68,
+       "kHist": [
+        0,
+        7,
+        61
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.58,
+       "tau": 2.56,
+       "passes": 50,
+       "accepted": 79,
+       "drafted": 100,
+       "kHist": [
+        0,
+        4,
+        13,
+        33
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.4324324324324325,
+       "tau": 3.4594594594594597,
+       "passes": 37,
+       "accepted": 90,
+       "drafted": 111,
+       "kHist": [
+        0,
+        2,
+        4,
+        7,
+        24
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.4324324324324325,
+       "tau": 3.4594594594594597,
+       "passes": 37,
+       "accepted": 90,
+       "drafted": 148,
+       "kHist": [
+        0,
+        5,
+        4,
+        9,
+        8,
+        11
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "code-ts",
+     "cat": "code",
+     "K": {
+      "1": {
+       "accPerPass": 0.7916666666666666,
+       "tau": 1.7777777777777777,
+       "passes": 72,
+       "accepted": 57,
+       "drafted": 72,
+       "kHist": [
+        0,
+        15,
+        57
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.3035714285714286,
+       "tau": 2.2857142857142856,
+       "passes": 56,
+       "accepted": 73,
+       "drafted": 112,
+       "kHist": [
+        0,
+        12,
+        15,
+        29
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.58,
+       "tau": 2.56,
+       "passes": 50,
+       "accepted": 79,
+       "drafted": 150,
+       "kHist": [
+        0,
+        11,
+        12,
+        14,
+        13
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.6875,
+       "tau": 2.6666666666666665,
+       "passes": 48,
+       "accepted": 81,
+       "drafted": 192,
+       "kHist": [
+        0,
+        11,
+        11,
+        14,
+        6,
+        6
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-resume",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 0.984375,
+       "tau": 2,
+       "passes": 64,
+       "accepted": 63,
+       "drafted": 64,
+       "kHist": [
+        0,
+        1,
+        63
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 2,
+       "tau": 2.9767441860465116,
+       "passes": 43,
+       "accepted": 86,
+       "drafted": 86,
+       "kHist": [
+        0,
+        0,
+        0,
+        43
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.909090909090909,
+       "tau": 3.878787878787879,
+       "passes": 33,
+       "accepted": 96,
+       "drafted": 99,
+       "kHist": [
+        0,
+        0,
+        1,
+        1,
+        31
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 3.607142857142857,
+       "tau": 4.571428571428571,
+       "passes": 28,
+       "accepted": 101,
+       "drafted": 112,
+       "kHist": [
+        0,
+        0,
+        1,
+        2,
+        4,
+        21
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "json-job",
+     "cat": "json",
+     "K": {
+      "1": {
+       "accPerPass": 1,
+       "tau": 2,
+       "passes": 57,
+       "accepted": 57,
+       "drafted": 57,
+       "kHist": [
+        0,
+        0,
+        57
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "2": {
+       "accPerPass": 1.9736842105263157,
+       "tau": 3,
+       "passes": 38,
+       "accepted": 75,
+       "drafted": 76,
+       "kHist": [
+        0,
+        0,
+        1,
+        37
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "3": {
+       "accPerPass": 2.896551724137931,
+       "tau": 3.9310344827586206,
+       "passes": 29,
+       "accepted": 84,
+       "drafted": 87,
+       "kHist": [
+        0,
+        0,
+        1,
+        1,
+        27
+       ],
+       "exact": true,
+       "n": 114
+      },
+      "4": {
+       "accPerPass": 3.7916666666666665,
+       "tau": 4.75,
+       "passes": 24,
+       "accepted": 91,
+       "drafted": 96,
+       "kHist": [
+        0,
+        0,
+        0,
+        1,
+        3,
+        20
+       ],
+       "exact": true,
+       "n": 114
+      }
+     }
+    },
+    {
+     "name": "apply-form",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 1,
+       "tau": 2.0217391304347827,
+       "passes": 46,
+       "accepted": 46,
+       "drafted": 46,
+       "kHist": [
+        0,
+        0,
+        46
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "2": {
+       "accPerPass": 1.7878787878787878,
+       "tau": 2.8181818181818183,
+       "passes": 33,
+       "accepted": 59,
+       "drafted": 66,
+       "kHist": [
+        0,
+        1,
+        5,
+        27
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "3": {
+       "accPerPass": 2.5384615384615383,
+       "tau": 3.576923076923077,
+       "passes": 26,
+       "accepted": 66,
+       "drafted": 78,
+       "kHist": [
+        0,
+        0,
+        3,
+        6,
+        17
+       ],
+       "exact": true,
+       "n": 93
+      },
+      "4": {
+       "accPerPass": 2.8333333333333335,
+       "tau": 3.875,
+       "passes": 24,
+       "accepted": 68,
+       "drafted": 96,
+       "kHist": [
+        0,
+        0,
+        4,
+        6,
+        4,
+        10
+       ],
+       "exact": true,
+       "n": 93
+      }
+     }
+    },
+    {
+     "name": "apply-cover",
+     "cat": "apply",
+     "K": {
+      "1": {
+       "accPerPass": 0.8142857142857143,
+       "tau": 1.8285714285714285,
+       "passes": 70,
+       "accepted": 57,
+       "drafted": 70,
+       "kHist": [
+        0,
+        13,
+        57
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.206896551724138,
+       "tau": 2.206896551724138,
+       "passes": 58,
+       "accepted": 70,
+       "drafted": 116,
+       "kHist": [
+        0,
+        14,
+        18,
+        26
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.3703703703703705,
+       "tau": 2.3703703703703702,
+       "passes": 54,
+       "accepted": 74,
+       "drafted": 162,
+       "kHist": [
+        0,
+        14,
+        15,
+        16,
+        9
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.4615384615384615,
+       "tau": 2.4615384615384617,
+       "passes": 52,
+       "accepted": 76,
+       "drafted": 208,
+       "kHist": [
+        0,
+        13,
+        15,
+        15,
+        5,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "rag-quote",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.8867924528301887,
+       "tau": 1.9056603773584906,
+       "passes": 53,
+       "accepted": 47,
+       "drafted": 53,
+       "kHist": [
+        0,
+        6,
+        47
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "2": {
+       "accPerPass": 1.7297297297297298,
+       "tau": 2.72972972972973,
+       "passes": 37,
+       "accepted": 64,
+       "drafted": 74,
+       "kHist": [
+        0,
+        2,
+        6,
+        29
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "3": {
+       "accPerPass": 2.1875,
+       "tau": 3.15625,
+       "passes": 32,
+       "accepted": 70,
+       "drafted": 96,
+       "kHist": [
+        0,
+        4,
+        6,
+        2,
+        20
+       ],
+       "exact": true,
+       "n": 101
+      },
+      "4": {
+       "accPerPass": 2.6785714285714284,
+       "tau": 3.607142857142857,
+       "passes": 28,
+       "accepted": 75,
+       "drafted": 112,
+       "kHist": [
+        0,
+        3,
+        6,
+        3,
+        1,
+        15
+       ],
+       "exact": true,
+       "n": 101
+      }
+     }
+    },
+    {
+     "name": "rag-job",
+     "cat": "rag",
+     "K": {
+      "1": {
+       "accPerPass": 0.9473684210526315,
+       "tau": 1.9473684210526316,
+       "passes": 38,
+       "accepted": 36,
+       "drafted": 38,
+       "kHist": [
+        0,
+        2,
+        36
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "2": {
+       "accPerPass": 1.8461538461538463,
+       "tau": 2.8461538461538463,
+       "passes": 26,
+       "accepted": 48,
+       "drafted": 52,
+       "kHist": [
+        0,
+        1,
+        2,
+        23
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "3": {
+       "accPerPass": 2.65,
+       "tau": 3.7,
+       "passes": 20,
+       "accepted": 53,
+       "drafted": 60,
+       "kHist": [
+        0,
+        1,
+        1,
+        2,
+        16
+       ],
+       "exact": true,
+       "n": 74
+      },
+      "4": {
+       "accPerPass": 3.5625,
+       "tau": 4.625,
+       "passes": 16,
+       "accepted": 57,
+       "drafted": 64,
+       "kHist": [
+        0,
+        1,
+        0,
+        0,
+        3,
+        12
+       ],
+       "exact": true,
+       "n": 74
+      }
+     }
+    },
+    {
+     "name": "prose-tech",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.7066666666666667,
+       "tau": 1.7066666666666668,
+       "passes": 75,
+       "accepted": 53,
+       "drafted": 75,
+       "kHist": [
+        0,
+        22,
+        53
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.0476190476190477,
+       "tau": 2.0317460317460316,
+       "passes": 63,
+       "accepted": 66,
+       "drafted": 126,
+       "kHist": [
+        0,
+        22,
+        16,
+        25
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 1.2033898305084745,
+       "tau": 2.169491525423729,
+       "passes": 59,
+       "accepted": 71,
+       "drafted": 177,
+       "kHist": [
+        0,
+        21,
+        16,
+        11,
+        11
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 1.280701754385965,
+       "tau": 2.245614035087719,
+       "passes": 57,
+       "accepted": 73,
+       "drafted": 228,
+       "kHist": [
+        0,
+        20,
+        15,
+        12,
+        6,
+        4
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "prose-story",
+     "cat": "prose",
+     "K": {
+      "1": {
+       "accPerPass": 0.6756756756756757,
+       "tau": 1.6756756756756757,
+       "passes": 74,
+       "accepted": 50,
+       "drafted": 74,
+       "kHist": [
+        0,
+        24,
+        50
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "2": {
+       "accPerPass": 1.11864406779661,
+       "tau": 2.1016949152542375,
+       "passes": 59,
+       "accepted": 66,
+       "drafted": 118,
+       "kHist": [
+        0,
+        17,
+        18,
+        24
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "3": {
+       "accPerPass": 1.2105263157894737,
+       "tau": 2.175438596491228,
+       "passes": 57,
+       "accepted": 69,
+       "drafted": 171,
+       "kHist": [
+        0,
+        18,
+        18,
+        12,
+        9
+       ],
+       "exact": true,
+       "n": 124
+      },
+      "4": {
+       "accPerPass": 1.290909090909091,
+       "tau": 2.2545454545454544,
+       "passes": 55,
+       "accepted": 71,
+       "drafted": 220,
+       "kHist": [
+        0,
+        16,
+        18,
+        12,
+        7,
+        2
+       ],
+       "exact": true,
+       "n": 124
+      }
+     }
+    },
+    {
+     "name": "math-word",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.9692307692307692,
+       "tau": 1.9692307692307693,
+       "passes": 65,
+       "accepted": 63,
+       "drafted": 65,
+       "kHist": [
+        0,
+        2,
+        63
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.826086956521739,
+       "tau": 2.782608695652174,
+       "passes": 46,
+       "accepted": 84,
+       "drafted": 92,
+       "kHist": [
+        0,
+        2,
+        4,
+        40
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2.4473684210526314,
+       "tau": 3.3684210526315788,
+       "passes": 38,
+       "accepted": 93,
+       "drafted": 114,
+       "kHist": [
+        0,
+        4,
+        3,
+        3,
+        28
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 3.129032258064516,
+       "tau": 4.129032258064516,
+       "passes": 31,
+       "accepted": 97,
+       "drafted": 124,
+       "kHist": [
+        0,
+        2,
+        5,
+        0,
+        4,
+        20
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    },
+    {
+     "name": "math-algebra",
+     "cat": "math",
+     "K": {
+      "1": {
+       "accPerPass": 0.9104477611940298,
+       "tau": 1.9104477611940298,
+       "passes": 67,
+       "accepted": 61,
+       "drafted": 67,
+       "kHist": [
+        0,
+        6,
+        61
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "2": {
+       "accPerPass": 1.6875,
+       "tau": 2.6666666666666665,
+       "passes": 48,
+       "accepted": 81,
+       "drafted": 96,
+       "kHist": [
+        0,
+        3,
+        9,
+        36
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "3": {
+       "accPerPass": 2,
+       "tau": 2.909090909090909,
+       "passes": 44,
+       "accepted": 88,
+       "drafted": 132,
+       "kHist": [
+        0,
+        5,
+        10,
+        9,
+        20
+       ],
+       "exact": true,
+       "n": 128
+      },
+      "4": {
+       "accPerPass": 2.473684210526316,
+       "tau": 3.3684210526315788,
+       "passes": 38,
+       "accepted": 94,
+       "drafted": 152,
+       "kHist": [
+        0,
+        4,
+        9,
+        6,
+        3,
+        16
+       ],
+       "exact": true,
+       "n": 128
+      }
+     }
+    }
+   ],
+   "errs": {
+    "lostReason": null,
+    "errors": []
+   }
+  }
+ },
+ "plain": {
+  "code-py": {
+   "sha": "58d3395056b44650e89944ab3a9063242edbe20cc6408ab24774238623fca2e8",
+   "n": 128,
+   "promptTokens": 37,
+   "text": "```python\ndef merge_intervals(intervals):\n    \"\"\"\n    Merge overlapping intervals.\n\n    This function takes a list of intervals, where each interval is a list or tuple\n    of two integers [start, end]"
+  },
+  "code-ts": {
+   "sha": "b98788bb5a9cc329bab639f998313d923db490c86e3e2c29fe8e75540bc89950",
+   "n": 128,
+   "promptTokens": 32,
+   "text": "```typescript\n/**\n * Debounces a function by delaying its execution until a specified timeout period has passed\n * after the last invocation.\n * \n * @param fn - The function to debounce\n * @param dela"
+  },
+  "json-resume": {
+   "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+   "n": 128,
+   "promptTokens": 275,
+   "text": "{\n  \"full_name\": \"Priya Raman\",\n  \"email\": \"priya.raman@example.com\",\n  \"phone\": \"312-555-0147\",\n  \"current_title\": \"Lead Data Engineer\",\n  \"current_company\": \"Northwind Logistics\",\n  \"start_date\": \"2"
+  },
+  "json-job": {
+   "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+   "n": 114,
+   "promptTokens": 192,
+   "text": "{\n  \"company\": \"Acme Robotics\",\n  \"title\": \"Senior Backend Engineer\",\n  \"city\": \"Austin\",\n  \"state\": \"Texas\",\n  \"work_mode\": \"hybrid\",\n  \"min_years\": 6,\n  \"languages\": [\n    \"Go\",\n    \"Rust\"\n  ],\n  \"s"
+  },
+  "apply-form": {
+   "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+   "n": 93,
+   "promptTokens": 283,
+   "text": "First name: Priya\nLast name: Raman\nEmail: priya.raman@example.com\nPhone: 312-555-0147\nCurrent employer: Northwind Logistics\nYears of experience: 9\nHighest degree: Master of Science in Computer Science"
+  },
+  "apply-cover": {
+   "sha": "3f5b820d1ec700cdb056e29e3c96dad14a7d54ab13f07ef181b950ae62708174",
+   "n": 128,
+   "promptTokens": 352,
+   "text": "Priya Raman's extensive background as a Lead Data Engineer at Northwind Logistics aligns perfectly with Acme Robotics' need for a Senior Backend Engineer capable of designing robust services for a lar"
+  },
+  "rag-quote": {
+   "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+   "n": 101,
+   "promptTokens": 245,
+   "text": "Priya worked at Northwind Logistics from March 2019 to June 2024 as Lead Data Engineer, where she built a streaming pipeline on Apache Kafka and Apache Flink that processed 2.4 billion events per day."
+  },
+  "rag-job": {
+   "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+   "n": 74,
+   "promptTokens": 161,
+   "text": "**Requirements:**\n*   6+ years of backend experience\n*   Strong Go or Rust\n*   Production PostgreSQL\n*   Kubernetes on AWS\n*   (Nice to have: robotics or IoT telemetry, Terraform)\n\n**Pay:**\n*   $165,0"
+  },
+  "prose-tech": {
+   "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+   "n": 128,
+   "promptTokens": 29,
+   "text": "When a hash map tries to store a key that lands in the same bucket as an existing key\u2014a situation known as a collision\u2014it doesn't just crash; instead, it uses a strategy to find the correct spot. The "
+  },
+  "prose-story": {
+   "sha": "2c09cc8d04ac5e81b16b29a8246f84c0c4bb01a91d0a2046b5a2447ce09fac8d",
+   "n": 124,
+   "promptTokens": 36,
+   "text": "Elias stood at the railing, the salt spray stinging his eyes. For forty years, the lighthouse had been his sanctuary, but today, a small, weathered bottle bobbed against the dark water. He pulled it u"
+  },
+  "math-word": {
+   "sha": "b3ec79ae45102a5598e4cd637291f01d1dcb0fe255403e2506573802752f4157",
+   "n": 128,
+   "promptTokens": 65,
+   "text": "To find the arrival time, we need to calculate the total time taken for each leg of the journey and add the waiting time to the departure time.\n\nHere are the step-by-step calculations:\n\n### Step 1: Ca"
+  },
+  "math-algebra": {
+   "sha": "ad3972c7d58a6a2cf13504a6d726050f3fb24d7c10404dbbbe8886fa9f6725e5",
+   "n": 128,
+   "promptTokens": 38,
+   "text": "To solve the quadratic equation $3x^2 - 12x + 9 = 0$ step by step, we will use the method of **factoring** (after simplifying) and then verify the solutions.\n\n### Step 1: Simplify the Equation\nFirst, "
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

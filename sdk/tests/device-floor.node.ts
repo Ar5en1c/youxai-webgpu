@@ -30,7 +30,7 @@ import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256Prefil
 import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaChunkPrepWgsl, deltaChunkRecWgsl } from '../../src/decoder/kernels/deltanet';
 import { COPY_ROW_WGSL, EMBED_WGSL, prologueWgsl, ARGMAX_PARTIAL_WGSL, ARGMAX_FINAL_WGSL, REP_PENALTY_WGSL } from '../../src/decoder/kernels/misc';
 import { attnImportanceWgsl, gatherRowsWgsl, LOGIT_MASK_WGSL } from '../../src/decoder/kernels/prune';
-import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPosWgsl } from '../../src/decoder/kernels/mtp';
+import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from '../../src/decoder/kernels/mtp';
 import { SPEC, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl } from '../../src/decoder/kernels/specResident';
 import { loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraTm, loraRj } from '../../src/decoder/lora';
 import { EAGLE_WGSL_KERNELS } from '../../src/neuralDraft';
@@ -132,6 +132,9 @@ function buildAll(names: Set<string>): Built[] {
   add('deltaChunkPrepWgsl', '', deltaChunkPrepWgsl);
   for (const H of [1024, 2048, 2560, 4096]) add('mtpPickWgsl', `H${H}`, () => mtpPickWgsl(H, SPEC.FEAT));
   for (let K = 1; K <= 7; K++) add('mtpPosWgsl', `K${K}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT));
+  // Wave 2B, the GGUF MTP layer's sync pass: the kept column alone runs attention, o and the MLP
+  for (let K = 1; K <= 7; K++) add('mtpPosWgsl', `K${K}-pick`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT, true));
+  for (const [H, qd] of [[1024, 2048], [2048, 2048], [2560, 4096], [4096, 4096]]) add('mtpPickColWgsl', `H${H}-q${qd}`, () => mtpPickColWgsl(H, qd, SPEC.FEAT));
   for (let K = 1; K <= 7; K++) for (const hidden of [1024, 2048, 2560]) {
     const cfg = { C: K + 1, K, vocab: 248_320, eos: [248_044, 248_046], hidden };
     add('specBeginWgsl', `K${K} h${hidden}`, () => specBeginWgsl(cfg)); add('specIdsWgsl', `K${K}`, () => specIdsWgsl(cfg)); add('specAcceptWgsl', `K${K}`, () => specAcceptWgsl(cfg));

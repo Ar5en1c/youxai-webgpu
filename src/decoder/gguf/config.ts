@@ -24,6 +24,11 @@ export interface GgufModelInfo {
   quantTypes: Record<string, number>;
   /** Total tensor bytes in the file. */
   tensorBytes: number;
+  /**
+   * `{arch}.nextn_predict_layers`: Qwen3.5's native MTP layers stored after the trunk (blk.{layers} ..), 0 when the file has none. `block_count`
+   * counts them, so the trunk config built here runs block_count - nextnLayers layers; the engine loads the MTP layer as its drafter.
+   */
+  nextnLayers: number;
 }
 
 const num = (v: GgufValue | undefined): number | undefined => (typeof v === 'number' ? v : Array.isArray(v) && typeof v[0] === 'number' ? (v[0] as number) : undefined);
@@ -39,7 +44,12 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
     if (v === undefined) throw Error(`gguf: ${arch}.${k} is missing`);
     return v;
   };
-  const hidden = need('embedding_length'), layers = need('block_count'), heads = need('attention.head_count');
+  // block_count includes the native MTP (nextn) layers that follow the trunk: the trunk is the first block_count - nextn_predict_layers blocks.
+  const nextnLayers = num(A('nextn_predict_layers')) ?? 0;
+  const blocks = need('block_count');
+  if (!(Number.isInteger(nextnLayers) && nextnLayers >= 0 && nextnLayers < blocks)) throw Error(`gguf: ${arch}.nextn_predict_layers ${nextnLayers} does not fit block_count ${blocks}`);
+  if (nextnLayers > 0 && arch !== 'qwen35') throw Error(`gguf: nextn (MTP) layers are wired for qwen35 only, not '${arch}'`);
+  const hidden = need('embedding_length'), layers = blocks - nextnLayers, heads = need('attention.head_count');
   const kvHeads = num(A('attention.head_count_kv')) ?? heads;
   const headDim = num(A('attention.key_length')) ?? hidden / heads;
   const theta = num(A('rope.freq_base')) ?? 10000;
@@ -126,5 +136,5 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
     quantTypes[nm] = (quantTypes[nm] ?? 0) + 1;
     tensorBytes += t.byteLength;
   }
-  return { cfg, hf, info: { arch, name: String(kv.get('general.name') ?? ''), contextLength: num(A('context_length')) ?? 0, quantTypes, tensorBytes } };
+  return { cfg, hf, info: { arch, name: String(kv.get('general.name') ?? ''), contextLength: num(A('context_length')) ?? 0, quantTypes, tensorBytes, nextnLayers } };
 }

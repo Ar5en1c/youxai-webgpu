@@ -2,9 +2,13 @@
 
 ## [0.3.0] - 2026-12-18
 
-Every number comes from a committed receipt (`LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md`, `LANE_B_LORA_FUSED_RECEIPT.md`, `LANE_C_PTQ1_KQUANTS_RECEIPT.md`, `WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`, `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`). Apple M1, Chrome 159.
+Every number comes from a committed receipt (`LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md`, `LANE_B_LORA_FUSED_RECEIPT.md`, `LANE_C_PTQ1_KQUANTS_RECEIPT.md`, `WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`, `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`, `WAVE2B_4B_MTP_RECEIPT.md`). Apple M1, Chrome 159.
 
 Added
+- Native MTP drafting from a GGUF that stores Qwen3.5's next token layer after its trunk (`qwen35.nextn_predict_layers`), first on `Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf`. `drafter: 'mtp'` works on it with no `attachMtp`. On an M1 with an MPS job running, the 12 prompt interleaved A/B gave a median paired speedup of 1.345 (geometric mean 1.401) with every output exact. It was 1.183 at the WebGPU floor and 1.396 with the `apply_10mod_r32` adapter mounted. The trunk is untouched: with drafting off, 12 of 12 prompts give the same tokens as the `PQ2_0` and `PTQ1_0` files.
+- `ggufMtp` (default true), `ggufMtpHot` (draft head rows, default 65,536) and `ggufMtpMinAcc` (acceptance gate, default 0.4) engine options, plus `mtpDefaultDraft`, `lastMtpGated` and `mtpHead.source`.
+- A one column MTP sync pass (`mtpPickColWgsl`, and `mtpPosWgsl` with `pickOnly`). Both kernels stay inside the WebGPU floor limits in the `device-floor` test.
+- The `gguf-mtp-bonsai4b` offline suite and `scripts/bench-wave2b-mtp-chrome.mjs`.
 - Word-fold multi-column kernels for `Q2_0`, `PQ2_0` and `PTQ1_0` (Lane 47C, `hmagic`), 1 to 16 columns, fast tier. Plain decode on Ternary-Bonsai-2-2B went from 55.36 to 73.83 tok/s (+33.3%, paired ratio 1.333) and on the 4B `PTQ1_0` from 27.77 to 37.62 tok/s (+35.5%). A C = 8 verify pass costs 4.28 plain steps instead of 21.55 on the 2B and 4.62 instead of 23.78 on the 4B, about 5x cheaper. Column 0 at C > 1 is bit identical to C = 1. 12 of 12 prompts match llama.cpp on all three tiers.
 - Verify cost calibration on GGUF engines: the first prompt lookup request times verify passes at C = 2, 4, 8 and 16 on the real layers. A 32x64 GEMM tile serves prefill chunks of up to 32 tokens, and `lastStats` resets at the start of every request.
 - `PTQ1_0` support through a lossless load-time repack into the `PQ2_0` GPU block. Ternary-Bonsai-2-4B `PTQ1_0` is 949.5 MB and the 2B is 429.2 MB. 201 of 201 tensors of the 4B file are SHA-256 identical to its `PQ2_0` twin on the GPU, with equal tokens and equal logits on all three tiers.
@@ -20,6 +24,7 @@ Added
 - LoRA on DeltaNet layers of models with fewer key than value heads (Qwen3.5-4B, 16 and 32): the adapter's value head blocks are re-ordered from the PEFT grouped order to the engine's tiled order at load. On a live Ternary-Bonsai-2-4B run, a 10 module r32 adapter matched the first 32 characters of the PyTorch generations on 22 of 22 prompts.
 
 Changed
+- `attachMtp()` refuses a GGUF engine. A GGUF drafts with the MTP layer of its own file.
 - GGUF prefill runs in 256 token chunks (`GGML_PREFILL_CHUNK`, was 64). Cold TTFT for a 1,630 token prompt fell by 32.5% on the 4B (paired median ratio 0.6753) and 15.8% on the 2B (0.8423), with 12 of 12 llama.cpp parity at both chunk sizes. The portable tiers still submit at most 64 tokens at a time.
 - The per chunk token id staging buffers are destroyed right after each submit instead of waiting for garbage collection.
 - Adaptive verify now also runs for dense GGUF models. The verify column limit is 16 on a hybrid GGUF engine on the fast tier whose matmul weights are at least 95% ternary 2 bit, and 8 everywhere else.
@@ -29,6 +34,9 @@ Known limits
 - At the floor, greedy tokens are identical on all five models, but raw logits differ on three of them (Ternary-Bonsai-2-2B `Q2_0`, Qwen3-1.7B and Llama-3.2-3B). 16,384 B of workgroup memory makes the attention kernel pick a smaller key block, which rounds differently. With the adapter's workgroup size put back, every hash matches. The streaming JS heap target of 80 MB was missed. The rest is header parsing and the tokenizer build.
 - A fused LoRA epilogue was built and was bit exact, but it didn't beat the two pass path on M1 (r8 overhead 14.43% against 13.51%), so decode with an adapter still runs the two pass path. An active adapter costs decode speed: 31.05 tok/s against 37.38 for the base on the 4B `PTQ1_0`.
 - gate and up adapters need a GGUF trunk. Only M1 Chrome numbers exist for this release, plus the v0.2.0 RTX 5070 runs. Nothing was tested on Intel or AMD hardware.
+- GGUF MTP drafts only on the fast tier with a ternary 2-bit trunk, at full limits or at the floor. On the portable tiers and on other GGUF weight types `drafter: 'mtp'` decodes plain.
+- K above 1 accepts more drafts per pass (2.397 at K = 4) but didn't beat K = 1 on average, because the `Q8_0` MTP layer runs on the generic GEMV with no multi-column kernel.
+- Every Wave 2B number comes from one M1 with an MPS job running. Single paired ratios ranged from 1.100 to 2.172. Nothing ran on RTX, Intel or AMD hardware.
 
 ## 0.2.0
 
@@ -50,7 +58,8 @@ Not supported
 
 Not yet verified
 - Real Intel or AMD GPUs, Safari, and long context with YaRN.
-- v0.2.0 is not published on npm. Install from GitHub or build the package locally.
+
+Published on npm on 2026-12-17 as `youxai-webgpu@0.2.0`.
 
 ## 0.1.0
 
