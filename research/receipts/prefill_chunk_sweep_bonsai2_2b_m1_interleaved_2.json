@@ -1,0 +1,157 @@
+{
+  "when": "2026-12-18T08:22:14.512Z",
+  "env_knobs": {
+    "ONLY_TIER": "fast-sg32-f16",
+    "PREFILL_CHUNK": null,
+    "CHUNK_SWEEP": [
+      64,
+      128,
+      256
+    ],
+    "CHUNK_ROUNDS": 9,
+    "SKIP_LORA": false,
+    "REAL_ADAPTER": null,
+    "LOGITS_DIR": null
+  },
+  "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+  "modelBytes": 546689504,
+  "modelSha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650",
+  "contention": {
+    "when": "2026-12-18T08:17:17.049Z",
+    "loadAverage": [
+      4.72,
+      4.5,
+      3.92
+    ],
+    "llamaProcesses": []
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "tiers": [
+    {
+      "promptTokens": 1630,
+      "rounds": 9,
+      "res": [
+        {
+          "chunk": 64,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            6781.300000011921,
+            6992.399999976158,
+            6883.400000035763,
+            10891.5,
+            9010.699999988079,
+            6230.600000023842,
+            4530.699999988079,
+            6187.800000011921,
+            5905.5
+          ],
+          "decodeProbe": [
+            49.42848316069246,
+            56.487202118270076,
+            56.06166783344725,
+            20.317460317460316,
+            41.693811074918564,
+            53.27118362016821,
+            56.21925509604741,
+            37.30038465866189,
+            50.90677696275261
+          ],
+          "coldMedian": 6781.300000011921,
+          "decodeProbeMedian": 50.90677696275261
+        },
+        {
+          "chunk": 128,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            4564.900000035763,
+            6541.200000047684,
+            5968.099999964237,
+            7526.100000023842,
+            6978.100000023842,
+            5470.200000047684,
+            5028.699999988079,
+            5749.100000023842,
+            5730.5
+          ],
+          "decodeProbe": [
+            41.45077720207254,
+            56.959772159702716,
+            25.53463134400287,
+            19.17890320647288,
+            34.17707999529272,
+            49.33703360904057,
+            52.622923859143846,
+            45.178596639081505,
+            32.15434083639802
+          ],
+          "coldMedian": 5749.100000023842,
+          "decodeProbeMedian": 41.45077720207254
+        },
+        {
+          "chunk": 256,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            5633.099999964237,
+            5743.899999976158,
+            5043.300000011921,
+            5504.200000047684,
+            7204.399999976158,
+            5231.800000011921,
+            7554.100000023842,
+            7353.5,
+            7907
+          ],
+          "decodeProbe": [
+            24.500421100540436,
+            53.085600529806186,
+            55.11539786767324,
+            44.636629935924425,
+            46.142754145638065,
+            44.93750877911402,
+            19.652398206574787,
+            48.338368580060425,
+            54.0449248470407
+          ],
+          "coldMedian": 5743.899999976158,
+          "decodeProbeMedian": 46.142754145638065
+        }
+      ],
+      "deviceErrors": [
+        0,
+        0,
+        0
+      ],
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "fast-sg32-f16",
+      "chunkSweep": true
+    }
+  ]
+}

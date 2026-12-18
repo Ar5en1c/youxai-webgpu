@@ -5,6 +5,7 @@
 //   2. The WGSL of every pipeline the decoder can build, on all three tiers (fast-sg32-f16, portable-wg-f16, portable-wg-f32) and for every
 //      supported GGML type, with the geometry the engine picks on a floor device: at most 8 storage buffers per stage, at most 16,384 B of
 //      workgroup memory, workgroup size within 256 invocations (x, y <= 256, z <= 64).
+//      The fused LoRA epilogue variant of every GGUF GEMV (GgmlGemvOpts.lora) is swept the same way.
 //   3. A coverage guard: every WGSL generator engine.ts names is in the sweep, so a new kernel cannot skip this check.
 //   4. The sliced embedding gather kernel: [rowStart, rowEnd) in the uniform, out-of-range ids leave the column alone, a whole table is [0, rows).
 //   5. Streaming loader pieces: repackInto into a dirty reused scratch equals repackForGpu for every type, in chunks; the chunked RoPE unpermute
@@ -143,8 +144,13 @@ function buildAll(names: Set<string>): Built[] {
     // GGUF GEMV: every type, every C, every mode, every second (up) type of a mixed gate | up pair
     for (const type of TYPES) for (let C = 1; C <= 8; C++) for (const mode of MODES) {
       const type2s = mode === 'swiglu' ? [undefined, ...TYPES.filter((x) => x !== type)] : [undefined];
-      for (const type2 of type2s) add('ggmlGemvWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} C${C} ${mode}`,
-        () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce }));
+      for (const type2 of type2s) {
+        add('ggmlGemvWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} C${C} ${mode}`,
+          () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce }));
+        // the fused LoRA epilogue variant of the same GEMV (Lane B): 3 more bindings (B, h storage; the site table as a uniform)
+        add('ggmlGemvWgsl', `${T} ${GPU_QUANTS[type].name}${type2 !== undefined ? '+' + GPU_QUANTS[type2].name : ''} C${C} ${mode} lora`,
+          () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } }));
+      }
     }
     // GGUF GEMM (prefill): every type and mode, mixed pairs
     for (const type of TYPES) for (const mode of MODES) {

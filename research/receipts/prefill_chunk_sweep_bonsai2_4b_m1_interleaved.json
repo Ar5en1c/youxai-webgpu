@@ -1,0 +1,113 @@
+{
+  "when": "2026-12-18T09:34:25.966Z",
+  "env_knobs": {
+    "ONLY_TIER": "fast-sg32-f16",
+    "PREFILL_CHUNK": null,
+    "CHUNK_SWEEP": [
+      64,
+      256
+    ],
+    "CHUNK_ROUNDS": 6,
+    "SKIP_LORA": true,
+    "REAL_ADAPTER": null,
+    "LOGITS_DIR": null
+  },
+  "model": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+  "modelBytes": 1212103520,
+  "modelSha256": "64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4",
+  "contention": {
+    "when": "2026-12-18T09:27:54.441Z",
+    "loadAverage": [
+      1.9,
+      3.13,
+      3.55
+    ],
+    "llamaProcesses": []
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "tiers": [
+    {
+      "promptTokens": 1630,
+      "rounds": 6,
+      "res": [
+        {
+          "chunk": 64,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            19568.30000001192,
+            19501.69999998808,
+            20490.69999998808,
+            19287.099999964237,
+            20933.5,
+            23921.899999976158
+          ],
+          "decodeProbe": [
+            15.903782117996533,
+            15.60899468300466,
+            15.552855407047387,
+            14.631246856408561,
+            16.553722001237393,
+            14.065315810515148
+          ],
+          "coldMedian": 20490.69999998808,
+          "decodeProbeMedian": 15.60899468300466
+        },
+        {
+          "chunk": 256,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            13365.900000035763,
+            12745.699999988079,
+            13837.600000023842,
+            12411,
+            17252.69999998808,
+            14765.199999988079
+          ],
+          "decodeProbe": [
+            16.228826452889002,
+            16.251904520060943,
+            17.391304347826086,
+            16.76094699360979,
+            16.88208915853337,
+            14.581244874018711
+          ],
+          "coldMedian": 13837.600000023842,
+          "decodeProbeMedian": 16.76094699360979
+        }
+      ],
+      "deviceErrors": [
+        0,
+        0
+      ],
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "fast-sg32-f16",
+      "chunkSweep": true
+    }
+  ]
+}

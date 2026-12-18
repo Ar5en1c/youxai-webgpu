@@ -42,6 +42,7 @@ const AJV_FREE = new Set([
   'universal-quants',
   'ptq1-repack',
   'device-floor',
+  'lora-fused',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

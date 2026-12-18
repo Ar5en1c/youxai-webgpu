@@ -28,7 +28,7 @@ import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, signOffset, t
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
-import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
+import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, ggmlLoraTable, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
 import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type GgufLoadOptions, type GgufModel } from './gguf/load';
 import { gpuQuant, gpuRowWords, repackInto } from './gguf/dequant';
 import { planRowSplit, WEBGPU_FLOOR_LIMITS } from './gguf/rowSplit';
@@ -445,8 +445,9 @@ interface AttnLayerW { kind: 'attn'; qkv: [GPUBuffer, GPUBuffer]; o: [GPUBuffer,
 type HybridLayerW = DeltaLayerW | AttnLayerW;
 /** A weight matrix a LoRA can target: its layer, and the modules inside it with the output row offset each one adds into. */
 interface LoraSite { layer: number; kind: 'qkv' | 'proj' | 'o' | 'gateUp' | 'down'; mods: { mod: string; off: number; rows: number }[] }
-/** One fused site of an adapter: the stacked A of its modules, the packed transposed B, the module table, the stacked rank R and row count (see buildLoraSitePack). */
-interface LoraGpuSite { A: GPUBuffer; B: GPUBuffer; tab: GPUBuffer; K: number; R: number; totalRows: number; nm: number; nd: 1 | 2 }
+/** One fused site of an adapter: the stacked A of its modules, the packed transposed B, the module table (storage, for the B pass) and the same table as the
+ *  uniform the fused GEMV epilogue reads (ltab, ggmlLoraTable), the stacked rank R and row count (see buildLoraSitePack). */
+interface LoraGpuSite { A: GPUBuffer; B: GPUBuffer; tab: GPUBuffer; ltab: GPUBuffer; K: number; R: number; totalRows: number; nm: number; nd: 1 | 2 }
 interface LoraGpu { id: string; sites: Map<string, LoraGpuSite>; nMods: number; bytes: number; params: number; gateUpLayers: Set<number>; r: number }
 type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
 /** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
@@ -484,8 +485,12 @@ const GEMV_M1: Record<string, Partial<GemvOpts>> = {
   qkv: { wg: 256, R: 1 }, o: { wg: 256, R: 1 }, gateUp: { wg: 64, R: 2 }, down: { wg: 128, R: 4 }, head: { wg: 256, R: 1 },
 };
 const PREFILL_GEMV_COLS = 8;
-/** Prefill tokens per GEMM pass of a GGUF model (one 64 token tile on the f16 tiers). */
-const GGML_PREFILL_CHUNK = 64;
+/**
+ * Prefill tokens per GEMM pass of a GGUF model (four 64 token tiles). Lane B sweep on Apple M1 Chrome, fast tier, cold 1630 token TTFT, engines
+ * interleaved in one page: 256 vs 64 paired median 0.842 on Ternary-Bonsai-2-2B and 0.675 on the 4B, 12/12 llama.cpp parity at both chunks
+ * (research/receipts/lora_fused_bonsai2_2b_m1_receipt.json). The portable tiers still submit at most portableSubmitChunk() tokens at a time.
+ */
+const GGML_PREFILL_CHUNK = 256;
 /** Wave 9A: most query columns a pruned prefill scores keys with (sizes its score buffer). */
 const PRUNE_MAX_QUERIES = 32;
 
@@ -880,14 +885,14 @@ export class Qwen3Engine {
    * Load a standard, unmodified Hugging Face `.gguf` with no export step: header, tokenizer and config come from the file's own metadata and the
    * weights stay in their GGML block format on the GPU (Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16, F32 matrices; src/decoder/gguf/wgsl.ts). `source` is a URL
    * (HTTP Range), an ArrayBuffer / typed array, or a Blob / File. Dense `llama`, `qwen2` (with the q / k / v bias), `qwen3`, `phi3` and `smollm3` GGUFs and the hybrid `qwen35` (Qwen3.5) GGUF run on all three
-   * tiers. Prefill runs the tiled GGML GEMM in 64 token chunks (`prefillChunk` overrides, `ggmlPrefillGemm: false` restores the GEMV columns).
+   * tiers. Prefill runs the tiled GGML GEMM in 256 token chunks (`prefillChunk` overrides, `ggmlPrefillGemm: false` restores the GEMV columns).
    */
   static async loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
     const t0 = performance.now();
     const model = await loadGgufModel(source, { fetch: opts.fetch });
     // The hybrid (qwen35) GGUFs share the hybrid prefix cache with the g32 models: the KV of the attention layers and a snapshot of the DeltaNet state.
     if (opts.prefixCache && !model.cfg.hybrid) throw Error('decoder: prefixCache is wired for hybrid (qwen35) GGUF models only');
-    // Prefill runs the GGML GEMM (gguf/gemm.ts) in chunks of 64 tokens (the portable tiers' WDDM TDR submit size too); `ggmlPrefillGemm: false` keeps the
+    // Prefill runs the GGML GEMM (gguf/gemm.ts) in chunks of GGML_PREFILL_CHUNK tokens (the portable tiers split each into portableSubmitChunk() submits); `ggmlPrefillGemm: false` keeps the
     // old GEMV columns (8 tokens a pass), which the tests use as the reference.
     const eo: EngineOptions = { ...opts, prefillChunk: opts.ggmlPrefillGemm === false ? undefined : (opts.prefillChunk ?? GGML_PREFILL_CHUNK) };
     const dv = await Qwen3Engine.openDevice(eo);
@@ -1112,8 +1117,11 @@ export class Qwen3Engine {
   }
 
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
-  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up', dstStride?: number) {
-    const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup' });
+  private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up', dstStride?: number,
+    lora?: LoraGpuSite) {
+    // `lora`: the active adapter's site of this matrix; its h (A x) is already in the LoRA scratch, and every dispatch below adds B h in its epilogue (GgmlGemvOpts.lora).
+    const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ type, type2, C, mode: m, xf16: this.hasF16, out16: o16 && this.hasF16, reduce: this.reduce === 'subgroup' ? 'subgroup' : 'workgroup',
+      ...(lora ? { lora: { nd: m === 'swiglu' ? 2 : 1 } as const } : {}) });
     // Hadamard-folded weights read the rotated activations; one rotation serves every folded matrix of this call (an unfolded part reads `x`).
     let xr: GPUBufferBinding | null = null;
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }, r0 = 0) => {
@@ -1122,7 +1130,9 @@ export class Qwen3Engine {
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, x, K, C, m.rot)) : x;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: dstStride ?? rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0 }));
-      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u], ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
+      const ent: (GPUBuffer | GPUBufferBinding)[] = up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u];
+      if (lora) ent.push(lora.B, this.loraScratch!.h, lora.ltab);
+      this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), ent, ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
       if (mode === 'swiglu' || g.m.K !== K || g.m.rows !== rows) throw Error(`decoder: GGUF matrix ${g.m.rows}x${g.m.K} does not match the ${mode} GEMV ${rows}x${K}`);
@@ -1426,6 +1436,10 @@ export class Qwen3Engine {
     const site = this.activeLora !== null ? this.loraSites.get(w[0]) : undefined;
     if (!site) { this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16); return; }
     const ad = this.loras.get(this.activeLora!)!;
+    // GGUF trunk: ONE extra dispatch per site, the A pass (h = A x, every module of the site stacked); the trunk GEMV then adds scale * B h to each row in its own
+    // epilogue (gate and up deltas before the activation), so the B pass, the split SwiGLU, its second Hadamard rotation and silu-mul are gone.
+    const gs = ad.sites.get(`${site.layer}.${site.kind}`), gg = gs && this.ggml.size ? this.ggml.get(w[0]) : undefined;
+    if (gs && gg) { this.loraDown(pass, gs, site, ad.id, x, K, C); this.gemvGgml(pass, gg, mode, x, dst, rows, K, C, out16, undefined, undefined, gs); return; }
     if (mode === 'swiglu' && site.kind === 'gateUp' && ad.gateUpLayers.has(site.layer)) { this.gateUpSplit(pass, ad, site, w, x, dst, rows, K, C, out16, false); return; }
     this.gemvBase(pass, role, mode, w, x, dst, rows, K, C, out16);
     this.loraAdd(pass, ad, site, x, dst, rows, K, C);
@@ -1537,6 +1551,27 @@ export class Qwen3Engine {
     this.dispatch(pass, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [1, 1, 1]);
   }
 
+  /** Per-chunk token id staging buffers (mappedAtCreation, COPY_SRC) of a command encoder that is not submitted yet; releaseStaging destroys them right after
+   *  that encoder's queue.submit(). A buffer used by submitted work may be destroyed at once (WebGPU frees it when the work is done); destroying it before the
+   *  submit would invalidate the submit, so nothing here runs earlier. An encoder that is never submitted takes its list with it (WeakMap). Created on first use, so an engine
+   *  built without its constructor (the node tests' prototype mocks) stages ids too. */
+  private staged?: WeakMap<GPUCommandEncoder, GPUBuffer[]>;
+  /** Copy `ids` into `dst` at offset 0, ordered within `enc` after everything already encoded, through a staging buffer owned by `enc`. */
+  private stageIds(enc: GPUCommandEncoder, ids: ArrayLike<number>, dst: GPUBuffer): void {
+    const staging = this.device.createBuffer({ size: Math.max(16, ids.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+    new Uint32Array(staging.getMappedRange()).set(ids); staging.unmap();
+    enc.copyBufferToBuffer(staging, 0, dst, 0, ids.length * 4);
+    const m = (this.staged ??= new WeakMap()), l = m.get(enc);
+    if (l) l.push(staging); else m.set(enc, [staging]);
+  }
+  /** Destroy the staging buffers of `enc`; call only after `enc` was submitted. */
+  private releaseStaging(enc: GPUCommandEncoder): void {
+    const l = this.staged?.get(enc);
+    if (!l) return;
+    this.staged!.delete(enc);
+    for (const b of l) b.destroy?.();   // a GPUBuffer always has destroy(); the node tests' mock buffers do not
+  }
+
   /** Prefill `ids` from the current position; leaves the argmax of the last token in ids[0]. Returns the active encoder (unchanged on fast-sg32-f16; on the portable tiers it is the encoder of the last per-chunk submit, for dense and hybrid models alike). */
   private encodePrefill(enc: GPUCommandEncoder, ids: number[], snap: { at: number; buf: GPUBuffer } | null = null): GPUCommandEncoder {
     const step = this.opts.prefillChunk ? this.opts.prefillChunk : PREFILL_GEMV_COLS;
@@ -1549,9 +1584,7 @@ export class Qwen3Engine {
     for (let s = 0; s < ids.length; s += effStep) {
       const part = ids.slice(s, s + effStep);
       // ids for this chunk go in through a copy so the encoder stays ordered with earlier chunks.
-      const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
-      new Uint32Array(staging.getMappedRange()).set(part); staging.unmap();
-      enc.copyBufferToBuffer(staging, 0, this.bufs.ids, 0, part.length * 4);
+      this.stageIds(enc, part, this.bufs.ids);
       const last = s + effStep >= ids.length;
       // Remainders of up to 8 tokens go through the GEMV columns: one 64-token GEMM tile costs
       // several times a C <= 8 GEMV pass. The GEMV path has no last-layer pruning; it is only ever
@@ -1562,6 +1595,7 @@ export class Qwen3Engine {
       sinceSubmit += part.length;
       if (splitPortable && !last && sinceSubmit >= cap) {
         this.device.queue.submit([enc.finish()]);
+        this.releaseStaging(enc);
         this.uniUsed = 0;
         enc = this.device.createCommandEncoder();
         sinceSubmit = 0;
@@ -1725,9 +1759,7 @@ export class Qwen3Engine {
       let e = Math.min(s + effStep, ids.length);
       if (snap && this.pos < snap.at && this.pos + (e - s) > snap.at) e = s + (snap.at - this.pos);
       const part = ids.slice(s, e);
-      const staging = this.device.createBuffer({ size: Math.max(16, part.length * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
-      new Uint32Array(staging.getMappedRange()).set(part); staging.unmap();
-      enc.copyBufferToBuffer(staging, 0, this.bufs.ids, 0, part.length * 4);
+      this.stageIds(enc, part, this.bufs.ids);
       const shallow = xo.stopAt !== undefined && this.pos >= (xo.fullTo ?? 0);
       const last = e >= ids.length;
       if (shallow || (last && xo.taps)) this.encodeHybrid(enc, part.length, this.pos, withHead && last, { ...(shallow ? { layers: [0, xo.stopAt!] as [number, number] } : {}), ...(last && xo.taps ? { taps: xo.taps } : {}) });
@@ -1741,6 +1773,7 @@ export class Qwen3Engine {
       if (snap && this.pos === snap.at) this.encodeDeltaCopy(enc, snap.buf, false);
       if (splitPortable && !last) {
         this.device.queue.submit([enc.finish()]);
+        this.releaseStaging(enc);
         this.uniUsed = 0;
         enc = this.device.createCommandEncoder();
       }
@@ -1805,9 +1838,7 @@ export class Qwen3Engine {
     let lastT = 0;
     for (let s = 0; s < M;) {
       const T = s === 0 ? (M % step || step) : step;
-      const staging = d.createBuffer({ size: Math.max(16, T * 4), usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
-      new Uint32Array(staging.getMappedRange()).set(ids.slice(P0 + s, P0 + s + T)); staging.unmap();
-      enc.copyBufferToBuffer(staging, 0, B.ids, 0, T * 4);
+      this.stageIds(enc, ids.slice(P0 + s, P0 + s + T), B.ids);
       this.encodeHybrid(enc, T, P0 + s, false, { layers: [0, layer + 1] });
       enc.copyBufferToBuffer(B.x, 0, pb.stash, s * hid * 4, T * hid * 4);
       s += T; lastT = T;
@@ -1824,6 +1855,7 @@ export class Qwen3Engine {
     const scoreBytes = Qn * c.heads * N * 4;
     enc.copyBufferToBuffer(pb.score, 0, pb.scoreRead, 0, scoreBytes);
     d.queue.submit([enc.finish()]);
+    this.releaseStaging(enc);
     this.uniUsed = 0;
     await pb.scoreRead.mapAsync(GPUMapMode.READ, 0, scoreBytes);
     const sc = new Float32Array(pb.scoreRead.getMappedRange(0, scoreBytes).slice(0));
@@ -2149,12 +2181,18 @@ export class Qwen3Engine {
   private loraAdd(pass: GPUComputePassEncoder | null, ad: LoraGpu, site: LoraSite, x: GPUBufferBinding, dst: GPUBufferBinding, dstStride: number, K: number, T: number, dst2?: GPUBufferBinding) {
     const gs = ad.sites.get(`${site.layer}.${site.kind}`);
     if (!gs) return;
-    if (gs.K !== K) throw Error(`decoder: LoRA ${ad.id} layer ${site.layer} ${site.kind} reads ${gs.K} inputs, the matmul has ${K}`);
     if (gs.nd === 2 && !dst2) throw Error('decoder: the gate / up LoRA needs both destinations');
-    const f16 = this.hasF16, h = this.loraScratch!.h, tm = loraTm(T), rj = loraRj(T);
-    this.dispatch(pass, this.pipe(loraName('down', f16, tm), () => loraDownWgsl({ f16, tm, rj })), [gs.A, x, h, this.uniform(loraDownParams(K, gs.R, T, K))], loraDownGrid(gs.R, T, tm, rj));
+    const f16 = this.hasF16, h = this.loraScratch!.h, tm = loraTm(T);
+    this.loraDown(pass, gs, site, ad.id, x, K, T);
     this.dispatch(pass, this.pipe(loraName('up', f16, tm, gs.nd), () => loraUpWgsl({ f16, tm, nd: gs.nd })),
       gs.nd === 2 ? [gs.B, h, dst, dst2!, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))] : [gs.B, h, dst, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))], loraUpGrid(gs.totalRows, T, tm));
+  }
+
+  /** The A pass of one site: h[t, 0..R) = A x[t] for every module of the site (stacked A), into the LoRA scratch. */
+  private loraDown(pass: GPUComputePassEncoder | null, gs: LoraGpuSite, site: LoraSite, id: string, x: GPUBufferBinding, K: number, T: number) {
+    if (gs.K !== K) throw Error(`decoder: LoRA ${id} layer ${site.layer} ${site.kind} reads ${gs.K} inputs, the matmul has ${K}`);
+    const f16 = this.hasF16, tm = loraTm(T), rj = loraRj(T);
+    this.dispatch(pass, this.pipe(loraName('down', f16, tm), () => loraDownWgsl({ f16, tm, rj })), [gs.A, x, this.loraScratch!.h, this.uniform(loraDownParams(K, gs.R, T, K))], loraDownGrid(gs.R, T, tm, rj));
   }
 
   /** The LoRA SwiGLU: when an active adapter targets gate_proj or up_proj of this layer, the delta has to land BEFORE silu(gate) * up, which the fused swiglu GEMV cannot do. gate and up each run as a
@@ -2200,9 +2238,9 @@ export class Qwen3Engine {
     const f16 = this.hasF16, st = loraStats(data, f16), usage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     const sites = new Map<string, LoraGpuSite>();
     const owned: GPUBuffer[] = [];
-    const up = (label: string, bytes: Uint8Array): GPUBuffer => {
+    const up = (label: string, bytes: Uint8Array, use = usage): GPUBuffer => {
       const size = Math.max(16, Math.ceil(bytes.length / 4) * 4);
-      const b = this.buf('weight', { label, size, usage });
+      const b = this.buf('weight', { label, size, usage: use });
       owned.push(b);
       const padded = new Uint8Array(size); padded.set(bytes);
       this.device.queue.writeBuffer(b, 0, padded);
@@ -2218,7 +2256,8 @@ export class Qwen3Engine {
       }
       if (!pairs.length) continue;
       const pk = buildLoraSitePack(pairs), key = `${site.layer}.${site.kind}`;
-      sites.set(key, { A: up(`lora.${id}.${key}.A`, packLoraWeights(pk.A, f16)), B: up(`lora.${id}.${key}.B`, packLoraWeights(pk.Bt, f16)), tab: up(`lora.${id}.${key}.tab`, new Uint8Array(pk.table.buffer)), K: pk.K, R: pk.R, totalRows: pk.totalRows, nm: pk.nm, nd: site.kind === 'gateUp' ? 2 : 1 });
+      sites.set(key, { A: up(`lora.${id}.${key}.A`, packLoraWeights(pk.A, f16)), B: up(`lora.${id}.${key}.B`, packLoraWeights(pk.Bt, f16)), tab: up(`lora.${id}.${key}.tab`, new Uint8Array(pk.table.buffer)),
+        ltab: up(`lora.${id}.${key}.ltab`, new Uint8Array(ggmlLoraTable(pk.R, pk.nm, pk.table)), GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST), K: pk.K, R: pk.R, totalRows: pk.totalRows, nm: pk.nm, nd: site.kind === 'gateUp' ? 2 : 1 });
       if (pk.R > rMaxSite) rMaxSite = pk.R;
     }
     let placed = 0; for (const g of sites.values()) placed += g.nm;
@@ -2278,7 +2317,7 @@ export class Qwen3Engine {
     if (this.generating) throw Error('decoder: unloadLoraAdapter() cannot run while generate() is active');
     if (this.activeLora === id) this.setActiveLora(null);
     this.loraParked.delete(id);
-    for (const g of l.sites.values()) { this.vram.sub('weight', g.A.size + g.B.size + g.tab.size); g.A.destroy(); g.B.destroy(); g.tab.destroy(); }
+    for (const g of l.sites.values()) { this.vram.sub('weight', g.A.size + g.B.size + g.tab.size + g.ltab.size); g.A.destroy(); g.B.destroy(); g.tab.destroy(); g.ltab.destroy(); }
     this.loras.delete(id);
     // Prefix snapshots taken under this adapter can never match again: free them.
     this.prefixCache?.invalidateByScope(id);
@@ -2289,6 +2328,7 @@ export class Qwen3Engine {
   private async submitAndReadId(enc: GPUCommandEncoder): Promise<number> {
     enc.copyBufferToBuffer(this.bufs.ids, 0, this.nextIdsRead, 0, 4);
     this.device.queue.submit([enc.finish()]);
+    this.releaseStaging(enc);
     this.uniUsed = 0;
     await this.nextIdsRead.mapAsync(GPUMapMode.READ);
     const id = new Uint32Array(this.nextIdsRead.getMappedRange().slice(0))[0];
@@ -3139,6 +3179,7 @@ export class Qwen3Engine {
     const rb = this.readRing[this.readNext++ % this.readRing.length];
     enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, 4);
     this.device.queue.submit([enc.finish()]);
+    this.releaseStaging(enc);
     this.uniUsed = 0;
     // mapAsync before any later submit, so it waits only for this submission.
     return rb.mapAsync(GPUMapMode.READ).then(() => { const id = new Uint32Array(rb.getMappedRange())[0]; rb.unmap(); return id; });
@@ -3756,6 +3797,7 @@ export class Qwen3Engine {
       const bytes = taps.length * hid * 4;
       enc.copyBufferToBuffer(tb.taps, 0, tb.read, 0, bytes);
       this.device.queue.submit([enc.finish()]);
+      this.releaseStaging(enc);
       this.uniUsed = 0;
       submitted = true;
       // The rows before the snapshot point ran every layer, so the snapshot (KV rows below it, the DeltaNet state at it) is whole.

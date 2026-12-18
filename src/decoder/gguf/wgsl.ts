@@ -29,6 +29,62 @@ export interface GgmlGemvOpts {
   /** swiglu only: the SwiGLU output is f16 (it only feeds the next GEMV) or f32 on the f32 tier. */
   out16?: boolean;
   reduce: GgmlReduce;
+  /**
+   * Fused LoRA epilogue (decode GEMV of an active adapter's site, see lora.ts): after the row's final reduction the writer adds
+   * scale * dot(Bt[:, o], h[c, hOff..hOff + r]) per module of the site, in f32 and in the same operation order as the separate B pass
+   * (loraUpWgsl): a = a + b * h over j, then y = y + scale * a. nd 2 is the swiglu form: the gate delta (module sel 0) and the up delta
+   * (sel 1) are added BEFORE silu(g) * u. Extra bindings after params: B (packed f16 pairs on the f16 tiers, f32 on portable-wg-f32,
+   * the layout of buildLoraSitePack), h ([C, R] f32, written by loraDownWgsl) and the site table as a uniform (ggmlLoraTable), so the
+   * kernel reads at most 6 storage buffers. Omitted (the default): the kernel text is exactly the one without LoRA.
+   */
+  lora?: { nd: 1 | 2 };
+}
+
+/** Modules of one fused LoRA site in the GEMV epilogue's uniform table (lora.ts LORA_SITE_MODS_MAX). */
+export const GGML_LORA_TABLE_MODS = 3;
+/**
+ * The uniform the fused LoRA epilogue reads: { R (h row stride), nm, 0, 0 } then GGML_LORA_TABLE_MODS module records of 8 words
+ * { rows, r, hOff, bOff, dstOff, scale (f32 bits), sel, 0 }, exactly the module table of buildLoraSitePack (`table`, 8 words per module).
+ */
+export function ggmlLoraTable(R: number, nm: number, table: Uint32Array): ArrayBuffer {
+  if (nm < 1 || nm > GGML_LORA_TABLE_MODS || table.length < nm * 8) throw Error(`ggml gemv lora: a site has 1 to ${GGML_LORA_TABLE_MODS} modules, got ${nm}`);
+  const b = new ArrayBuffer(16 + GGML_LORA_TABLE_MODS * 32), u = new Uint32Array(b);
+  u[0] = R; u[1] = nm;
+  u.set(table.subarray(0, nm * 8), 4);
+  return b;
+}
+
+/** Rank steps per loop trip of the fused epilogue dot: the loads of a trip are independent, so they issue together instead of one per trip. */
+const LORA_EPI_UNROLL = 8;
+/** Bindings, the table struct and loraDelta(v, s, sel, c) for the fused LoRA epilogue; `first` is the first free binding (after params). */
+function ggmlLoraDecls(o: GgmlGemvOpts, first: number): string {
+  if (!o.lora) return '';
+  if ((o.lora.nd === 2) !== (o.mode === 'swiglu')) throw Error('ggml gemv lora: nd 2 is the swiglu (gate + up) epilogue, nd 1 every other mode');
+  return `struct LMod { rows: u32, r: u32, hOff: u32, bOff: u32, dstOff: u32, scale: f32, sel: u32, p7: u32 }
+struct LTab { R: u32, nm: u32, p2: u32, p3: u32, m: array<LMod, ${GGML_LORA_TABLE_MODS}> }
+@group(0) @binding(${first}) var<storage, read> lB: array<${o.xf16 ? 'u32' : 'f32'}>;
+@group(0) @binding(${first + 1}) var<storage, read> lH: array<f32>;
+@group(0) @binding(${first + 2}) var<uniform> lT: LTab;
+${o.xf16 ? 'fn lbw(i: u32) -> f32 { let v = unpack2x16float(lB[i >> 1u]); return select(v.x, v.y, (i & 1u) == 1u); }' : 'fn lbw(i: u32) -> f32 { return lB[i]; }'}
+fn loraDelta(v: f32, s: u32, sel: u32, c: u32) -> f32 {
+  var y = v;
+  for (var k = 0u; k < lT.nm; k = k + 1u) {
+    let m = lT.m[k];
+    if (m.sel == sel && s >= m.dstOff && s < m.dstOff + m.rows) {
+      let o = s - m.dstOff; let hb = c * lT.R + m.hOff;
+      var a = 0.0;
+      // ${LORA_EPI_UNROLL} independent loads first, then the same serial a = a + b * h chain (j ascending) as the B pass
+      var j = 0u;
+      for (; j + ${LORA_EPI_UNROLL}u <= m.r; j = j + ${LORA_EPI_UNROLL}u) {
+        let b0 = lbw(m.bOff + (j + 0u) * m.rows + o); let h0 = lH[hb + j + 0u]; let b1 = lbw(m.bOff + (j + 1u) * m.rows + o); let h1 = lH[hb + j + 1u]; let b2 = lbw(m.bOff + (j + 2u) * m.rows + o); let h2 = lH[hb + j + 2u]; let b3 = lbw(m.bOff + (j + 3u) * m.rows + o); let h3 = lH[hb + j + 3u]; let b4 = lbw(m.bOff + (j + 4u) * m.rows + o); let h4 = lH[hb + j + 4u]; let b5 = lbw(m.bOff + (j + 5u) * m.rows + o); let h5 = lH[hb + j + 5u]; let b6 = lbw(m.bOff + (j + 6u) * m.rows + o); let h6 = lH[hb + j + 6u]; let b7 = lbw(m.bOff + (j + 7u) * m.rows + o); let h7 = lH[hb + j + 7u];
+        a = a + b0 * h0; a = a + b1 * h1; a = a + b2 * h2; a = a + b3 * h3; a = a + b4 * h4; a = a + b5 * h5; a = a + b6 * h6; a = a + b7 * h7;
+      }
+      for (; j < m.r; j = j + 1u) { a = a + lbw(m.bOff + j * m.rows + o) * lH[hb + j]; }
+      y = y + m.scale * a;
+    }
+  }
+  return y;
+}`;
 }
 
 /** WGSL functions `uScale<sfx>(ub, j) -> vec3<f32>` and `uCodes<sfx>(ub, j, w) -> vec4<f32>` over the u32 array `buf`, plus `unitWord(u)` / `unitSub(u)`. */
@@ -175,12 +231,13 @@ fn unitSub${sfx}(u: u32) -> u32 { return ${upb > 1 ? `u & ${upb - 1}u` : '0u'}; 
 }
 
 export function ggmlGemvName(o: GgmlGemvOpts): string {
-  if (q2FastEligible(o)) { const v = Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-${gpuQuant(o.type).name}-q2f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`; }
-  if (q1FastEligible(o)) { const v = Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-Q1_0-q1f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`; }
-  return `ggml-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}-c${o.C}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}`;
+  const lo = o.lora ? `-lora${o.lora.nd}` : '';
+  if (q2FastEligible(o)) { const v = Q2_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-${gpuQuant(o.type).name}-q2f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`; }
+  if (q1FastEligible(o)) { const v = Q1_FAST[o.mode === 'swiglu' ? 'swiglu' : 'rw']; return `ggml-Q1_0-q1f-${o.mode}-r${v.R}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`; }
+  return `ggml-${gpuQuant(o.type).name}${o.type2 !== undefined && o.type2 !== o.type ? '+' + gpuQuant(o.type2).name : ''}-${o.mode}-c${o.C}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}-${o.reduce === 'subgroup' ? 'sg' : 'wg'}${lo}`;
 }
 
-/** Bindings: 0 w (gate), [1 w2 (up), swiglu only], then x, dst, params. Params: see ggmlGemvParams. */
+/** Bindings: 0 w (gate), [1 w2 (up), swiglu only], then x, dst, params, and with `lora` the B, h and table bindings (ggmlLoraDecls). Params: see ggmlGemvParams. */
 export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
   const { C, mode } = o;
   if (C < 1 || C > 8) throw Error('ggml gemv: C 1..8');
@@ -208,6 +265,7 @@ export function ggmlGemvGenericWgsl(o: GgmlGemvOpts): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.lora) L.push(ggmlLoraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push(typeFns(o.type, '', 'wq'));
   if (sw) L.push(typeFns(o.type2 ?? o.type, 'U', 'wq2'));
@@ -249,6 +307,15 @@ export function ggmlGemvGenericWgsl(o: GgmlGemvOpts): string {
   L.push('  if (lane == 0u && row < params.rows) {');
   for (const c of cols) {
     const at = `dst[${c}u * params.dstStride + params.dstOff + row]`;
+    if (o.lora) {
+      // fused LoRA: the site row is dstOff + row; the base value first, then + scale * (B h) (the gate and up deltas before the activation)
+      if (mode === 'swiglu') {
+        L.push(`    { let g = loraDelta(t_a${c}, params.dstOff + row, 0u, ${c}u); let v = loraDelta(t_u${c}, params.dstOff + row, 1u, ${c}u);`);
+        const e = 'g / (1.0 + exp(-g)) * v';
+        L.push(`      ${at} = ${o.out16 ? `f16(${e})` : e}; }`);
+      } else L.push(`    ${at} = loraDelta(${mode === 'add' ? `${at} + t_a${c}` : `t_a${c}`}, params.dstOff + row, 0u, ${c}u);`);
+      continue;
+    }
     if (mode === 'store') L.push(`    ${at} = t_a${c};`);
     else if (mode === 'add') L.push(`    ${at} = ${at} + t_a${c};`);
     else {
@@ -259,6 +326,25 @@ export function ggmlGemvGenericWgsl(o: GgmlGemvOpts): string {
   L.push('  }');
   L.push('}');
   return L.join('\n');
+}
+
+/**
+ * Fused LoRA epilogue of the R-row tile kernels (Q1_0 / Q2_0 fast paths, C = 1): lane k (k < R) writes row row0 + k, so the R per-row
+ * B h dots run side by side instead of one after the other in lane 0. Every lane holds every reduced sum (subgroupAdd, or the workgroup
+ * tree read after its last barrier); a lane picks its row's sums, then runs the same loraDelta. Only which lane stores changes.
+ */
+function rowTileLoraEpilogue(o: GgmlGemvOpts, R: number): string[] {
+  const L: string[] = [];
+  const sw = o.mode === 'swiglu';
+  L.push('  var tA = t_a0;' + (sw ? ' var tU = t_u0;' : ''));
+  for (let k = 1; k < R; k++) L.push(`  if (lane == ${k}u) { tA = t_a${k};${sw ? ` tU = t_u${k};` : ''} }`);
+  L.push(`  let rl = row0 + lane;`);
+  L.push(`  if (lane < ${R}u && rl < params.rows) {`);
+  L.push('    let s = params.dstOff + rl;');
+  if (sw) { const e = 'g / (1.0 + exp(-g)) * v'; L.push('    let g = loraDelta(tA, s, 0u, 0u); let v = loraDelta(tU, s, 1u, 0u);', `    dst[s] = ${o.out16 ? `f16(${e})` : e};`); }
+  else L.push(`    dst[s] = loraDelta(${o.mode === 'add' ? 'dst[s] + tA' : 'tA'}, s, 0u, 0u);`);
+  L.push('  }');
+  return L;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -305,6 +391,7 @@ export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.lora) L.push(ggmlLoraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push('var<workgroup> SG: array<vec4<f32>, 16>;');
   L.push('@compute @workgroup_size(32)');
@@ -345,7 +432,8 @@ export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
     }
     accs.forEach((a, i) => L.push(`  let t_${a} = red[${i * 32}u];`));
   }
-  for (const k of ks) {
+  if (o.lora) L.push(...rowTileLoraEpilogue(o, R));
+  else for (const k of ks) {
     L.push(`  if (lane == 0u && r${k} < params.rows) {`);
     const at = `dst[params.dstOff + r${k}]`;
     if (o.mode === 'store') L.push(`    ${at} = t_a${k};`);
@@ -399,6 +487,7 @@ export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
+  if (o.lora) L.push(ggmlLoraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push('var<workgroup> TB: array<vec4<f32>, 256>;');
   L.push('@compute @workgroup_size(32)');
@@ -438,7 +527,8 @@ export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
     }
     accs.forEach((a, i) => L.push(`  let t_${a} = red[${i * 32}u];`));
   }
-  for (const k of ks) {
+  if (o.lora) L.push(...rowTileLoraEpilogue(o, R));
+  else for (const k of ks) {
     L.push(`  if (lane == 0u && r${k} < params.rows) {`);
     const at = `dst[params.dstOff + r${k}]`;
     if (o.mode === 'store') L.push(`    ${at} = t_a${k};`);

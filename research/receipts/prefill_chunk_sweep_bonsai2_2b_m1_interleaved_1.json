@@ -1,0 +1,145 @@
+{
+  "when": "2026-12-18T08:16:51.648Z",
+  "env_knobs": {
+    "ONLY_TIER": "fast-sg32-f16",
+    "PREFILL_CHUNK": null,
+    "CHUNK_SWEEP": [
+      64,
+      128,
+      256
+    ],
+    "CHUNK_ROUNDS": 7,
+    "SKIP_LORA": false,
+    "REAL_ADAPTER": null,
+    "LOGITS_DIR": null
+  },
+  "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+  "modelBytes": 546689504,
+  "modelSha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650",
+  "contention": {
+    "when": "2026-12-18T08:13:09.689Z",
+    "loadAverage": [
+      3.74,
+      3.9,
+      3.57
+    ],
+    "llamaProcesses": []
+  },
+  "env": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "features": [
+      "chromium-experimental-subgroup-matrix",
+      "subgroup-size-control",
+      "shader-f16",
+      "subgroups"
+    ],
+    "adapter": {
+      "vendor": "apple",
+      "architecture": "metal-3",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 32,
+      "subgroupMaxSize": 32
+    },
+    "limits": {
+      "maxComputeWorkgroupStorageSize": 32768,
+      "maxStorageBufferBindingSize": 4294967292
+    }
+  },
+  "tiers": [
+    {
+      "promptTokens": 1630,
+      "rounds": 7,
+      "res": [
+        {
+          "chunk": 64,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            5207.5,
+            4626.199999988079,
+            4492.199999988079,
+            9134.5,
+            9879.200000047684,
+            6854.300000011921,
+            6845.199999988079
+          ],
+          "decodeProbe": [
+            52.45041796221847,
+            57.647270759548874,
+            57.25532295214241,
+            31.41566856396131,
+            27.432490355765108,
+            37.33520009229945,
+            53.41345351147809
+          ],
+          "coldMedian": 6845.199999988079,
+          "decodeProbeMedian": 52.45041796221847
+        },
+        {
+          "chunk": 128,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            4996.900000035763,
+            4617.100000023842,
+            4179.5,
+            7790.199999988079,
+            6279.600000023842,
+            6361,
+            6681.600000023842
+          ],
+          "decodeProbe": [
+            53.235734489941535,
+            56.457304162538776,
+            56.09114811568799,
+            28.348688874337146,
+            34.673312385769506,
+            40.47046920511249,
+            55.73941821750752
+          ],
+          "coldMedian": 6279.600000023842,
+          "decodeProbeMedian": 53.235734489941535
+        },
+        {
+          "chunk": 256,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "firstDiffs": [],
+          "cold": [
+            4751.100000023842,
+            4679.100000023842,
+            4251.100000023842,
+            5193.199999988079,
+            6247.800000011921,
+            5829.699999988079,
+            5766
+          ],
+          "decodeProbe": [
+            52.892561983471076,
+            51.56300354792787,
+            36.672014667803886,
+            31.39409398570171,
+            32.530242960646326,
+            36.072596101104786,
+            24.34200517223463
+          ],
+          "coldMedian": 5193.199999988079,
+          "decodeProbeMedian": 36.072596101104786
+        }
+      ],
+      "deviceErrors": [
+        0,
+        0,
+        0
+      ],
+      "wasm": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "tier": "fast-sg32-f16",
+      "chunkSweep": true
+    }
+  ]
+}

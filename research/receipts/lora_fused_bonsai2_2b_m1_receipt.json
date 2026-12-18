@@ -1,0 +1,2206 @@
+{
+  "when": "2026-12-18T10:48:54.253Z",
+  "machine": "Apple M1 16 GB, Chrome 159, metal-3",
+  "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+  "base": "5488eaa011bf5cbd2a1e3cf24e2de2df5f52ed4c",
+  "beforeIs": "HEAD 5488eaa src/ snapshot (git archive), same bench script",
+  "afterIs": "working tree with Lane B",
+  "modelSha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650",
+  "phase0": {
+    "what": "GGUF prefill chunk sweep, fast-sg32-f16, cold TTFT of 1630 tokens, median of 3 per run; llama.cpp 12 prompt parity per run",
+    "separateRuns": [
+      {
+        "chunk": 128,
+        "round": 1,
+        "loadAverage": [
+          3.45,
+          3.02,
+          3.17
+        ],
+        "coldTtftMs": [
+          4187.3,
+          4189.2,
+          4211.7
+        ],
+        "coldTtftMsMedian": 4189.2,
+        "nullDecodeToksMedian": 50,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 128,
+        "round": 2,
+        "loadAverage": [
+          3.15,
+          3.26,
+          3.25
+        ],
+        "coldTtftMs": [
+          6796.6,
+          6774.2,
+          6795
+        ],
+        "coldTtftMsMedian": 6795,
+        "nullDecodeToksMedian": 35.03,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 128,
+        "round": 3,
+        "loadAverage": [
+          2.96,
+          3.14,
+          3.21
+        ],
+        "coldTtftMs": [
+          8443.6,
+          7905.1,
+          8460.5
+        ],
+        "coldTtftMsMedian": 8443.6,
+        "nullDecodeToksMedian": 34.41,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 128,
+        "round": 4,
+        "loadAverage": [
+          3.51,
+          3.32,
+          3.27
+        ],
+        "coldTtftMs": [
+          4837.8,
+          4497.4,
+          4495.3
+        ],
+        "coldTtftMsMedian": 4497.4,
+        "nullDecodeToksMedian": 45.32,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 256,
+        "round": 1,
+        "loadAverage": [
+          4.37,
+          3.38,
+          3.29
+        ],
+        "coldTtftMs": [
+          4065.1,
+          4087.6,
+          4063.6
+        ],
+        "coldTtftMsMedian": 4065.1,
+        "nullDecodeToksMedian": 51.11,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 256,
+        "round": 2,
+        "loadAverage": [
+          3.2,
+          3.35,
+          3.29
+        ],
+        "coldTtftMs": [
+          6062.7,
+          5773.8,
+          6013.1
+        ],
+        "coldTtftMsMedian": 6013.1,
+        "nullDecodeToksMedian": 29.95,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 256,
+        "round": 3,
+        "loadAverage": [
+          2.58,
+          3.14,
+          3.22
+        ],
+        "coldTtftMs": [
+          4021.3,
+          4006.3,
+          4024.4
+        ],
+        "coldTtftMsMedian": 4021.3,
+        "nullDecodeToksMedian": 56.35,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 256,
+        "round": 4,
+        "loadAverage": [
+          3.76,
+          3.46,
+          3.33
+        ],
+        "coldTtftMs": [
+          5095.1,
+          5282.4,
+          5408.1
+        ],
+        "coldTtftMsMedian": 5282.4,
+        "nullDecodeToksMedian": 44.86,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 64,
+        "round": 1,
+        "loadAverage": [
+          2.82,
+          2.8,
+          3.11
+        ],
+        "coldTtftMs": [
+          4545.6,
+          4577.9,
+          4548
+        ],
+        "coldTtftMsMedian": 4548,
+        "nullDecodeToksMedian": 51.65,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 64,
+        "round": 2,
+        "loadAverage": [
+          3.45,
+          3.3,
+          3.27
+        ],
+        "coldTtftMs": [
+          4555.4,
+          4545.7,
+          4533.3
+        ],
+        "coldTtftMsMedian": 4545.7,
+        "nullDecodeToksMedian": 50.69,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 64,
+        "round": 3,
+        "loadAverage": [
+          2.82,
+          3.18,
+          3.23
+        ],
+        "coldTtftMs": [
+          7170.8,
+          6977.6,
+          7078.8
+        ],
+        "coldTtftMsMedian": 7078.8,
+        "nullDecodeToksMedian": 28.93,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "chunk": 64,
+        "round": 4,
+        "loadAverage": [
+          4.04,
+          3.7,
+          3.43
+        ],
+        "coldTtftMs": [
+          6274.9,
+          6519.5,
+          6823.3
+        ],
+        "coldTtftMsMedian": 6519.5,
+        "nullDecodeToksMedian": 31.54,
+        "parityExact": 12,
+        "parityTotal": 12,
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "dawn": 0,
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      }
+    ],
+    "cleanRunRule": "null decode median >= 50 tok/s in the same run (the M1 was shared with a zero-backprop MPS job that came and went; contended runs fell to 29 to 45 tok/s)",
+    "cleanRunColdMedianMs": {
+      "64": 4548,
+      "128": 4189.2,
+      "256": 4065.1
+    },
+    "cleanRunsPerChunk": {
+      "64": 2,
+      "128": 1,
+      "256": 2
+    },
+    "interleaved": [
+      {
+        "file": "interleaved_1.json",
+        "loadAverage": [
+          3.74,
+          3.9,
+          3.57
+        ],
+        "rounds": 7,
+        "promptTokens": 1630,
+        "perChunk": [
+          {
+            "chunk": 64,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              5207.5,
+              4626.2,
+              4492.2,
+              9134.5,
+              9879.2,
+              6854.3,
+              6845.2
+            ],
+            "coldMedian": 6845.2,
+            "decodeProbeMedian": 52.5
+          },
+          {
+            "chunk": 128,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              4996.9,
+              4617.1,
+              4179.5,
+              7790.2,
+              6279.6,
+              6361,
+              6681.6
+            ],
+            "coldMedian": 6279.6,
+            "decodeProbeMedian": 53.2
+          },
+          {
+            "chunk": 256,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              4751.1,
+              4679.1,
+              4251.1,
+              5193.2,
+              6247.8,
+              5829.7,
+              5766
+            ],
+            "coldMedian": 5193.2,
+            "decodeProbeMedian": 36.1
+          }
+        ],
+        "deviceErrors": [
+          0,
+          0,
+          0
+        ],
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      },
+      {
+        "file": "interleaved_2.json",
+        "loadAverage": [
+          4.72,
+          4.5,
+          3.92
+        ],
+        "rounds": 9,
+        "promptTokens": 1630,
+        "perChunk": [
+          {
+            "chunk": 64,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              6781.3,
+              6992.4,
+              6883.4,
+              10891.5,
+              9010.7,
+              6230.6,
+              4530.7,
+              6187.8,
+              5905.5
+            ],
+            "coldMedian": 6781.3,
+            "decodeProbeMedian": 50.9
+          },
+          {
+            "chunk": 128,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              4564.9,
+              6541.2,
+              5968.1,
+              7526.1,
+              6978.1,
+              5470.2,
+              5028.7,
+              5749.1,
+              5730.5
+            ],
+            "coldMedian": 5749.1,
+            "decodeProbeMedian": 41.5
+          },
+          {
+            "chunk": 256,
+            "parityExact": 12,
+            "parityTotal": 12,
+            "coldTtftMs": [
+              5633.1,
+              5743.9,
+              5043.3,
+              5504.2,
+              7204.4,
+              5231.8,
+              7554.1,
+              7353.5,
+              7907
+            ],
+            "coldMedian": 5743.9,
+            "decodeProbeMedian": 46.1
+          }
+        ],
+        "deviceErrors": [
+          0,
+          0,
+          0
+        ],
+        "console": 0,
+        "page": 0,
+        "wasm": 0
+      }
+    ],
+    "pairedRatioVs64": {
+      "128": {
+        "median": 0.9291,
+        "n": 16,
+        "below095": 11,
+        "all": [
+          0.9596,
+          0.998,
+          0.9304,
+          0.8528,
+          0.6356,
+          0.928,
+          0.9761,
+          0.6732,
+          0.9355,
+          0.867,
+          0.691,
+          0.7744,
+          0.878,
+          1.1099,
+          0.9291,
+          0.9704
+        ]
+      },
+      "256": {
+        "median": 0.8423,
+        "n": 16,
+        "below095": 12,
+        "all": [
+          0.9124,
+          1.0114,
+          0.9463,
+          0.5685,
+          0.6324,
+          0.8505,
+          0.8423,
+          0.8307,
+          0.8214,
+          0.7327,
+          0.5054,
+          0.7995,
+          0.8397,
+          1.6673,
+          1.1884,
+          1.3389
+        ]
+      }
+    },
+    "cleanSpeedupPctVs64": {
+      "128": 7.89,
+      "256": 10.62
+    },
+    "bonsai2_4b": {
+      "model": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+      "modelSha256": "64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4",
+      "loadAverage": [
+        1.9,
+        3.13,
+        3.55
+      ],
+      "rounds": 6,
+      "promptTokens": 1630,
+      "perChunk": [
+        {
+          "chunk": 64,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "coldTtftMs": [
+            19568.3,
+            19501.7,
+            20490.7,
+            19287.1,
+            20933.5,
+            23921.9
+          ],
+          "coldMedian": 20490.7,
+          "decodeProbeMedian": 15.6
+        },
+        {
+          "chunk": 256,
+          "parityExact": 12,
+          "parityTotal": 12,
+          "coldTtftMs": [
+            13365.9,
+            12745.7,
+            13837.6,
+            12411,
+            17252.7,
+            14765.2
+          ],
+          "coldMedian": 13837.6,
+          "decodeProbeMedian": 16.8
+        }
+      ],
+      "pairedRatio256vs64": {
+        "median": 0.6753,
+        "all": [
+          0.683,
+          0.6536,
+          0.6753,
+          0.6435,
+          0.8242,
+          0.6172
+        ]
+      },
+      "deviceErrors": [
+        0,
+        0
+      ],
+      "console": 0,
+      "page": 0,
+      "wasm": 0
+    }
+  },
+  "phase1": {
+    "pairs": [],
+    "inPageAB": {
+      "what": "before (HEAD 5488eaa) and after engines loaded in one Chrome page, fast tier, null / r8 / r32 decode of 128 tokens, side order flipped every round",
+      "runs": [
+        {
+          "file": "ab_1.json",
+          "when": "2026-12-18T09:23:18.431Z",
+          "loadavg": [
+            6.54,
+            5.02,
+            4.1
+          ],
+          "rounds": 4,
+          "summary": {
+            "before": {
+              "null": 33.53,
+              "r8": 27.16,
+              "r32": 26.13,
+              "ovR8": 19,
+              "ovR32": 22.08
+            },
+            "after": {
+              "null": 32.76,
+              "r8": 26.49,
+              "r32": 26.36,
+              "ovR8": 19.14,
+              "ovR32": 19.52
+            }
+          },
+          "sameIds16": {
+            "null": true,
+            "r8": true,
+            "r32": true
+          },
+          "deviceErrors": [
+            {
+              "lostReason": null,
+              "errors": []
+            },
+            {
+              "lostReason": null,
+              "errors": []
+            }
+          ],
+          "pageErrors": []
+        },
+        {
+          "file": "ab_2.json",
+          "when": "2026-12-18T09:25:37.517Z",
+          "loadavg": [
+            3.42,
+            4.6,
+            4.09
+          ],
+          "rounds": 4,
+          "summary": {
+            "before": {
+              "null": 31.27,
+              "r8": 27.35,
+              "r32": 26.31,
+              "ovR8": 12.55,
+              "ovR32": 15.87
+            },
+            "after": {
+              "null": 31.35,
+              "r8": 27.42,
+              "r32": 24.85,
+              "ovR8": 12.52,
+              "ovR32": 20.72
+            }
+          },
+          "sameIds16": {
+            "null": true,
+            "r8": true,
+            "r32": true
+          },
+          "deviceErrors": [
+            {
+              "lostReason": null,
+              "errors": []
+            },
+            {
+              "lostReason": null,
+              "errors": []
+            }
+          ],
+          "pageErrors": []
+        },
+        {
+          "file": "ab_3.json",
+          "when": "2026-12-18T09:27:53.143Z",
+          "loadavg": [
+            2.75,
+            3.67,
+            3.78
+          ],
+          "rounds": 4,
+          "summary": {
+            "before": {
+              "null": 37.76,
+              "r8": 32.42,
+              "r32": 31.43,
+              "ovR8": 14.12,
+              "ovR32": 16.76
+            },
+            "after": {
+              "null": 37.13,
+              "r8": 32.41,
+              "r32": 27.21,
+              "ovR8": 12.7,
+              "ovR32": 26.71
+            }
+          },
+          "sameIds16": {
+            "null": true,
+            "r8": true,
+            "r32": true
+          },
+          "deviceErrors": [
+            {
+              "lostReason": null,
+              "errors": []
+            },
+            {
+              "lostReason": null,
+              "errors": []
+            }
+          ],
+          "pageErrors": []
+        }
+      ],
+      "pooled": {
+        "before": {
+          "null": 33.73,
+          "r8": 29.17,
+          "r32": 27.75,
+          "overheadPctR8": 13.51,
+          "overheadPctR32": 17.72,
+          "runsPerMode": 12
+        },
+        "after": {
+          "null": 33.54,
+          "r8": 28.7,
+          "r32": 26.16,
+          "overheadPctR8": 14.43,
+          "overheadPctR32": 21.99,
+          "runsPerMode": 12
+        }
+      }
+    },
+    "epilogueStudy": {
+      "note": "single in-page A/B runs per epilogue variant (3 or 4 rounds each, the M1 shared with MPS jobs of another session, so single runs swing by several points). v0: one load per rank step; v1: 8 rank steps per loop trip, same serial add order (shipped); v2: cooperative workgroup tile of Bt and h, 2 barriers per tile (slower, reverted); h1: v1 with the rank loop skipped (diagnostic only, wrong outputs on purpose), so its overhead is the A pass plus the fused variant without the dot",
+      "v0SerialLoop": {
+        "before": {
+          "null": 32.01,
+          "r8": 27.3,
+          "r32": 27.86,
+          "ovR8": 14.7,
+          "ovR32": 12.96
+        },
+        "after": {
+          "null": 30.37,
+          "r8": 27.28,
+          "r32": 23.89,
+          "ovR8": 10.18,
+          "ovR32": 21.34
+        }
+      },
+      "v1Unroll8": {
+        "before": {
+          "null": 37.33,
+          "r8": 31.25,
+          "r32": 30.79,
+          "ovR8": 16.3,
+          "ovR32": 17.54
+        },
+        "after": {
+          "null": 35.4,
+          "r8": 31.29,
+          "r32": 30.5,
+          "ovR8": 11.61,
+          "ovR32": 13.84
+        }
+      },
+      "v2WorkgroupTile": {
+        "before": {
+          "null": 30.28,
+          "r8": 26.5,
+          "r32": 25.01,
+          "ovR8": 12.5,
+          "ovR32": 17.42
+        },
+        "after": {
+          "null": 30.55,
+          "r8": 22.18,
+          "r32": 19.87,
+          "ovR8": 27.39,
+          "ovR32": 34.97
+        }
+      },
+      "h1NoDotDiagnostic": {
+        "before": {
+          "null": 34.48,
+          "r8": 26.77,
+          "r32": 29.75,
+          "ovR8": 22.37,
+          "ovR32": 13.71
+        },
+        "after": {
+          "null": 36.31,
+          "r8": 33.36,
+          "r32": 30.23,
+          "ovR8": 8.14,
+          "ovR32": 16.75
+        },
+        "sameIds16": {
+          "null": true,
+          "r8": false,
+          "r32": false
+        }
+      }
+    },
+    "allTiers": [
+      {
+        "tier": "fast-sg32-f16",
+        "before": {
+          "loadAverage": [
+            5.43,
+            3.75,
+            3.73
+          ],
+          "llama": 0,
+          "tier": "fast-sg32-f16",
+          "kat": "286/286",
+          "loraKat": "14/14",
+          "fusedKat": null,
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 30.15,
+            "r8": 26.26,
+            "r32": 26.38,
+            "real": 24.94,
+            "runs": {
+              "null": [
+                56.5,
+                27.75,
+                30.15
+              ],
+              "r8": [
+                48.64,
+                23.79,
+                26.26
+              ],
+              "r32": [
+                43.06,
+                26.38,
+                24.98
+              ],
+              "real": [
+                31.37,
+                24.94,
+                24.16
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 12.9,
+            "r32": 12.5,
+            "real": 17.28
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "r32": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "real": {
+              "perToken": 649,
+              "extraVsNull": 264
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.70201587677002,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.005050182342529297,
+              "maxAbsLogitDiffXvsNull": 0.9801540374755859,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": true,
+          "coldTtftMs": {
+            "null": 6755.6,
+            "r8": 6008.4,
+            "r32": 7222.9,
+            "real": 7161.5
+          },
+          "perf": {
+            "decodeToksMedian": 56.23,
+            "coldTtftMsMedian": 4496,
+            "cachedHitTtftMsMedian": 728.1
+          },
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "after": {
+          "loadAverage": [
+            2.23,
+            3.13,
+            3.35
+          ],
+          "llama": 0,
+          "tier": "fast-sg32-f16",
+          "kat": "286/286",
+          "loraKat": "44/44",
+          "fusedKat": {
+            "ok": 30,
+            "n": 30,
+            "maxAbsVsTwoPassRel": 0,
+            "maxRelVsF64": 0.00039422452318085436
+          },
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 29.36,
+            "r8": 26.15,
+            "r32": 25.93,
+            "real": 25.41,
+            "runs": {
+              "null": [
+                29.36,
+                30.32,
+                28.36
+              ],
+              "r8": [
+                27.58,
+                26.15,
+                25.1
+              ],
+              "r32": [
+                26.7,
+                25.32,
+                25.93
+              ],
+              "real": [
+                25.41,
+                25.88,
+                23.63
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 10.94,
+            "r32": 11.68,
+            "real": 13.46
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "r32": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "real": {
+              "perToken": 481,
+              "extraVsNull": 96
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.70201587677002,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.005050182342529297,
+              "maxAbsLogitDiffXvsNull": 0.9801540374755859,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": true,
+          "coldTtftMs": {
+            "null": 9178,
+            "r8": 4587.7,
+            "r32": 6026.9,
+            "real": 6741.1
+          },
+          "perf": {
+            "decodeToksMedian": 30.64,
+            "coldTtftMsMedian": 7094.2,
+            "cachedHitTtftMsMedian": 1067.7
+          },
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "nullPipelinesIdentical": true,
+        "controlShaEqual": true,
+        "parityIdsEqual": true,
+        "adapterOnVsBefore": [
+          {
+            "step": 0,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 1,
+            "id": "r8",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 2,
+            "id": "r32",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 3,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 4,
+            "id": "real",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          }
+        ]
+      },
+      {
+        "tier": "portable-wg-f16",
+        "before": {
+          "loadAverage": [
+            5.43,
+            3.75,
+            3.73
+          ],
+          "llama": 0,
+          "tier": "portable-wg-f16",
+          "kat": "286/286",
+          "loraKat": "14/14",
+          "fusedKat": null,
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "a549df4499d42095ff3d4fcfe8d3ac3ec80db97d85c07f5b341d5a358a12d068",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 25.3,
+            "r8": 22.23,
+            "r32": 21.51,
+            "real": 22.19,
+            "runs": {
+              "null": [
+                25.3
+              ],
+              "r8": [
+                22.23
+              ],
+              "r32": [
+                21.51
+              ],
+              "real": [
+                22.19
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 12.13,
+            "r32": 15,
+            "real": 12.31
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "r32": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "real": {
+              "perToken": 649,
+              "extraVsNull": 264
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.700993537902832,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.005222320556640625,
+              "maxAbsLogitDiffXvsNull": 0.982966423034668,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": null,
+          "coldTtftMs": null,
+          "perf": null,
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "after": {
+          "loadAverage": [
+            2.23,
+            3.13,
+            3.35
+          ],
+          "llama": 0,
+          "tier": "portable-wg-f16",
+          "kat": "286/286",
+          "loraKat": "44/44",
+          "fusedKat": {
+            "ok": 30,
+            "n": 30,
+            "maxAbsVsTwoPassRel": 0,
+            "maxRelVsF64": 0.00039422452318085436
+          },
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "a549df4499d42095ff3d4fcfe8d3ac3ec80db97d85c07f5b341d5a358a12d068",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 36.67,
+            "r8": 32.67,
+            "r32": 30.84,
+            "real": 32.23,
+            "runs": {
+              "null": [
+                36.67
+              ],
+              "r8": [
+                32.67
+              ],
+              "r32": [
+                30.84
+              ],
+              "real": [
+                32.23
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 10.91,
+            "r32": 15.9,
+            "real": 12.11
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "r32": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "real": {
+              "perToken": 481,
+              "extraVsNull": 96
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.700993537902832,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.005222320556640625,
+              "maxAbsLogitDiffXvsNull": 0.982966423034668,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": null,
+          "coldTtftMs": null,
+          "perf": null,
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "nullPipelinesIdentical": true,
+        "controlShaEqual": true,
+        "parityIdsEqual": true,
+        "adapterOnVsBefore": [
+          {
+            "step": 0,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 1,
+            "id": "r8",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 2,
+            "id": "r32",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 3,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 4,
+            "id": "real",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          }
+        ]
+      },
+      {
+        "tier": "portable-wg-f32",
+        "before": {
+          "loadAverage": [
+            5.43,
+            3.75,
+            3.73
+          ],
+          "llama": 0,
+          "tier": "portable-wg-f32",
+          "kat": "286/286",
+          "loraKat": "14/14",
+          "fusedKat": null,
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "89b64602b7825a9a8503368932c9f0a5e865bbd88d507a40155cf9514d93f213",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 19.95,
+            "r8": 18.83,
+            "r32": 17.7,
+            "real": 17.45,
+            "runs": {
+              "null": [
+                19.95
+              ],
+              "r8": [
+                18.83
+              ],
+              "r32": [
+                17.7
+              ],
+              "real": [
+                17.45
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 5.62,
+            "r32": 11.28,
+            "real": 12.51
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "r32": {
+              "perToken": 649,
+              "extraVsNull": 264
+            },
+            "real": {
+              "perToken": 649,
+              "extraVsNull": 264
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.702280044555664,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.00009870529174804688,
+              "maxAbsLogitDiffXvsNull": 0.9816856384277344,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": null,
+          "coldTtftMs": null,
+          "perf": null,
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "after": {
+          "loadAverage": [
+            2.23,
+            3.13,
+            3.35
+          ],
+          "llama": 0,
+          "tier": "portable-wg-f32",
+          "kat": "286/286",
+          "loraKat": "44/44",
+          "fusedKat": {
+            "ok": 30,
+            "n": 30,
+            "maxAbsVsTwoPassRel": 0,
+            "maxRelVsF64": 1.9001132544122662e-7
+          },
+          "parity": "12/12",
+          "afterSwapParity": "12/12",
+          "afterParityIdsEqualBefore": true,
+          "controlLogitsSha256": "89b64602b7825a9a8503368932c9f0a5e865bbd88d507a40155cf9514d93f213",
+          "trunkRunToRunBitExact": true,
+          "decode": {
+            "null": 32.86,
+            "r8": 21.23,
+            "r32": 30.69,
+            "real": 30.19,
+            "runs": {
+              "null": [
+                32.86
+              ],
+              "r8": [
+                21.23
+              ],
+              "r32": [
+                30.69
+              ],
+              "real": [
+                30.19
+              ]
+            }
+          },
+          "overheadPct": {
+            "r8": 35.4,
+            "r32": 6.6,
+            "real": 8.11
+          },
+          "dispatches": {
+            "null": {
+              "perToken": 385,
+              "extraVsNull": 0
+            },
+            "r8": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "r32": {
+              "perToken": 481,
+              "extraVsNull": 96
+            },
+            "real": {
+              "perToken": 481,
+              "extraVsNull": 96
+            }
+          },
+          "proof": {
+            "r8ChangesTokens": true,
+            "r32ChangesTokens": true,
+            "nullRestoredTokensBitExact": true,
+            "nullRestoredLogitsBitExact": true
+          },
+          "identities": {
+            "logitScale": 15.702280044555664,
+            "zeroB": {
+              "maxAbsLogitDiffVsNull": 0,
+              "sameArgmax": true,
+              "tokensEqualNull64": true
+            },
+            "rankDup": {
+              "maxAbsLogitDiff": 0.00009870529174804688,
+              "maxAbsLogitDiffXvsNull": 0.9816856384277344,
+              "sameArgmax": true,
+              "tokensEqual64": true,
+              "tokensDifferFromNull": true
+            }
+          },
+          "prefixIsolation": null,
+          "coldTtftMs": null,
+          "perf": null,
+          "errors": {
+            "dawn": 0,
+            "lost": null,
+            "validation": 0,
+            "scope": null,
+            "console": 0,
+            "page": 0,
+            "wasm": 0
+          }
+        },
+        "nullPipelinesIdentical": true,
+        "controlShaEqual": true,
+        "parityIdsEqual": true,
+        "adapterOnVsBefore": [
+          {
+            "step": 0,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 1,
+            "id": "r8",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 2,
+            "id": "r32",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 3,
+            "id": "null",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          },
+          {
+            "step": 4,
+            "id": "real",
+            "tokens": 64,
+            "tokenDiffs": 0,
+            "firstDiff": -1,
+            "logitsShaEqual": true,
+            "maxAbsLogitDiff": 0
+          }
+        ]
+      }
+    ],
+    "allTiersEnv": {
+      "before": {
+        "loadAverage": [
+          5.43,
+          3.75,
+          3.73
+        ],
+        "envKnobs": {
+          "ONLY_TIER": null,
+          "PREFILL_CHUNK": 64,
+          "CHUNK_SWEEP": null,
+          "CHUNK_ROUNDS": 5,
+          "SKIP_LORA": false,
+          "REAL_ADAPTER": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32",
+          "LOGITS_DIR": "/private/tmp/claude-501/-Users-kuldeepsingh--t3-scratch-2026-12-02-you-are-my-chief-of-de473fab/153da090-99f2-4d2a-954a-2b91a6f12f53/scratchpad/ab/logits_all_before"
+        }
+      },
+      "after": {
+        "loadAverage": [
+          2.23,
+          3.13,
+          3.35
+        ],
+        "envKnobs": {
+          "ONLY_TIER": null,
+          "PREFILL_CHUNK": 64,
+          "CHUNK_SWEEP": null,
+          "CHUNK_ROUNDS": 5,
+          "SKIP_LORA": false,
+          "REAL_ADAPTER": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32",
+          "LOGITS_DIR": "/private/tmp/claude-501/-Users-kuldeepsingh--t3-scratch-2026-12-02-you-are-my-chief-of-de473fab/153da090-99f2-4d2a-954a-2b91a6f12f53/scratchpad/ab/logits_all_after"
+        }
+      }
+    },
+    "finalDefaults": {
+      "what": "working tree with the new defaults, no PREFILL_CHUNK override; compared with the before run (HEAD 5488eaa, chunk 64)",
+      "loadAverage": [
+        3.21,
+        3.24,
+        3.09
+      ],
+      "envKnobs": {
+        "ONLY_TIER": null,
+        "PREFILL_CHUNK": null,
+        "CHUNK_SWEEP": null,
+        "CHUNK_ROUNDS": 5,
+        "SKIP_LORA": false,
+        "REAL_ADAPTER": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32",
+        "LOGITS_DIR": "/private/tmp/claude-501/-Users-kuldeepsingh--t3-scratch-2026-12-02-you-are-my-chief-of-de473fab/153da090-99f2-4d2a-954a-2b91a6f12f53/scratchpad/ab/logits_final_after"
+      },
+      "tiers": [
+        {
+          "tier": "fast-sg32-f16",
+          "after": {
+            "loadAverage": [
+              3.21,
+              3.24,
+              3.09
+            ],
+            "llama": 0,
+            "tier": "fast-sg32-f16",
+            "kat": "286/286",
+            "loraKat": "44/44",
+            "fusedKat": {
+              "ok": 30,
+              "n": 30,
+              "maxAbsVsTwoPassRel": 0,
+              "maxRelVsF64": 0.00039422452318085436
+            },
+            "parity": "12/12",
+            "afterSwapParity": "12/12",
+            "afterParityIdsEqualBefore": true,
+            "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+            "trunkRunToRunBitExact": true,
+            "decode": {
+              "null": 35.14,
+              "r8": 29.93,
+              "r32": 28.96,
+              "real": 27.97,
+              "runs": {
+                "null": [
+                  33.42,
+                  35.14,
+                  35.5
+                ],
+                "r8": [
+                  30.03,
+                  28.94,
+                  29.93
+                ],
+                "r32": [
+                  28.96,
+                  27.69,
+                  30.06
+                ],
+                "real": [
+                  27.29,
+                  27.97,
+                  31.41
+                ]
+              }
+            },
+            "overheadPct": {
+              "r8": 14.81,
+              "r32": 17.59,
+              "real": 20.41
+            },
+            "dispatches": {
+              "null": {
+                "perToken": 385,
+                "extraVsNull": 0
+              },
+              "r8": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "r32": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "real": {
+                "perToken": 481,
+                "extraVsNull": 96
+              }
+            },
+            "proof": {
+              "r8ChangesTokens": true,
+              "r32ChangesTokens": true,
+              "nullRestoredTokensBitExact": true,
+              "nullRestoredLogitsBitExact": true
+            },
+            "identities": {
+              "logitScale": 15.70201587677002,
+              "zeroB": {
+                "maxAbsLogitDiffVsNull": 0,
+                "sameArgmax": true,
+                "tokensEqualNull64": true
+              },
+              "rankDup": {
+                "maxAbsLogitDiff": 0.005050182342529297,
+                "maxAbsLogitDiffXvsNull": 0.9801540374755859,
+                "sameArgmax": true,
+                "tokensEqual64": true,
+                "tokensDifferFromNull": true
+              }
+            },
+            "prefixIsolation": true,
+            "coldTtftMs": {
+              "null": 7733.1,
+              "r8": 5335.4,
+              "r32": 7318.6,
+              "real": 7043.5
+            },
+            "perf": {
+              "decodeToksMedian": 35.04,
+              "coldTtftMsMedian": 7838.3,
+              "cachedHitTtftMsMedian": 1188.5
+            },
+            "errors": {
+              "dawn": 0,
+              "lost": null,
+              "validation": 0,
+              "scope": null,
+              "console": 0,
+              "page": 0,
+              "wasm": 0
+            }
+          },
+          "controlShaEqualBefore": true,
+          "parityIdsEqualBefore": true,
+          "adapterOnVsBefore": [
+            {
+              "step": 0,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 1,
+              "id": "r8",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 2,
+              "id": "r32",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 3,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 4,
+              "id": "real",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f16",
+          "after": {
+            "loadAverage": [
+              3.21,
+              3.24,
+              3.09
+            ],
+            "llama": 0,
+            "tier": "portable-wg-f16",
+            "kat": "286/286",
+            "loraKat": "44/44",
+            "fusedKat": {
+              "ok": 30,
+              "n": 30,
+              "maxAbsVsTwoPassRel": 0,
+              "maxRelVsF64": 0.00039422452318085436
+            },
+            "parity": "12/12",
+            "afterSwapParity": "12/12",
+            "afterParityIdsEqualBefore": true,
+            "controlLogitsSha256": "a549df4499d42095ff3d4fcfe8d3ac3ec80db97d85c07f5b341d5a358a12d068",
+            "trunkRunToRunBitExact": true,
+            "decode": {
+              "null": 17.1,
+              "r8": 22.16,
+              "r32": 20.49,
+              "real": 20.91,
+              "runs": {
+                "null": [
+                  17.1
+                ],
+                "r8": [
+                  22.16
+                ],
+                "r32": [
+                  20.49
+                ],
+                "real": [
+                  20.91
+                ]
+              }
+            },
+            "overheadPct": {
+              "r8": -29.56,
+              "r32": -19.83,
+              "real": -22.25
+            },
+            "dispatches": {
+              "null": {
+                "perToken": 385,
+                "extraVsNull": 0
+              },
+              "r8": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "r32": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "real": {
+                "perToken": 481,
+                "extraVsNull": 96
+              }
+            },
+            "proof": {
+              "r8ChangesTokens": true,
+              "r32ChangesTokens": true,
+              "nullRestoredTokensBitExact": true,
+              "nullRestoredLogitsBitExact": true
+            },
+            "identities": {
+              "logitScale": 15.700993537902832,
+              "zeroB": {
+                "maxAbsLogitDiffVsNull": 0,
+                "sameArgmax": true,
+                "tokensEqualNull64": true
+              },
+              "rankDup": {
+                "maxAbsLogitDiff": 0.005222320556640625,
+                "maxAbsLogitDiffXvsNull": 0.982966423034668,
+                "sameArgmax": true,
+                "tokensEqual64": true,
+                "tokensDifferFromNull": true
+              }
+            },
+            "prefixIsolation": null,
+            "coldTtftMs": null,
+            "perf": null,
+            "errors": {
+              "dawn": 0,
+              "lost": null,
+              "validation": 0,
+              "scope": null,
+              "console": 0,
+              "page": 0,
+              "wasm": 0
+            }
+          },
+          "controlShaEqualBefore": true,
+          "parityIdsEqualBefore": true,
+          "adapterOnVsBefore": [
+            {
+              "step": 0,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 1,
+              "id": "r8",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 2,
+              "id": "r32",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 3,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 4,
+              "id": "real",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            }
+          ]
+        },
+        {
+          "tier": "portable-wg-f32",
+          "after": {
+            "loadAverage": [
+              3.21,
+              3.24,
+              3.09
+            ],
+            "llama": 0,
+            "tier": "portable-wg-f32",
+            "kat": "286/286",
+            "loraKat": "44/44",
+            "fusedKat": {
+              "ok": 30,
+              "n": 30,
+              "maxAbsVsTwoPassRel": 0,
+              "maxRelVsF64": 1.9001132544122662e-7
+            },
+            "parity": "12/12",
+            "afterSwapParity": "12/12",
+            "afterParityIdsEqualBefore": true,
+            "controlLogitsSha256": "89b64602b7825a9a8503368932c9f0a5e865bbd88d507a40155cf9514d93f213",
+            "trunkRunToRunBitExact": true,
+            "decode": {
+              "null": 38.02,
+              "r8": 33.44,
+              "r32": 32.19,
+              "real": 32.3,
+              "runs": {
+                "null": [
+                  38.02
+                ],
+                "r8": [
+                  33.44
+                ],
+                "r32": [
+                  32.19
+                ],
+                "real": [
+                  32.3
+                ]
+              }
+            },
+            "overheadPct": {
+              "r8": 12.04,
+              "r32": 15.34,
+              "real": 15.05
+            },
+            "dispatches": {
+              "null": {
+                "perToken": 385,
+                "extraVsNull": 0
+              },
+              "r8": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "r32": {
+                "perToken": 481,
+                "extraVsNull": 96
+              },
+              "real": {
+                "perToken": 481,
+                "extraVsNull": 96
+              }
+            },
+            "proof": {
+              "r8ChangesTokens": true,
+              "r32ChangesTokens": true,
+              "nullRestoredTokensBitExact": true,
+              "nullRestoredLogitsBitExact": true
+            },
+            "identities": {
+              "logitScale": 15.702280044555664,
+              "zeroB": {
+                "maxAbsLogitDiffVsNull": 0,
+                "sameArgmax": true,
+                "tokensEqualNull64": true
+              },
+              "rankDup": {
+                "maxAbsLogitDiff": 0.00009870529174804688,
+                "maxAbsLogitDiffXvsNull": 0.9816856384277344,
+                "sameArgmax": true,
+                "tokensEqual64": true,
+                "tokensDifferFromNull": true
+              }
+            },
+            "prefixIsolation": null,
+            "coldTtftMs": null,
+            "perf": null,
+            "errors": {
+              "dawn": 0,
+              "lost": null,
+              "validation": 0,
+              "scope": null,
+              "console": 0,
+              "page": 0,
+              "wasm": 0
+            }
+          },
+          "controlShaEqualBefore": true,
+          "parityIdsEqualBefore": true,
+          "adapterOnVsBefore": [
+            {
+              "step": 0,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 1,
+              "id": "r8",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 2,
+              "id": "r32",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 3,
+              "id": "null",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            },
+            {
+              "step": 4,
+              "id": "real",
+              "tokenDiffs": 0,
+              "logitsShaEqual": true,
+              "maxAbsLogitDiff": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "postStagingRecheck": {
+    "what": "SKIP_LORA=1 run of the committed tree, default chunk 256, after the staging map was made lazy",
+    "loadAverage": [
+      3.37,
+      3.46,
+      3.44
+    ],
+    "tiers": [
+      {
+        "tier": "fast-sg32-f16",
+        "kat": "286/286",
+        "loraKat": "44/44",
+        "parity": "12/12",
+        "controlLogitsSha256": "e1926649d23b19d4a57f78cd333dc2d5a3169cdec4caa6d9bcf7f7ffb9f53c93",
+        "controlShaEqualBefore": true,
+        "parityIdsEqualBefore": true,
+        "nullDispatches": 385,
+        "perf": {
+          "decodeToksMedian": 30.57,
+          "coldTtftMsMedian": 4978.7,
+          "cachedHitTtftMsMedian": 786.5
+        },
+        "errors": {
+          "dawn": 0,
+          "lost": null,
+          "validation": 0,
+          "console": 0,
+          "page": 0,
+          "wasm": 0
+        }
+      },
+      {
+        "tier": "portable-wg-f16",
+        "kat": "286/286",
+        "loraKat": "44/44",
+        "parity": "12/12",
+        "controlLogitsSha256": "a549df4499d42095ff3d4fcfe8d3ac3ec80db97d85c07f5b341d5a358a12d068",
+        "controlShaEqualBefore": true,
+        "parityIdsEqualBefore": true,
+        "nullDispatches": 385,
+        "perf": null,
+        "errors": {
+          "dawn": 0,
+          "lost": null,
+          "validation": 0,
+          "console": 0,
+          "page": 0,
+          "wasm": 0
+        }
+      },
+      {
+        "tier": "portable-wg-f32",
+        "kat": "286/286",
+        "loraKat": "44/44",
+        "parity": "12/12",
+        "controlLogitsSha256": "89b64602b7825a9a8503368932c9f0a5e865bbd88d507a40155cf9514d93f213",
+        "controlShaEqualBefore": true,
+        "parityIdsEqualBefore": true,
+        "nullDispatches": 385,
+        "perf": null,
+        "errors": {
+          "dawn": 0,
+          "lost": null,
+          "validation": 0,
+          "console": 0,
+          "page": 0,
+          "wasm": 0
+        }
+      }
+    ]
+  },
+  "bonsai2_4b_10mod": {
+    "receipt": "research/receipts/lora_10mod_bonsai2_4b_m1_receipt.json",
+    "gguf": "Ternary-Bonsai-2-4B-Q2_0.gguf",
+    "ggufSha256": "64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4",
+    "adapterSha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84",
+    "geometry": {
+      "layers": 32,
+      "hidden": 2560,
+      "deltaHeads": 32,
+      "keyHeads": 16,
+      "deltaLayers": 24,
+      "attnLayers": 8
+    },
+    "adapter": {
+      "r": 32,
+      "alpha": 64,
+      "modules": 200,
+      "perModule": {
+        "in_proj_qkv": 24,
+        "in_proj_z": 24,
+        "out_proj": 24,
+        "down_proj": 32,
+        "gate_proj": 32,
+        "up_proj": 32,
+        "k_proj": 8,
+        "o_proj": 8,
+        "q_proj": 8,
+        "v_proj": 8
+      }
+    },
+    "tier": "fast-sg32-f16",
+    "arms": {
+      "null": {
+        "passed": 13,
+        "total": 22,
+        "youxaiPassed": 9,
+        "youxaiTotal": 18,
+        "ptFirst32Equal": 13,
+        "ptPrefixCharsMedian": 16,
+        "passAgreesWithPyTorch": 13,
+        "decodeToksMedian": 13.08
+      },
+      "ten": {
+        "passed": 18,
+        "total": 22,
+        "youxaiPassed": 15,
+        "youxaiTotal": 18,
+        "ptFirst32Equal": 22,
+        "ptPrefixCharsMedian": 256,
+        "passAgreesWithPyTorch": 22,
+        "decodeToksMedian": 12.71
+      },
+      "tenNoOrder": {
+        "passed": 15,
+        "total": 22,
+        "youxaiPassed": 11,
+        "youxaiTotal": 18,
+        "ptFirst32Equal": 22,
+        "ptPrefixCharsMedian": 191,
+        "passAgreesWithPyTorch": 17,
+        "decodeToksMedian": 13.27
+      }
+    },
+    "errors": {
+      "wasm": 0,
+      "dawn": 0,
+      "device": 0,
+      "console": 0,
+      "page": 0
+    },
+    "fusedVsBefore": {
+      "ten": {
+        "prompts": 22,
+        "tokenShaEqual": 22
+      }
+    }
+  },
+  "unitTests": {
+    "loraFused": {
+      "summary": "7 passed, 0 failed",
+      "tenModuleMaxRelErrWithReorder": "5.18e-9",
+      "tenModuleMaxRelErrWithoutReorder": "9.78e-2",
+      "fusedMaxStorageBuffers": 6,
+      "fusedMaxWorkgroupBytes": 6144,
+      "lines": [
+        "ok   null path: none of the 10560 GEMV builds without lora carries LoRA text; each fused variant is the null kernel's prologue and main loop plus the epilogue",
+        "ok   operation order: the fused epilogue does the B pass arithmetic of loraUpWgsl (a = a + b * h, then y = y + scale * a) after the base value; swiglu adds both deltas before silu(g) * u",
+        "ok   uniform site table: ggmlLoraTable = { R, nm, 0, 0 } + buildLoraSitePack.table (8 words per module, scale as f32 bits), 112 B, and the WGSL LTab / LMod structs match it",
+        "ok   floor and tier hygiene of every fused variant (10560 builds): <= 6 storage buffers, <= 16,384 B workgroup memory, no subgroup op on the workgroup tiers, no f16 on portable-wg-f32, bindings 0..n-1, distinct names",
+        "ok   f32 emulation: fused epilogue == base value then the separate B pass (two-pass) bit for bit, and == the f64 reference; swiglu through silu of the corrected rows",
+        "ok   10 module PEFT adapter on the 16 key / 32 value head Gated DeltaNet: every site the engine builds gives trunk + fused delta in engine (tiled) order == HF merged weights (W + scale B A) in HF (grouped) order, to 1e-8 relative; no re-order is caught",
+        "ok   engine wiring: null test unchanged; with an adapter, a GGUF site runs ONE A pass then the fused GEMV (B, h, uniform table bindings); prefill keeps the two-pass path; staging buffers are released after submit"
+      ]
+    }
+  }
+}
