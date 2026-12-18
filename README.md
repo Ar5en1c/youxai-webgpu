@@ -4,9 +4,48 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet (v0.2.0 is a source release, build the package with `npm run build:pkg`) and the API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. It isn't on npm yet (v0.3.0 is a source release, build the package with `npm run build:pkg`) and the API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## What's new in v0.3.0
+
+v0.3.0 makes the GGUF path faster, smaller to load and able to run on the WebGPU 1.0 default limits. Every number is copied from a committed receipt, all on an Apple M1 in Chrome 159 with `llama-server` stopped, and nothing was tested on Intel or AMD hardware.
+
+### 1. Word-fold multi-column kernels (Lane 47C, `hmagic`)
+
+A multi-column kernel for `Q2_0`, `PQ2_0` and `PTQ1_0` decodes four 2-bit codes per u32 and runs 1 to 16 columns on the fast tier. Column 0 is bit identical at every column count, and 12 of 12 prompts still match llama.cpp on all three tiers. Interleaved in one page against v0.2.0:
+
+| Model | Before tok/s | After tok/s | Gain | C = 8 verify pass, plain steps |
+|---|---:|---:|---:|---:|
+| Ternary-Bonsai-2-2B `Q2_0` | 55.36 | 73.83 | +33.3% | 21.55 to 4.28 |
+| Ternary-Bonsai-2-4B `PTQ1_0` | 27.77 | 37.62 | +35.5% | 23.78 to 4.62 |
+
+The first prompt lookup request now times verify passes on the real layers, so drafting switches off when a 2 column verify pass costs more than 1.5 plain steps. A 32x64 GEMM tile serves prefill chunks of up to 32 tokens. Prompt lookup with 3 drafts runs 1.33x plain on the 2B typo fix prompt and 1.43x on the 4B RAG prompt. Caveat: draft 7 ended up to 2.3% slower than plain on three of eight rows, because of probing passes. Receipt: [`WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`](WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md).
+
+### 2. 256 token prefill chunks
+
+`GGML_PREFILL_CHUNK` went from 64 to 256. Cold TTFT for a 1,630 token prompt fell 32.5% on the 4B and 15.8% on the 2B (paired medians 0.6753 and 0.8423), with 12 of 12 llama.cpp parity at both sizes. The per chunk staging buffers are now destroyed after each submit. A fused LoRA epilogue was built in the same lane and bit exact, but it didn't beat the two pass path on M1, so it isn't used. Receipt: [`LANE_B_LORA_FUSED_RECEIPT.md`](LANE_B_LORA_FUSED_RECEIPT.md).
+
+### 3. `PTQ1_0`, more GGML types and the 9B
+
+`PTQ1_0` loads through a lossless repack into the `PQ2_0` GPU block. The 4B file is 949.5 MB (under 1 GB) and the 2B file is 429.2 MB. All 201 repacked tensors of the 4B are SHA-256 identical to its `PQ2_0` twin, and tokens and logits are equal on all three tiers. `TQ1_0`, `TQ2_0`, `Q2_K`, `Q4_1`, `Q5_1`, `IQ4_NL` and `Q3_K` also load. Their CPU dequantizers match `gguf-py` bit for bit on 10,000 random blocks each. `Q3_K` stays experimental: Qwen3-1.7B Q3_K_M matched llama.cpp on 11 of 12 prompts on two tiers because of a near tie at token 25. Receipt: [`LANE_C_PTQ1_KQUANTS_RECEIPT.md`](LANE_C_PTQ1_KQUANTS_RECEIPT.md).
+
+A 4096 wide Walsh-Hadamard transform lets `Ternary-Bonsai-2-9B-PTQ1_0` (1,997.5 MB) run in Chrome at 21.48 tok/s, and 21.44 tok/s at the WebGPU 1.0 floor. Peak JS heap was 111.9 MiB during load, with 0 WASM calls and 0 device errors. I don't have a llama.cpp reference for the 9B, because no Homebrew llama.cpp build with `PTQ1_0` was available. Its checks are a coherent answer, the 4B repack identity and the kernel tests.
+
+### 4. WebGPU 1.0 device floor and streaming loader
+
+```ts
+const engine = await loadGguf(url, { deviceLimits: 'floor' });
+```
+
+`deviceLimits: 'floor'` requests no limits, so the device gets the spec defaults: 128 MiB per storage binding, 256 MiB per buffer, 8 storage buffers and 16,384 B of workgroup memory. The embedding and output head split into whole row slices (3 slices on Llama-3.2-3B). All five tested models load and decode with 0 Dawn errors, where the v0.2.0 code logged 571 on the 2B `Q2_0`. Across 15,241 WGSL builds the `device-floor` test measures at most 8 storage buffers and 15,616 B of workgroup memory.
+
+Weights now stream through a 16 MiB scratch. Peak JS heap during `loadGguf` fell from 1,063.3 MB to 154.5 MB on the 2B and from 864.4 MB to 137.2 MB on the 4B. I missed my 80 MB target. The header parse and the tokenizer build account for the rest. Caveat: at the floor, greedy tokens match on every model but raw logits differ on three of the five, because 16,384 B of workgroup memory makes attention pick a smaller key block. With the adapter's workgroup size put back, every hash matches. Receipt: [`LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md`](LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md).
+
+### 5. Dual adapter hot swap at the floor
+
+One `deviceLimits: 'floor'` engine held the 949.5 MB 4B `PTQ1_0` trunk with two r32 adapters resident (Apply and DOM-PI). Every `setActiveLora` call took at most 0.30 ms across base, Apply and DOM-PI. Restoring the base gave the same token and raw logits SHA-256 as before the swaps, with 0 errors and 0 WASM calls. Decode runs 31.05 tok/s with an adapter against 37.38 for the base, since an active adapter still takes the two pass path. Receipt: [`WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`](WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md).
 
 ## What's new in v0.2.0
 
@@ -45,7 +84,7 @@ Text equals mainline `llama-completion` on 5 of 5 prompts on all three tiers, an
 
 The real `Ternary-Bonsai-2-4B-Q2_0.gguf` runs from the file in WGSL. Plain decode is 28.26 tok/s on an Apple M1 in Chrome, against roughly 25 tok/s for stock Metal llama.cpp in a one-off check on the same machine. Output is token exact against `llama-server` on 12 of 12 prompts on all three tiers, the GPU known answer test passes 173 of 173, and there are 0 WASM calls.
 
-The receipt's own speed gate is a KILL, and I'm keeping that in. Decode missed its 38 tok/s pass line. Cold TTFT for a 1,630 token prompt is 11.04 s, and a cached prefix (1,400 reused tokens plus 230 new) takes 1.76 s. The `Q2_0` file was run live. `PQ2_0` decoding is covered by unit tests only, and the smaller `PTQ1_0` file isn't decoded on the GPU. Receipt: [`BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md`](BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md).
+The receipt's own speed gate is a KILL, and I'm keeping that in. Decode missed its 38 tok/s pass line. Cold TTFT for a 1,630 token prompt is 11.04 s, and a cached prefix (1,400 reused tokens plus 230 new) takes 1.76 s. The `Q2_0` file was run live. `PQ2_0` decoding is covered by unit tests only, and the smaller `PTQ1_0` file wasn't decoded on the GPU in v0.2.0 (v0.3.0 below does). Receipt: [`BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md`](BONSAI_2_4B_WEBGPU_GATE05_RECEIPT.md).
 
 ### 4. Three tier portable WGSL router and Windows prefill chunking
 
@@ -350,7 +389,7 @@ const engine = await loadGguf('https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/re
 for await (const chunk of engine.generate([{ role: 'user', content: 'Say hello.' }], { maxNewTokens: 32 })) console.log(chunk.text);
 ```
 
-`source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3` (including YaRN rope scaling), `qwen2` (with attention bias), `phi3` and `smollm3` with byte-level BPE vocabularies, and the hybrid `qwen35`; Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16 and F32 weights. All three kernel tiers run it. Prefill runs a tiled GEMM in 64 token chunks. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
+`source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3` (including YaRN rope scaling), `qwen2` (with attention bias), `phi3` and `smollm3` with byte-level BPE vocabularies, and the hybrid `qwen35`; Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16 and F32 weights, plus Q2_0, PQ2_0, PTQ1_0, TQ1_0, TQ2_0, Q2_K, Q3_K (experimental), Q4_1, Q5_1 and IQ4_NL. All three kernel tiers run it. Prefill runs a tiled GEMM in 256 token chunks. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
 
 ## Gemma 4 E2B notes
 

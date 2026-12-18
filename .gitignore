@@ -4,3 +4,5 @@ dist
 *.local
 dist-demo
 bench/mtp/receipts/
+__pycache__/
+*.pyc

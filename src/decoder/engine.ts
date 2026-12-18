@@ -3754,7 +3754,7 @@ export class Qwen3Engine {
                 const t0 = performance.now();
                 const v = await this.verifyDraftTokens(last, d);
                 const ms = performance.now() - t0;
-                if (cal && passSeen[C] > 0) { kNum = 0.8 * kNum + ms / cal.stepMs; kDen = 0.8 * kDen + cal.cost[C]; kN++; }
+                if (cal && passSeen[C] > 0) { kNum = 0.8 * kNum + ms / Math.max(1e-6, cal.stepMs); kDen = 0.8 * kDen + cal.cost[C]; kN++; }
                 passMs[C] = passSeen[C] ? 0.8 * passMs[C] + 0.2 * ms : ms; passSeen[C]++;
                 st.verifyMs += ms; st.byC[C]++; st.accByC[C] += v.accepted;
                 st.passes++; st.drafted += d.length;

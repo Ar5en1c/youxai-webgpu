@@ -72,7 +72,7 @@ export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, ggmlGemmShort, 
 export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
 export { readHadamardMeta, hadamardWgsl, hadamardParams, hadamardGrid, hadamardName, hadamardStages, HADAMARD_MAX_BLOCK, HADAMARD_STAGE_BLOCK, hadamardForwardRef, hadamardInverseRef, whtBlocksInPlace, signOffset, gdnPermSource, type HadamardMeta, type GdnPerm } from './gguf/hadamard';
 
-/** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs the tiled GGML GEMM in 64 token chunks. */
+/** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs the tiled GGML GEMM in 256 token chunks. */
 export function loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {
   return Qwen3Engine.loadGguf(source, { draft: 0, ...opts });
 }

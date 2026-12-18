@@ -1,16 +1,34 @@
 # Changelog
 
-## Unreleased
+## [0.3.0] - 2026-12-18
+
+Every number comes from a committed receipt (`LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md`, `LANE_B_LORA_FUSED_RECEIPT.md`, `LANE_C_PTQ1_KQUANTS_RECEIPT.md`, `WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`, `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`). Apple M1, Chrome 159.
 
 Added
+- Word-fold multi-column kernels for `Q2_0`, `PQ2_0` and `PTQ1_0` (Lane 47C, `hmagic`), 1 to 16 columns, fast tier. Plain decode on Ternary-Bonsai-2-2B went from 55.36 to 73.83 tok/s (+33.3%, paired ratio 1.333) and on the 4B `PTQ1_0` from 27.77 to 37.62 tok/s (+35.5%). A C = 8 verify pass costs 4.28 plain steps instead of 21.55 on the 2B and 4.62 instead of 23.78 on the 4B, about 5x cheaper. Column 0 at C > 1 is bit identical to C = 1. 12 of 12 prompts match llama.cpp on all three tiers.
+- Verify cost calibration on GGUF engines: the first prompt lookup request times verify passes at C = 2, 4, 8 and 16 on the real layers. A 32x64 GEMM tile serves prefill chunks of up to 32 tokens, and `lastStats` resets at the start of every request.
+- `PTQ1_0` support through a lossless load-time repack into the `PQ2_0` GPU block. Ternary-Bonsai-2-4B `PTQ1_0` is 949.5 MB and the 2B is 429.2 MB. 201 of 201 tensors of the 4B file are SHA-256 identical to its `PQ2_0` twin on the GPU, with equal tokens and equal logits on all three tiers.
+- `TQ1_0`, `TQ2_0`, `Q2_K`, `Q4_1`, `Q5_1`, `IQ4_NL` and `Q3_K` weights. All seven CPU dequantizers match `gguf-py` bit for bit on 10,000 random blocks each (0 mismatches), and the GPU known answer test passes on all three tiers. `Q3_K` is experimental: Qwen3-1.7B Q3_K_M matched llama.cpp on 12 of 12 prompts on one tier and 11 of 12 on the other two, a near tie flip at token 25 of one prompt.
+- 4096 wide Walsh-Hadamard transform. It runs `Ternary-Bonsai-2-9B-PTQ1_0` (1,997.5 MB) in Chrome at 21.48 tok/s, and 21.44 tok/s at the WebGPU 1.0 floor, with a 111.9 MiB peak JS heap during load, 0 WASM calls and 0 device errors. Hadamard version 1 files now load correctly, because the embedding takes its sign vector from the metadata. The 9B has no llama.cpp reference run, because no Homebrew llama.cpp build with `PTQ1_0` support was available. Its check is a coherent answer, the byte identical `PTQ1_0` repack on the 4B, and the kernel tests.
+- `deviceLimits: 'floor'` runs on the WebGPU 1.0 default limits (128 MiB storage binding, 256 MiB buffer, 8 storage buffers, 16,384 B workgroup memory). `token_embd.weight` and the output head split into whole row slices (`rowSplit`), up to 3 slices on Llama-3.2-3B. All five tested models load and decode with 0 Dawn errors; the old code logged 571 on the 2B `Q2_0` fast tier. Across 15,241 WGSL builds the `device-floor` test measures at most 8 storage buffers and 15,616 B of workgroup memory, with no subgroup op off the fast tier.
+- Weights stream through a 16 MiB scratch (`ByteSource.readInto`, a BYOB stream reader on HTTP Range reads). Peak JS heap during `loadGguf` fell from 1,063.3 MB to 154.5 MB on the 2B `Q2_0` and from 864.4 MB to 137.2 MB on the 4B `PTQ1_0`.
+- Live dual adapter proof at the floor on the 949.5 MB 4B `PTQ1_0`: base, Apply and DOM-PI swap in at most 0.30 ms per `setActiveLora` call, the base restore is bit exact (same token and raw logits SHA-256), and there are 0 errors.
+- Six new offline suites in `npm test`: `device-floor`, `universal-quants`, `ptq1-repack`, `lora-fused`, `live-lora-hotswap` and `wave2a-hmagic`. None of them needs Ajv or external weights.
 - Unmerged LoRA hot-swap on the decoder engine: `loadLoraAdapter`, `setActiveLora`, `unloadLoraAdapter`, `getActiveLora`, `listLoraAdapters`. Reads PEFT adapters (F32, F16, BF16), targets q, k, v, o, gate, up and down projections plus `in_proj_qkv`, `in_proj_z` and `out_proj` on DeltaNet layers. With no adapter active no extra kernel runs. Prefix snapshots are scoped to the adapter that made them.
 - Live Chrome run on `Ternary-Bonsai-2-2B-Q2_0.gguf` with the adapters swapped in under 1 ms. Receipt: `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`.
 - LoRA kernels reworked: token and rank tiled A pass, transposed and token tiled B pass, and one dispatch pair per matmul input instead of per module. Fast tier decode overhead on Ternary-Bonsai-2-2B went from 17.6% to 13.8% (r8) and from 27.8% to 17.4% (r32); a cold 1,630 token r32 prefill went from 8.85 s to 5.08 s (plain 4.50 s).
-- LoRA on DeltaNet layers of models with fewer key than value heads (Qwen3.5-4B, 16 and 32): the adapter's value head blocks are re-ordered from the PEFT grouped order to the engine's tiled order at load.
+- LoRA on DeltaNet layers of models with fewer key than value heads (Qwen3.5-4B, 16 and 32): the adapter's value head blocks are re-ordered from the PEFT grouped order to the engine's tiled order at load. On a live Ternary-Bonsai-2-4B run, a 10 module r32 adapter matched the first 32 characters of the PyTorch generations on 22 of 22 prompts.
+
+Changed
+- GGUF prefill runs in 256 token chunks (`GGML_PREFILL_CHUNK`, was 64). Cold TTFT for a 1,630 token prompt fell by 32.5% on the 4B (paired median ratio 0.6753) and 15.8% on the 2B (0.8423), with 12 of 12 llama.cpp parity at both chunk sizes. The portable tiers still submit at most 64 tokens at a time.
+- The per chunk token id staging buffers are destroyed right after each submit instead of waiting for garbage collection.
+- Adaptive verify now also runs for dense GGUF models. The verify column limit is 16 on a hybrid GGUF engine on the fast tier whose matmul weights are at least 95% ternary 2 bit, and 8 everywhere else.
 
 Known limits
-- gate and up adapters need a GGUF trunk. An active adapter costs decode speed (13.8% with r8, 17.4% with r32 on the fast tier in the receipt run).
-- The unequal head DeltaNet LoRA path has no live run on a real 4B model yet, only a CPU reference test.
+- Draft 7 prompt lookup was up to 2.3% slower than plain decode on three of the eight 2B and 4B rows (2B JSON 0.98x, 2B prose 0.98x, 4B prose 0.99x). The other five rows run 1.00x to 1.42x. Probing passes cause the loss.
+- At the floor, greedy tokens are identical on all five models, but raw logits differ on three of them (Ternary-Bonsai-2-2B `Q2_0`, Qwen3-1.7B and Llama-3.2-3B). 16,384 B of workgroup memory makes the attention kernel pick a smaller key block, which rounds differently. With the adapter's workgroup size put back, every hash matches. The streaming JS heap target of 80 MB was missed. The rest is header parsing and the tokenizer build.
+- A fused LoRA epilogue was built and was bit exact, but it didn't beat the two pass path on M1 (r8 overhead 14.43% against 13.51%), so decode with an adapter still runs the two pass path. An active adapter costs decode speed: 31.05 tok/s against 37.38 for the base on the 4B `PTQ1_0`.
+- gate and up adapters need a GGUF trunk. Only M1 Chrome numbers exist for this release, plus the v0.2.0 RTX 5070 runs. Nothing was tested on Intel or AMD hardware.
 
 ## 0.2.0
 

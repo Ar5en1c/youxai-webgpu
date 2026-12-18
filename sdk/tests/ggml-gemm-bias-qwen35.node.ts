@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Offline verification of the Step 2B / audit-fix work on the GGUF path (Node, no GPU; a recording mock device stands in where the engine needs one):
 //   1. the tiled GGML prefill GEMM: text per tier (no subgroup* anywhere, no f16 on portable-wg-f32), workgroup memory <= 16,384 B for every
-//      type and mode, grid and params, prefill chunking (64 token GEMM chunks, <= 8 token remainders through the GEMV columns);
+//      type and mode, grid and params, prefill chunking (GEMM chunks of opts.prefillChunk, pinned to 64 here while the engine default is 256, with <= 8 token remainders through the GEMV columns);
 //   2. Q5_0 and IQ4_XS: hand computed blocks against the ggml-order dequantizer, GPU layout (22 -> 24 B, 136 B as stored);
 //   3. mixed gate / up GGML types: second row stride in the params, a second type's functions in the kernel text;
 //   4. audit fixes: short Range reads, an unknown chat_template that must not stop the load, verifyGgmlKernels buffer cleanup;
@@ -221,7 +221,7 @@ export async function main(): Promise<number> {
   });
 
   // ---------------------------------------------------------------------------------------- 5. prefill dispatch + attention bias
-  await check('GGUF prefill: 64 token GEMM chunks with the GEMV columns only for a remainder of <= 8 tokens; ggmlPrefillGemm false keeps 8 token GEMV passes', () => {
+  await check('GGUF prefill: GEMM chunks of opts.prefillChunk (64 pinned here) with the GEMV columns only for a remainder of <= 8 tokens; ggmlPrefillGemm false keeps 8 token GEMV passes', () => {
     const run = (n: number, opts: Record<string, unknown>, reduce: 'subgroup' | 'workgroup' = 'subgroup') => {
       const chunks: string[] = [];
       const mkEnc = () => ({ copyBufferToBuffer() {}, finish: () => ({}) });
