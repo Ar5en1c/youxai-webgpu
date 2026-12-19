@@ -21,7 +21,7 @@ The prompt is a fictional resume with a job description and a system prompt, fol
 | --- | --- |
 | A1. importPrefix < 300 ms vs cold prefill | PASS. Import median 117.5 ms vs cold prefill median 10844.1 ms (92.29x). Blob 98.605 MB. |
 | A2. First 64 tokens SHA-256 identical after export, OPFS, import into a fresh engine, 12 prompts | PASS. 12/12 (cold prefill from position 0 also 12/12). Re-export of the imported state is payload identical. |
-| A3. Guard refuses tampered, wrong tier, wrong adapter, wrong model | PASS. All 10 guard cases refused with the right code. |
+| A3. Guard refuses tampered, wrong tier, wrong adapter, wrong model | PASS. All 9 guard cases refused with the right code. |
 | A4. FLOOR=1 (`deviceLimits: 'floor'`) | PASS. 12/12 parity, generateMany N=4 4/4 exact, 0 errors, max binding 134217728. |
 | B1. Every stream equals its solo run, N = 2, 4, 8, 2B and 4B | PASS. 2/2, 4/4, 8/8 SHA-256 equal in every round of every run (6 runs, 28 rounds per N). |
 | B2. N=8 aggregate >= 1.8x sequential | 2B PASS, 4B MISS. Pooled paired median at N=8: 2B 1.851 (13 rounds), 4B 1.715 (15 rounds). Best single run 4B 1.858, worst 1.553. See the Gate 2 section. |
@@ -58,7 +58,7 @@ The prompt is a fictional resume with a job description and a system prompt, fol
 
 Blob 98605264 B (98.605 MB). Payload 98598912 B, payload SHA-256 `81aafeab0e674f1e204d402a4535697d49163fcf37598c49e36c6b786547d1fb`. Model fingerprint `a75e7fa327a9e990e79183ef9a47158f5588cadd8cbc06e8a95327b659cdd300`, kernel build hash `817b429f018881694ed6b774df503adcaa2441af884939fbaa501ae6e90f8927`. `importSpeedupVsColdPrefill` 92.29.
 
-Parity: engine A prefilled the prefix live. Engine B is a second, freshly loaded engine that only imported the blob read back from OPFS. Both answered all 12 questions for 64 new tokens (question 10 stops at 48 on EOS on both). `parityCount` 12/12, `coldParityCount` 12/12, both reused 1401 prefix tokens on every prompt, `reexportPayloadIdentical` true.
+Parity: engine A prefilled the prefix live. Engine B is a second, freshly loaded engine that only imported the blob read back from OPFS. Both answered all 12 questions for 64 new tokens (question 11, 0-indexed `parity[10]`, stops at 48 on EOS on both). `parityCount` 12/12, `coldParityCount` 12/12, both reused 1401 prefix tokens on every prompt, `reexportPayloadIdentical` true.
 
 Guards, all refused with the expected code (`guardsAllRefused` true):
 
@@ -103,7 +103,7 @@ Final runs:
 | 4 | 57.013 | 112.711 | 1.977 | 4/4 every round |
 | 8 | 49.207 | 73.602 | 1.724 | 8/8 every round |
 
-`v040_generatemany_4b_m1.json` (5 rounds, load 4.07 4.93 5.78 at start, memory free 77%, no other job listed at start):
+`v040_generatemany_4b_m1.json` (5 rounds, load 4.07 4.93 5.78 at start, memory free 77%, no other job listed at start; `run_p3_dev_fast.py e1` started before end):
 
 | N | Seq tok/s median | Batch tok/s median | Speedup median | Exact |
 | --- | --- | --- | --- | --- |

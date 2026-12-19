@@ -4383,13 +4383,15 @@ export class Qwen3Engine {
           batch.push({ buf: lp.buf, src: lp.off, at: size, off: p.off, bytes: p.bytes }); size += p.bytes;
         }
         const st = this.device.createBuffer({ label: 'prefix-export', size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-        const enc = this.device.createCommandEncoder({ label: 'prefix-export' });
-        for (const b of batch) enc.copyBufferToBuffer(b.buf, b.src, st, b.at, b.bytes);
-        this.device.queue.submit([enc.finish()]);
-        await st.mapAsync(GPUMapMode.READ);
-        const m = new Uint8Array(st.getMappedRange());
-        for (const b of batch) payload.set(m.subarray(b.at, b.at + b.bytes), b.off);
-        st.unmap(); st.destroy();
+        try {
+          const enc = this.device.createCommandEncoder({ label: 'prefix-export' });
+          for (const b of batch) enc.copyBufferToBuffer(b.buf, b.src, st, b.at, b.bytes);
+          this.device.queue.submit([enc.finish()]);
+          await st.mapAsync(GPUMapMode.READ);
+          const m = new Uint8Array(st.getMappedRange());
+          for (const b of batch) payload.set(m.subarray(b.at, b.at + b.bytes), b.off);
+          st.unmap();
+        } finally { st.destroy(); }
       }
       return await encodePrefixState({ modelFingerprint: await this.modelFingerprint(), tier: this.tierName, kernelBuildHash: await this.kernelBuildHash(), loraId: this.activeLora, layout, createdAt: new Date().toISOString() }, ids, payload);
     } finally { this.generating = false; }
@@ -4421,7 +4423,7 @@ export class Qwen3Engine {
       const slotId = this.saveLiveSlot(d.ids, o);
       await this.device.queue.onSubmittedWorkDone();
       return { tokens: n, ids: d.ids, slotId, ms: performance.now() - t0, bytes: blob.length };
-    } catch (e) { this.cached.length = 0; this.pos = 0; throw e; } finally { this.generating = false; }
+    } catch (e) { this.cached.length = 0; this.pos = 0; this.deltaPos = 0; throw e; } finally { this.generating = false; }
   }
 
   // ------------------------------------------------------------------------------------ v0.4: generateMany (multi-stream batched decode)
@@ -4703,9 +4705,13 @@ export class Qwen3Engine {
       }
       const tr = performance.now();
       const fr = this.device.createBuffer({ size: 4 * MS_MAX_COLS, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
-      { const e = this.device.createCommandEncoder(); e.copyBufferToBuffer(ss.first, 0, fr, 0, 4 * MS_MAX_COLS); this.device.queue.submit([e.finish()]); }
-      await fr.mapAsync(GPUMapMode.READ);
-      const firstBySlot = new Uint32Array(fr.getMappedRange().slice(0)); fr.unmap(); fr.destroy();
+      let firstBySlot: Uint32Array;
+      try {
+        { const e = this.device.createCommandEncoder(); e.copyBufferToBuffer(ss.first, 0, fr, 0, 4 * MS_MAX_COLS); this.device.queue.submit([e.finish()]); }
+        await fr.mapAsync(GPUMapMode.READ);
+        firstBySlot = new Uint32Array(fr.getMappedRange().slice(0));
+        fr.unmap();
+      } finally { fr.destroy(); }
       forkMs += performance.now() - tr;
 
       const tokens: number[][] = streams.map(() => []), texts = streams.map(() => ''), finish: (GenerateManyFinish | null)[] = streams.map(() => null);

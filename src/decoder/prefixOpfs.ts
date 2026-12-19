@@ -45,8 +45,10 @@ export async function savePrefixToOpfs(key: string, blob: Uint8Array): Promise<b
   if (!d) return false;
   const fh = await d.getFileHandle(name, { create: true });
   const w = await (fh as FileSystemFileHandle & { createWritable(o?: { keepExistingData?: boolean }): Promise<FileSystemWritableFileStream> }).createWritable({ keepExistingData: false });
-  try { await w.write(blob as unknown as FileSystemWriteChunkType); } catch (e) { await w.abort().catch(() => {}); throw e; }
-  await w.close();
+  try {
+    await w.write(blob as unknown as FileSystemWriteChunkType);
+    await w.close();
+  } catch (e) { await w.abort().catch(() => {}); throw e; }
   return true;
 }
 
