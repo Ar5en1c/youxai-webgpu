@@ -28,6 +28,17 @@ export interface GenerateManyOptions {
   savePrefix?: boolean;
   /** Called once per reply token as it is read back (stream index as given in the request, token id). */
   onToken?: (stream: number, token: number) => void;
+  /**
+   * v0.4 Wave 2: prefill the suffixes of the streams that share an adapter together, as the columns of one prefill pass (default true). false runs
+   * one suffix prefill per stream (the Wave 1 fork). Both give the same ids; a suffix of one token, or longer than one prefill chunk, always forks alone.
+   */
+  batchFork?: boolean;
+  /**
+   * GEMM tile of a batched fork pass. 'natural' (default): the tile its T columns take (each output is one f32 chain over K in the same order whatever the tile
+   * height, so a column equals its solo prefill; measured bit for bit on Apple M1). 'solo': every pass holds only suffixes of one tile class and runs the tile a
+   * solo prefill of that length takes, so each column also runs the very same kernel text (more passes, more weight decodes).
+   */
+  forkTile?: 'natural' | 'solo';
 }
 
 export type GenerateManyFinish = 'eos' | 'length' | 'stop';
@@ -49,8 +60,12 @@ export interface GenerateManyMetrics {
   /** Per adapter: how the shared prefix was obtained ('live' = already in the engine, e.g. after importPrefix or warm; 'slot' = prefix cache; 'prefill'). */
   prefixSource: Record<string, 'live' | 'slot' | 'prefill'>;
   prefixMs: number;
-  /** Fork: the per-stream suffix prefills and state copies, and the first token of every stream. */
+  /** Fork: the suffix prefills and state copies, and the first token of every stream. */
   forkMs: number;
+  /** Batched fork passes run (planForkPacks), the streams they carried, and the streams forked one by one. */
+  forkPacks: number;
+  forkPackedStreams: number;
+  forkSoloStreams: number;
   decodeMs: number;
   totalMs: number;
   /** Batched passes run, and the columns they carried in total (a compacted step carries fewer). */
@@ -86,6 +101,45 @@ export function splitSharedPrefix(full: readonly (readonly number[])[]): { prefi
   if (n < 0) throw Error('generateMany: an empty prompt');
   for (let i = 0; i < n; i++) { const t = full[0][i]; if (!full.every((f) => f[i] === t)) { n = i; break; } }
   return { prefix: full[0].slice(0, n), suffixes: full.map((f) => f.slice(n)) };
+}
+
+// ------------------------------------------------------------------------------------------------ batched fork (v0.4 Wave 2)
+/** One stream inside a batched fork pass: its suffix occupies columns [col, col + n) of the pass. */
+export interface ForkPackItem { stream: number; col: number; n: number }
+/** One batched fork pass: T columns (padding included), every item of the same kernel class. */
+export interface ForkPack { cls: string; T: number; items: ForkPackItem[] }
+
+/**
+ * Lay the suffixes of `order` (stream indices, lens[i] tokens each) out as the columns of batched prefill passes. A pass holds streams of one kernel class
+ * (`classOf(n)`: the GEMM tile and LoRA tile a solo n-token prefill takes, so every column runs the solo kernel), each starting at a multiple of `align`
+ * columns (binding offsets), at most `cap` columns in all. Streams shorter than `minLen` (a one-token suffix is a decode step, not a prefill chunk) or
+ * longer than `cap` fork alone (`solo`). Packs are filled greedily in `order`, so the plan is deterministic.
+ */
+export function planForkPacks(order: readonly number[], lens: readonly number[], o: { cap: number; align: number; classOf: (n: number) => string; minLen?: number }): { packs: ForkPack[]; solo: number[] } {
+  const cap = Math.floor(o.cap), align = Math.max(1, Math.floor(o.align)), minLen = o.minLen ?? 2;
+  if (!(cap >= 1)) throw Error(`planForkPacks: cap ${o.cap} must be at least 1`);
+  const solo: number[] = [], open = new Map<string, ForkPack>(), packs: ForkPack[] = [];
+  for (const s of order) {
+    const n = lens[s];
+    if (!(Number.isInteger(n) && n >= 1)) throw Error(`planForkPacks: stream ${s} has ${n} suffix tokens`);
+    if (n < minLen || n > cap) { solo.push(s); continue; }
+    const cls = o.classOf(n);
+    let pk = open.get(cls);
+    let col = pk ? Math.ceil(pk.T / align) * align : 0;
+    if (pk && col + n > cap) { pk = undefined; col = 0; }
+    if (!pk) { pk = { cls, T: 0, items: [] }; open.set(cls, pk); packs.push(pk); }
+    pk.items.push({ stream: s, col, n });
+    pk.T = col + n;
+  }
+  return { packs, solo };
+}
+
+/** Least column step so that a column offset times every stride (bytes) is a multiple of the binding offset alignment `al`. */
+export function forkColumnAlign(strides: readonly number[], al: number): number {
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  let step = 1;
+  for (const s of strides) { const need = al / gcd(al, s); step = (step * need) / gcd(step, need); }
+  return step;
 }
 
 // ------------------------------------------------------------------------------------------------ field-parallel JSON (generateFields)

@@ -29,7 +29,7 @@ import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256Prefil
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
 import { applyScoreHead, type LinearScoreHead } from './scoreHead';
 import { ggmlBiasWgsl, ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, ggmlLoraTable, isTwoBitGpuType, GGML_GEMV_MAX_C, type GgmlGemvOpts, type GgmlMode } from './gguf/wgsl';
-import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type GgufLoadOptions, type GgufModel } from './gguf/load';
+import { loadGgufModel, loadGgufMtpSideLoad, checkMtpSideLoadFits, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type GgufLoadOptions, type GgufModel, type GgufMtpSideLoad, type GgufTensorReader } from './gguf/load';
 import { gpuQuant, gpuRowWords, repackInto } from './gguf/dequant';
 import { planRowSplit, WEBGPU_FLOOR_LIMITS } from './gguf/rowSplit';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmShort, type GgmlGemmOpts } from './gguf/gemm';
@@ -45,8 +45,8 @@ import {
   type PrefixStateLayout,
 } from './prefixState';
 import {
-  findStop, splitSharedPrefix, fieldQuestion, fieldStops, assembleFields, checkFields,
-  type GenerateManyStream, type GenerateManyOptions, type GenerateManyResult, type GenerateManyStreamResult, type GenerateManyMetrics, type GenerateManyFinish,
+  findStop, splitSharedPrefix, fieldQuestion, fieldStops, assembleFields, checkFields, planForkPacks, forkColumnAlign,
+  type ForkPack, type GenerateManyStream, type GenerateManyOptions, type GenerateManyResult, type GenerateManyStreamResult, type GenerateManyMetrics, type GenerateManyFinish,
   type FieldSpec, type GenerateFieldsResult,
 } from './generateMany';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from './kernels/mtp';
@@ -476,6 +476,12 @@ export interface EngineOptions {
    * at that draft count and decodes plain, re-probing every GGUF_MTP_REPROBE requests. Default GGUF_MTP_MIN_ACC (0.4).
    */
   ggufMtpMinAcc?: number;
+  /**
+   * v0.4 Wave 2: a standalone MTP side-load GGUF (tools/extract_mtp.py: only `blk.{L}.*`, Q8_0 or Q4_0 matrices) to attach to a trunk GGUF that has no MTP
+   * layer of its own (URL, bytes or Blob / File, like the trunk source). The layer streams through the same loader and drafts exactly like a bundled one
+   * (drafter 'mtp', ggufMtpHot, the word-fold gate and the acceptance gate). Refused when the trunk already bundles a layer or the hyperparameters differ.
+   */
+  ggufMtpSource?: GgufSource;
 }
 
 interface Tensor { dtype: string; shape: number[]; data_offsets: [number, number] }
@@ -768,6 +774,8 @@ export class Qwen3Engine {
   private hdmd: { meta: HadamardMeta; signs: GPUBuffer } | null = null;
   /** What loadGguf read (arch, quant histogram); null for a purrview-g32 model. */
   ggufInfo: GgufModel['info'] | null = null;
+  /** v0.4 Wave 2: the MTP side-load GGUF attached at load (EngineOptions.ggufMtpSource), or null. */
+  ggufMtpSideInfo: GgufMtpSideLoad['info'] | null = null;
   private embed!: [GPUBuffer, GPUBuffer];
   private head!: [GPUBuffer, GPUBuffer];
   private finalNorm!: GPUBuffer;
@@ -1033,7 +1041,16 @@ export class Qwen3Engine {
       Qwen3Engine.noteTier(e, adapter, dv);
       e.ggufInfo = model.info;
       e.modelFpSrc = ggufFingerprintSource(model.file);
-      await e.loadGgufWeights(model);
+      // v0.4 Wave 2: a standalone MTP layer next to a trunk without one (opened and checked before any weight upload).
+      let side: GgufMtpSideLoad | null = null;
+      if (opts.ggufMtpSource !== undefined && opts.ggufMtp !== false) {
+        if (!model.cfg.hybrid) throw Error('gguf: an MTP side-load is wired for the qwen35 hybrid only');
+        side = await loadGgufMtpSideLoad(opts.ggufMtpSource, { fetch: opts.fetch });
+        checkMtpSideLoadFits(side.file, model.file);
+        if (side.info.trunkLayers !== model.cfg.layers) throw Error(`gguf mtp: the side-load follows a ${side.info.trunkLayers} layer trunk, this one has ${model.cfg.layers}`);
+        e.ggufMtpSideInfo = side.info;
+      }
+      await e.loadGgufWeights(model, side);
       e.allocate();
       e.initPrefixCache();
       e.loadMs = performance.now() - t0;
@@ -1047,13 +1064,14 @@ export class Qwen3Engine {
   /** Wall time of loadGguf (header, tokenizer, weight upload, buffers), ms; 0 for load(). */
   loadMs = 0;
 
-  private async loadGgufWeights(m: GgufModel): Promise<void> {
+  private async loadGgufWeights(m: GgufModel, side: GgufMtpSideLoad | null = null): Promise<void> {
     const c = this.cfg, file = m.file, T = file.tensors;
-    const tensor = (name: string): GgufTensorInfo => { const t = T.get(name); if (!t) throw Error(`gguf: tensor ${name} is missing`); return t; };
     let total = 0, loaded = 0;
     // Wave 2B: a file's native MTP layer (blk.{layers}, after the trunk) loads only for the drafter; ggufMtp false skips it (and its bytes in the progress total).
     const mtpPrefix = m.info.nextnLayers > 0 ? `blk.${c.layers}.` : null, loadMtp = mtpPrefix !== null && this.opts.ggufMtp !== false;
     for (const t of T.values()) if (/\.weight$/.test(t.name) && (loadMtp || !mtpPrefix || !t.name.startsWith(mtpPrefix))) total += Math.max(0, t.byteLength);
+    // v0.4 Wave 2: a side-loaded MTP layer (another GGUF) streams through the same loader after the trunk.
+    if (side) for (const t of side.file.tensors.values()) if (/\.weight$/.test(t.name)) total += Math.max(0, t.byteLength);
     const upload = (label: string, bytes: Uint8Array): GPUBuffer => {
       const padded = bytes.length % 4 ? (() => { const p = new Uint8Array(Math.ceil(bytes.length / 4) * 4); p.set(bytes); return p; })() : bytes;
       const b = this.buf('weight', { label, size: padded.length, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
@@ -1074,8 +1092,9 @@ export class Qwen3Engine {
     const lim = { maxStorageBufferBindingSize: DL?.maxStorageBufferBindingSize ?? WEBGPU_FLOOR_LIMITS.maxStorageBufferBindingSize, maxBufferSize: DL?.maxBufferSize ?? WEBGPU_FLOOR_LIMITS.maxBufferSize };
     let sRaw: Uint8Array = new Uint8Array(0), sGpu: Uint8Array = new Uint8Array(0), sPerm: Uint8Array = new Uint8Array(0);
     const grow = (a: Uint8Array, n: number) => (a.length >= n ? a : new Uint8Array(Math.max(n, STREAM_CHUNK)));
-    const mat = async (name: string, rowsWant: number, Kwant: number, permHeads = 0): Promise<GgmlMat> => {
-      const t = tensor(name);
+    const mat = async (name: string, rowsWant: number, Kwant: number, permHeads = 0, from: GgufTensorReader = m): Promise<GgmlMat> => {
+      const t = from.file.tensors.get(name);
+      if (!t) throw Error(`gguf: tensor ${name} is missing`);
       if (t.ne.length !== 2) throw Error(`gguf: ${name} is not a matrix (ne ${t.ne.join('x')})`);
       const [K, rows] = t.ne;
       if (K !== Kwant || rows !== rowsWant) throw Error(`gguf: ${name} is ${K}x${rows}, the config needs ${Kwant}x${rowsWant}`);
@@ -1101,7 +1120,7 @@ export class Qwen3Engine {
         for (let r = sl.row0, end = sl.row0 + sl.rows; r < end; r += chunkRows) {
           const n = Math.min(chunkRows, end - r);
           const cap = sRaw.length; // read before the call: a detached array reports length 0
-          let raw: Uint8Array = await m.readInto(t, r * fileRow, sRaw.subarray(0, n * fileRow));
+          let raw: Uint8Array = await from.readInto(t, r * fileRow, sRaw.subarray(0, n * fileRow));
           sRaw = new Uint8Array(raw.buffer, 0, cap); // an in-place (BYOB) read may move the scratch to a new ArrayBuffer object
           if (permHeads) raw = unpermuteRopeRows(raw, t.type, K, n, n / unit, sPerm);
           const gpu = repackInto(t.type, raw, sGpu);
@@ -1112,7 +1131,7 @@ export class Qwen3Engine {
       loaded += t.byteLength; this.opts.onProgress?.({ phase: 'weights', loaded, total });
       const mm: GgmlMat = { buf: bufs[0], type: t.type, rows, K };
       if (!plan.single) mm.slices = plan.slices.map((sl, i) => ({ row0: sl.row0, m: { buf: bufs[i], type: t.type, rows: sl.rows, K } }));
-      if (had && had.weightNames.has(name)) {
+      if (had && from === m && had.weightNames.has(name)) {
         if (K % had.blockSize) throw Error(`gguf: ${name} has ${K} inputs, not a whole number of ${had.blockSize} Hadamard blocks`);
         let perm: GdnPerm | undefined;
         if (had.gdnVGrouped && /\.ssm_out\.weight$/.test(name) && c.hybrid) {
@@ -1124,12 +1143,12 @@ export class Qwen3Engine {
         mm.rot = { signOff: signOffset(had, K), perm };
         rotated.add(name);
       }
-      if (had && had.inverseNames.has(name)) mm.latent = true;
+      if (had && from === m && had.inverseNames.has(name)) mm.latent = true;
       if (mm.slices) for (const sl of mm.slices) { sl.m.rot = mm.rot; sl.m.latent = mm.latent; }
       return mm;
     };
-    const vec = async (name: string, n: number): Promise<GPUBuffer> => {
-      const v = await m.readF32(name);
+    const vec = async (name: string, n: number, from: GgufTensorReader = m): Promise<GPUBuffer> => {
+      const v = await from.readF32(name);
       if (v.length !== n) throw Error(`gguf: ${name} has ${v.length} values, expected ${n}`);
       return upload(name, new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
     };
@@ -1144,9 +1163,14 @@ export class Qwen3Engine {
       await this.loadGgufHybridLayers(m, { mat, vec, upload, pair });
       if (had) for (const n of had.weightNames) if (!rotated.has(n)) throw Error(`gguf: prism.hadamard lists ${n}, which the engine did not load as a matrix`);
       if (loadMtp) await this.loadGgufMtp(m, { mat, vec, upload, pair }, emb);
+      else if (side) {
+        await this.loadGgufMtp(side, { mat: (n, r, k, ph) => mat(n, r, k, ph, side), vec: (n, k) => vec(n, k, side), upload, pair }, emb);
+        this.mtp!.fileBytes = side.info.fileBytes ?? this.mtp!.fileBytes;
+      }
       this.bytesLoaded = loaded; return;
     }
     if (had) throw Error('gguf: prism.hadamard is only wired for the qwen35 hybrid layers');
+    if (side) throw Error('gguf: an MTP side-load is wired for the qwen35 hybrid only');
     const permute = m.info.arch === 'llama';
     for (let i = 0; i < c.layers; i++) {
       const p = `blk.${i}.`, lt = denseLayerTensors(file, i);
@@ -1249,14 +1273,15 @@ export class Qwen3Engine {
    * one attention layer with its own KV cache, shared_head_norm, then the tied output table. Its matrices stream through the loader's scratch
    * like the trunk's and run through the same GGML GEMV kernels; the embedding gather and the head are the trunk's own (row slices included).
    */
-  private async loadGgufMtp(m: GgufModel, h: {
+  private async loadGgufMtp(m: GgufTensorReader, h: {
     mat: (name: string, rows: number, K: number, permHeads?: number) => Promise<GgmlMat>;
     vec: (name: string, n: number) => Promise<GPUBuffer>;
     upload: (label: string, bytes: Uint8Array) => GPUBuffer;
     pair: (g: GgmlEntry, key: GPUBuffer) => [GPUBuffer, GPUBuffer];
   }, emb: GgmlMat): Promise<void> {
     const c = this.cfg, H = c.hidden, qd = c.heads * c.headDim, kvd = c.kvHeads * c.headDim, p = `blk.${c.layers}.`, T = m.file.tensors;
-    if (m.info.nextnLayers !== 1) throw Error(`gguf: the file has ${m.info.nextnLayers} nextn (MTP) layers; the engine drafts with exactly one`);
+    const nextn = 'info' in m && 'nextnLayers' in (m as GgufModel).info ? (m as GgufModel).info.nextnLayers : 1; // a side-load holds exactly one (checkMtpSideLoadFile)
+    if (nextn !== 1) throw Error(`gguf: the file has ${nextn} nextn (MTP) layers; the engine drafts with exactly one`);
     if (!c.hybrid) throw Error('gguf: nextn (MTP) layers are wired for the qwen35 hybrid only');
     if (!T.has(p + 'nextn.eh_proj.weight')) throw Error(`gguf: nextn_predict_layers is 1 but ${p}nextn.eh_proj.weight is missing`);
     if (H % 64 !== 0 || c.headDim !== 256 || a256QkvRows(c.heads, c.kvHeads) !== 2 * qd + 2 * kvd) throw Error('gguf: the MTP layer needs hidden % 64 == 0 and 256 wide gated attention heads');
@@ -2360,7 +2385,7 @@ export class Qwen3Engine {
     let xr: GPUBufferBinding | null = null;
     const run = (m: GgmlMat, mode2: GgmlMode, rowsN: number, dstOff: number, o16: boolean, up?: { m: GgmlMat; r0: number; r1: number }, r0 = 0) => {
       // a chunk of <= 32 tokens on an f16 tier takes the 32 x 64 tile (gemm.ts GGML_GEMM_SHORT_T); longer chunks and the f32 tier keep their tiles
-      const short = ggmlGemmShort(this.hasF16, T);
+      const short = this.forkTiles ? this.forkTiles.short && this.hasF16 : ggmlGemmShort(this.hasF16, T);
       const o: GgmlGemmOpts = { type: m.type, type2: up && up.m.type !== m.type ? up.m.type : undefined, mode: mode2, xf16: this.hasF16, out16: o16 && this.hasF16, ...(short ? { short } : {}) };
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, { buffer: x16 }, K, T, m.rot)) : x16;
@@ -2419,7 +2444,7 @@ export class Qwen3Engine {
     const gs = ad.sites.get(`${site.layer}.${site.kind}`);
     if (!gs) return;
     if (gs.nd === 2 && !dst2) throw Error('decoder: the gate / up LoRA needs both destinations');
-    const f16 = this.hasF16, h = this.loraScratch!.h, tm = loraTm(T);
+    const f16 = this.hasF16, h = this.loraScratch!.h, tm = this.forkTiles?.tm ?? loraTm(T);
     this.loraDown(pass, gs, site, ad.id, x, K, T);
     this.dispatch(pass, this.pipe(loraName('up', f16, tm, gs.nd), () => loraUpWgsl({ f16, tm, nd: gs.nd })),
       gs.nd === 2 ? [gs.B, h, dst, dst2!, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))] : [gs.B, h, dst, gs.tab, this.uniform(loraUpParams(T, dstStride, gs.nm, gs.R))], loraUpGrid(gs.totalRows, T, tm));
@@ -2428,7 +2453,7 @@ export class Qwen3Engine {
   /** The A pass of one site: h[t, 0..R) = A x[t] for every module of the site (stacked A), into the LoRA scratch. */
   private loraDown(pass: GPUComputePassEncoder | null, gs: LoraGpuSite, site: LoraSite, id: string, x: GPUBufferBinding, K: number, T: number) {
     if (gs.K !== K) throw Error(`decoder: LoRA ${id} layer ${site.layer} ${site.kind} reads ${gs.K} inputs, the matmul has ${K}`);
-    const f16 = this.hasF16, tm = loraTm(T), rj = loraRj(T);
+    const f16 = this.hasF16, tm = this.forkTiles?.tm ?? loraTm(T), rj = loraRj(T);
     this.dispatch(pass, this.pipe(loraName('down', f16, tm), () => loraDownWgsl({ f16, tm, rj })), [gs.A, x, this.loraScratch!.h, this.uniform(loraDownParams(K, gs.R, T, K))], loraDownGrid(gs.R, T, tm, rj));
   }
 
@@ -4483,6 +4508,126 @@ export class Qwen3Engine {
 
   /** Columns per trunk GEMV dispatch of the batched step (generateMany colGroup). */
   private gmGroup = 4;
+  /** v0.4 Wave 2 batched fork, forkTile 'solo': while set, every prefill GEMM takes this tile class (and the LoRA passes this token tile) whatever its T: the
+   *  class a solo n-token suffix prefill takes, so a column of a T-column fork pass runs the same kernel text as its solo prefill. */
+  private forkTiles: { short: boolean; tm: number } | null = null;
+
+  /** The batched fork plan of one adapter's streams (null cap: this engine forks one stream at a time). */
+  private forkPlan(order: readonly number[], lens: readonly number[], on: boolean, soloTiles = false): { packs: ForkPack[]; solo: number[] } {
+    const c = this.cfg, step = this.opts.prefillChunk;
+    if (!on || !step || !c.hybrid || this.hl[this.hl.length - 1] === undefined) return { packs: [], solo: order.slice() };
+    const H = c.hybrid.deltaHeads, Hk = c.hybrid.keyHeads ?? H, qd = c.heads * c.headDim, actB = this.hasF16 ? 2 : 4;
+    const al = this.device.limits.minStorageBufferOffsetAlignment ?? 256;
+    // The last column of every stream is read at any column (the pruned last layer and the head), so these strides must be aligned at every column.
+    if ((c.hidden * 4) % al || (qd * 4) % al) return { packs: [], solo: order.slice() };
+    const align = forkColumnAlign([deltaProjStride(H, Hk) * 4, a256QkvRows(c.heads, c.kvHeads) * 4, H * 128 * actB, qd * actB, qd * 4], al);
+    let cap = Math.min(step, this.maxCols);
+    if (this.isPortableTier) cap = Math.min(cap, this.portableSubmitChunk());
+    return planForkPacks(order, lens, { cap, align, classOf: soloTiles ? (n) => `${ggmlGemmShort(this.hasF16, n) ? 's' : 'l'}${loraTm(n)}` : () => '' });
+  }
+
+  /**
+   * v0.4 Wave 2 batched fork: ONE prefill pass over the suffixes of several streams of the active adapter, laid side by side as the columns of one chunk
+   * (stream j at columns [col_j, col_j + n_j)). Every trunk matmul is one GEMM over all T columns. Each GEMM output is one f32 chain over K in the same order
+   * whatever the tile height (gguf/gemm.ts: a column only adds which tokens a workgroup owns), so a column gives its solo prefill's bits with the T-column
+   * tile too (measured on Apple M1, full limits and floor); `soloTiles` (generateMany forkTile 'solo') forces the tile class a solo n_j-token prefill
+   * takes instead, so every column also runs the very same kernel text. The DeltaNet conv / recurrence / gated norm and the attention run per
+   * stream over its own columns with the single-stream prefill kernels: they read the live prefix state (conv ring, K / V rows 0..P-1 copied into the slot
+   * first, the recurrent state copied into the slot first) and write straight into the stream's slot (its conv ring, its state, its K / V rows from P on).
+   * The live state is never written, so the streams need no restore copy between them. Then, per stream, the pruned last layer and the head on its last
+   * column (exactly the solo prefill's pruned final chunk) and its first reply token into ss.first.
+   */
+  private encodeForkPack(enc: GPUCommandEncoder, ss: StreamSet, P: number, pk: ForkPack, suffix: (s: number) => readonly number[], slotOf: readonly number[], soloTiles = false): GPUCommandEncoder {
+    const c = this.cfg, B = this.bufs, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H, T = pk.T;
+    const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H, Hk), actB = this.hasF16 ? 2 : 4;
+    const row = c.headDim * 2, { state, conv } = deltaLayerStateBytes(c), kvSlot = c.kvHeads * ss.ctx * row;
+    const nAttn = this.hl.filter((L) => L.kind === 'attn').length;
+    // 1. every slot starts from the live prefix: K / V rows 0..P-1 of each attention layer and each DeltaNet state (the prep kernel reads the live conv ring).
+    for (const it of pk.items) {
+      const slot = slotOf[it.stream];
+      let ai = 0, di = 0;
+      for (const L of this.hl) {
+        if (L.kind === 'attn') {
+          if (P > 0) for (let h = 0; h < c.kvHeads; h++) {
+            const src = h * this.maxContext * row, dst = (slot * c.kvHeads + h) * ss.ctx * row;
+            enc.copyBufferToBuffer(L.k, src, ss.K[ai], dst, P * row);
+            enc.copyBufferToBuffer(L.v, src, ss.V[ai], dst, P * row);
+          }
+          ai++;
+        } else { enc.copyBufferToBuffer(L.S, 0, ss.S[di], slot * state, state); di++; }
+      }
+    }
+    const tok = new Array<number>(T).fill(0);
+    for (const it of pk.items) { const sx = suffix(it.stream); for (let k = 0; k < it.n; k++) tok[it.col + k] = sx[k]; }
+    this.stageIds(enc, tok, B.ids);
+    const cb = (buf: GPUBuffer, col: number, n: number, rowBytes: number): GPUBufferBinding => ({ buffer: buf, offset: col * rowBytes, size: n * rowBytes });
+    const slotKV = (ai: number, slot: number): [GPUBufferBinding, GPUBufferBinding] => [{ buffer: ss.K[ai], offset: slot * kvSlot, size: kvSlot }, { buffer: ss.V[ai], offset: slot * kvSlot, size: kvSlot }];
+    const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = P; u[3] = ss.ctx; f[4] = c.eps; u[5] = qkvRows; u[6] = this.ropeOff; u[7] = 0; }
+    const { BQ, BK } = this.attn256PrefillGeom();
+    const prep = this.pipe('delta-prep', deltaPrepWgsl), rec = this.pipe('delta-rec', () => deltaRecWgsl(false, false, this.reduce)), gnorm = this.pipe('delta-gnorm', () => deltaGnormWgsl(this.hasF16));
+    const prol = this.pipe('a256-prologue', () => attn256PrologueWgsl(false, this.hasF16));
+    const dec = this.pipe(`a256-decode-u${this.opts.attnUnroll ?? 4}`, () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4, this.reduce, this.hasF16)), mrg = this.pipe('a256-merge', () => attn256MergeWgsl(this.hasF16));
+    const pre = this.pipe(`a256-prefill-bq${BQ}${BK !== 32 ? '-bk' + BK : ''}`, () => attn256PrefillWgsl(BQ, this.reduce, this.hasF16, BK));
+    const prune = this.opts.pruneLastLayer !== false && this.hl[this.hl.length - 1].kind !== 'delta';
+    const n0 = pk.items[0].n;
+    let pass = enc.beginComputePass();
+    this.forkTiles = soloTiles ? { short: ggmlGemmShort(this.hasF16, n0), tm: loraTm(n0) } : null;
+    try {
+      this.encodeEmbed(pass, B.ids, B.x, T);
+      const proUni = this.uniform(proU);
+      let di = 0, ai = 0;
+      for (const [li, L] of this.hl.entries()) {
+        const lastPruned = prune && li === this.hl.length - 1;
+        if (L.kind === 'delta') {
+          this.gemm(pass, 'store', L.proj, B.x, B.proj, projRows, c.hidden, T, L.inNorm);
+          const cin = this.convPar === 0 ? L.conv[0] : L.conv[1];
+          for (const it of pk.items) {
+            const slot = slotOf[it.stream], pj = cb(B.proj, it.col, it.n, projRows * 4);
+            this.dispatch(pass, prep, [pj, cin, L.convW, { buffer: ss.ring[di][0], offset: slot * conv, size: conv }, B.cv, B.gb, L.gp, this.uniform(deltaPrepParams(it.n, H, Hk))], [H, it.n, 1]);
+            this.dispatch(pass, rec, [B.cv, B.gb, { buffer: ss.S[di], offset: slot * state, size: state }, B.oraw, this.uniform(deltaRecParams(it.n, H))], [4, H, 1]);
+            this.dispatch(pass, gnorm, [B.oraw, pj, L.gnw, cb(B.a16, it.col, it.n, H * 128 * actB), this.uniform(deltaGnormParams(it.n, H, Hk))], [H, it.n, 1]);
+          }
+          this.gemm(pass, 'add', L.o, B.a16, B.x, c.hidden, H * 128, T, undefined, true);
+          di++;
+        } else {
+          this.gemm(pass, 'store', L.qkv, B.x, B.proj, qkvRows, c.hidden, T, L.inNorm);
+          for (const it of pk.items) {
+            const [K, V] = slotKV(ai, slotOf[it.stream]), q = cb(B.q, it.col, it.n, qd * 4), g = cb(B.gate, it.col, it.n, qd * 4);
+            this.dispatch(pass, prol, [cb(B.proj, it.col, it.n, qkvRows * 4), q, g, K, V, this.rope, L.qkNorm, proUni], [c.heads + 2 * c.kvHeads, it.n, 1]);
+            if (lastPruned) continue;
+            const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = ss.ctx; u[2] = P; u[3] = it.n; f[5] = 1 / Math.sqrt(c.headDim); }
+            this.dispatch(pass, pre, [q, K, V, g, cb(B.a16, it.col, it.n, qd * actB), this.uniform(attU)], [Math.ceil(it.n / BQ), c.kvHeads, 1]);
+          }
+          if (!lastPruned) this.gemm(pass, 'add', L.o, B.a16, B.x, c.hidden, qd, T, undefined, true);
+          ai++;
+        }
+        if (lastPruned) continue;
+        this.gemm(pass, 'swiglu', L.gateUp, B.x, B.h16, c.intermediate, c.hidden, T, L.postNorm, false, true);
+        this.gemm(pass, 'add', L.down, B.h16, B.x, c.hidden, c.intermediate, T, undefined, true);
+      }
+    } finally { this.forkTiles = null; }
+    // 2. per stream: the pruned last layer on its last column (decode attention over its slot rows, o, MLP; the solo prefill's final chunk does the same), the head, its first token.
+    for (const [k, it] of pk.items.entries()) {
+      const slot = slotOf[it.stream], col = it.col + it.n - 1;
+      if (prune) {
+        const L = this.hl[this.hl.length - 1] as AttnLayerW, p1 = P + it.n - 1, [K, V] = slotKV(nAttn - 1, slot);
+        const dU = new ArrayBuffer(32); { const u = new Uint32Array(dU), f = new Float32Array(dU); u[0] = c.heads; u[1] = ss.ctx; u[2] = p1; u[3] = this.attnChunk; u[4] = this.maxChunks; f[5] = 1 / Math.sqrt(c.headDim); }
+        const dUni = this.uniform(dU);
+        const xCol: GPUBufferBinding = { buffer: B.x, offset: col * c.hidden * 4, size: c.hidden * 4 };
+        this.dispatch(pass, dec, [{ buffer: B.q, offset: col * qd * 4, size: qd * 4 }, K, V, B.part, dUni], [Math.ceil((p1 + 1) / this.attnChunk), c.kvHeads, 1]);
+        this.dispatch(pass, mrg, [B.part, { buffer: B.gate, offset: col * qd * 4, size: qd * 4 }, B.a16, dUni], [c.heads, 1, 1]);
+        this.gemv(pass, 'o', 'add', L.o, { buffer: B.a16 }, xCol, c.hidden, qd, 1);
+        this.castNorm(pass, xCol, c.hidden, 1, L.postNorm);
+        this.gemv(pass, 'gateUp', 'swiglu', L.gateUp, { buffer: B.x16 }, { buffer: B.h16 }, c.intermediate, c.hidden, 1, true);
+        this.gemv(pass, 'down', 'add', L.down, { buffer: B.h16 }, xCol, c.hidden, c.intermediate, 1);
+      }
+      this.encodeHead(pass, col, false);
+      pass.end();
+      enc.copyBufferToBuffer(B.ids, 0, ss.first, slot * 4, 4);
+      if (k < pk.items.length - 1) pass = enc.beginComputePass();
+    }
+    return enc;
+  }
   /** Columns [c0, c1) cut into dispatch groups of at most gmGroup columns, as even as possible. The word-fold multi-column GEMV keeps one FMA chain per
    *  (row, column), so a column's result is the same bits in any group; on the Apple M1 two C = 4 dispatches cost less than one C = 8 (wave2a_q2mc_kernel_sweep_m1.json:
    *  the tied 248,320 x 2,048 head 22.7 ms at C = 8 against 5.6 ms at C = 4). */
@@ -4675,7 +4820,7 @@ export class Qwen3Engine {
       // The adapter that was active goes last, so the engine ends with its prefix live.
       const ads = plan.adapters.filter((a) => loras.includes(a)).sort((a, b) => (a === prev ? 1 : 0) - (b === prev ? 1 : 0));
       const prefixSource: Record<string, 'live' | 'slot' | 'prefill'> = {};
-      let prefixMs = 0, forkMs = 0;
+      let prefixMs = 0, forkMs = 0, forkPacks = 0, forkPacked = 0, forkSolo = 0;
       const P = prefix.length;
       for (const a of ads) {
         this.swapLora(a);
@@ -4684,11 +4829,25 @@ export class Qwen3Engine {
         else prefixSource[a ?? ''] = await this.ensureLive(prefix, { prefixCacheTag: o.prefixCacheTag, pinPrefix: o.pinPrefix, savePrefix: o.savePrefix });
         prefixMs += performance.now() - tp;
         const tf = performance.now();
+        // v0.4 Wave 2: the streams of this adapter fork in batched prefill passes (encodeForkPack: the live prefix is only read); the rest one at a time.
+        const mine = plan.order.filter((s) => loras[s] === a);
+        const soloTiles = o.forkTile === 'solo';
+        const fp = this.forkPlan(mine, streams.map((s) => s.suffix.length), o.batchFork !== false, soloTiles);
+        for (const pk of fp.packs) {
+          let enc = this.device.createCommandEncoder({ label: 'gm-fork-pack' });
+          this.uniUsed = 0;
+          enc = this.encodeForkPack(enc, ss, P, pk, (s) => streams[s].suffix, slotOf, soloTiles);
+          this.device.queue.submit([enc.finish()]);
+          this.releaseStaging(enc);
+          this.uniUsed = 0;
+          forkPacks++; forkPacked += pk.items.length;
+        }
+        if (!fp.solo.length) { forkMs += performance.now() - tf; continue; }
+        forkSolo += fp.solo.length;
         let enc = this.device.createCommandEncoder({ label: 'gm-fork-save' });
         this.encodeDeltaCopy(enc, ss.fork, false);
         this.device.queue.submit([enc.finish()]);
-        for (const s of plan.order) {
-          if (loras[s] !== a) continue;
+        for (const s of fp.solo) {
           enc = this.device.createCommandEncoder({ label: 'gm-fork' });
           this.uniUsed = 0;
           enc = this.encodePrefill(enc, streams[s].suffix.slice(), null);
@@ -4783,7 +4942,7 @@ export class Qwen3Engine {
       const results: GenerateManyStreamResult[] = streams.map((_, s) => ({ tokens: tokens[s], text: texts[s], finishReason: finish[s] ?? 'length', loraId: loras[s], promptTokens: plens[s] }));
       const totalMs = performance.now() - t0, totalTokens = tokens.reduce((n, t) => n + t.length, 0);
       const metrics: GenerateManyMetrics = {
-        streams: N, prefixTokens: P, prefixSource, prefixMs, forkMs, decodeMs, totalMs, steps, columnSteps: colSteps, compactions, totalTokens,
+        streams: N, prefixTokens: P, prefixSource, prefixMs, forkMs, forkPacks, forkPackedStreams: forkPacked, forkSoloStreams: forkSolo, decodeMs, totalMs, steps, columnSteps: colSteps, compactions, totalTokens,
         aggregateTokPerSec: totalMs > 0 ? (totalTokens / totalMs) * 1000 : 0, decodeTokPerSec: decodeMs > 0 ? (colSteps > 0 ? ((totalTokens - N) / decodeMs) * 1000 : 0) : 0, streamBytes: ss.bytes,
       };
       return { streams: results, metrics };

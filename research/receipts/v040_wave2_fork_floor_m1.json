@@ -1,0 +1,223 @@
+{
+ "when": "2026-12-19T03:58:11.076Z",
+ "script": "scripts/bench-v040-wave2-chrome.mjs",
+ "git": {
+  "head": "826f7143c2f880c0475cdcc5810eefa466a86822",
+  "dirtyFiles": 11
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "mtpQ8": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q8_0.sideload.gguf",
+   "bytes": 128178368,
+   "sha256": "752a20e3b3b787fdb2995688385d9db6184419bd509eab5f794b437e1becb06b"
+  },
+  "mtpQ4": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T03:58:11.076Z",
+  "loadavg": [
+   1.61,
+   2,
+   2.9
+  ],
+  "swap": "total = 5120.00M  used = 3685.56M  free = 1434.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 83%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "hostEnd": {
+  "when": "2026-12-19T03:59:15.940Z",
+  "loadavg": [
+   1.71,
+   2,
+   2.84
+  ],
+  "swap": "total = 5120.00M  used = 3637.56M  free = 1482.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 79%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "wallSeconds": 64.2,
+ "bytesServed": {
+  "/eng.mjs": 718052,
+  "/b4.gguf": 954241024,
+  "/m2b.gguf": 551419136
+ },
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "forkfloor",
+ "b4": {
+  "tier": {
+   "tier": "fast-sg32-f16",
+   "tierName": "fast-sg32-f16|apple|metal-3|||limits=floor",
+   "deviceLimits": "floor",
+   "maxBinding": "134217728"
+  },
+  "N": 4,
+  "rows": [
+   {
+    "mode": "natural",
+    "totalMs": 4566.5,
+    "forkMs": 938.5,
+    "prefixMs": 0.1,
+    "decodeMs": 3626.7,
+    "aggregateTokPerSec": 56.06,
+    "tokens": 256,
+    "steps": 63,
+    "forkPacks": 1,
+    "forkPackedStreams": 4,
+    "forkSoloStreams": 0,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "4/4"
+   },
+   {
+    "mode": "solo",
+    "totalMs": 4406.5,
+    "forkMs": 812.8,
+    "prefixMs": 0.2,
+    "decodeMs": 3593.4,
+    "aggregateTokPerSec": 58.096,
+    "tokens": 256,
+    "steps": 63,
+    "forkPacks": 1,
+    "forkPackedStreams": 4,
+    "forkSoloStreams": 0,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "4/4"
+   },
+   {
+    "mode": "off",
+    "totalMs": 4713,
+    "forkMs": 1077,
+    "prefixMs": 0.2,
+    "decodeMs": 3635.8,
+    "aggregateTokPerSec": 54.318,
+    "tokens": 256,
+    "steps": 63,
+    "forkPacks": 0,
+    "forkPackedStreams": 0,
+    "forkSoloStreams": 4,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "4/4"
+   }
+  ],
+  "exactNatural": true,
+  "exactSoloTiles": true,
+  "exactOff": true
+ },
+ "m2b": {
+  "tier": {
+   "tier": "fast-sg32-f16",
+   "tierName": "fast-sg32-f16|apple|metal-3|||limits=floor",
+   "deviceLimits": "floor",
+   "maxBinding": "134217728"
+  },
+  "N": 8,
+  "rows": [
+   {
+    "mode": "natural",
+    "totalMs": 3957.3,
+    "forkMs": 659.9,
+    "prefixMs": 0.1,
+    "decodeMs": 3296.7,
+    "aggregateTokPerSec": 129.381,
+    "tokens": 512,
+    "steps": 63,
+    "forkPacks": 1,
+    "forkPackedStreams": 8,
+    "forkSoloStreams": 0,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "8/8"
+   },
+   {
+    "mode": "solo",
+    "totalMs": 3842,
+    "forkMs": 670,
+    "prefixMs": 0.2,
+    "decodeMs": 3171.7,
+    "aggregateTokPerSec": 133.264,
+    "tokens": 512,
+    "steps": 63,
+    "forkPacks": 1,
+    "forkPackedStreams": 8,
+    "forkSoloStreams": 0,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "8/8"
+   },
+   {
+    "mode": "off",
+    "totalMs": 4144.3,
+    "forkMs": 891.5,
+    "prefixMs": 0.1,
+    "decodeMs": 3252.7,
+    "aggregateTokPerSec": 123.543,
+    "tokens": 512,
+    "steps": 63,
+    "forkPacks": 0,
+    "forkPackedStreams": 0,
+    "forkSoloStreams": 8,
+    "prefixSource": {
+     "": "live"
+    },
+    "exact": "8/8"
+   }
+  ],
+  "exactNatural": true,
+  "exactSoloTiles": true,
+  "exactOff": true
+ },
+ "deviceErrors": {
+  "b4-floor#0": {
+   "lostReason": null,
+   "errors": []
+  },
+  "m2b-floor#1": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

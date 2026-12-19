@@ -30,3 +30,20 @@ python3 tools/gemma_tie_check.py path/to/model.safetensors
 ```
 
 Compares the `lm_head` tensors with the `embed_tokens` tensors byte for byte and prints the SHA-256 of the 256 KiB sample the loader's tie guard hashes.
+
+## extract_mtp.py
+
+Needs Python with `numpy`.
+
+```
+python3 tools/extract_mtp.py SRC.gguf OUT.gguf --quant q8_0
+python3 tools/extract_mtp.py SRC.gguf OUT.gguf --quant q4_0
+```
+
+Pulls the native MTP layer (`blk.{L}.*`, `qwen35.nextn_predict_layers` 1) out of a qwen35 GGUF that bundles it, such as `Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf`, into a small standalone GGUF. The engine attaches it to a trunk that has no MTP layer of its own, for example the PTQ1_0 trunk:
+
+```ts
+const engine = await Qwen3Engine.loadGguf(trunkUrl, { ggufMtpSource: sideLoadUrl });
+```
+
+`--quant q8_0` copies the layer byte for byte (128,178,368 B for the 4B). `--quant q4_0` re-encodes its matrices as GGML Q4_0 exactly as ggml's `quantize_row_q4_0_ref` does (67,885,248 B for the 4B). Norms are copied as stored. The output is deterministic, and `--report` writes the per-tensor error. The loader refuses a side-load whose trunk depth or hyperparameters differ from the trunk's, and a trunk that already bundles an MTP layer. Keep the generated files out of git.

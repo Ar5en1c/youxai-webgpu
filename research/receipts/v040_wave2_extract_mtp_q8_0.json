@@ -1,0 +1,172 @@
+{
+ "src": "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+ "srcSha256": "0acf517de1dc3d85c403a60df6b8b07a4878ac174f368d4390be98406a4d6c0d",
+ "srcBytes": 1274642176,
+ "out": "Ternary-Bonsai-2-4B-MTP-Q8_0.sideload.gguf",
+ "outBytes": 128178368,
+ "outSha256": "752a20e3b3b787fdb2995688385d9db6184419bd509eab5f794b437e1becb06b",
+ "quant": "Q8_0",
+ "trunkLayers": 32,
+ "tensors": [
+  {
+   "name": "blk.32.attn_k.weight",
+   "ne": [
+    2560,
+    1024
+   ],
+   "srcType": 8,
+   "srcBytes": 2785280,
+   "type": 8,
+   "bytes": 2785280
+  },
+  {
+   "name": "blk.32.attn_k_norm.weight",
+   "ne": [
+    256
+   ],
+   "srcType": 0,
+   "srcBytes": 1024,
+   "type": 0,
+   "bytes": 1024
+  },
+  {
+   "name": "blk.32.attn_norm.weight",
+   "ne": [
+    2560
+   ],
+   "srcType": 0,
+   "srcBytes": 10240,
+   "type": 0,
+   "bytes": 10240
+  },
+  {
+   "name": "blk.32.attn_output.weight",
+   "ne": [
+    4096,
+    2560
+   ],
+   "srcType": 8,
+   "srcBytes": 11141120,
+   "type": 8,
+   "bytes": 11141120
+  },
+  {
+   "name": "blk.32.attn_q.weight",
+   "ne": [
+    2560,
+    8192
+   ],
+   "srcType": 8,
+   "srcBytes": 22282240,
+   "type": 8,
+   "bytes": 22282240
+  },
+  {
+   "name": "blk.32.attn_q_norm.weight",
+   "ne": [
+    256
+   ],
+   "srcType": 0,
+   "srcBytes": 1024,
+   "type": 0,
+   "bytes": 1024
+  },
+  {
+   "name": "blk.32.attn_v.weight",
+   "ne": [
+    2560,
+    1024
+   ],
+   "srcType": 8,
+   "srcBytes": 2785280,
+   "type": 8,
+   "bytes": 2785280
+  },
+  {
+   "name": "blk.32.ffn_down.weight",
+   "ne": [
+    9216,
+    2560
+   ],
+   "srcType": 8,
+   "srcBytes": 25067520,
+   "type": 8,
+   "bytes": 25067520
+  },
+  {
+   "name": "blk.32.ffn_gate.weight",
+   "ne": [
+    2560,
+    9216
+   ],
+   "srcType": 8,
+   "srcBytes": 25067520,
+   "type": 8,
+   "bytes": 25067520
+  },
+  {
+   "name": "blk.32.ffn_up.weight",
+   "ne": [
+    2560,
+    9216
+   ],
+   "srcType": 8,
+   "srcBytes": 25067520,
+   "type": 8,
+   "bytes": 25067520
+  },
+  {
+   "name": "blk.32.nextn.eh_proj.weight",
+   "ne": [
+    5120,
+    2560
+   ],
+   "srcType": 8,
+   "srcBytes": 13926400,
+   "type": 8,
+   "bytes": 13926400
+  },
+  {
+   "name": "blk.32.nextn.enorm.weight",
+   "ne": [
+    2560
+   ],
+   "srcType": 0,
+   "srcBytes": 10240,
+   "type": 0,
+   "bytes": 10240
+  },
+  {
+   "name": "blk.32.nextn.hnorm.weight",
+   "ne": [
+    2560
+   ],
+   "srcType": 0,
+   "srcBytes": 10240,
+   "type": 0,
+   "bytes": 10240
+  },
+  {
+   "name": "blk.32.nextn.shared_head_norm.weight",
+   "ne": [
+    2560
+   ],
+   "srcType": 0,
+   "srcBytes": 10240,
+   "type": 0,
+   "bytes": 10240
+  },
+  {
+   "name": "blk.32.post_attention_norm.weight",
+   "ne": [
+    2560
+   ],
+   "srcType": 0,
+   "srcBytes": 10240,
+   "type": 0,
+   "bytes": 10240
+  }
+ ],
+ "tensorBytes": 128176128,
+ "matrixBytes": 128122880
+}

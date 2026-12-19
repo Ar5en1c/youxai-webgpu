@@ -1,0 +1,360 @@
+{
+ "when": "2026-12-19T04:16:39.611Z",
+ "script": "scripts/bench-v040-wave2-chrome.mjs",
+ "git": {
+  "head": "826f7143c2f880c0475cdcc5810eefa466a86822",
+  "dirtyFiles": 20
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "mtpQ8": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q8_0.sideload.gguf",
+   "bytes": 128178368,
+   "sha256": "752a20e3b3b787fdb2995688385d9db6184419bd509eab5f794b437e1becb06b"
+  },
+  "mtpQ4": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 1,
+ "maxNewTokens": 128,
+ "hostStart": {
+  "when": "2026-12-19T04:16:39.611Z",
+  "loadavg": [
+   1.87,
+   2.42,
+   2.52
+  ],
+  "swap": "total = 4096.00M  used = 3211.06M  free = 884.94M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 80%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "hostEnd": {
+  "when": "2026-12-19T04:19:15.266Z",
+  "loadavg": [
+   1.61,
+   2.22,
+   2.43
+  ],
+  "swap": "total = 4096.00M  used = 3179.06M  free = 916.94M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 76%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "wallSeconds": 155,
+ "bytesServed": {
+  "/eng.mjs": 718052,
+  "/b4.gguf": 4771205120,
+  "/mtp-q8.gguf": 258449408,
+  "/mtp-q4.gguf": 137863168
+ },
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "mtpportable",
+ "plainRef": {
+  "code-py": "58d3395056b44650e89944ab3a9063242edbe20cc6408ab24774238623fca2e8",
+  "json-job": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d"
+ },
+ "plainTier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "portable": {
+  "portable-wg-f16/q8": {
+   "loadMs": 5908.6,
+   "heap": {
+    "baseMB": 26.44,
+    "peakMB": 156.71,
+    "afterMB": 145.57,
+    "peakAboveBaseMB": 130.27,
+    "gcAvailable": true
+   },
+   "tier": {
+    "tier": "portable-wg-f16",
+    "tierName": "portable-wg-f16|apple|metal-3|||limits=adapter",
+    "deviceLimits": "adapter",
+    "maxBinding": "4294967292"
+   },
+   "verifyCols": 8,
+   "mtpHead": {
+    "hotN": 65536,
+    "fileBytes": 128178368,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "side": {
+    "arch": "qwen35",
+    "name": "Ternary-Bonsai-2-4B MTP layer Q8_0",
+    "trunkLayers": 32,
+    "prefix": "blk.32.",
+    "tensorBytes": 128176128,
+    "quantTypes": {
+     "Q8_0": 8,
+     "F32": 7
+    },
+    "quant": "Q8_0",
+    "sourceName": "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+    "sourceSha256": "0acf517de1dc3d85c403a60df6b8b07a4878ac174f368d4390be98406a4d6c0d",
+    "fileLabel": "/mtp-q8.gguf",
+    "headerBytes": 1048576,
+    "fileBytes": 128178368
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 19.55320164424471,
+     "onTokPerSec": 19.70764408308788
+    },
+    {
+     "name": "json-job",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 19.400140779623833,
+     "onTokPerSec": 19.21245919469905
+    }
+   ],
+   "exact": true,
+   "plain": true
+  },
+  "portable-wg-f16/q4": {
+   "loadMs": 5773.5,
+   "heap": {
+    "baseMB": 35.94,
+    "peakMB": 185.12,
+    "afterMB": 112.8,
+    "peakAboveBaseMB": 149.18,
+    "gcAvailable": true
+   },
+   "tier": {
+    "tier": "portable-wg-f16",
+    "tierName": "portable-wg-f16|apple|metal-3|||limits=adapter",
+    "deviceLimits": "adapter",
+    "maxBinding": "4294967292"
+   },
+   "verifyCols": 8,
+   "mtpHead": {
+    "hotN": 65536,
+    "fileBytes": 67885248,
+    "weightBytes": 75419648,
+    "source": "gguf"
+   },
+   "side": {
+    "arch": "qwen35",
+    "name": "Ternary-Bonsai-2-4B MTP layer Q4_0",
+    "trunkLayers": 32,
+    "prefix": "blk.32.",
+    "tensorBytes": 67883008,
+    "quantTypes": {
+     "Q4_0": 8,
+     "F32": 7
+    },
+    "quant": "Q4_0",
+    "sourceName": "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+    "sourceSha256": "0acf517de1dc3d85c403a60df6b8b07a4878ac174f368d4390be98406a4d6c0d",
+    "fileLabel": "/mtp-q4.gguf",
+    "headerBytes": 1048576,
+    "fileBytes": 67885248
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 19.787171057719977,
+     "onTokPerSec": 19.539062740356176
+    },
+    {
+     "name": "json-job",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 19.29216533211036,
+     "onTokPerSec": 19.45960839678728
+    }
+   ],
+   "exact": true,
+   "plain": true
+  },
+  "portable-wg-f32/q8": {
+   "loadMs": 5910.1,
+   "heap": {
+    "baseMB": 45.2,
+    "peakMB": 196.48,
+    "afterMB": 119.69,
+    "peakAboveBaseMB": 151.28,
+    "gcAvailable": true
+   },
+   "tier": {
+    "tier": "portable-wg-f32",
+    "tierName": "portable-wg-f32|apple|metal-3|||limits=adapter",
+    "deviceLimits": "adapter",
+    "maxBinding": "4294967292"
+   },
+   "verifyCols": 8,
+   "mtpHead": {
+    "hotN": 65536,
+    "fileBytes": 128178368,
+    "weightBytes": 135712768,
+    "source": "gguf"
+   },
+   "side": {
+    "arch": "qwen35",
+    "name": "Ternary-Bonsai-2-4B MTP layer Q8_0",
+    "trunkLayers": 32,
+    "prefix": "blk.32.",
+    "tensorBytes": 128176128,
+    "quantTypes": {
+     "Q8_0": 8,
+     "F32": 7
+    },
+    "quant": "Q8_0",
+    "sourceName": "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+    "sourceSha256": "0acf517de1dc3d85c403a60df6b8b07a4878ac174f368d4390be98406a4d6c0d",
+    "fileLabel": "/mtp-q8.gguf",
+    "headerBytes": 1048576,
+    "fileBytes": 128178368
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 18.923590416054594,
+     "onTokPerSec": 19.02992343081452
+    },
+    {
+     "name": "json-job",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 18.639790178608415,
+     "onTokPerSec": 18.468880753210044
+    }
+   ],
+   "exact": true,
+   "plain": true
+  },
+  "portable-wg-f32/q4": {
+   "loadMs": 5813.2,
+   "heap": {
+    "baseMB": 54.31,
+    "peakMB": 221.65,
+    "afterMB": 113.79,
+    "peakAboveBaseMB": 167.33,
+    "gcAvailable": true
+   },
+   "tier": {
+    "tier": "portable-wg-f32",
+    "tierName": "portable-wg-f32|apple|metal-3|||limits=adapter",
+    "deviceLimits": "adapter",
+    "maxBinding": "4294967292"
+   },
+   "verifyCols": 8,
+   "mtpHead": {
+    "hotN": 65536,
+    "fileBytes": 67885248,
+    "weightBytes": 75419648,
+    "source": "gguf"
+   },
+   "side": {
+    "arch": "qwen35",
+    "name": "Ternary-Bonsai-2-4B MTP layer Q4_0",
+    "trunkLayers": 32,
+    "prefix": "blk.32.",
+    "tensorBytes": 67883008,
+    "quantTypes": {
+     "Q4_0": 8,
+     "F32": 7
+    },
+    "quant": "Q4_0",
+    "sourceName": "Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf",
+    "sourceSha256": "0acf517de1dc3d85c403a60df6b8b07a4878ac174f368d4390be98406a4d6c0d",
+    "fileLabel": "/mtp-q4.gguf",
+    "headerBytes": 1048576,
+    "fileBytes": 67885248
+   },
+   "rows": [
+    {
+     "name": "code-py",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 19.043334832808515,
+     "onTokPerSec": 18.85755861437403
+    },
+    {
+     "name": "json-job",
+     "offEqualsFastTier": true,
+     "onEqualsFastTier": true,
+     "gated": true,
+     "offTokPerSec": 18.523071879354152,
+     "onTokPerSec": 18.593171534348006
+    }
+   ],
+   "exact": true,
+   "plain": true
+  }
+ },
+ "portableAllExact": true,
+ "portableAllPlain": true,
+ "deviceErrors": {
+  "b4#0": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4+mtp-q8#1": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4+mtp-q4#2": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4+mtp-q8#3": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4+mtp-q4#4": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

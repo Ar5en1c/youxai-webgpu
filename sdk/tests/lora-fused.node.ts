@@ -294,9 +294,9 @@ export async function main(): Promise<number> {
     assert(/g\.ltab\.destroy\(\)/.test(ENGINE), 'unload frees the table');
     // staging: only stageIds creates mappedAtCreation id buffers; each is destroyed by releaseStaging after its encoder's submit
     assert((ENGINE.match(/mappedAtCreation: true/g) ?? []).length === 1 && /private stageIds\(/.test(ENGINE), 'one staging creation site');
-    assert((ENGINE.match(/this\.stageIds\(enc, /g) ?? []).length === 3, 'three prefill paths stage ids');
+    assert((ENGINE.match(/this\.stageIds\(enc, /g) ?? []).length === 4, 'four prefill paths stage ids (v0.4 Wave 2 adds the batched fork pass)');
     const subs = [...ENGINE.matchAll(/queue\.submit\(\[enc\.finish\(\)\]\);\s*\n\s*this\.releaseStaging\(enc\);/g)].length;
-    assert(subs === 7, `releaseStaging right after 7 submits (v0.4 adds the generateMany fork prefill), found ${subs}`);
+    assert(subs === 8, `releaseStaging right after 8 submits (v0.4 adds the generateMany fork prefill, Wave 2 its batched fork pass), found ${subs}`);
     assert(!/releaseStaging\(enc\);\s*\n[^\n]*queue\.submit/.test(ENGINE), 'never released before a submit');
   });
 

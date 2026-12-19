@@ -1,0 +1,567 @@
+{
+ "when": "2026-12-19T03:55:05.506Z",
+ "script": "scripts/bench-v040-wave2-chrome.mjs",
+ "git": {
+  "head": "826f7143c2f880c0475cdcc5810eefa466a86822",
+  "dirtyFiles": 11
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "mtpQ8": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q8_0.sideload.gguf",
+   "bytes": 128178368,
+   "sha256": "752a20e3b3b787fdb2995688385d9db6184419bd509eab5f794b437e1becb06b"
+  },
+  "mtpQ4": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T03:55:05.506Z",
+  "loadavg": [
+   2.18,
+   2.49,
+   3.27
+  ],
+  "swap": "total = 5120.00M  used = 3701.56M  free = 1418.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 83%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "hostEnd": {
+  "when": "2026-12-19T03:58:10.742Z",
+  "loadavg": [
+   1.61,
+   2,
+   2.9
+  ],
+  "swap": "total = 5120.00M  used = 3685.56M  free = 1434.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 68%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "wallSeconds": 184.6,
+ "bytesServed": {
+  "/eng.mjs": 718052,
+  "/b4.gguf": 954241024,
+  "/apply/adapter_config.json": 522,
+  "/apply/adapter_model.safetensors": 121950976,
+  "/dompi/adapter_config.json": 522,
+  "/dompi/adapter_model.safetensors": 121950976
+ },
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "forkmix",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 5609.7,
+ "prefixTokens": 1401,
+ "sets": {
+  "three": {
+   "streams": [
+    {
+     "question": 0,
+     "adapter": null
+    },
+    {
+     "question": 1,
+     "adapter": "apply"
+    },
+    {
+     "question": 2,
+     "adapter": "dompi"
+    }
+   ],
+   "soloShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "rows": [
+    {
+     "round": 0,
+     "old": {
+      "totalMs": 4785.4,
+      "forkMs": 814.1,
+      "prefixMs": 0.5,
+      "decodeMs": 3969.4,
+      "aggregateTokPerSec": 40.122,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 3,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     },
+     "new": {
+      "totalMs": 4675.9,
+      "forkMs": 823.8,
+      "prefixMs": 0.8,
+      "decodeMs": 3851.1,
+      "aggregateTokPerSec": 41.062,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 3,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     }
+    },
+    {
+     "round": 1,
+     "new": {
+      "totalMs": 4683.9,
+      "forkMs": 800.2,
+      "prefixMs": 0.8,
+      "decodeMs": 3882.9,
+      "aggregateTokPerSec": 40.991,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 3,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     },
+     "old": {
+      "totalMs": 4706,
+      "forkMs": 833.9,
+      "prefixMs": 0.7,
+      "decodeMs": 3871.3,
+      "aggregateTokPerSec": 40.799,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 3,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     }
+    },
+    {
+     "round": 2,
+     "old": {
+      "totalMs": 4660.7,
+      "forkMs": 814.7,
+      "prefixMs": 0.5,
+      "decodeMs": 3845.5,
+      "aggregateTokPerSec": 41.196,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 3,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     },
+     "new": {
+      "totalMs": 4768.5,
+      "forkMs": 812.4,
+      "prefixMs": 0.3,
+      "decodeMs": 3955.7,
+      "aggregateTokPerSec": 40.264,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 3,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     }
+    },
+    {
+     "round": 3,
+     "new": {
+      "totalMs": 4651.1,
+      "forkMs": 797.6,
+      "prefixMs": 0.4,
+      "decodeMs": 3853.1,
+      "aggregateTokPerSec": 41.281,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 3,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     },
+     "old": {
+      "totalMs": 4622.2,
+      "forkMs": 808.4,
+      "prefixMs": 0.3,
+      "decodeMs": 3813.4,
+      "aggregateTokPerSec": 41.539,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 3,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     }
+    },
+    {
+     "round": 4,
+     "old": {
+      "totalMs": 4638.3,
+      "forkMs": 807.9,
+      "prefixMs": 0.6,
+      "decodeMs": 3829.8,
+      "aggregateTokPerSec": 41.394,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 3,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     },
+     "new": {
+      "totalMs": 4625.3,
+      "forkMs": 805.1,
+      "prefixMs": 0.8,
+      "decodeMs": 3819.2,
+      "aggregateTokPerSec": 41.511,
+      "tokens": 192,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 3,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 3
+     }
+    }
+   ],
+   "exactNewAllRounds": true,
+   "exactOldAllRounds": true,
+   "exactNew": "3/3",
+   "forkMsOldMedian": 814.1,
+   "forkMsNewMedian": 805.1,
+   "forkPacks": 3,
+   "forkPackedStreams": 3
+  },
+  "six": {
+   "streams": [
+    {
+     "question": 0,
+     "adapter": null
+    },
+    {
+     "question": 1,
+     "adapter": "apply"
+    },
+    {
+     "question": 2,
+     "adapter": "dompi"
+    },
+    {
+     "question": 3,
+     "adapter": null
+    },
+    {
+     "question": 4,
+     "adapter": "apply"
+    },
+    {
+     "question": 5,
+     "adapter": "dompi"
+    }
+   ],
+   "soloShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030",
+    "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+    "afa29fc768d478245c189342aba3da3485fc2750cd8a124ef1603fa5643b5709",
+    "034f0035ad3b277ec47398c03e7b5da1e82985b212b3b60a4257a36cac5a50a9"
+   ],
+   "rows": [
+    {
+     "round": 0,
+     "old": {
+      "totalMs": 8268.6,
+      "forkMs": 1618.3,
+      "prefixMs": 0.7,
+      "decodeMs": 6646.1,
+      "aggregateTokPerSec": 46.441,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 6,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     },
+     "new": {
+      "totalMs": 8073,
+      "forkMs": 1415.1,
+      "prefixMs": 1.2,
+      "decodeMs": 6656.5,
+      "aggregateTokPerSec": 47.566,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 6,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     }
+    },
+    {
+     "round": 1,
+     "new": {
+      "totalMs": 8049.5,
+      "forkMs": 1426.8,
+      "prefixMs": 0.5,
+      "decodeMs": 6622.1,
+      "aggregateTokPerSec": 47.705,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 6,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     },
+     "old": {
+      "totalMs": 8345,
+      "forkMs": 1621.1,
+      "prefixMs": 0.6,
+      "decodeMs": 6723.2,
+      "aggregateTokPerSec": 46.016,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 6,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     }
+    },
+    {
+     "round": 2,
+     "old": {
+      "totalMs": 8311.6,
+      "forkMs": 1604.5,
+      "prefixMs": 0.4,
+      "decodeMs": 6706.6,
+      "aggregateTokPerSec": 46.2,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 6,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     },
+     "new": {
+      "totalMs": 8096,
+      "forkMs": 1419.5,
+      "prefixMs": 0.5,
+      "decodeMs": 6675.9,
+      "aggregateTokPerSec": 47.431,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 6,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     }
+    },
+    {
+     "round": 3,
+     "new": {
+      "totalMs": 8121,
+      "forkMs": 1447.1,
+      "prefixMs": 1.5,
+      "decodeMs": 6672.2,
+      "aggregateTokPerSec": 47.285,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 6,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     },
+     "old": {
+      "totalMs": 8559.2,
+      "forkMs": 1699.4,
+      "prefixMs": 0.3,
+      "decodeMs": 6859.5,
+      "aggregateTokPerSec": 44.864,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 6,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     }
+    },
+    {
+     "round": 4,
+     "old": {
+      "totalMs": 8377.2,
+      "forkMs": 1685.4,
+      "prefixMs": 1.6,
+      "decodeMs": 6690.1,
+      "aggregateTokPerSec": 45.839,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 0,
+      "forkPackedStreams": 0,
+      "forkSoloStreams": 6,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     },
+     "new": {
+      "totalMs": 8226.7,
+      "forkMs": 1423,
+      "prefixMs": 1.9,
+      "decodeMs": 6801.7,
+      "aggregateTokPerSec": 46.677,
+      "tokens": 384,
+      "steps": 63,
+      "forkPacks": 3,
+      "forkPackedStreams": 6,
+      "forkSoloStreams": 0,
+      "prefixSource": {
+       "apply": "slot",
+       "dompi": "slot",
+       "": "slot"
+      },
+      "exact": 6
+     }
+    }
+   ],
+   "exactNewAllRounds": true,
+   "exactOldAllRounds": true,
+   "exactNew": "6/6",
+   "forkMsOldMedian": 1621.1,
+   "forkMsNewMedian": 1423,
+   "forkPacks": 3,
+   "forkPackedStreams": 6
+  }
+ },
+ "deviceErrors": {
+  "b4#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

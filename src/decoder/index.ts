@@ -81,7 +81,7 @@ export {
 } from './gguf/reader';
 export { ggufToConfig, GGUF_DENSE_ARCHS, GGUF_HYBRID_ARCHS, type GgufModelInfo } from './gguf/config';
 export { ggufTokenizer, preTokenizerFor } from './gguf/tokenizer';
-export { loadGgufModel, unpermuteRopeRows, type GgufModel, type GgufLoadOptions } from './gguf/load';
+export { loadGgufModel, loadGgufMtpSideLoad, checkMtpSideLoadFile, checkMtpSideLoadFits, MTP_SIDELOAD_MATCH_KEYS, unpermuteRopeRows, type GgufModel, type GgufLoadOptions, type GgufMtpSideLoad } from './gguf/load';
 export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
 export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlQ2GemvWgsl, ggmlQ2McWgsl, q2McGeom, q2McEligible, Q2_MC_KL, GGML_GEMV_MAX_C, Q2_FAST, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant, type Q2FastVariant, type Q2McGeom } from './gguf/wgsl';
 export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, ggmlGemmShort, GGML_GEMM_SHORT_T, type GgmlGemmOpts } from './gguf/gemm';

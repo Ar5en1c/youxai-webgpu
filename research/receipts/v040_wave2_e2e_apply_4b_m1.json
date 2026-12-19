@@ -1,0 +1,294 @@
+{
+ "when": "2026-12-19T03:59:16.282Z",
+ "script": "scripts/bench-v040-wave2-chrome.mjs",
+ "git": {
+  "head": "826f7143c2f880c0475cdcc5810eefa466a86822",
+  "dirtyFiles": 11
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "mtpQ8": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q8_0.sideload.gguf",
+   "bytes": 128178368,
+   "sha256": "752a20e3b3b787fdb2995688385d9db6184419bd509eab5f794b437e1becb06b"
+  },
+  "mtpQ4": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "old": {
+    "ms": 2510.6,
+    "opfsReadMs": 63.3,
+    "importMs": 104.9,
+    "fieldsMs": 2342.4,
+    "forkMs": 1654,
+    "decodeMs": 679.8,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 0
+   },
+   "new": {
+    "ms": 2257.5,
+    "opfsReadMs": 65.8,
+    "importMs": 109.1,
+    "fieldsMs": 2082.6,
+    "forkMs": 1384.5,
+    "decodeMs": 687.4,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 1
+   }
+  },
+  {
+   "round": 1,
+   "new": {
+    "ms": 2239.1,
+    "opfsReadMs": 43.2,
+    "importMs": 100.9,
+    "fieldsMs": 2095,
+    "forkMs": 1386.7,
+    "decodeMs": 700.5,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 1
+   },
+   "old": {
+    "ms": 2526.9,
+    "opfsReadMs": 65.3,
+    "importMs": 109.6,
+    "fieldsMs": 2352,
+    "forkMs": 1660.9,
+    "decodeMs": 682.1,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 0
+   }
+  },
+  {
+   "round": 2,
+   "old": {
+    "ms": 2523.4,
+    "opfsReadMs": 64.5,
+    "importMs": 102.2,
+    "fieldsMs": 2356.7,
+    "forkMs": 1656.9,
+    "decodeMs": 683,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 0
+   },
+   "new": {
+    "ms": 2232,
+    "opfsReadMs": 64.9,
+    "importMs": 110.9,
+    "fieldsMs": 2056.1,
+    "forkMs": 1377.6,
+    "decodeMs": 669.7,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 1
+   }
+  },
+  {
+   "round": 3,
+   "new": {
+    "ms": 2252.4,
+    "opfsReadMs": 62,
+    "importMs": 103.3,
+    "fieldsMs": 2087.1,
+    "forkMs": 1382.2,
+    "decodeMs": 694.9,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 1
+   },
+   "old": {
+    "ms": 2560.9,
+    "opfsReadMs": 69.4,
+    "importMs": 107.5,
+    "fieldsMs": 2384,
+    "forkMs": 1670.4,
+    "decodeMs": 704.5,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 0
+   }
+  },
+  {
+   "round": 4,
+   "old": {
+    "ms": 2537.1,
+    "opfsReadMs": 64.1,
+    "importMs": 103.5,
+    "fieldsMs": 2369.5,
+    "forkMs": 1669.3,
+    "decodeMs": 692.3,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 0
+   },
+   "new": {
+    "ms": 2260.1,
+    "opfsReadMs": 64.8,
+    "importMs": 103.6,
+    "fieldsMs": 2091.7,
+    "forkMs": 1390.3,
+    "decodeMs": 692.4,
+    "valid": true,
+    "json": "{\"full_name\":\"Priya Raman\",\"email\":\"priya.raman@example.com\",\"phone\":\"312-555-0147\",\"years_experience\":9,\"requires_sponsorship\":false,\"current_title\":\"Lead Data Engineer\"}",
+    "forkPacks": 1
+   }
+  }
+ ],
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T03:59:16.282Z",
+  "loadavg": [
+   1.71,
+   2,
+   2.84
+  ],
+  "swap": "total = 5120.00M  used = 3637.56M  free = 1482.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 82%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "hostEnd": {
+  "when": "2026-12-19T04:00:09.022Z",
+  "loadavg": [
+   2.55,
+   2.18,
+   2.85
+  ],
+  "swap": "total = 5120.00M  used = 3565.56M  free = 1554.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 71%",
+  "llamaServer": [],
+  "otherGpuJobs": []
+ },
+ "wallSeconds": 52,
+ "bytesServed": {
+  "/eng.mjs": 718052,
+  "/b4.gguf": 954241024,
+  "/apply/adapter_config.json": 522,
+  "/apply/adapter_model.safetensors": 121950976
+ },
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "e2e",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 5972.5,
+ "prefixTokens": 1401,
+ "fieldSuffixTokens": [
+  28,
+  27,
+  27,
+  24,
+  28,
+  30
+ ],
+ "blobMB": 98.605,
+ "medians": {
+  "old": {
+   "ms": 2526.9,
+   "opfsReadMs": 64.5,
+   "importMs": 104.9,
+   "fieldsMs": 2356.7,
+   "forkMs": 1660.9,
+   "decodeMs": 683
+  },
+  "new": {
+   "ms": 2252.4,
+   "opfsReadMs": 64.8,
+   "importMs": 103.6,
+   "fieldsMs": 2087.1,
+   "forkMs": 1384.5,
+   "decodeMs": 692.4
+  }
+ },
+ "wallDropMs": 274.5,
+ "wallRatio": 1.122,
+ "sameObject": true,
+ "fieldStreamExact": [
+  {
+   "key": "full_name",
+   "streamTokens": 5,
+   "equal": true,
+   "text": "Priya Raman"
+  },
+  {
+   "key": "email",
+   "streamTokens": 7,
+   "equal": true,
+   "text": "priya.raman@example.com"
+  },
+  {
+   "key": "phone",
+   "streamTokens": 13,
+   "equal": true,
+   "text": "312-555-0147"
+  },
+  {
+   "key": "years_experience",
+   "streamTokens": 2,
+   "equal": true,
+   "text": "9"
+  },
+  {
+   "key": "requires_sponsorship",
+   "streamTokens": 2,
+   "equal": true,
+   "text": "No"
+  },
+  {
+   "key": "current_title",
+   "streamTokens": 4,
+   "equal": true,
+   "text": "Lead Data Engineer"
+  }
+ ],
+ "fieldStreamExactCount": "6/6",
+ "fieldForkPacks": 1,
+ "deviceErrors": {
+  "b4#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}
