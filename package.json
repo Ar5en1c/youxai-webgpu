@@ -1,6 +1,6 @@
 {
   "name": "youxai-webgpu",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "YouxAI WebGPU: a zero-dependency WebGPU inference runtime for the browser. Direct GGUF v3 loading with no WASM, a 3 tier portable WGSL kernel router, 1-bit Q1_0 (Bonsai-8B), ternary Q2_0 and PQ2_0 with Walsh-Hadamard (Ternary-Bonsai-2), Qwen3.5 hybrid DeltaNet with exact speculative drafters, and Gemma 4 E2B.",
   "license": "Apache-2.0",
   "author": "Kuldeep Singh (YouxAI Labs)",

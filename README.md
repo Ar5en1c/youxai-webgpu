@@ -4,9 +4,49 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu` (`v0.3.0`). The API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu`. This tree is `v0.4.0`. The API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## What's new in v0.4.0
+
+v0.4.0 adds three things to the GGUF path: a prompt prefix you can keep in the browser and restore in about a tenth of a second, one call that runs many questions against that prefix, and a 67.9 MB file that gives the 949.5 MB `PTQ1_0` trunk its MTP drafter. Every number is copied from a committed receipt, all on an Apple M1 in Chrome 159 with `llama-server` stopped. Speed ratios are medians of paired rounds interleaved in one page. Nothing was tested on RTX, Intel or AMD hardware.
+
+### 1. Persistent prefix state in OPFS
+
+`engine.exportPrefix(ids)` writes a prefilled prefix (attention K and V rows, DeltaNet state, conv ring) to a versioned blob. `savePrefixToOpfs` keeps it in the browser's private file system, and `importPrefix` restores it into a fresh engine.
+
+```ts
+const blob = await engine.exportPrefix(prefixIds);
+await savePrefixToOpfs('resume-job', blob);
+// next visit
+await engine.importPrefix(await loadPrefixFromOpfs('resume-job'));
+```
+
+On the 4B `PTQ1_0`, a 1,401 token prefix imports in 117.5 ms. A cold prefill of the same tokens takes 10,844.1 ms, so the import is 92.29x faster. The blob is 98.605 MB. After export, OPFS and import into a fresh engine, the first 64 tokens match a cold prefill by SHA-256 on 12 of 12 prompts. The blob refuses to load when it is tampered with or truncated, or when the model, tier or adapter differs. All 9 of those guard cases were refused with the right error code. Receipt: [`V040_OPFS_PREFIX_AND_GENERATEMANY_RECEIPT.md`](V040_OPFS_PREFIX_AND_GENERATEMANY_RECEIPT.md).
+
+### 2. `generateMany` and `generateFields`
+
+`generateMany(prefix, streams)` forks N streams from one prefix and decodes them in one batched pass per step. The suffixes of all streams that share an adapter go through a single prefill pass. Each stream can name its own LoRA adapter, so one trunk pass can serve `Base + Apply + DOM-PI` together.
+
+| N = 8, 64 tokens each | Sequential tok/s | `generateMany` speedup |
+|---|---:|---:|
+| Ternary-Bonsai-2-2B `Q2_0` | 66.17 | 2.020x |
+| Ternary-Bonsai-2-4B `PTQ1_0` | 32.18 | 1.871x |
+
+Every stream was SHA-256 equal to its solo run at N = 2, 4 and 8, in every round, with ragged suffixes of 29 down to 2 tokens too. The mixed `Base + Apply + DOM-PI` batch matched its three solo runs 3 of 3 in all 5 rounds, and the three adapters gave three different outputs. The 4B result sits at the low end of my 1.85x to 2.1x target (rounds 1.845 to 1.884).
+
+`generateFields(context, fields)` builds on this with one short stream per JSON field, typed parsing and validation. With the Apply adapter on the 4B, reading the prefix from OPFS, importing it and generating six fields took 2,252.4 ms end to end (median). The JSON was valid and 6 of 6 field streams matched their solo runs. Receipt: [`V040_WAVE2_Q4MTP_BATCHED_FORK_RECEIPT.md`](V040_WAVE2_Q4MTP_BATCHED_FORK_RECEIPT.md).
+
+### 3. Standalone `Q4_0` MTP side-load
+
+The 949.5 MB `Ternary-Bonsai-2-4B-PTQ1_0.gguf` has no MTP layer of its own. `tools/extract_mtp.py` copies the MTP layer out of the MTP GGUF and writes it as a small side-load file, and `ggufMtpSource` attaches it.
+
+```ts
+const engine = await loadGguf(trunkUrl, { maxContext: 2048, ggufMtpSource: sideLoadUrl });
+```
+
+The `Q4_0` side-load is 67.9 MB, so trunk plus side-load is 1.017 GB. Over the 12 prompt suite it decoded at 49.31 tok/s against 37.61 with drafting off, a median paired speedup of 1.318, and every output was SHA-256 equal to the plain trunk. At `deviceLimits: 'floor'` it was exact on 4 of 4 prompts and ran 1.317 paired. The `Q8_0` side-load (128.2 MB) gave 1.286. `Q4_0` accepted a little less per pass (0.845 against 0.854, lower on 2 of 12 prompts) and still came out ahead, because it reads 60.3 MB less per draft step. On the portable tiers `drafter: 'mtp'` decodes plain. Receipt: [`V040_WAVE2_Q4MTP_BATCHED_FORK_RECEIPT.md`](V040_WAVE2_Q4MTP_BATCHED_FORK_RECEIPT.md).
 
 ## What's new in v0.3.0
 

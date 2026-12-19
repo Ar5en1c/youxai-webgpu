@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.4.0] - 2026-12-18
+
+Every number comes from a committed receipt (`V040_OPFS_PREFIX_AND_GENERATEMANY_RECEIPT.md`, `V040_WAVE2_Q4MTP_BATCHED_FORK_RECEIPT.md`). Apple M1, Chrome 159, `llama-server` stopped. Every speed comparison ran interleaved in one page, and the ratios are medians of paired rounds.
+
+Added
+- Persistent prefix state. `exportPrefix` writes a prefilled prompt prefix (attention K and V rows, DeltaNet state and conv ring) into a versioned `YXPF` blob. `savePrefixToOpfs`, `loadPrefixFromOpfs`, `deletePrefixFromOpfs` and `listPrefixesInOpfs` keep it in the browser's private file system, and `importPrefix` puts it back into a fresh engine. On the 4B `PTQ1_0` a 1,401 token prefix imports in 117.5 ms against 10,844.1 ms for a cold prefill (92.29x faster). The blob is 98.605 MB. The first 64 tokens of 12 of 12 prompts are SHA-256 identical to a cold prefill, and all 9 guard cases (tampered payload, tampered token id, truncated blob, wrong adapter in both directions, wrong tier, wrong model) are refused with the right error code.
+- `warm`, `modelFingerprint()`, `kernelBuildHash()` and `tierName` on the engine, and the `EngineOptions.modelFingerprint` override.
+- `generateMany(prefix, streams, opts)` forks N streams from one prefix and decodes them in one batched pass per step. Each stream can name its own LoRA adapter (`loraId`), so one trunk pass can serve `Base + Apply + DOM-PI` with a per-column adapter delta. That mixed batch matched its three solo runs 3 of 3 in all 5 rounds, and the three adapters gave three different outputs.
+- A batched fork: the suffixes of all streams of one adapter go through a single prefill pass (`batchFork`, default true, and `forkTile`). At N = 8 it ran 2.020x faster than sequential solo runs on the 2B and 1.871x on the 4B (the Wave 1 fork gave 1.912x and 1.744x in the same runs). Every stream was SHA-256 equal to its solo run in all rounds, at N = 2, 4 and 8, including ragged suffixes of 29 down to 2 tokens. No new WGSL.
+- `generateFields` and `planFields` turn one prefix into one short stream per JSON field, with typed parsing and validation. With the Apply adapter, OPFS read, import and six fields took 2,252.4 ms end to end on the 4B (median), with valid JSON and 6 of 6 field streams equal to their solo runs.
+- Standalone MTP side-load. `ggufMtpSource` attaches a separate GGUF that holds only the MTP layer to a trunk that has none, so the 949.5 MB `Ternary-Bonsai-2-4B-PTQ1_0.gguf` can draft with `drafter: 'mtp'`. `tools/extract_mtp.py` builds the side-load from the MTP GGUF, as `Q8_0` (128.2 MB) or `Q4_0` (67.9 MB). With `Q4_0` the whole download is 1.017 GB. Over the 12 prompt suite it ran 49.31 tok/s against 37.61 with drafting off, a median paired speedup of 1.318, and every output was SHA-256 equal to the plain trunk. At `deviceLimits: 'floor'` it was exact on 4 of 4 prompts (1.317 paired).
+- The `opfs-prefix`, `generatemany-gguf` and `v040-wave2` offline suites in `npm test`, and the `scripts/bench-v040-chrome.mjs` and `scripts/bench-v040-wave2-chrome.mjs` Chrome benches.
+
+Changed
+- `loadGguf` opens and checks a side-load before it uploads any weight. A trunk with its own MTP layer wins over a side-load, and `ggufMtp: false` skips it.
+- `GenerateManyMetrics` gains `forkPacks`, `forkPackedStreams` and `forkSoloStreams`.
+
+Known limits
+- The 4B at N = 8 reached 1.871x, the low end of the 1.85x to 2.1x target (rounds 1.845 to 1.884, 2 of 5 below 1.85). A stream's prefix K and V copy and its attention read stay per stream, so more fork work would move the total little.
+- A batched fork has nothing to batch when each adapter has one stream. The `Base + Apply + DOM-PI` set gave 814.1 ms with the Wave 1 fork and 805.1 ms with the new one.
+- `Q4_0` accepted 0.845 tokens per pass against 0.854 for `Q8_0` and was lower on 2 of 12 prompts (`apply-cover`, `prose-story`). It still ran faster, at 1.017x `Q8_0` paired, because it reads 60.3 MB less per draft step.
+- MTP drafts on the fast tier and at the floor. On the portable tiers `drafter: 'mtp'` decodes plain, with output equal to the fast tier.
+- Only M1 Chrome numbers exist. Nothing ran on RTX, Intel or AMD hardware. Another session's job was on the M1 during some development runs, and the committed runs started with no other GPU job.
+
 ## [0.3.0] - 2026-12-18
 
 Every number comes from a committed receipt (`LANE_A_DEVICE_FLOOR_STREAMING_RECEIPT.md`, `LANE_B_LORA_FUSED_RECEIPT.md`, `LANE_C_PTQ1_KQUANTS_RECEIPT.md`, `WAVE2A_47C_HMAGIC_9B_4B_DUAL_RECEIPT.md`, `LIVE_LORA_HOTSWAP_AND_BONSAI2_2B_RECEIPT.md`, `WAVE2B_4B_MTP_RECEIPT.md`). Apple M1, Chrome 159.
