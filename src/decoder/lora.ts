@@ -443,3 +443,29 @@ export function swigluLoraRef(g: ArrayLike<number>, u: ArrayLike<number>, dG: Ar
   for (let i = 0; i < g.length; i++) { const a = g[i] + (dG ? dG[i] : 0), b = u[i] + (dU ? dU[i] : 0); out[i] = a / (1 + Math.exp(-a)) * b; }
   return out;
 }
+
+// ------------------------------------------------------------------------------------------------ v0.4 per-column adapters (generateMany)
+/** One run of batch columns that share an adapter: columns [c0, c1) carry adapter `loraId` (index `index` in the plan's adapter list, 0 = none). */
+export interface LoraColumnGroup { loraId: string | null; index: number; c0: number; c1: number }
+/** A column plan: `order[c]` is the stream in column c, `adapters[0]` is null (no adapter), and `groups` the contiguous adapter runs over the columns. */
+export interface LoraColumnPlan { order: number[]; adapters: (string | null)[]; groups: LoraColumnGroup[]; columnAdapter: number[] }
+
+/**
+ * Lay N streams out as batch columns so every adapter's streams are contiguous: the plain trunk (null, adapter index 0) first, then each adapter
+ * in the order it first appears, streams in their own order inside a run. A trunk GEMV runs once over all N columns; each adapter's A and B passes
+ * then run once over its own run of columns (a column range of the same LoRA kernels), so one frozen trunk pass serves Base, Apply and DOM-PI
+ * streams at once. Every column's arithmetic is the single stream arithmetic of its adapter (the A and B kernels keep one accumulator per token).
+ */
+export function planLoraColumnGroups(loraIds: readonly (string | null | undefined)[]): LoraColumnPlan {
+  const adapters: (string | null)[] = [null];
+  for (const id of loraIds) { const k = id ?? null; if (k !== null && !adapters.includes(k)) adapters.push(k); }
+  const idx = loraIds.map((id) => adapters.indexOf(id ?? null));
+  const order = loraIds.map((_, i) => i).sort((a, b) => idx[a] - idx[b] || a - b);
+  const groups: LoraColumnGroup[] = [];
+  order.forEach((s, c) => {
+    const g = groups[groups.length - 1];
+    if (g && g.index === idx[s]) g.c1 = c + 1;
+    else groups.push({ loraId: adapters[idx[s]], index: idx[s], c0: c, c1: c + 1 });
+  });
+  return { order, adapters, groups, columnAdapter: order.map((s) => idx[s]) };
+}

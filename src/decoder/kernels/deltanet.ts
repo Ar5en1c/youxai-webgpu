@@ -46,9 +46,20 @@ export const deltaStateWords = (H: number) => H * DN.DK * DN.DV;
 // ------------------------------------------------------------------------------------------------ WGSL
 const f32s = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-/** conv1d + silu + L2 norm + gates. Bindings: 0 proj, 1 convIn [3][C], 2 convW [C][4], 3 convOut [3][C], 4 cv [T][C], 5 gb [T][2H], 6 gp [aLog H | dtBias H], 7 params. Grid (H, T). */
-export function deltaPrepWgsl(guard = false): string {
+/** Multi-stream column map of the v0.4 batched decode (generateMany): u32 [slot of column c for c < MS_MAX_COLS | position of column c]. */
+export const MS_MAX_COLS = 16;
+
+/** conv1d + silu + L2 norm + gates. Bindings: 0 proj, 1 convIn [3][C], 2 convW [C][4], 3 convOut [3][C], 4 cv [T][C], 5 gb [T][2H], 6 gp [aLog H | dtBias H], 7 params. Grid (H, T).
+ *  ms (v0.4 generateMany): every column t is one token of its own stream (slot cmap[t], binding 8): convIn / convOut hold one [3][C] ring per slot,
+ *  and column t runs exactly the T = 1 expressions against its slot's ring, so its outputs and next ring equal a single stream decode step bit for bit. */
+export function deltaPrepWgsl(guard = false, ms = false): string {
   const sec = [0, 1, 2];
+  const xAt = ms ? 'proj[t * params.ps + c]' : 'proj[u32(tt) * params.ps + c]';
+  const rAt = ms ? 'cin[rb + u32(3 + tt) * C + c]' : 'cin[u32(3 + tt) * C + c]';
+  const tauExpr = ms ? '-2 + i32(sl)' : 'i32(params.T) - 3 + i32(sl)';
+  const outAt = ms ? 'cout[rb + sl * C + c]' : 'cout[sl * C + c]';
+  const tauX = ms ? 'proj[t * params.ps + c]' : 'proj[u32(tau) * params.ps + c]';
+  const tauR = ms ? 'cin[rb + (1u + sl) * C + c]' : 'cin[(params.T + sl) * C + c]';
   return /* wgsl */ `
 struct P { T: u32, H: u32, ps: u32, Hk: u32, eps: f32, qscale: f32, p1: u32, p2: u32 }
 @group(0) @binding(0) var<storage, read> proj: array<f32>;
@@ -58,7 +69,7 @@ struct P { T: u32, H: u32, ps: u32, Hk: u32, eps: f32, qscale: f32, p1: u32, p2:
 @group(0) @binding(4) var<storage, read_write> cv: array<f32>;
 @group(0) @binding(5) var<storage, read_write> gb: array<f32>;
 @group(0) @binding(6) var<storage, read> gp: array<f32>;
-@group(0) @binding(7) var<uniform> params: P;
+@group(0) @binding(7) var<uniform> params: P;${ms ? '\n@group(0) @binding(8) var<storage, read> cmap: array<u32>;' : ''}
 var<workgroup> red: array<f32, 256>;
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) d: u32) {
@@ -68,22 +79,22 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let NQ = params.Hk * 128u;
   let C = 2u * NQ + HD;
   let Cx = 3u * HD;
-  let last = t == params.T - 1u;
+  let last = ${ms ? 'true' : 't == params.T - 1u'};${ms ? '\n  let rb = cmap[t] * 3u * C;' : ''}
 ${sec.map(s => `  var y${s} = 0.0;
   {
     let c = ${s === 0 ? 'kh * 128u + d' : s === 1 ? 'NQ + kh * 128u + d' : '2u * NQ + h * 128u + d'};
     var acc = 0.0;
     for (var i = 0u; i < 4u; i = i + 1u) {
-      let tt = i32(t) - 3 + i32(i);
+      let tt = ${ms ? '-3 + i32(i)' : 'i32(t) - 3 + i32(i)'};
       var x = 0.0;
-      if (tt >= 0) { x = proj[u32(tt) * params.ps + c]; } else { x = cin[u32(3 + tt) * C + c]; }
+      if (tt >= 0) { x = ${xAt}; } else { x = ${rAt}; }
       acc = acc + cw[c * 4u + i] * x;
     }
     y${s} = acc / (1.0 + exp(-acc));
     if (last${s === 2 ? '' : ' && h < params.Hk'}) {
       for (var sl = 0u; sl < 3u; sl = sl + 1u) {
-        let tau = i32(params.T) - 3 + i32(sl);
-        if (tau >= 0) { cout[sl * C + c] = proj[u32(tau) * params.ps + c]; } else { cout[sl * C + c] = cin[(params.T + sl) * C + c]; }
+        let tau = ${tauExpr};
+        if (tau >= 0) { ${outAt} = ${tauX}; } else { ${outAt} = ${tauR}; }
       }
     }
   }`).join('\n')}
@@ -117,7 +128,10 @@ ${sec.map(s => `  var y${s} = 0.0;
  * split (Wave 10C, the rewindable verify): the final state goes to binding 5 `stOut` instead of back to `st`, which the pass then leaves as it
  * was (a free snapshot). The loop and every expression are unchanged, so the state and outputs are the same bits.
  */
-export function deltaRecWgsl(split = false, guard = false, reduce: ReduceMode = 'subgroup'): string {
+export function deltaRecWgsl(split = false, guard = false, reduce: ReduceMode = 'subgroup', ms = false): string {
+  // ms (v0.4 generateMany): grid (4, H, N); column t = wid.z is one decode token of the stream in slot cmap[t] (binding 5), whose state is the
+  // slot-th [H][128][128] block of `st`. The body is the T = 1 iteration of the loop below, so every column equals a single stream step bit for bit.
+  if (ms && (split || guard)) throw Error('deltanet: the multi-stream recurrence has no split or guard form');
   const rows = f32s(32), g8 = f32s(8);
   const wgr = reduce === 'workgroup';
   return /* wgsl */ `
@@ -126,7 +140,7 @@ ${wgr ? '' : 'enable subgroups;\n'}struct P { T: u32, H: u32, p0: u32, p1: u32 }
 @group(0) @binding(1) var<storage, read> gb: array<f32>;
 @group(0) @binding(2) var<storage, read_write> st: array<f32>;
 @group(0) @binding(3) var<storage, read_write> oraw: array<f32>;
-@group(0) @binding(4) var<uniform> params: P;${split ? '\n@group(0) @binding(5) var<storage, read_write> stOut: array<f32>;' : ''}
+@group(0) @binding(4) var<uniform> params: P;${split ? '\n@group(0) @binding(5) var<storage, read_write> stOut: array<f32>;' : ''}${ms ? '\n@group(0) @binding(5) var<storage, read> cmap: array<u32>;' : ''}
 ${wgr ? 'var<workgroup> qsh: array<vec3<f32>, 128>;' : 'fn quad(v: f32) -> f32 { let a = v + subgroupShuffleXor(v, 1u); return a + subgroupShuffleXor(a, 2u); }'}
 @compute @workgroup_size(128)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) tid: u32) {${guard ? '\n  if (params.T == 0u) { return; } // Wave 14A replay: T = 0 when this round commits or does nothing' : ''}
@@ -136,9 +150,9 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let C = 3u * HD;
   let j = tid >> 2u; let ks = tid & 3u;
   let vcol = vb * 32u + j;
-  let sb = ((h * 4u + vb) * 32u) * 128u + tid;
+  ${ms ? 'let t = wid.z;\n  let sb = cmap[t] * H * 16384u + ((h * 4u + vb) * 32u) * 128u + tid;' : 'let sb = ((h * 4u + vb) * 32u) * 128u + tid;'}
 ${rows.map(i => `  var s${i} = st[sb + ${i * 128}u];`).join('\n')}
-  for (var t = 0u; t < params.T; t = t + 1u) {
+  ${ms ? '{' : 'for (var t = 0u; t < params.T; t = t + 1u) {'}
     let qb = (t * C + h * 128u + ks * 32u) / 4u;
     let kb = qb + HD / 4u;
     let vi = t * C + 2u * HD + h * 128u + vcol;

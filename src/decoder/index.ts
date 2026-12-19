@@ -6,7 +6,7 @@ import { Qwen3Engine, type EngineOptions } from './engine';
 export {
   Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions, isSubgroupSizeSupported,
   DecoderVramTracker, decoderKvBytes, decoderKvRowBytes, decoderPrefixLayout, decoderScratchBytes, decoderActivationBytes,
-  resolvePrefixCacheOptions, resolveGemmOptions, createDecoderPrefixCopyBackend,
+  resolvePrefixCacheOptions, resolveGemmOptions, createDecoderPrefixCopyBackend, ggufFingerprintSource, generateManyBufferPlan,
   type DecoderVramReport, type DecoderVramCategory, type DecoderLiveKv, type DecoderPrefixRequest, type DecoderGenerateOptions,
 } from './engine';
 export {
@@ -56,6 +56,22 @@ export {
   type LoraSource, type LoraAdapterData, type LoraPair, type LoraKernelOpts, type LoraModuleName,
 } from './lora';
 export { verifyLoraKernels, type LoraSelfTestRow } from './gguf/loraSelftest';
+
+// v0.4 persistent prefix state (src/decoder/prefixState.ts, prefixOpfs.ts): Qwen3Engine.warm / exportPrefix / importPrefix, blobs kept in the browser's OPFS.
+export {
+  PREFIX_STATE_MAGIC, PREFIX_STATE_VERSION, PrefixStateError, prefixPayloadBytes, prefixPayloadParts, prefixFingerprint, encodePrefixState, decodePrefixState, validatePrefixState,
+  type PrefixStateLayout, type PrefixStateHeader, type PrefixStateErrorCode, type PrefixPayloadPart, type DecodedPrefixState, type PrefixStateExpect,
+} from './prefixState';
+export { hasOpfs, savePrefixToOpfs, loadPrefixFromOpfs, deletePrefixFromOpfs, listPrefixesInOpfs, prefixOpfsFileName, PREFIX_OPFS_DIR } from './prefixOpfs';
+
+// v0.4 generateMany (src/decoder/generateMany.ts): Qwen3Engine.generateMany (N streams, one batched trunk pass a step, per-column LoRA) and generateFields.
+export {
+  findStop, splitSharedPrefix, fieldQuestion, fieldStops, parseFieldValue, assembleFields, checkFields,
+  type GenerateManyStream, type GenerateManyOptions, type GenerateManyFinish, type GenerateManyStreamResult, type GenerateManyMetrics, type GenerateManyResult,
+  type FieldType, type FieldSpec, type FieldResult, type GenerateFieldsResult,
+} from './generateMany';
+export { planLoraColumnGroups, type LoraColumnGroup, type LoraColumnPlan } from './lora';
+export { MS_MAX_COLS } from './kernels/deltanet';
 
 // Direct GGUF loading (src/decoder/gguf): standard Hugging Face `.gguf` files with no export step; the weights stay in GGML blocks on the GPU.
 import type { GgufSource } from './gguf/reader';

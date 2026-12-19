@@ -1,0 +1,417 @@
+{
+ "when": "2026-12-19T01:26:07.486Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 14
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "coldPrefillMs": 24161.4,
+   "coldSource": "prefill",
+   "exportMs": 400,
+   "opfsWriteMs": 491,
+   "opfsReadMs": 80.5,
+   "importMs": 238.9,
+   "importWithSlotMs": 406.5,
+   "importSlot": 2,
+   "importNoPayloadHashMs": 58.3,
+   "opfsPlusImportMs": 319.4
+  },
+  {
+   "round": 1,
+   "opfsReadMs": 64.9,
+   "importMs": 142.6,
+   "importWithSlotMs": 135.8,
+   "importSlot": 3,
+   "importNoPayloadHashMs": 51.7,
+   "opfsPlusImportMs": 207.5,
+   "coldPrefillMs": 24457.7,
+   "coldSource": "prefill",
+   "exportMs": 331.7,
+   "opfsWriteMs": 410.1
+  },
+  {
+   "round": 2,
+   "coldPrefillMs": 21249.9,
+   "coldSource": "prefill",
+   "exportMs": 183.4,
+   "opfsWriteMs": 176.4,
+   "opfsReadMs": 56.9,
+   "importMs": 125.1,
+   "importWithSlotMs": 135.1,
+   "importSlot": 4,
+   "importNoPayloadHashMs": 57.1,
+   "opfsPlusImportMs": 182
+  },
+  {
+   "round": 3,
+   "opfsReadMs": 39.9,
+   "importMs": 106,
+   "importWithSlotMs": 118.8,
+   "importSlot": 5,
+   "importNoPayloadHashMs": 47.6,
+   "opfsPlusImportMs": 145.9,
+   "coldPrefillMs": 18970.9,
+   "coldSource": "prefill",
+   "exportMs": 140.6,
+   "opfsWriteMs": 151.1
+  },
+  {
+   "round": 4,
+   "coldPrefillMs": 19339.4,
+   "coldSource": "prefill",
+   "exportMs": 133.5,
+   "opfsWriteMs": 157.5,
+   "opfsReadMs": 60.8,
+   "importMs": 114.6,
+   "importWithSlotMs": 149.5,
+   "importSlot": 6,
+   "importNoPayloadHashMs": 53.7,
+   "opfsPlusImportMs": 175.4
+  }
+ ],
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T01:26:07.486Z",
+  "loadavg": [
+   5.24,
+   3.76,
+   3.37
+  ],
+  "swap": "total = 6144.00M  used = 4707.25M  free = 1436.75M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 13%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "14540 1.7 0.5 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py a1 [{\"name\":\"ff_bp_k2\",\"recipe\":{\"k_q\":2,\"student\":[\"brief\",\"plain\"]}}]"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T01:35:46.961Z",
+  "loadavg": [
+   17.78,
+   8.4,
+   5.87
+  ],
+  "swap": "total = 10240.00M  used = 8797.38M  free = 1442.62M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 31%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "19014 10.1 0.0 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py b1 [{\"name\":\"rx_s2_t0\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":2,\"n_tmpl\":0}},{\"name\":\"rx_s2_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":2,\"n_tmpl\":2}},{\"name\":\"both_s2_t2\",\"recipe\":{\"values\":\"both\",\"q_mode\":\"style\",\"k_q\":2,\"n_tmpl\":2}}]"
+  ]
+ },
+ "wallSeconds": 575.7,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "prefix",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 15791.7,
+ "prefixTokens": 1401,
+ "suffixTokens": [
+  29,
+  18,
+  23,
+  20,
+  23,
+  23,
+  24,
+  20,
+  21,
+  21,
+  20,
+  24
+ ],
+ "modelFingerprint": "a75e7fa327a9e990e79183ef9a47158f5588cadd8cbc06e8a95327b659cdd300",
+ "kernelBuildHash": "817b429f018881694ed6b774df503adcaa2441af884939fbaa501ae6e90f8927",
+ "blobBytes": 98605264,
+ "blobMB": 98.605,
+ "header": {
+  "tokens": 1401,
+  "fingerprint": "a63aa875cc1f743d7a300e66b1a9513704760ff4e33c1b6a708267997736193d",
+  "payloadBytes": 98598912,
+  "payloadSha256": "81aafeab0e674f1e204d402a4535697d49163fcf37598c49e36c6b786547d1fb",
+  "tier": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "loraId": null
+ },
+ "opfs": {
+  "available": true
+ },
+ "medians": {
+  "coldPrefillMs": 19339.4,
+  "exportMs": 140.6,
+  "opfsWriteMs": 157.5,
+  "opfsReadMs": 56.9,
+  "importMs": 114.6,
+  "importWithSlotMs": 135.1,
+  "importNoPayloadHashMs": 53.7,
+  "opfsPlusImportMs": 175.4
+ },
+ "importSpeedupVsColdPrefill": 168.756,
+ "engineBLoadMs": 6714.2,
+ "parity": [
+  {
+   "i": 0,
+   "live": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+   "imported": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+   "cold": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "I am interested in this role because my nine years of experience building high-throughput streaming "
+  },
+  {
+   "i": 1,
+   "live": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+   "imported": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+   "cold": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "At Northwind Logistics, I led a team of six engineers to design and build a streaming pipeline on Ap"
+  },
+  {
+   "i": 2,
+   "live": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+   "imported": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+   "cold": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-managed cluster to Kuberne"
+  },
+  {
+   "i": 3,
+   "live": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+   "imported": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+   "cold": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "At Northwind Logistics, I designed and built a streaming pipeline on Apache Kafka and Apache Flink t"
+  },
+  {
+   "i": 4,
+   "live": "ea8a38f5d845869601e425b72ffb0d22b7c98f3c590d22290d6e35fea62405fb",
+   "imported": "ea8a38f5d845869601e425b72ffb0d22b7c98f3c590d22290d6e35fea62405fb",
+   "cold": "ea8a38f5d845869601e425b72ffb0d22b7c98f3c590d22290d6e35fea62405fb",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "At Northwind Logistics, I reduced cloud warehouse spend by 38 percent (approximately $410,000 annual"
+  },
+  {
+   "i": 5,
+   "live": "9d312ce1ed4825ae76e736798fc75e3f152e70deb200897f065e489bf10dd377",
+   "imported": "9d312ce1ed4825ae76e736798fc75e3f152e70deb200897f065e489bf10dd377",
+   "cold": "9d312ce1ed4825ae76e736798fc75e3f152e70deb200897f065e489bf10dd377",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "Based on my experience at Northwind Logistics, I would approach on-call and incident response for a "
+  },
+  {
+   "i": 6,
+   "live": "931e28f3d6dd45c4987dd630f7f4d2d0e935ad413e2c6c7e7b1aca872a0af436",
+   "imported": "931e28f3d6dd45c4987dd630f7f4d2d0e935ad413e2c6c7e7b1aca872a0af436",
+   "cold": "931e28f3d6dd45c4987dd630f7f4d2d0e935ad413e2c6c7e7b1aca872a0af436",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "I am expecting a salary in the range of $175,000 to $185,000. This aligns with my experience leading"
+  },
+  {
+   "i": 7,
+   "live": "683ee5d65779efecb3379c974b61fd16c8cf66bb5fa217d74a61232a82364cde",
+   "imported": "683ee5d65779efecb3379c974b61fd16c8cf66bb5fa217d74a61232a82364cde",
+   "cold": "683ee5d65779efecb3379c974b61fd16c8cf66bb5fa217d74a61232a82364cde",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "As a Senior Data Engineer with nine years of experience building high-throughput streaming pipelines"
+  },
+  {
+   "i": 8,
+   "live": "90a65966e3836cac79a5f2500be7e7cac6e01d885f038dbec7a61807e5a3e37b",
+   "imported": "90a65966e3836cac79a5f2500be7e7cac6e01d885f038dbec7a61807e5a3e37b",
+   "cold": "90a65966e3836cac79a5f2500be7e7cac6e01d885f038dbec7a61807e5a3e37b",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "I am currently working on expanding my working knowledge of Go to a production-ready level. While I "
+  },
+  {
+   "i": 9,
+   "live": "e95715aeb35eb010dd2cb6163b65d46c07e331ae320077b8bd219c80bcad36d7",
+   "imported": "e95715aeb35eb010dd2cb6163b65d46c07e331ae320077b8bd219c80bcad36d7",
+   "cold": "e95715aeb35eb010dd2cb6163b65d46c07e331ae320077b8bd219c80bcad36d7",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "University of Illinois Urbana-Champaign. Master of Science in Computer Science (May 2015). Bachelor "
+  },
+  {
+   "i": 10,
+   "live": "78a7159ba44fdd663ffa9e04844a04ed4d406cc69af77aa153b95342aa7ca88f",
+   "imported": "78a7159ba44fdd663ffa9e04844a04ed4d406cc69af77aa153b95342aa7ca88f",
+   "cold": "78a7159ba44fdd663ffa9e04844a04ed4d406cc69af77aa153b95342aa7ca88f",
+   "equal": true,
+   "coldEqual": true,
+   "n": 48,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "At Northwind Logistics, I introduced data contracts and schema checks at ingestion. This change caug"
+  },
+  {
+   "i": 11,
+   "live": "2f760335b23e244eff095e49f74f5923a7545c486eaacf020500c5ad2ecce1f3",
+   "imported": "2f760335b23e244eff095e49f74f5923a7545c486eaacf020500c5ad2ecce1f3",
+   "cold": "2f760335b23e244eff095e49f74f5923a7545c486eaacf020500c5ad2ecce1f3",
+   "equal": true,
+   "coldEqual": true,
+   "n": 64,
+   "liveReused": 1401,
+   "importedReused": 1401,
+   "text": "*   I have nine years of experience specifically building high-volume streaming pipelines (2.4 billi"
+  }
+ ],
+ "parityCount": "12/12",
+ "coldParityCount": "12/12",
+ "reexportPayloadIdentical": true,
+ "floorTierName": "fast-sg32-f16|apple|metal-3|||limits=floor",
+ "portableTierName": "portable-wg-f16|apple|metal-3|||limits=adapter",
+ "guards": {
+  "tamperedPayload": {
+   "code": "TAMPERED",
+   "name": "PrefixStateError",
+   "message": "prefix state: the payload SHA-256 does not match the header (edited or truncated state bytes)",
+   "ok": true
+  },
+  "tamperedTokenId": {
+   "code": "FINGERPRINT_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the header fingerprint does not match its own fields and token ids (edited header or ids)",
+   "ok": true
+  },
+  "truncated": {
+   "code": "BOUNDS",
+   "name": "PrefixStateError",
+   "message": "prefix state: blob is 98605260 B, the header describes 98605264 B",
+   "ok": true
+  },
+  "baseBlobIntoAdapter": {
+   "code": "ADAPTER_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was prefilled with adapter none, the active adapter is 'apply'",
+   "ok": true
+  },
+  "adapterBlobIntoBase": {
+   "code": "ADAPTER_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was prefilled with adapter 'apply', the active adapter is none",
+   "ok": true
+  },
+  "floorBlobIntoAdapterEngine": {
+   "code": "TIER_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was made on tier 'fast-sg32-f16|apple|metal-3|||limits=floor', this engine runs 'fast-sg32-f16|apple|metal-3|||limits=adapter'",
+   "ok": true
+  },
+  "adapterBlobIntoFloorEngine": {
+   "code": "TIER_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was made on tier 'fast-sg32-f16|apple|metal-3|||limits=adapter', this engine runs 'fast-sg32-f16|apple|metal-3|||limits=floor'",
+   "ok": true
+  },
+  "portableBlobIntoFastEngine": {
+   "code": "TIER_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was made on tier 'portable-wg-f16|apple|metal-3|||limits=adapter', this engine runs 'fast-sg32-f16|apple|metal-3|||limits=adapter'",
+   "ok": true
+  },
+  "fourBBlobIntoTwoB": {
+   "code": "MODEL_MISMATCH",
+   "name": "PrefixStateError",
+   "message": "prefix state: the blob was made by model a75e7fa327a9e990, this engine runs 77dfb6b197f92e6f",
+   "ok": true
+  }
+ },
+ "guardsAllRefused": true,
+ "deviceErrors": {
+  "b4#1": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4-floor#2": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4-workgroup#3": {
+   "lostReason": null,
+   "errors": []
+  },
+  "m2b#4": {
+   "lostReason": null,
+   "errors": []
+  },
+  "b4#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

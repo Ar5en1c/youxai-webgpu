@@ -1,0 +1,72 @@
+{
+ "when": "2026-12-19T02:09:21.758Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 17
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T02:09:21.758Z",
+  "loadavg": [
+   13.34,
+   7.84,
+   6.86
+  ],
+  "swap": "total = 7168.00M  used = 5839.81M  free = 1328.19M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 22%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "29130 297.7 1.4 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py c1 [{\"name\":\"rx_s1_t2_r\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true}},{\"name\":\"rx_s1_t2_r_lam003\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.003}},{\"name\":\"rx_s1_t2_r_lam001\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.001}}]",
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T02:24:24.452Z",
+  "loadavg": [
+   7.36,
+   7.13,
+   6.59
+  ],
+  "swap": "total = 12288.00M  used = 10847.69M  free = 1440.31M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 25%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "37422 13.6 0.0 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py d1 [{\"name\":\"rx_s3_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":3,\"n_tmpl\":2,\"lam\":0.003}},{\"name\":\"rx_s1_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"lam\":0.003}}]"
+  ]
+ },
+ "wallSeconds": 900.5,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": null
+ },
+ "failure": "page.evaluate: InvalidStateError: An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.\n    at /Users/kuldeepsingh/MyProjects/gemma4-webgpu-engine-oss-release/scripts/bench-v040-chrome.mjs:525:24",
+ "phase": "prefix",
+ "consoleErrors": [],
+ "pageErrors": []
+}

@@ -1,0 +1,240 @@
+{
+ "when": "2026-12-19T01:50:35.525Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 14
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T01:50:35.525Z",
+  "loadavg": [
+   6.32,
+   7.67,
+   6.97
+  ],
+  "swap": "total = 11264.00M  used = 10272.44M  free = 991.56M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 36%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T01:52:55.436Z",
+  "loadavg": [
+   4.93,
+   6.8,
+   6.75
+  ],
+  "swap": "total = 6144.00M  used = 4732.81M  free = 1411.19M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 42%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "wallSeconds": 136.3,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "lora",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 6667.5,
+ "prefixTokens": 1401,
+ "adapters": [
+  {
+   "id": "bonsai2_4b_apply_10mod_r32",
+   "r": 32,
+   "modules": 200,
+   "params": 60948480,
+   "gpuBytes": 121923584,
+   "scaleExample": 2
+  },
+  {
+   "id": "bonsai2_4b_dom_pi_10mod_r32",
+   "r": 32,
+   "modules": 200,
+   "params": 60948480,
+   "gpuBytes": 121923584,
+   "scaleExample": 2
+  }
+ ],
+ "soloSha": [
+  "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+  "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+  "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+ ],
+ "rows": [
+  {
+   "round": 0,
+   "seqMs": 9633,
+   "seqTokPerSec": 19.93,
+   "batchShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "batchMs": 7303.4,
+   "batchTokPerSec": 26.289,
+   "steps": 63,
+   "prefixSource": {
+    "bonsai2_4b_apply_10mod_r32": "slot",
+    "bonsai2_4b_dom_pi_10mod_r32": "slot",
+    "": "slot"
+   },
+   "texts": [
+    "I am interested in this role because my nine years of experience building high-t",
+    "At Northwind Logistics, I led a team of six engineers to design and build a stre",
+    "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-manage"
+   ],
+   "speedup": 1.319
+  },
+  {
+   "round": 1,
+   "batchShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "batchMs": 5039.7,
+   "batchTokPerSec": 38.098,
+   "steps": 63,
+   "prefixSource": {
+    "bonsai2_4b_apply_10mod_r32": "slot",
+    "bonsai2_4b_dom_pi_10mod_r32": "slot",
+    "": "slot"
+   },
+   "texts": [
+    "I am interested in this role because my nine years of experience building high-t",
+    "At Northwind Logistics, I led a team of six engineers to design and build a stre",
+    "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-manage"
+   ],
+   "seqMs": 9165.6,
+   "seqTokPerSec": 20.948,
+   "speedup": 1.819
+  },
+  {
+   "round": 2,
+   "seqMs": 8781,
+   "seqTokPerSec": 21.865,
+   "batchShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "batchMs": 8757.4,
+   "batchTokPerSec": 21.924,
+   "steps": 63,
+   "prefixSource": {
+    "bonsai2_4b_apply_10mod_r32": "slot",
+    "bonsai2_4b_dom_pi_10mod_r32": "slot",
+    "": "slot"
+   },
+   "texts": [
+    "I am interested in this role because my nine years of experience building high-t",
+    "At Northwind Logistics, I led a team of six engineers to design and build a stre",
+    "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-manage"
+   ],
+   "speedup": 1.003
+  },
+  {
+   "round": 3,
+   "batchShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "batchMs": 8424.5,
+   "batchTokPerSec": 22.791,
+   "steps": 63,
+   "prefixSource": {
+    "bonsai2_4b_apply_10mod_r32": "slot",
+    "bonsai2_4b_dom_pi_10mod_r32": "slot",
+    "": "slot"
+   },
+   "texts": [
+    "I am interested in this role because my nine years of experience building high-t",
+    "At Northwind Logistics, I led a team of six engineers to design and build a stre",
+    "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-manage"
+   ],
+   "seqMs": 8744,
+   "seqTokPerSec": 21.958,
+   "speedup": 1.038
+  },
+  {
+   "round": 4,
+   "seqMs": 7937.3,
+   "seqTokPerSec": 24.188,
+   "batchShas": [
+    "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "4b75882a40f1a4b8f06e4b2bd197446432c434fb6fc5ff73174fb3353a56c8c3",
+    "2db09a52f4ba672a3545912690a7537f9a1585d5e75a0ccd5e80f830699ea030"
+   ],
+   "batchMs": 5193.6,
+   "batchTokPerSec": 36.969,
+   "steps": 63,
+   "prefixSource": {
+    "bonsai2_4b_apply_10mod_r32": "slot",
+    "bonsai2_4b_dom_pi_10mod_r32": "slot",
+    "": "slot"
+   },
+   "texts": [
+    "I am interested in this role because my nine years of experience building high-t",
+    "At Northwind Logistics, I led a team of six engineers to design and build a stre",
+    "At Northwind Logistics, I led a migration of 140 Airflow DAGs from a self-manage"
+   ],
+   "speedup": 1.528
+  }
+ ],
+ "exactStreams": "3/3",
+ "exactAllRounds": true,
+ "adaptersDiffer": true,
+ "sameSuffixShas": [
+  "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+  "7329bc0bb0caceea907ccf7bfea276221e41595db73859dc67fb8711262fc3a8",
+  "f4ddd15766c3d131892b31e00d287073abcedd15f9939fe440a0aa02b8c4df04"
+ ],
+ "speedupMedian": 1.319,
+ "deviceErrors": {
+  "b4#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

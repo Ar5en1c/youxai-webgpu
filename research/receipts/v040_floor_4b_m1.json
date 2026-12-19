@@ -1,0 +1,226 @@
+{
+ "when": "2026-12-19T01:46:37.739Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 14
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T01:46:37.739Z",
+  "loadavg": [
+   5.66,
+   6.68,
+   6.18
+  ],
+  "swap": "total = 16384.00M  used = 16065.81M  free = 318.19M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 30%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "21513 2.4 0.5 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py b1 [{\"name\":\"rx_s1_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2}},{\"name\":\"rx_s2_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":2,\"n_tmpl\":2}},{\"name\":\"both_s2_t2\",\"recipe\":{\"values\":\"both\",\"q_mode\":\"style\",\"k_q\":2,\"n_tmpl\":2}}]"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T01:50:34.050Z",
+  "loadavg": [
+   6.32,
+   7.67,
+   6.97
+  ],
+  "swap": "total = 11264.00M  used = 10800.56M  free = 463.44M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 38%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "wallSeconds": 231.4,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "floor",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=floor",
+  "deviceLimits": "floor",
+  "maxBinding": "134217728"
+ },
+ "loadMs": 11051.7,
+ "prefixTokens": 1401,
+ "exportMs": 737.9,
+ "opfsWriteMs": 538.2,
+ "opfsReadMs": 49.5,
+ "coldPrefillMs": 9105.3,
+ "importMs": 217.7,
+ "blobMB": 98.605,
+ "parity": [
+  {
+   "i": 0,
+   "live": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+   "imported": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 1,
+   "live": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+   "imported": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 2,
+   "live": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+   "imported": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 3,
+   "live": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+   "imported": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 4,
+   "live": "ea8a38f5d845869601e425b72ffb0d22b7c98f3c590d22290d6e35fea62405fb",
+   "imported": "ea8a38f5d845869601e425b72ffb0d22b7c98f3c590d22290d6e35fea62405fb",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 5,
+   "live": "9d312ce1ed4825ae76e736798fc75e3f152e70deb200897f065e489bf10dd377",
+   "imported": "9d312ce1ed4825ae76e736798fc75e3f152e70deb200897f065e489bf10dd377",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 6,
+   "live": "931e28f3d6dd45c4987dd630f7f4d2d0e935ad413e2c6c7e7b1aca872a0af436",
+   "imported": "931e28f3d6dd45c4987dd630f7f4d2d0e935ad413e2c6c7e7b1aca872a0af436",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 7,
+   "live": "683ee5d65779efecb3379c974b61fd16c8cf66bb5fa217d74a61232a82364cde",
+   "imported": "683ee5d65779efecb3379c974b61fd16c8cf66bb5fa217d74a61232a82364cde",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 8,
+   "live": "90a65966e3836cac79a5f2500be7e7cac6e01d885f038dbec7a61807e5a3e37b",
+   "imported": "90a65966e3836cac79a5f2500be7e7cac6e01d885f038dbec7a61807e5a3e37b",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 9,
+   "live": "e95715aeb35eb010dd2cb6163b65d46c07e331ae320077b8bd219c80bcad36d7",
+   "imported": "e95715aeb35eb010dd2cb6163b65d46c07e331ae320077b8bd219c80bcad36d7",
+   "equal": true,
+   "n": 64
+  },
+  {
+   "i": 10,
+   "live": "78a7159ba44fdd663ffa9e04844a04ed4d406cc69af77aa153b95342aa7ca88f",
+   "imported": "78a7159ba44fdd663ffa9e04844a04ed4d406cc69af77aa153b95342aa7ca88f",
+   "equal": true,
+   "n": 48
+  },
+  {
+   "i": 11,
+   "live": "2f760335b23e244eff095e49f74f5923a7545c486eaacf020500c5ad2ecce1f3",
+   "imported": "2f760335b23e244eff095e49f74f5923a7545c486eaacf020500c5ad2ecce1f3",
+   "equal": true,
+   "n": 64
+  }
+ ],
+ "parityCount": "12/12",
+ "generateMany": {
+  "metrics": {
+   "streams": 4,
+   "prefixTokens": 1401,
+   "prefixSource": {
+    "": "live"
+   },
+   "prefixMs": 0.10000002384185791,
+   "forkMs": 1094,
+   "decodeMs": 3943.399999976158,
+   "totalMs": 5049,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "totalTokens": 256,
+   "aggregateTokPerSec": 50.70310952663894,
+   "decodeTokPerSec": 63.90424506809443,
+   "streamBytes": 479789760
+  },
+  "rows": [
+   {
+    "i": 0,
+    "solo": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "batch": "1e8d434325d9732ecc2c392021b6fadcb9918145bbff3f1d9cb830b3ea29f493",
+    "equal": true
+   },
+   {
+    "i": 1,
+    "solo": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+    "batch": "4dbc0e52c5fb623942eda4a68f4eeb6c90c79ec4e1ccefadd08362980d5931e6",
+    "equal": true
+   },
+   {
+    "i": 2,
+    "solo": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+    "batch": "d62c62ff0900e32d1e0ed637ae8cec942c2340e18b289d1966a9362a85189efd",
+    "equal": true
+   },
+   {
+    "i": 3,
+    "solo": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+    "batch": "f569adf43f9cb0c428d583250a35f0a8fadebb1c9cd67c6e755dfc87808271f6",
+    "equal": true
+   }
+  ],
+  "exactCount": "4/4"
+ },
+ "deviceErrors": {
+  "b4-floor#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

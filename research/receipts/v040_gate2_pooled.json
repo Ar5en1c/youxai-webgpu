@@ -1,0 +1,447 @@
+{
+ "when": "2026-12-19T03:06:12.324Z",
+ "script": "scripts/pool-v040-gate2.mjs",
+ "gate": "N = 8 aggregate tok/s >= 1.8x sequential",
+ "models": {
+  "2b": {
+   "runs": [
+    {
+     "file": "v040_generatemany_2b_m1.json",
+     "when": "2026-12-19T02:49:33.209Z",
+     "rounds": 5,
+     "loadavgStart": [
+      4.7,
+      5.49,
+      5.79
+     ],
+     "loadavgEnd": [
+      2.85,
+      4.42,
+      5.28
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.522,
+       "speedups": [
+        1.526,
+        1.555,
+        1.522,
+        1.507,
+        1.488
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.977,
+       "speedups": [
+        1.9,
+        1.85,
+        1.977,
+        2.658,
+        2.226
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.724,
+       "speedups": [
+        1.919,
+        1.865,
+        1.496,
+        1.724,
+        1.648
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    },
+    {
+     "file": "v040_generatemany_2b_m1_run1.json",
+     "when": "2026-12-19T01:15:45.434Z",
+     "rounds": 3,
+     "loadavgStart": [
+      2.76,
+      3.11,
+      3.15
+     ],
+     "loadavgEnd": [
+      2.91,
+      3.22,
+      3.2
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.605,
+       "speedups": [
+        2.393,
+        1.569,
+        1.605
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.806,
+       "speedups": [
+        1.757,
+        1.806,
+        1.936
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.904,
+       "speedups": [
+        1.812,
+        1.904,
+        2.106
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    },
+    {
+     "file": "v040_generatemany_2b_m1_run2_contended.json",
+     "when": "2026-12-19T02:24:26.103Z",
+     "rounds": 5,
+     "loadavgStart": [
+      7.36,
+      7.13,
+      6.59
+     ],
+     "loadavgEnd": [
+      5.59,
+      7.23,
+      6.84
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.182,
+       "speedups": [
+        1.525,
+        0.647,
+        1.182,
+        1.729,
+        0.741
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.807,
+       "speedups": [
+        1.371,
+        1.455,
+        2.158,
+        1.905,
+        1.807
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.851,
+       "speedups": [
+        1.855,
+        1.851,
+        1.174,
+        1.473,
+        1.895
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "2": {
+     "roundsPooled": 13,
+     "pooledMedian": 1.525,
+     "min": 0.647,
+     "max": 2.393,
+     "roundsAtOrAbove18": 1,
+     "runMedians": [
+      1.522,
+      1.605,
+      1.182
+     ],
+     "exactAllRoundsEveryRun": true
+    },
+    "4": {
+     "roundsPooled": 13,
+     "pooledMedian": 1.9,
+     "min": 1.371,
+     "max": 2.658,
+     "roundsAtOrAbove18": 10,
+     "runMedians": [
+      1.977,
+      1.806,
+      1.807
+     ],
+     "exactAllRoundsEveryRun": true
+    },
+    "8": {
+     "roundsPooled": 13,
+     "pooledMedian": 1.851,
+     "min": 1.174,
+     "max": 2.106,
+     "roundsAtOrAbove18": 8,
+     "runMedians": [
+      1.724,
+      1.904,
+      1.851
+     ],
+     "exactAllRoundsEveryRun": true
+    }
+   },
+   "gate2PooledN8": "PASS"
+  },
+  "4b": {
+   "runs": [
+    {
+     "file": "v040_generatemany_4b_m1.json",
+     "when": "2026-12-19T02:40:41.853Z",
+     "rounds": 5,
+     "loadavgStart": [
+      4.07,
+      4.93,
+      5.78
+     ],
+     "loadavgEnd": [
+      4.7,
+      5.49,
+      5.79
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.536,
+       "speedups": [
+        1.582,
+        1.536,
+        1.882,
+        1.313,
+        1.41
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.776,
+       "speedups": [
+        1.744,
+        1.917,
+        1.626,
+        1.823,
+        1.776
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.858,
+       "speedups": [
+        1.606,
+        2.225,
+        1.914,
+        1.858,
+        1.715
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    },
+    {
+     "file": "v040_generatemany_4b_m1_run1_contended.json",
+     "when": "2026-12-19T01:36:12.209Z",
+     "rounds": 5,
+     "loadavgStart": [
+      15.49,
+      8.6,
+      6.01
+     ],
+     "loadavgEnd": [
+      6.96,
+      7.16,
+      6.26
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.543,
+       "speedups": [
+        1.924,
+        1.535,
+        1.542,
+        1.673,
+        1.543
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.85,
+       "speedups": [
+        1.916,
+        1.96,
+        1.85,
+        1.578,
+        1.434
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.781,
+       "speedups": [
+        1.781,
+        1.896,
+        1.656,
+        1.899,
+        1.618
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    },
+    {
+     "file": "v040_generatemany_4b_m1_run2_contended.json",
+     "when": "2026-12-19T02:28:29.251Z",
+     "rounds": 5,
+     "loadavgStart": [
+      5.54,
+      7.2,
+      6.83
+     ],
+     "loadavgEnd": [
+      7.55,
+      5.81,
+      6.23
+     ],
+     "errorsTotal": {
+      "device": 0,
+      "console": 0,
+      "page": 0,
+      "wasmCalls": 0
+     },
+     "byN": {
+      "2": {
+       "speedupMedian": 1.682,
+       "speedups": [
+        1.894,
+        1.682,
+        1.652,
+        1.521,
+        1.722
+       ],
+       "exactStreams": "2/2",
+       "exactAllRounds": true
+      },
+      "4": {
+       "speedupMedian": 1.665,
+       "speedups": [
+        1.414,
+        1.665,
+        1.771,
+        1.6,
+        1.899
+       ],
+       "exactStreams": "4/4",
+       "exactAllRounds": true
+      },
+      "8": {
+       "speedupMedian": 1.553,
+       "speedups": [
+        1.369,
+        1.553,
+        1.548,
+        1.897,
+        1.69
+       ],
+       "exactStreams": "8/8",
+       "exactAllRounds": true
+      }
+     }
+    }
+   ],
+   "pooled": {
+    "2": {
+     "roundsPooled": 15,
+     "pooledMedian": 1.582,
+     "min": 1.313,
+     "max": 1.924,
+     "roundsAtOrAbove18": 3,
+     "runMedians": [
+      1.536,
+      1.543,
+      1.682
+     ],
+     "exactAllRoundsEveryRun": true
+    },
+    "4": {
+     "roundsPooled": 15,
+     "pooledMedian": 1.771,
+     "min": 1.414,
+     "max": 1.96,
+     "roundsAtOrAbove18": 6,
+     "runMedians": [
+      1.776,
+      1.85,
+      1.665
+     ],
+     "exactAllRoundsEveryRun": true
+    },
+    "8": {
+     "roundsPooled": 15,
+     "pooledMedian": 1.715,
+     "min": 1.369,
+     "max": 2.225,
+     "roundsAtOrAbove18": 6,
+     "runMedians": [
+      1.858,
+      1.781,
+      1.553
+     ],
+     "exactAllRoundsEveryRun": true
+    }
+   },
+   "gate2PooledN8": "MISS"
+  }
+ }
+}

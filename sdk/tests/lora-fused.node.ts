@@ -296,7 +296,7 @@ export async function main(): Promise<number> {
     assert((ENGINE.match(/mappedAtCreation: true/g) ?? []).length === 1 && /private stageIds\(/.test(ENGINE), 'one staging creation site');
     assert((ENGINE.match(/this\.stageIds\(enc, /g) ?? []).length === 3, 'three prefill paths stage ids');
     const subs = [...ENGINE.matchAll(/queue\.submit\(\[enc\.finish\(\)\]\);\s*\n\s*this\.releaseStaging\(enc\);/g)].length;
-    assert(subs === 6, `releaseStaging right after 6 submits, found ${subs}`);
+    assert(subs === 7, `releaseStaging right after 7 submits (v0.4 adds the generateMany fork prefill), found ${subs}`);
     assert(!/releaseStaging\(enc\);\s*\n[^\n]*queue\.submit/.test(ENGINE), 'never released before a submit');
   });
 

@@ -1,0 +1,805 @@
+{
+ "when": "2026-12-19T02:24:26.103Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 17
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T02:24:26.103Z",
+  "loadavg": [
+   7.36,
+   7.13,
+   6.59
+  ],
+  "swap": "total = 12288.00M  used = 8727.81M  free = 3560.19M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 33%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "37422 26.4 0.0 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py d1 [{\"name\":\"rx_s3_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":3,\"n_tmpl\":2,\"lam\":0.003}},{\"name\":\"rx_s1_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"lam\":0.003}}]"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T02:28:27.212Z",
+  "loadavg": [
+   5.59,
+   7.23,
+   6.84
+  ],
+  "swap": "total = 9216.00M  used = 8299.31M  free = 916.69M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 25%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "37422 17.8 0.4 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py d1 [{\"name\":\"rx_s3_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":3,\"n_tmpl\":2,\"lam\":0.003}},{\"name\":\"rx_s1_t2\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"lam\":0.003}}]"
+  ]
+ },
+ "wallSeconds": 238.4,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "many2b",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 4783.1,
+ "warm": {
+  "tokens": 1401,
+  "source": "prefill",
+  "ms": 5685.8,
+  "slotId": 1
+ },
+ "prefixTokens": 1401,
+ "suffixTokens": [
+  29,
+  18,
+  23,
+  20,
+  23,
+  23,
+  24,
+  20,
+  21,
+  21,
+  20,
+  24
+ ],
+ "soloSha": {
+  "0": "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+  "1": "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+  "2": "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+  "3": "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+  "4": "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+  "5": "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+  "6": "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+  "7": "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+ },
+ "rows": [
+  {
+   "round": 0,
+   "N": 2,
+   "order": "seq,batch",
+   "seqMs": 2408.3,
+   "seqTokens": 128,
+   "seqTokPerSec": 53.15,
+   "batchMs": 1579.2,
+   "batchTokens": 128,
+   "batchTokPerSec": 81.054,
+   "batchDecodeTokPerSec": 95.73,
+   "prefixMs": 0.2,
+   "forkMs": 262.1,
+   "decodeMs": 1316.2,
+   "steps": 63,
+   "columnSteps": 126,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4"
+   ],
+   "finish": [
+    "length",
+    "length"
+   ],
+   "speedup": 1.525
+  },
+  {
+   "round": 0,
+   "N": 4,
+   "order": "seq,batch",
+   "seqMs": 4671.1,
+   "seqTokens": 256,
+   "seqTokPerSec": 54.805,
+   "batchMs": 3406.4,
+   "batchTokens": 256,
+   "batchTokPerSec": 75.153,
+   "batchDecodeTokPerSec": 86.625,
+   "prefixMs": 0.3,
+   "forkMs": 497,
+   "decodeMs": 2909.1,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 1.371
+  },
+  {
+   "round": 0,
+   "N": 8,
+   "order": "seq,batch",
+   "seqMs": 11131.5,
+   "seqTokens": 512,
+   "seqTokPerSec": 45.996,
+   "batchMs": 5999.6,
+   "batchTokens": 512,
+   "batchTokPerSec": 85.339,
+   "batchDecodeTokPerSec": 125.389,
+   "prefixMs": 3.9,
+   "forkMs": 1973.4,
+   "decodeMs": 4019.5,
+   "steps": 63,
+   "columnSteps": 504,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+    "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+    "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+    "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+    "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 1.855
+  },
+  {
+   "round": 1,
+   "N": 2,
+   "order": "batch,seq",
+   "batchMs": 4101.4,
+   "batchTokens": 128,
+   "batchTokPerSec": 31.209,
+   "batchDecodeTokPerSec": 57.477,
+   "prefixMs": 0.1,
+   "forkMs": 1909.1,
+   "decodeMs": 2192.2,
+   "steps": 63,
+   "columnSteps": 126,
+   "compactions": 0,
+   "prefixSource": {
+    "": "live"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4"
+   ],
+   "finish": [
+    "length",
+    "length"
+   ],
+   "seqMs": 2653,
+   "seqTokens": 128,
+   "seqTokPerSec": 48.247,
+   "speedup": 0.647
+  },
+  {
+   "round": 1,
+   "N": 4,
+   "order": "batch,seq",
+   "batchMs": 3465.8,
+   "batchTokens": 256,
+   "batchTokPerSec": 73.865,
+   "batchDecodeTokPerSec": 88.483,
+   "prefixMs": 1,
+   "forkMs": 616.7,
+   "decodeMs": 2848,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "seqMs": 5041.5,
+   "seqTokens": 256,
+   "seqTokPerSec": 50.779,
+   "speedup": 1.455
+  },
+  {
+   "round": 1,
+   "N": 8,
+   "order": "batch,seq",
+   "batchMs": 6712,
+   "batchTokens": 512,
+   "batchTokPerSec": 76.281,
+   "batchDecodeTokPerSec": 118.124,
+   "prefixMs": 0.4,
+   "forkMs": 2443.2,
+   "decodeMs": 4266.7,
+   "steps": 63,
+   "columnSteps": 504,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+    "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+    "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+    "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+    "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "seqMs": 12426.6,
+   "seqTokens": 512,
+   "seqTokPerSec": 41.202,
+   "speedup": 1.851
+  },
+  {
+   "round": 2,
+   "N": 2,
+   "order": "seq,batch",
+   "seqMs": 3425.5,
+   "seqTokens": 128,
+   "seqTokPerSec": 37.367,
+   "batchMs": 2898.2,
+   "batchTokens": 128,
+   "batchTokPerSec": 44.165,
+   "batchDecodeTokPerSec": 81.306,
+   "prefixMs": 0.2,
+   "forkMs": 1348.2,
+   "decodeMs": 1549.7,
+   "steps": 63,
+   "columnSteps": 126,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4"
+   ],
+   "finish": [
+    "length",
+    "length"
+   ],
+   "speedup": 1.182
+  },
+  {
+   "round": 2,
+   "N": 4,
+   "order": "seq,batch",
+   "seqMs": 6381.9,
+   "seqTokens": 256,
+   "seqTokPerSec": 40.113,
+   "batchMs": 2956.9,
+   "batchTokens": 256,
+   "batchTokPerSec": 86.577,
+   "batchDecodeTokPerSec": 118.806,
+   "prefixMs": 0.5,
+   "forkMs": 835.2,
+   "decodeMs": 2121.1,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 2.158
+  },
+  {
+   "round": 2,
+   "N": 8,
+   "order": "seq,batch",
+   "seqMs": 12369.5,
+   "seqTokens": 512,
+   "seqTokPerSec": 41.392,
+   "batchMs": 10534.1,
+   "batchTokens": 512,
+   "batchTokPerSec": 48.604,
+   "batchDecodeTokPerSec": 108.343,
+   "prefixMs": 0.9,
+   "forkMs": 5881,
+   "decodeMs": 4651.9,
+   "steps": 63,
+   "columnSteps": 504,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+    "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+    "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+    "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+    "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 1.174
+  },
+  {
+   "round": 3,
+   "N": 2,
+   "order": "batch,seq",
+   "batchMs": 1546.2,
+   "batchTokens": 128,
+   "batchTokPerSec": 82.784,
+   "batchDecodeTokPerSec": 109.403,
+   "prefixMs": 0,
+   "forkMs": 394.5,
+   "decodeMs": 1151.7,
+   "steps": 63,
+   "columnSteps": 126,
+   "compactions": 0,
+   "prefixSource": {
+    "": "live"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4"
+   ],
+   "finish": [
+    "length",
+    "length"
+   ],
+   "seqMs": 2673.1,
+   "seqTokens": 128,
+   "seqTokPerSec": 47.884,
+   "speedup": 1.729
+  },
+  {
+   "round": 3,
+   "N": 4,
+   "order": "batch,seq",
+   "batchMs": 2905.6,
+   "batchTokens": 256,
+   "batchTokPerSec": 88.106,
+   "batchDecodeTokPerSec": 105.519,
+   "prefixMs": 0.7,
+   "forkMs": 516.4,
+   "decodeMs": 2388.2,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "seqMs": 5534.5,
+   "seqTokens": 256,
+   "seqTokPerSec": 46.255,
+   "speedup": 1.905
+  },
+  {
+   "round": 3,
+   "N": 8,
+   "order": "batch,seq",
+   "batchMs": 7801.3,
+   "batchTokens": 512,
+   "batchTokPerSec": 65.63,
+   "batchDecodeTokPerSec": 96.544,
+   "prefixMs": 0.7,
+   "forkMs": 2579.6,
+   "decodeMs": 5220.4,
+   "steps": 63,
+   "columnSteps": 504,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+    "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+    "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+    "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+    "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "seqMs": 11490.8,
+   "seqTokens": 512,
+   "seqTokPerSec": 44.557,
+   "speedup": 1.473
+  },
+  {
+   "round": 4,
+   "N": 2,
+   "order": "seq,batch",
+   "seqMs": 2957,
+   "seqTokens": 128,
+   "seqTokPerSec": 43.287,
+   "batchMs": 3990,
+   "batchTokens": 128,
+   "batchTokPerSec": 32.08,
+   "batchDecodeTokPerSec": 62.488,
+   "prefixMs": 0.2,
+   "forkMs": 1973.4,
+   "decodeMs": 2016.4,
+   "steps": 63,
+   "columnSteps": 126,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4"
+   ],
+   "finish": [
+    "length",
+    "length"
+   ],
+   "speedup": 0.741
+  },
+  {
+   "round": 4,
+   "N": 4,
+   "order": "seq,batch",
+   "seqMs": 4932.9,
+   "seqTokens": 256,
+   "seqTokPerSec": 51.896,
+   "batchMs": 2730.4,
+   "batchTokens": 256,
+   "batchTokPerSec": 93.759,
+   "batchDecodeTokPerSec": 127.434,
+   "prefixMs": 0.2,
+   "forkMs": 752.7,
+   "decodeMs": 1977.5,
+   "steps": 63,
+   "columnSteps": 252,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 1.807
+  },
+  {
+   "round": 4,
+   "N": 8,
+   "order": "seq,batch",
+   "seqMs": 12132,
+   "seqTokens": 512,
+   "seqTokPerSec": 42.202,
+   "batchMs": 6403.8,
+   "batchTokens": 512,
+   "batchTokPerSec": 79.953,
+   "batchDecodeTokPerSec": 118.63,
+   "prefixMs": 0.4,
+   "forkMs": 2154.8,
+   "decodeMs": 4248.5,
+   "steps": 63,
+   "columnSteps": 504,
+   "compactions": 0,
+   "prefixSource": {
+    "": "slot"
+   },
+   "streamMiB": 336.618,
+   "batchShas": [
+    "1389607e42c529c53c23a11bf9dbed833c182264f0b79e41e2a84159783904c9",
+    "93d9e5351bb1f8f110a3dee609190ab544fcfc1cf578094a3344933fa22de1f4",
+    "33bc8cc04af47660e9014925f163133a29768e8dc51058598aa4cdf1ae6dd612",
+    "3564917573116a3e199f46ef8f0ca833f0376aff3c34a7d2af2e510013eec2d5",
+    "a8636f0e53bca8a2c06cb6f516b8e37fcbbaea4ff09b580519000569e4f1d907",
+    "7e3a0f3ae7be25d0e2f395fe040679646c869ef86027e2ae606b59479b7024b5",
+    "5d5501fba7ff0d7ce11403a46f1f765ab54cea57a17c7e23f3ad2a523ad0415e",
+    "20d626c7d901b5a49ee68ccd5f579d7b6b05f3998746c26a9f6a1b5dd48e0b2f"
+   ],
+   "finish": [
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length",
+    "length"
+   ],
+   "speedup": 1.895
+  }
+ ],
+ "byN": {
+  "2": {
+   "seqTokPerSecMedian": 47.884,
+   "batchTokPerSecMedian": 44.165,
+   "speedupMedian": 1.182,
+   "speedups": [
+    1.525,
+    0.647,
+    1.182,
+    1.729,
+    0.741
+   ],
+   "exactStreams": "2/2",
+   "exactAllRounds": true,
+   "soloStable": true,
+   "soloReusedPrefixEveryRun": true
+  },
+  "4": {
+   "seqTokPerSecMedian": 50.779,
+   "batchTokPerSecMedian": 86.577,
+   "speedupMedian": 1.807,
+   "speedups": [
+    1.371,
+    1.455,
+    2.158,
+    1.905,
+    1.807
+   ],
+   "exactStreams": "4/4",
+   "exactAllRounds": true,
+   "soloStable": true,
+   "soloReusedPrefixEveryRun": true
+  },
+  "8": {
+   "seqTokPerSecMedian": 42.202,
+   "batchTokPerSecMedian": 76.281,
+   "speedupMedian": 1.851,
+   "speedups": [
+    1.855,
+    1.851,
+    1.174,
+    1.473,
+    1.895
+   ],
+   "exactStreams": "8/8",
+   "exactAllRounds": true,
+   "soloStable": true,
+   "soloReusedPrefixEveryRun": true
+  }
+ },
+ "colGroupRows": [
+  {
+   "round": 0,
+   "colGroup": 8,
+   "stepMs": 81.624,
+   "decodeTokPerSec": 98.011,
+   "aggregateTokPerSec": 84.18,
+   "exact": true
+  },
+  {
+   "round": 0,
+   "colGroup": 4,
+   "stepMs": 55.924,
+   "decodeTokPerSec": 143.052,
+   "aggregateTokPerSec": 108.73,
+   "exact": true
+  },
+  {
+   "round": 1,
+   "colGroup": 4,
+   "stepMs": 57.517,
+   "decodeTokPerSec": 139.088,
+   "aggregateTokPerSec": 88.364,
+   "exact": true
+  },
+  {
+   "round": 1,
+   "colGroup": 8,
+   "stepMs": 72.235,
+   "decodeTokPerSec": 110.75,
+   "aggregateTokPerSec": 93.472,
+   "exact": true
+  },
+  {
+   "round": 2,
+   "colGroup": 8,
+   "stepMs": 78.776,
+   "decodeTokPerSec": 101.554,
+   "aggregateTokPerSec": 86.323,
+   "exact": true
+  },
+  {
+   "round": 2,
+   "colGroup": 4,
+   "stepMs": 59.046,
+   "decodeTokPerSec": 135.488,
+   "aggregateTokPerSec": 109.916,
+   "exact": true
+  },
+  {
+   "round": 3,
+   "colGroup": 4,
+   "stepMs": 70.63,
+   "decodeTokPerSec": 113.266,
+   "aggregateTokPerSec": 86.033,
+   "exact": true
+  },
+  {
+   "round": 3,
+   "colGroup": 8,
+   "stepMs": 73.329,
+   "decodeTokPerSec": 109.098,
+   "aggregateTokPerSec": 92.781,
+   "exact": true
+  },
+  {
+   "round": 4,
+   "colGroup": 8,
+   "stepMs": 78.144,
+   "decodeTokPerSec": 102.375,
+   "aggregateTokPerSec": 87.195,
+   "exact": true
+  },
+  {
+   "round": 4,
+   "colGroup": 4,
+   "stepMs": 73.348,
+   "decodeTokPerSec": 109.07,
+   "aggregateTokPerSec": 81.773,
+   "exact": true
+  }
+ ],
+ "colGroup": {
+  "4": {
+   "stepMsMedian": 59.046,
+   "exactAll": true
+  },
+  "8": {
+   "stepMsMedian": 78.144,
+   "exactAll": true
+  }
+ },
+ "deviceErrors": {
+  "m2b#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

@@ -342,7 +342,8 @@ await check('engine wiring: LoRA off adds no dispatch (null test first, base cal
   // the adapter's input is the matmul's own x binding, never the xrot scratch
   const split = ENGINE.slice(ENGINE.indexOf('private loraAdd('), ENGINE.indexOf('private gateUpSplit('));
   assert(!/xrot|rotateInput/.test(split), 'loraAdd never reads xrot');
-  assert((ENGINE.match(/scope: this\.activeLora \?\? undefined/g) ?? []).length === 6, 'all six prefix match calls (three peek and hit pairs) are scoped');
+  const matchCalls = ENGINE.match(/pc\.matchPrefix\([^;]*\);/g) ?? [];
+  assert(matchCalls.length >= 6 && matchCalls.length % 2 === 0 && matchCalls.every((c) => /scope: this\.activeLora \?\? undefined/.test(c)), 'every prefix match call (peek and hit pairs: generate, chat, ids and the v0.4 exact slot) is scoped');
   assert(/\{ \.\.\.options, scope: this\.activeLora \}/.test(ENGINE), 'save is scoped');
   assert(/invalidateByScope\(id\)/.test(ENGINE), 'unload drops the adapter snapshots');
   assert(!/needs equal key and value heads/.test(ENGINE) && /loraToEngineOrder\(c, site\.layer, m\.mod, p0\)/.test(ENGINE) && /buildLoraSitePack\(pairs\)/.test(ENGINE), 'unequal head DeltaNet LoRA is accepted, re-ordered to tiled heads, sites fused (stacked A, packed transposed B, module table)');

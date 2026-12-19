@@ -12,7 +12,7 @@
 // token id straight into the embedding gather's id buffer.
 import { readConfig, type ModelConfig } from './config';
 import { DEFAULT_MAX_CONTEXT } from './kv';
-import { BpeTokenizer, type ChatMessage } from './tokenizer';
+import { BpeTokenizer, type ChatMessage, type ChatOptions } from './tokenizer';
 import { CumulativeJsonStop } from '../jsonStop';
 import { gemvWgsl, gemvDispatch, gemvParams, gemvName, type GemvOpts, type GemvMode } from './kernels/gemv';
 import { wordWgsl, wordName, multiDispatch, type WordOpts } from './kernels/gemvMulti';
@@ -23,7 +23,7 @@ import { word8Name, word8Wgsl, word8Dispatch, type Word8Opts } from './kernels/g
 import { gemmWgsl, gemmName, gemmDispatch, gemmParams, GEMM_DEFAULT, type GemmOpts, CAST_F16_WGSL } from './kernels/gemm';
 import { attnPrefillWgsl, attnPrefillStorageBytes, ATTN_PREFILL_DEFAULT } from './kernels/attnPrefill';
 import { attnTileWgsl, attnTileTokens, attnTileStorageBytes } from './kernels/attnTile';
-import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords } from './kernels/deltanet';
+import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaPrepParams, deltaRecParams, deltaGnormParams, deltaProjStride, deltaConvCh, deltaStateWords, MS_MAX_COLS } from './kernels/deltanet';
 import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, hadamardStages, signOffset, type GdnPerm, type HadamardMeta, type HadamardKernelOpts } from './gguf/hadamard';
 import { attn256PrologueWgsl, attn256DecodeWgsl, attn256MergeWgsl, attn256PrefillWgsl, attn256PrefillStorageBytes, a256QkvRows } from './kernels/attn256';
 import { attnImportanceWgsl, gatherRowsWgsl, gatherParams, LOGIT_MASK_WGSL, choosePrunedPositions, jsonReplyState } from './kernels/prune';
@@ -33,13 +33,22 @@ import { loadGgufModel, unpermuteRopeRows, denseLayerTensors, STREAM_CHUNK, type
 import { gpuQuant, gpuRowWords, repackInto } from './gguf/dequant';
 import { planRowSplit, WEBGPU_FLOOR_LIMITS } from './gguf/rowSplit';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmShort, type GgmlGemmOpts } from './gguf/gemm';
-import { rowBytes as ggufRowBytes, type GgufSource, type GgufTensorInfo } from './gguf/reader';
+import { rowBytes as ggufRowBytes, type GgufSource, type GgufTensorInfo, type GgufFile } from './gguf/reader';
 import { SPEC, SPEC_SLOT_BYTES, specSlots, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl, specReadBatch, type SpecConfig } from './kernels/specResident';
 import { createNeuralDrafter, type EagleModel, type GpuNeuralDrafter, type NeuralDrafterOptions } from '../neuralDraft';
 import {
   resolveLoraSource, loraKey, loraStats, packLoraWeights, loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraDownParams, loraUpParams, loraDownGrid, loraUpGrid, loraName, loraLayerModules, loraModuleDims, isDeltaLayer, loraTm, loraRj, loraToEngineOrder, buildLoraSitePack,
-  type LoraSource, type LoraAdapterData, type LoraPair,
+  planLoraColumnGroups, type LoraSource, type LoraAdapterData, type LoraPair,
 } from './lora';
+import {
+  PrefixStateError, prefixPayloadParts, prefixPayloadBytes, encodePrefixState, decodePrefixState, validatePrefixState, sha256, hex,
+  type PrefixStateLayout,
+} from './prefixState';
+import {
+  findStop, splitSharedPrefix, fieldQuestion, fieldStops, assembleFields, checkFields,
+  type GenerateManyStream, type GenerateManyOptions, type GenerateManyResult, type GenerateManyStreamResult, type GenerateManyMetrics, type GenerateManyFinish,
+  type FieldSpec, type GenerateFieldsResult,
+} from './generateMany';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from './kernels/mtp';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_DEFAULT_HOT } from './mtpModel';
 import {
@@ -160,6 +169,25 @@ export function hybridSnapshotStateBytes(c: ModelConfig): number {
 /** Layers that keep a KV cache, in order (the full-attention layers of a hybrid model; every layer otherwise). */
 export function kvLayersOf(c: ModelConfig): number[] {
   return c.hybrid ? c.hybrid.layerTypes.flatMap((t, i) => (t === 'attn' ? [i] : [])) : Array.from({ length: c.layers }, (_, i) => i);
+}
+
+/**
+ * v0.4 generateMany: the stream slot buffers of `n` streams of `ctx` positions (ctx rounded up to the attention chunk) and the batched step's scratch, each one
+ * GPU buffer (so each must fit one storage binding), plus `psPad` (the DeltaNet projection row stride of the batched step) and the column row bytes the
+ * per-column LoRA ranges bind at (each must be a multiple of the 256 B storage offset alignment).
+ */
+export function generateManyBufferPlan(c: ModelConfig, n: number, ctx: number, attnChunk = 64, actBytes = 2): { ctx: number; chunks: number; psPad: number; perLayer: Record<string, number>; shared: Record<string, number>; totalBytes: number; columnRows: Record<string, number> } {
+  if (!c.hybrid) throw Error('generateMany: hybrid (qwen35) models only');
+  const H = c.hybrid.deltaHeads, Hk = c.hybrid.keyHeads ?? H, { state, conv } = deltaLayerStateBytes(c);
+  ctx = Math.ceil(ctx / attnChunk) * attnChunk;
+  const chunks = Math.ceil(ctx / attnChunk), psPad = Math.ceil(deltaProjStride(H, Hk) / 64) * 64;
+  const nAttn = kvLayersOf(c).length, nDelta = c.layers - nAttn;
+  const perLayer = { deltaState: n * state, deltaRing: n * conv, attnK: n * c.kvHeads * ctx * c.headDim * 2, attnV: n * c.kvHeads * ctx * c.headDim * 2 };
+  const shared = { part: n * c.heads * chunks * 65 * 16, logits: n * c.vocab * 4, cmap: 2 * MS_MAX_COLS * 4, fork: hybridSnapshotStateBytes(c), first: 4 * MS_MAX_COLS, reads: 8 * 4 * MS_MAX_COLS };
+  const totalBytes = nDelta * (perLayer.deltaState + 2 * perLayer.deltaRing) + nAttn * (perLayer.attnK + perLayer.attnV) + Object.values(shared).reduce((a, b) => a + b, 0);
+  const qd = c.heads * c.headDim;
+  const columnRows = { x16: c.hidden * actBytes, a16Delta: H * 128 * actBytes, a16Attn: qd * actBytes, h16: c.intermediate * actBytes, proj: psPad * 4, qkv: a256QkvRows(c.heads, c.kvHeads) * 4, x: c.hidden * 4, gateUp: c.intermediate * 4 };
+  return { ctx, chunks, psPad, perLayer, shared, totalBytes, columnRows };
 }
 
 /** Activation bytes after load, before any uniform buffer: scratch slots, the RoPE table and the two readbacks. */
@@ -427,6 +455,9 @@ export interface EngineOptions {
    * binding are then cut into whole-row slices (gguf/rowSplit.ts) on either setting; tokens and logits are bit-identical to 'adapter'.
    */
   deviceLimits?: 'adapter' | 'floor';
+  /** v0.4 prefix state: the model identity exportPrefix / importPrefix stamp into a blob's fingerprint (e.g. the SHA-256 of the model file). Default: a
+   *  SHA-256 of the GGUF header (every scalar metadata key, array lengths and ends, the full tensor table) or of a g32 model's config and weight bytes. */
+  modelFingerprint?: string;
   /**
    * Wave 2B: a GGUF that stores Qwen3.5's native MTP layer after its trunk (`qwen35.nextn_predict_layers` 1, as in
    * Ternary-Bonsai-2-4B-PQ2_0-MTP-Q8_0.gguf) gets that layer loaded as the `drafter: 'mtp'` head (default true), streamed like every other
@@ -472,6 +503,18 @@ interface LoraSite { layer: number; kind: 'qkv' | 'proj' | 'o' | 'gateUp' | 'dow
 interface LoraGpuSite { A: GPUBuffer; B: GPUBuffer; tab: GPUBuffer; ltab: GPUBuffer; K: number; R: number; totalRows: number; nm: number; nd: 1 | 2 }
 interface LoraGpu { id: string; sites: Map<string, LoraGpuSite>; nMods: number; bytes: number; params: number; gateUpLayers: Set<number>; r: number }
 type RecOp = { p: GPUComputePipeline; bg: GPUBindGroup; grid: [number, number, number] };
+/** v0.4 generateMany: the per-stream sequence state slots (slot i of every buffer is stream slot i) and the batched step's own scratch. */
+interface StreamSet {
+  n: number; ctx: number; chunks: number;
+  /** DeltaNet in-projection row stride of the batched step (deltaProjStride rounded up to 64 f32, so every column range binds 256 B aligned). */
+  psPad: number;
+  /** Per DeltaNet layer: n recurrent states, and the two conv ring sets (ping-pong by step parity). */
+  S: GPUBuffer[]; ring: [GPUBuffer, GPUBuffer][];
+  /** Per full-attention layer: [slot][kvHead][ctx][headDim] f16 K and V. */
+  K: GPUBuffer[]; V: GPUBuffer[];
+  part: GPUBuffer; logits: GPUBuffer; cmap: GPUBuffer; fork: GPUBuffer; first: GPUBuffer; reads: GPUBuffer[]; readNext: number;
+  owned: { b: GPUBuffer; cat: DecoderVramCategory }[]; uni: GPUBuffer[]; bytes: number;
+}
 /** Wave 14A: everything a GPU-resident speculation round dispatches, recorded once per drafter and K (see ensureGres). */
 /** The native MTP head on the GPU: matrices in the engine's 4-bit g32 layout, its hot head (gathered from the tied table), its own f16 KV cache, scratch. */
 interface MtpState {
@@ -674,6 +717,18 @@ export function isSubgroupSizeSupported(sgMin: number | undefined, sgMax: number
   return sgMin === undefined || (sgMin === 32 && sgMax === 32);
 }
 
+/**
+ * The text a GGUF model's default fingerprint hashes: the GGUF version, alignment and data offset, every metadata key with its scalar value (arrays as their
+ * length, first and last 8 entries) and the whole tensor table (name, type, shape, offset, bytes). Two files with the same header and tensor table are the same model.
+ */
+export function ggufFingerprintSource(f: Pick<GgufFile, 'version' | 'alignment' | 'dataStart' | 'kv' | 'tensors'>): string {
+  const js = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'bigint' ? x.toString() : x));
+  const val = (v: unknown) => (Array.isArray(v) ? `array(${v.length}:${js(v.slice(0, 8))}..${js(v.slice(-8))})` : js(v));
+  const kv = [...f.kv.keys()].sort().map((k) => `${k}=${val(f.kv.get(k))}`);
+  const ts = [...f.tensors.values()].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map((t) => `${t.name}|${t.type}|${t.ne.join('x')}|${t.absOffset}|${t.byteLength}`);
+  return `gguf|v${f.version}|align=${f.alignment}|data=${f.dataStart}\n${kv.join('\n')}\n${ts.join('\n')}`;
+}
+
 export class Qwen3Engine {
   readonly cfg: ModelConfig;
   readonly tok: BpeTokenizer;
@@ -823,6 +878,15 @@ export class Qwen3Engine {
   private cached: number[] = [];
   private generating = false;
   private disposed = false;
+  /** v0.4: what the model fingerprint hashes (set at load), its cached SHA-256, and the cached kernel build hash. */
+  private modelFpSrc = '';
+  private modelFpHash: string | null = null;
+  private kernelHash: string | null = null;
+  /** v0.4 generateMany: the per-stream state slots and the recorded batched steps over them (keyed by columns, ring parity and column adapters). */
+  private gm: StreamSet | null = null;
+  private gmRec = new Map<string, { ops: RecOp[]; grid: [number, number, number] }>();
+  /** Set while recording a batched step: the uniforms it creates belong to the stream set and are destroyed with it. */
+  private recUni: GPUBuffer[] | null = null;
 
   private constructor(device: GPUDevice, cfg: ModelConfig, tok: BpeTokenizer, opts: EngineOptions, reduce: ReduceMode, hasF16 = true) {
     this.device = device; this.cfg = cfg; this.tok = tok; this.opts = opts; this.reduce = reduce; this.hasF16 = hasF16;
@@ -938,6 +1002,7 @@ export class Qwen3Engine {
       const e = new Qwen3Engine(device, cfg, tok, opts, reduce, hasF16);
       Qwen3Engine.noteTier(e, adapter, dv);
       await e.loadWeights(`${root}/model.safetensors`);
+      e.modelFpSrc = `g32|${JSON.stringify(cfgJson)}|weights=${e.bytesLoaded}`;
       e.allocate();
       e.initPrefixCache();
       return e;
@@ -967,6 +1032,7 @@ export class Qwen3Engine {
       const e = new Qwen3Engine(device, model.cfg, model.tok, dv.opts, reduce, hasF16);
       Qwen3Engine.noteTier(e, adapter, dv);
       e.ggufInfo = model.info;
+      e.modelFpSrc = ggufFingerprintSource(model.file);
       await e.loadGgufWeights(model);
       e.allocate();
       e.initPrefixCache();
@@ -1579,6 +1645,7 @@ export class Qwen3Engine {
     if (this.rec) {
       const b = this.buf('activation', { size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
       this.device.queue.writeBuffer(b, 0, data);
+      this.recUni?.push(b);
       return b;
     }
     let b = this.uni[this.uniUsed];
@@ -2452,7 +2519,7 @@ export class Qwen3Engine {
 
   /** Recorded decode passes bake bind groups that point at the scratch buffers; drop every parked recording (only needed when a scratch buffer is replaced). */
   private invalidateLoraRecordings(): void {
-    this.passes = new Map(); this.rollOps = new Map(); this.passColDyn = new Map(); this.loraParked.clear();
+    this.passes = new Map(); this.rollOps = new Map(); this.passColDyn = new Map(); this.loraParked.clear(); this.dropBatchRecordings();
     this.releaseGres(); this.mtpChain = null;
   }
 
@@ -2466,6 +2533,11 @@ export class Qwen3Engine {
     if (id !== null && !this.loras.has(id)) throw Error(`decoder: LoRA adapter '${id}' is not loaded`);
     if (id === this.activeLora) return;
     if (this.generating) throw Error('decoder: setActiveLora() cannot run while generate() is active');
+    this.swapLora(id);
+  }
+  /** The adapter swap itself (setActiveLora without its checks): generateMany switches adapters between the prefix forks of its streams. */
+  private swapLora(id: string | null): void {
+    if (id === this.activeLora) return;
     this.loraParked.set(this.activeLora ?? '', { passes: this.passes, rollOps: this.rollOps, passColDyn: this.passColDyn });
     const next = this.loraParked.get(id ?? '');
     this.loraParked.delete(id ?? '');
@@ -2487,6 +2559,7 @@ export class Qwen3Engine {
     if (this.generating) throw Error('decoder: unloadLoraAdapter() cannot run while generate() is active');
     if (this.activeLora === id) this.setActiveLora(null);
     this.loraParked.delete(id);
+    this.dropBatchRecordings(); // recorded batched steps bind this adapter's buffers
     for (const g of l.sites.values()) { this.vram.sub('weight', g.A.size + g.B.size + g.tab.size + g.ltab.size); g.A.destroy(); g.B.destroy(); g.tab.destroy(); g.ltab.destroy(); }
     this.loras.delete(id);
     // Prefix snapshots taken under this adapter can never match again: free them.
@@ -4130,6 +4203,613 @@ export class Qwen3Engine {
 
   /** Compile every pipeline a real request uses: the GEMM prefill path (> 8 tokens), the GEMV
    * remainder path, and the recorded decode step. */
+  // ------------------------------------------------------------------------------------ v0.4: persistent prefix state
+  /** The model identity a prefix state is stamped with: EngineOptions.modelFingerprint, else the SHA-256 of the loaded model's header (see ggufFingerprintSource). */
+  async modelFingerprint(): Promise<string> {
+    if (this.opts.modelFingerprint) return this.opts.modelFingerprint;
+    if (!this.modelFpHash) this.modelFpHash = hex(await sha256(new TextEncoder().encode(this.modelFpSrc || `cfg|${JSON.stringify(this.cfg)}`)));
+    return this.modelFpHash;
+  }
+
+  /** The device tier a prefix state is stamped with: the tier, the adapter's vendor / architecture / device / description and the limits mode. */
+  get tierName(): string {
+    const a = this.adapterInfo;
+    return [a.tier ?? '', a.vendor ?? '', a.architecture ?? '', a.device ?? '', a.description ?? '', `limits=${a.deviceLimits ?? 'adapter'}`].join('|');
+  }
+
+  /**
+   * SHA-256 over every kernel and option that decides the bits of a prefill on this engine: the WGSL of the DeltaNet, attention, norm, argmax, embed,
+   * Hadamard and GGML GEMV / GEMM kernels for this tier and these weight types, plus the chunk and unroll options. A state made by another build is refused.
+   */
+  async kernelBuildHash(): Promise<string> {
+    if (this.kernelHash) return this.kernelHash;
+    const f16 = this.hasF16, red = this.reduce;
+    const parts: string[] = ['youxai-engine-state/1', JSON.stringify({ tier: this.adapterInfo.tier ?? '', reduce: red, f16, prefillChunk: this.opts.prefillChunk ?? 0,
+      attnChunk: this.attnChunk, attnUnroll: this.opts.attnUnroll ?? 4, mergeUnroll: this.opts.mergeUnroll ?? 1, pruneLastLayer: this.opts.pruneLastLayer !== false, gemm: this.gemmBase })];
+    const add = (name: string, f: () => string) => { try { parts.push(`${name}\n${f()}`); } catch (e) { parts.push(`${name}!${(e as Error).message}`); } };
+    if (this.hy) {
+      add('delta-prep', () => deltaPrepWgsl()); add('delta-rec', () => deltaRecWgsl(false, false, red)); add('delta-gnorm', () => deltaGnormWgsl(f16));
+      add('a256-prologue', () => attn256PrologueWgsl(false, f16)); add('a256-decode', () => attn256DecodeWgsl(this.opts.attnUnroll ?? 4, red, f16)); add('a256-merge', () => attn256MergeWgsl(f16));
+      const { BQ, BK } = this.attn256PrefillGeom();
+      add(`a256-prefill-${BQ}-${BK}`, () => attn256PrefillWgsl(BQ, red, f16, BK));
+    }
+    add('cast-norm', () => CAST_F16_WGSL(true, f16)); add('argmax', () => ARGMAX_PARTIAL_WGSL + ARGMAX_FINAL_WGSL);
+    const types = new Set<number>();
+    for (const g of this.ggml.values()) { if (g.kind === 'mat') types.add(g.m.type); else if (g.kind === 'qkv3') g.parts.forEach((m) => types.add(m.type)); else { types.add(g.gate.type); types.add(g.up.type); } }
+    for (const t of [...types].sort((a, b) => a - b)) {
+      add(`embed-${t}`, () => ggmlEmbedWgsl(t));
+      for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
+        const o: GgmlGemvOpts = { type: t, C: 1, mode, xf16: f16, out16: mode === 'swiglu' && f16, reduce: red === 'subgroup' ? 'subgroup' : 'workgroup' };
+        add(`gemv-${t}-${mode}`, () => ggmlGemvWgsl(o));
+        add(`gemm-${t}-${mode}`, () => ggmlGemmWgsl({ type: t, mode, xf16: f16, out16: mode === 'swiglu' && f16 }));
+        const short = ggmlGemmShort(f16, 32);
+        if (short) add(`gemm-short-${t}-${mode}`, () => ggmlGemmWgsl({ type: t, mode, xf16: f16, out16: mode === 'swiglu' && f16, short }));
+      }
+    }
+    if (this.hdmd) add('hadamard', () => hadamardWgsl({ block: this.hdmd!.meta.blockSize, xf16: f16, perm: false }));
+    this.kernelHash = hex(await sha256(new TextEncoder().encode(parts.join('\n\u0000\n'))));
+    return this.kernelHash;
+  }
+
+  /** The payload layout of this engine's prefix states (hybrid models only): its full-attention and DeltaNet layers and their row and state sizes. */
+  prefixStateLayout(): PrefixStateLayout {
+    if (!this.hy) throw new PrefixStateError('UNSUPPORTED', 'prefix states are wired for the hybrid (Qwen3.5) engine only');
+    const c = this.cfg, { state, conv } = deltaLayerStateBytes(c);
+    return { attnLayers: kvLayersOf(c), deltaLayers: c.hybrid!.layerTypes.flatMap((t, i) => (t === 'delta' ? [i] : [])), kvHeads: c.kvHeads, headDim: c.headDim, kvElemBytes: 2, stateBytes: state, convBytes: conv };
+  }
+
+  /** Throws unless a prefix state / batched operation can start now (a live hybrid engine, nothing generating). */
+  private assertStateOp(what: string): void {
+    if (this.disposed) throw Error('decoder: engine is disposed');
+    if (this.lost) throw Error(`decoder: GPU device was lost (${this.lost})`);
+    if (this.generating) throw Error(`decoder: ${what}() cannot run while generate() is active`);
+    if (!this.hy) throw new PrefixStateError('UNSUPPORTED', `${what}() is wired for the hybrid (Qwen3.5) engine only`);
+  }
+
+  /** The prefix cache slot that holds exactly `ids` under the active adapter with its recurrent half, or null. */
+  private exactSlot(ids: readonly number[]): number | null {
+    const pc = this.prefixCache;
+    if (!pc || !ids.length) return null;
+    const m = pc.matchPrefix(ids, { peek: true, leaveTokens: 0, minPrefixTokens: 1, scope: this.activeLora ?? undefined });
+    return m && m.wholeSlot && m.reuseTokens === ids.length && this.deltaSnaps.has(m.slotId) ? m.slotId : null;
+  }
+
+  /**
+   * Make the live state hold exactly `ids` (rows 0..n-1, the DeltaNet state after them) under the active adapter: already there ('live'), restored from an
+   * exact prefix slot ('slot'), or prefilled ('prefill', which also saves the slot unless savePrefix is false). Submits its GPU work; never decodes.
+   */
+  private async ensureLive(ids: readonly number[], o: DecoderPrefixRequest): Promise<'live' | 'slot' | 'prefill'> {
+    const n = ids.length;
+    if (n === 0) throw Error('decoder: an empty prefix');
+    if (n >= this.maxContext) throw Error(`context ${n} exceeds ${this.maxContext}`);
+    const live = this.liveTokens();
+    let k = 0;
+    while (k < live.length && k < n && live[k] === ids[k]) k++;
+    if (k === n && this.pos === n && this.deltaPos === n && this.ropeOff === 0) return 'live';
+    const slot = this.exactSlot(ids), pc = this.prefixCache;
+    if (slot !== null && pc) {
+      pc.matchPrefix(ids, { leaveTokens: 0, minPrefixTokens: 1, scope: this.activeLora ?? undefined }); // counts the hit, refreshes recency
+      const r = pc.restorePrefix(slot, undefined, n);
+      this.restoreDeltaState(slot);
+      this.discardPendingDelta(); this.mtpTrack.invalidate();
+      this.ropeOff = 0; this.pos = r.restored; this.deltaPos = r.restored; this.cached = r.tokens.slice();
+      return 'slot';
+    }
+    // The hybrid prompt prefill trusts the live rows it keeps: keep them only when they are this prefix's and the recurrent state sits right there.
+    if (!(k === this.pos && this.deltaPos === this.pos && this.ropeOff === 0 && k < n)) this.reset();
+    await this.prefillPromptHybrid(ids, o);
+    this.mtpTrack.invalidate();
+    return 'prefill';
+  }
+
+  /** Save the live state (exactly `ids`) as a prefix slot of the active adapter, unless one already holds it. Returns the slot id or null. */
+  private saveLiveSlot(ids: readonly number[], o: DecoderPrefixRequest): number | null {
+    if (!this.prefixCache || o.savePrefix === false) return null;
+    const have = this.exactSlot(ids);
+    if (have !== null) return have;
+    const n = ids.length;
+    if (n !== this.deltaPos || n !== this.pos || n < this.prefixMinTokens) return null;
+    this.discardPendingDelta();
+    const buf = this.buf('prefix', { label: 'delta-snapshot', size: hybridSnapshotStateBytes(this.cfg), usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+    const enc = this.device.createCommandEncoder({ label: 'delta-state save' });
+    this.encodeDeltaCopy(enc, buf, false);
+    this.device.queue.submit([enc.finish()]);
+    this.pendingDelta = { at: n, buf };
+    const res = this.saveTokens(ids, { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+    this.finishDeltaSnap(res);
+    return res && res.saved ? res.slotId : this.exactSlot(ids);
+  }
+
+  /**
+   * Prefill `input` (token ids, or text encoded as is) once and keep it: the live state holds it afterwards and, with the prefix cache on, an exact slot of the
+   * active adapter does too (pinned with pinPrefix), so generate / generateMany / exportPrefix reuse it without prefilling again.
+   */
+  async warm(input: readonly number[] | string, o: DecoderPrefixRequest = {}): Promise<{ tokens: number; ids: number[]; slotId: number | null; source: 'live' | 'slot' | 'prefill'; ms: number }> {
+    this.assertStateOp('warm');
+    const ids = typeof input === 'string' ? this.tok.encode(input) : Array.from(input);
+    const t0 = performance.now();
+    this.generating = true;
+    try {
+      const source = await this.ensureLive(ids, o);
+      const slotId = source === 'prefill' ? this.exactSlot(ids) ?? this.saveLiveSlot(ids, o) : this.saveLiveSlot(ids, o);
+      await this.device.queue.onSubmittedWorkDone();
+      return { tokens: ids.length, ids, slotId, source, ms: performance.now() - t0 };
+    } catch (e) { this.cached.length = 0; throw e; } finally { this.generating = false; }
+  }
+
+  /** Where one payload part lives in the live state. Conv rings: the current one (`conv[convPar]`). */
+  private livePart(p: { kind: 'k' | 'v' | 'state' | 'conv'; layer: number; head: number }): { buf: GPUBuffer; off: number } {
+    const L = this.hl[p.layer];
+    if (p.kind === 'k' || p.kind === 'v') {
+      if (L.kind !== 'attn') throw new PrefixStateError('LAYOUT_MISMATCH', `layer ${p.layer} is not a full-attention layer`);
+      return { buf: p.kind === 'k' ? L.k : L.v, off: p.head * this.maxContext * this.cfg.headDim * 2 };
+    }
+    if (L.kind !== 'delta') throw new PrefixStateError('LAYOUT_MISMATCH', `layer ${p.layer} is not a DeltaNet layer`);
+    return p.kind === 'state' ? { buf: L.S, off: 0 } : { buf: L.conv[this.convPar], off: 0 };
+  }
+
+  /**
+   * Export a prefix's exact sequence state: the K / V rows 0..n-1 of every full-attention layer, every DeltaNet recurrent state and conv ring, read back from
+   * the GPU into a self-describing blob (prefixState.ts) stamped with SHA-256(model, tier, kernel build, token ids, adapter). `slotOrIds`: a prefix slot id,
+   * the prefix's token ids or text (made live first, prefilled if no slot holds it), or nothing for the live state as it is.
+   */
+  async exportPrefix(slotOrIds?: number | readonly number[] | string, o: DecoderPrefixRequest = {}): Promise<Uint8Array> {
+    this.assertStateOp('exportPrefix');
+    this.generating = true;
+    try {
+      let ids: number[];
+      if (slotOrIds === undefined) {
+        ids = this.liveTokens();
+        if (!ids.length || ids.length !== this.pos || this.deltaPos !== this.pos || this.ropeOff !== 0) throw new PrefixStateError('UNSUPPORTED', 'the live state is not a whole known prefix; pass the prefix ids or a slot id');
+      } else if (typeof slotOrIds === 'number') {
+        const toks = this.prefixCache?.slotTokens(slotOrIds);
+        if (!toks) throw new PrefixStateError('UNSUPPORTED', `no prefix slot ${slotOrIds}`);
+        ids = toks.slice();
+        if (this.exactSlot(ids) !== slotOrIds) throw new PrefixStateError('ADAPTER_MISMATCH', `prefix slot ${slotOrIds} belongs to another adapter or has no recurrent state`);
+        await this.ensureLive(ids, { ...o, savePrefix: false });
+      } else {
+        ids = typeof slotOrIds === 'string' ? this.tok.encode(slotOrIds) : Array.from(slotOrIds);
+        await this.ensureLive(ids, o);
+      }
+      const layout = this.prefixStateLayout(), n = ids.length;
+      const payload = new Uint8Array(prefixPayloadBytes(layout, n));
+      const parts = prefixPayloadParts(layout, n);
+      const CH = Math.min(64 << 20, this.device.limits.maxBufferSize);
+      for (let i = 0; i < parts.length;) {
+        const batch: { buf: GPUBuffer; src: number; at: number; off: number; bytes: number }[] = [];
+        let size = 0;
+        while (i < parts.length && (batch.length === 0 || size + parts[i].bytes <= CH)) {
+          const p = parts[i++], lp = this.livePart(p);
+          batch.push({ buf: lp.buf, src: lp.off, at: size, off: p.off, bytes: p.bytes }); size += p.bytes;
+        }
+        const st = this.device.createBuffer({ label: 'prefix-export', size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+        const enc = this.device.createCommandEncoder({ label: 'prefix-export' });
+        for (const b of batch) enc.copyBufferToBuffer(b.buf, b.src, st, b.at, b.bytes);
+        this.device.queue.submit([enc.finish()]);
+        await st.mapAsync(GPUMapMode.READ);
+        const m = new Uint8Array(st.getMappedRange());
+        for (const b of batch) payload.set(m.subarray(b.at, b.at + b.bytes), b.off);
+        st.unmap(); st.destroy();
+      }
+      return await encodePrefixState({ modelFingerprint: await this.modelFingerprint(), tier: this.tierName, kernelBuildHash: await this.kernelBuildHash(), loraId: this.activeLora, layout, createdAt: new Date().toISOString() }, ids, payload);
+    } finally { this.generating = false; }
+  }
+
+  /**
+   * Load a blob made by exportPrefix into the live state: framing, bounds, model, tier, kernel build, adapter, layout, fingerprint and payload SHA-256 are
+   * checked first (a PrefixStateError names the mismatch and nothing is written), then every part goes straight to its GPU buffer with queue.writeBuffer.
+   * The prefix is then live (a following generate / generateMany prefills only what comes after it) and, unless savePrefix is false, an exact slot.
+   */
+  async importPrefix(blob: Uint8Array, o: DecoderPrefixRequest & { verifyPayload?: boolean } = {}): Promise<{ tokens: number; ids: number[]; slotId: number | null; ms: number; bytes: number }> {
+    this.assertStateOp('importPrefix');
+    const t0 = performance.now();
+    const d = decodePrefixState(blob);
+    const layout = this.prefixStateLayout();
+    await validatePrefixState(d, { modelFingerprint: await this.modelFingerprint(), tier: this.tierName, kernelBuildHash: await this.kernelBuildHash(), loraId: this.activeLora, layout, maxContext: this.maxContext },
+      { checkPayloadHash: o.verifyPayload !== false });
+    for (const id of d.ids) if (!(id < this.cfg.vocab)) throw new PrefixStateError('BOUNDS', `token id ${id} is outside the vocabulary (${this.cfg.vocab})`);
+    this.generating = true;
+    try {
+      this.discardPendingDelta(); this.mtpTrack.invalidate();
+      this.convPar = 0;
+      for (const p of prefixPayloadParts(layout, d.ids.length)) {
+        const lp = this.livePart(p);
+        this.device.queue.writeBuffer(lp.buf, lp.off, d.payload, p.off, p.bytes);
+      }
+      const n = d.ids.length;
+      this.pos = n; this.deltaPos = n; this.deltaZero = false; this.ropeOff = 0; this.cached = d.ids.slice();
+      const slotId = this.saveLiveSlot(d.ids, o);
+      await this.device.queue.onSubmittedWorkDone();
+      return { tokens: n, ids: d.ids, slotId, ms: performance.now() - t0, bytes: blob.length };
+    } catch (e) { this.cached.length = 0; this.pos = 0; throw e; } finally { this.generating = false; }
+  }
+
+  // ------------------------------------------------------------------------------------ v0.4: generateMany (multi-stream batched decode)
+  /** Free the stream slots and the batched step recordings (generateMany allocates them again on demand). */
+  releaseStreams(): void {
+    const g = this.gm;
+    this.gmRec.clear();
+    if (!g) return;
+    this.gm = null;
+    for (const b of g.owned) { this.vram.sub(b.cat, b.b.size); b.b.destroy(); }
+    for (const b of g.uni) { this.vram.sub('activation', b.size); b.destroy(); }
+  }
+  private dropBatchRecordings(): void {
+    this.gmRec.clear();
+    const g = this.gm;
+    if (g) { for (const b of g.uni) { this.vram.sub('activation', b.size); b.destroy(); } g.uni.length = 0; }
+  }
+
+  /** Stream slots for `n` streams of up to `ctx` positions (kept and grown, never shrunk, until releaseStreams). */
+  private ensureStreams(n: number, ctx: number): StreamSet {
+    ctx = Math.ceil(ctx / this.attnChunk) * this.attnChunk;
+    const g = this.gm;
+    if (g && g.n >= n && g.ctx >= ctx) return g;
+    n = Math.max(n, g?.n ?? 0); ctx = Math.max(ctx, g?.ctx ?? 0);
+    this.releaseStreams();
+    const c = this.cfg, plan = generateManyBufferPlan(c, n, ctx, this.attnChunk, this.hasF16 ? 2 : 4);
+    const L = this.device.limits, maxBind = Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize);
+    const { chunks, psPad } = plan;
+    if (n * Math.max(psPad, a256QkvRows(c.heads, c.kvHeads)) * 4 > this.bufs.proj.size || n > this.maxCols) throw Error(`decoder: generateMany needs ${n} columns of projection scratch; this engine holds ${this.maxCols}`);
+    const owned: StreamSet['owned'] = [];
+    const SU = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST;
+    const mk = (label: string, size: number, cat: DecoderVramCategory = 'kv', usage = SU) => {
+      if (size > maxBind) throw Error(`decoder: generateMany ${label} needs ${size} B, over this device's ${maxBind} B binding limit; use fewer streams or shorter replies`);
+      const b = this.buf(cat, { label, size: Math.max(16, Math.ceil(size / 16) * 16), usage });
+      owned.push({ b, cat });
+      return b;
+    };
+    const S: GPUBuffer[] = [], ring: [GPUBuffer, GPUBuffer][] = [], K: GPUBuffer[] = [], V: GPUBuffer[] = [], pl = plan.perLayer, sh = plan.shared;
+    for (const [li, Lw] of this.hl.entries()) {
+      if (Lw.kind === 'delta') { S.push(mk(`gm-S-${li}`, pl.deltaState)); ring.push([mk(`gm-ring0-${li}`, pl.deltaRing), mk(`gm-ring1-${li}`, pl.deltaRing)]); }
+      else { K.push(mk(`gm-K-${li}`, pl.attnK)); V.push(mk(`gm-V-${li}`, pl.attnV)); }
+    }
+    const ss: StreamSet = {
+      n, ctx, chunks, psPad, S, ring, K, V,
+      part: mk('gm-part', sh.part, 'activation'),
+      logits: mk('gm-logits', sh.logits, 'activation'),
+      cmap: mk('gm-cmap', sh.cmap, 'activation'),
+      fork: mk('gm-fork', sh.fork, 'activation'),
+      first: mk('gm-first', sh.first, 'activation'),
+      reads: Array.from({ length: 8 }, (_, i) => mk(`gm-read-${i}`, 4 * MS_MAX_COLS, 'activation', GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST)),
+      readNext: 0, owned, uni: [], bytes: 0,
+    };
+    for (const o of owned) ss.bytes += o.b.size;
+    this.gm = ss;
+    return ss;
+  }
+
+  /** Columns per trunk GEMV dispatch of the batched step (generateMany colGroup). */
+  private gmGroup = 4;
+  /** Columns [c0, c1) cut into dispatch groups of at most gmGroup columns, as even as possible. The word-fold multi-column GEMV keeps one FMA chain per
+   *  (row, column), so a column's result is the same bits in any group; on the Apple M1 two C = 4 dispatches cost less than one C = 8 (wave2a_q2mc_kernel_sweep_m1.json:
+   *  the tied 248,320 x 2,048 head 22.7 ms at C = 8 against 5.6 ms at C = 4). */
+  private gmSplit(c0: number, c1: number): [number, number][] {
+    const n = c1 - c0, k = Math.max(1, Math.ceil(n / this.gmGroup)), out: [number, number][] = [];
+    for (let i = 0, a = c0; i < k; i++) { const b = a + Math.floor(n / k) + (i < n % k ? 1 : 0); out.push([a, b]); a = b; }
+    return out;
+  }
+
+  /** A binding of columns [c0, c0 + n) of a buffer whose column rows are `rowBytes` long (a column range of one batched matmul). */
+  private colBind(buffer: GPUBuffer, c0: number, n: number, rowBytes: number): GPUBufferBinding {
+    const off = c0 * rowBytes, al = this.device.limits.minStorageBufferOffsetAlignment ?? 256;
+    if (off % al) throw Error(`decoder: generateMany column offset ${off} B (row ${rowBytes} B) is not ${al} B aligned on this model`);
+    return { buffer, offset: off, size: n * rowBytes };
+  }
+
+  /** One batched matmul: the GGML GEMV over all N columns (one trunk read), then each adapter's A and B passes over its own column range. */
+  private batchMat(w: [GPUBuffer, GPUBuffer], mode: GemvMode, x: GPUBuffer, xRow: number, dst: GPUBuffer, rows: number, K: number, N: number, dstStride: number,
+    groups: readonly { id: string | null; c0: number; c1: number }[]) {
+    const gg = this.ggml.get(w[0]);
+    if (!gg) throw Error('decoder: generateMany runs on GGUF weights');
+    for (const [a, b] of this.gmSplit(0, N)) this.gemvGgml(null, gg, mode, this.colBind(x, a, b - a, xRow), this.colBind(dst, a, b - a, dstStride * 4), rows, K, b - a, false, undefined, dstStride);
+    const site = this.loraSites.get(w[0]);
+    if (!site) return;
+    for (const g of groups) {
+      if (g.id === null) continue;
+      const n = g.c1 - g.c0;
+      this.loraAdd(null, this.loras.get(g.id)!, site, this.colBind(x, g.c0, n, xRow), this.colBind(dst, g.c0, n, dstStride * 4), dstStride, K, n);
+    }
+  }
+
+  /** The batched SwiGLU: columns whose adapter has no gate / up delta in this layer take the fused swiglu GEMV (as their single stream step does); the
+   *  others run the split path (gate and up store GEMVs over those columns, each adapter's deltas, one silu-mul), as gateUpSplit does for one stream. */
+  private batchGateUp(layer: number, w: [GPUBuffer, GPUBuffer], groups: readonly { id: string | null; c0: number; c1: number }[]) {
+    const c = this.cfg, B = this.bufs, I = c.intermediate, actB = this.hasF16 ? 2 : 4, gg = this.ggml.get(w[0])!;
+    const split = (id: string | null) => id !== null && this.loras.get(id)!.gateUpLayers.has(layer);
+    const runs: { split: boolean; c0: number; c1: number; gs: typeof groups[number][] }[] = [];
+    for (const g of groups) {
+      const r = runs[runs.length - 1], sp = split(g.id);
+      if (r && r.split === sp) { r.c1 = g.c1; r.gs.push(g); } else runs.push({ split: sp, c0: g.c0, c1: g.c1, gs: [g] });
+    }
+    for (const r of runs) {
+      const n = r.c1 - r.c0, h = this.colBind(B.h16, r.c0, n, I * actB);
+      if (!r.split) {
+        for (const [a, b] of this.gmSplit(r.c0, r.c1)) this.gemvGgml(null, gg, 'swiglu', this.colBind(B.x16, a, b - a, c.hidden * actB), this.colBind(B.h16, a, b - a, I * actB), I, c.hidden, b - a, true);
+        continue;
+      }
+      const sc = this.loraScratch, site = this.loraSites.get(w[0]);
+      if (!sc || !sc.g || !sc.u || !site || gg.kind !== 'gu2') throw Error('decoder: a gate / up adapter column needs the LoRA gate / up scratch');
+      for (const [a, b] of this.gmSplit(r.c0, r.c1)) {
+        const xa = this.colBind(B.x16, a, b - a, c.hidden * actB);
+        this.gemvGgml(null, gg, 'store', xa, this.colBind(sc.g, a - r.c0, b - a, I * 4), I, c.hidden, b - a, false, 'gate');
+        this.gemvGgml(null, gg, 'store', xa, this.colBind(sc.u, a - r.c0, b - a, I * 4), I, c.hidden, b - a, false, 'up');
+      }
+      for (const g of r.gs) {
+        const m = g.c1 - g.c0;
+        this.loraAdd(null, this.loras.get(g.id!)!, site, this.colBind(B.x16, g.c0, m, c.hidden * actB), this.colBind(sc.g, g.c0 - r.c0, m, I * 4), I, c.hidden, m, this.colBind(sc.u, g.c0 - r.c0, m, I * 4));
+      }
+      const o16 = this.hasF16;
+      this.dispatch(null, this.pipe(loraName('silumul', o16), () => loraSiluMulWgsl(o16)), [sc.g, sc.u, h, this.uniform(new Uint32Array([n * I, 0, 0, 0]).buffer)], [Math.ceil((n * I) / 256), 1, 1]);
+    }
+  }
+
+  /**
+   * Record one batched decode step of N streams (column c: the stream in slot cmap[c] at position cmap[16 + c], token ids[c]). Every trunk matrix is read
+   * once for all N columns (the word-fold multi-column GEMV on a ternary trunk); DeltaNet and attention run the multi-stream kernels over the stream slots;
+   * the head writes the argmax of every column back to ids[0..N), which the next step embeds. Returns the ops and the shared attention grid.
+   */
+  private batchStep(N: number, par: number, cols: readonly (string | null)[]): { ops: RecOp[]; grid: [number, number, number] } {
+    const key = `${N}|${par}|g${this.gmGroup}|${cols.map((a) => (a === null ? '' : `L${a}`)).join('\u0001')}`;
+    const hit = this.gmRec.get(key);
+    if (hit) return hit;
+    const ss = this.gm!, c = this.cfg, B = this.bufs, H = c.hybrid!.deltaHeads, Hk = c.hybrid!.keyHeads ?? H;
+    const qd = c.heads * c.headDim, qkvRows = a256QkvRows(c.heads, c.kvHeads), projRows = deltaProjStride(H, Hk), ps = ss.psPad, actB = this.hasF16 ? 2 : 4;
+    const groups: { id: string | null; c0: number; c1: number }[] = [];
+    cols.forEach((a, i) => { const g = groups[groups.length - 1]; if (g && g.id === a) g.c1 = i + 1; else groups.push({ id: a, c0: i, c1: i + 1 }); });
+    const grid: [number, number, number] = [1, c.kvHeads, N];
+    this.rec = []; this.recUni = ss.uni;
+    try {
+      this.encodeEmbed(null, B.ids, B.x, N);
+      const prep = this.pipe('delta-prep-ms', () => deltaPrepWgsl(false, true)), rec = this.pipe('delta-rec-ms', () => deltaRecWgsl(false, false, this.reduce, true));
+      const gnorm = this.pipe('delta-gnorm', () => deltaGnormWgsl(this.hasF16));
+      const U = this.opts.attnUnroll ?? 4;
+      const prol = this.pipe('a256-prologue-ms', () => attn256PrologueWgsl(false, this.hasF16, true));
+      const dec = this.pipe(`a256-decode-u${U}-ms`, () => attn256DecodeWgsl(U, this.reduce, this.hasF16, true)), mrg = this.pipe('a256-merge-ms', () => attn256MergeWgsl(this.hasF16, true));
+      const proU = new ArrayBuffer(32); { const u = new Uint32Array(proU), f = new Float32Array(proU); u[0] = c.heads; u[1] = c.kvHeads; u[2] = 0; u[3] = ss.ctx; f[4] = c.eps; u[5] = qkvRows; u[6] = 0; u[7] = 0; }
+      const attU = new ArrayBuffer(32); { const u = new Uint32Array(attU), f = new Float32Array(attU); u[0] = c.heads; u[1] = ss.ctx; u[2] = 0; u[3] = this.attnChunk; u[4] = ss.chunks; f[5] = 1 / Math.sqrt(c.headDim); u[6] = c.kvHeads; }
+      const proUni = this.uniform(proU), attUni = this.uniform(attU);
+      const pu = deltaPrepParams(N, H, Hk); new Uint32Array(pu)[2] = ps;
+      const gu = deltaGnormParams(N, H, Hk); new Uint32Array(gu)[2] = ps;
+      const prepUni = this.uniform(pu), recUni = this.uniform(deltaRecParams(N, H)), gnUni = this.uniform(gu);
+      let di = 0, ai = 0;
+      for (const [li, L] of this.hl.entries()) {
+        this.castNorm(null, { buffer: B.x }, c.hidden, N, L.inNorm);
+        if (L.kind === 'delta') {
+          this.batchMat(L.proj, 'store', B.x16, c.hidden * actB, B.proj, projRows, c.hidden, N, ps, groups);
+          const [cin, cout] = par === 0 ? ss.ring[di] : [ss.ring[di][1], ss.ring[di][0]];
+          this.dispatch(null, prep, [B.proj, cin, L.convW, cout, B.cv, B.gb, L.gp, prepUni, ss.cmap], [H, N, 1]);
+          this.dispatch(null, rec, [B.cv, B.gb, ss.S[di], B.oraw, recUni, ss.cmap], [4, H, N]);
+          this.dispatch(null, gnorm, [B.oraw, B.proj, L.gnw, B.a16, gnUni], [H, N, 1]);
+          this.batchMat(L.o, 'add', B.a16, H * 128 * actB, B.x, c.hidden, H * 128, N, c.hidden, groups);
+          di++;
+        } else {
+          this.batchMat(L.qkv, 'store', B.x16, c.hidden * actB, B.proj, qkvRows, c.hidden, N, qkvRows, groups);
+          this.dispatch(null, prol, [B.proj, B.q, B.gate, ss.K[ai], ss.V[ai], this.rope, L.qkNorm, proUni, ss.cmap], [c.heads + 2 * c.kvHeads, N, 1]);
+          this.dispatch(null, dec, [B.q, ss.K[ai], ss.V[ai], ss.part, attUni, ss.cmap], grid);
+          this.dispatch(null, mrg, [ss.part, B.gate, B.a16, attUni, ss.cmap], [c.heads, N, 1]);
+          this.batchMat(L.o, 'add', B.a16, qd * actB, B.x, c.hidden, qd, N, c.hidden, groups);
+          ai++;
+        }
+        this.castNorm(null, { buffer: B.x }, c.hidden, N, L.postNorm);
+        this.batchGateUp(li, L.gateUp, groups);
+        this.batchMat(L.down, 'add', B.h16, c.intermediate * actB, B.x, c.hidden, c.intermediate, N, c.hidden, groups);
+      }
+      // Head: the final norm of every column, the tied / output head GEMV per column group, the argmax of every column into ids[0..N).
+      this.castNorm(null, { buffer: B.x }, c.hidden, N, this.finalNorm);
+      const hg = this.ggml.get(this.head[0]);
+      if (!hg || hg.kind !== 'mat') throw Error('decoder: generateMany needs a GGUF head matrix');
+      for (const [a, b] of this.gmSplit(0, N)) {
+        const xh = this.colBind(B.x16, a, b - a, c.hidden * actB);
+        for (const sl of hg.m.slices ?? [{ row0: 0, m: hg.m }]) {
+          const off = a * c.vocab * 4 + sl.row0 * 4;
+          this.gemvGgml(null, { kind: 'mat', m: sl.m }, 'store', xh, { buffer: ss.logits, offset: off, size: ((b - a - 1) * c.vocab + sl.m.rows) * 4 }, sl.m.rows, c.hidden, b - a, false, undefined, c.vocab);
+        }
+      }
+      const parts = Math.ceil(c.vocab / (256 * ARGMAX_PER));
+      const au = this.uniform(new Uint32Array([c.vocab, N, c.vocab, parts]).buffer);
+      this.dispatch(null, this.pipe('argmax-partial', () => ARGMAX_PARTIAL_WGSL), [ss.logits, B.argPart, au], [parts, N, 1]);
+      this.dispatch(null, this.pipe('argmax-final', () => ARGMAX_FINAL_WGSL), [B.argPart, B.ids, au], [N, 1, 1]);
+      const r = { ops: this.rec, grid };
+      this.gmRec.set(key, r);
+      return r;
+    } finally { this.rec = null; this.recUni = null; }
+  }
+
+  /** Copy the live state of one forked stream (rows 0..n-1 of every attention layer, every DeltaNet state and current conv ring) into stream slot `slot`. */
+  private encodeStreamSave(enc: GPUCommandEncoder, ss: StreamSet, slot: number, n: number) {
+    const c = this.cfg, row = c.headDim * 2, { state, conv } = deltaLayerStateBytes(c);
+    let ai = 0, di = 0;
+    for (const L of this.hl) {
+      if (L.kind === 'attn') {
+        for (let h = 0; h < c.kvHeads; h++) {
+          const src = h * this.maxContext * row, dst = (slot * c.kvHeads + h) * ss.ctx * row;
+          enc.copyBufferToBuffer(L.k, src, ss.K[ai], dst, n * row);
+          enc.copyBufferToBuffer(L.v, src, ss.V[ai], dst, n * row);
+        }
+        ai++;
+      } else {
+        enc.copyBufferToBuffer(L.S, 0, ss.S[di], slot * state, state);
+        enc.copyBufferToBuffer(L.conv[this.convPar], 0, ss.ring[di][0], slot * conv, conv);
+        di++;
+      }
+    }
+  }
+
+  /**
+   * v0.4: N greedy streams from one shared prefix, decoded together. The prefix is made live once per adapter (already live, a prefix slot, an
+   * importPrefix'ed state, or one prefill); every stream then prefills only its own suffix from a copy of that state and keeps its sequence state in its own
+   * slot. Each decode step is ONE batched trunk pass over all active streams (per-stream positions; per-column adapters: the trunk GEMVs run once over all
+   * columns, each adapter's LoRA passes over its own columns). A stream stops on an end token, its stop strings or its token cap; finished streams are
+   * dropped from the batch. Every stream's ids are its single-stream greedy ids (same kernels per column). GGUF hybrid (qwen35) models, 1..16 streams.
+   */
+  async generateMany(prefix: readonly number[], streams: readonly GenerateManyStream[], o: GenerateManyOptions = {}): Promise<GenerateManyResult> {
+    this.assertStateOp('generateMany');
+    if (!this.ggml.size) throw Error('decoder: generateMany runs on GGUF hybrid (qwen35) models');
+    const N = streams.length;
+    if (!(N >= 1 && N <= MS_MAX_COLS)) throw Error(`decoder: generateMany takes 1..${MS_MAX_COLS} streams, got ${N}`);
+    const V = this.cfg.vocab;
+    for (const t of prefix) if (!(Number.isInteger(t) && t >= 0 && t < V)) throw Error(`decoder: prefix token ${t} is not a vocabulary id`);
+    streams.forEach((s, i) => {
+      if (!s || !Array.isArray(s.suffix) || s.suffix.length === 0) throw Error(`decoder: generateMany stream ${i} needs at least one suffix token`);
+      for (const t of s.suffix) if (!(Number.isInteger(t) && t >= 0 && t < V)) throw Error(`decoder: stream ${i} token ${t} is not a vocabulary id`);
+      if (s.loraId != null && !this.loras.has(s.loraId)) throw Error(`decoder: stream ${i} names LoRA adapter '${s.loraId}', which is not loaded`);
+    });
+    const loras = streams.map((s) => s.loraId ?? null);
+    const caps = streams.map((s) => Math.max(1, Math.floor(s.maxNewTokens ?? o.maxNewTokens ?? 64)));
+    const plens = streams.map((s) => prefix.length + s.suffix.length);
+    const depth = Math.max(1, Math.min(4, Math.floor(o.depth ?? 2)));
+    this.gmGroup = Math.max(1, Math.min(MS_MAX_COLS, Math.floor(o.colGroup ?? 4)));
+    const ctxNeed = Math.max(...plens.map((p, i) => p + caps[i])) + depth + 2;
+    if (ctxNeed >= this.maxContext) throw Error(`context ${ctxNeed} exceeds ${this.maxContext}`);
+    const plan = planLoraColumnGroups(loras);
+    const prev = this.activeLora;
+    const t0 = performance.now();
+    this.generating = true;
+    try {
+      const ss = this.ensureStreams(N, ctxNeed);
+      const slotOf = new Array<number>(N);
+      plan.order.forEach((s, c) => { slotOf[s] = c; });
+      // The adapter that was active goes last, so the engine ends with its prefix live.
+      const ads = plan.adapters.filter((a) => loras.includes(a)).sort((a, b) => (a === prev ? 1 : 0) - (b === prev ? 1 : 0));
+      const prefixSource: Record<string, 'live' | 'slot' | 'prefill'> = {};
+      let prefixMs = 0, forkMs = 0;
+      const P = prefix.length;
+      for (const a of ads) {
+        this.swapLora(a);
+        const tp = performance.now();
+        if (P === 0) { this.reset(); prefixSource[a ?? ''] = 'live'; }
+        else prefixSource[a ?? ''] = await this.ensureLive(prefix, { prefixCacheTag: o.prefixCacheTag, pinPrefix: o.pinPrefix, savePrefix: o.savePrefix });
+        prefixMs += performance.now() - tp;
+        const tf = performance.now();
+        let enc = this.device.createCommandEncoder({ label: 'gm-fork-save' });
+        this.encodeDeltaCopy(enc, ss.fork, false);
+        this.device.queue.submit([enc.finish()]);
+        for (const s of plan.order) {
+          if (loras[s] !== a) continue;
+          enc = this.device.createCommandEncoder({ label: 'gm-fork' });
+          this.uniUsed = 0;
+          enc = this.encodePrefill(enc, streams[s].suffix.slice(), null);
+          this.encodeStreamSave(enc, ss, slotOf[s], plens[s]);
+          enc.copyBufferToBuffer(this.bufs.ids, 0, ss.first, slotOf[s] * 4, 4);
+          this.encodeDeltaCopy(enc, ss.fork, true); // the live state goes back to the prefix for the next stream
+          this.device.queue.submit([enc.finish()]);
+          this.releaseStaging(enc);
+          this.uniUsed = 0;
+          this.convPar = 0; this.pos = P; this.deltaPos = P; this.deltaZero = false; this.ropeOff = 0;
+          this.markPos();
+        }
+        forkMs += performance.now() - tf;
+      }
+      const tr = performance.now();
+      const fr = this.device.createBuffer({ size: 4 * MS_MAX_COLS, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+      { const e = this.device.createCommandEncoder(); e.copyBufferToBuffer(ss.first, 0, fr, 0, 4 * MS_MAX_COLS); this.device.queue.submit([e.finish()]); }
+      await fr.mapAsync(GPUMapMode.READ);
+      const firstBySlot = new Uint32Array(fr.getMappedRange().slice(0)); fr.unmap(); fr.destroy();
+      forkMs += performance.now() - tr;
+
+      const tokens: number[][] = streams.map(() => []), texts = streams.map(() => ''), finish: (GenerateManyFinish | null)[] = streams.map(() => null);
+      const take = (s: number, t: number) => {
+        if (finish[s]) return;
+        tokens[s].push(t);
+        o.onToken?.(s, t);
+        const text = this.tok.decode(tokens[s]);
+        if (this.tok.eosIds.includes(t)) { finish[s] = 'eos'; texts[s] = text; return; }
+        const at = findStop(text, streams[s].stop);
+        if (at >= 0) { finish[s] = 'stop'; texts[s] = text.slice(0, at); return; }
+        texts[s] = text;
+        if (tokens[s].length >= caps[s]) finish[s] = 'length';
+      };
+      for (const s of plan.order) take(s, firstBySlot[slotOf[s]]);
+      const nextPos = plens.slice();
+      let steps = 0, colSteps = 0, compactions = 0, par = 0;
+      const td = performance.now();
+      let cols = plan.order.filter((s) => !finish[s]);
+      if (cols.length) {
+        this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array(cols.map((s) => tokens[s][tokens[s].length - 1])));
+        const pending: { p: Promise<Uint32Array>; cols: number[] }[] = [];
+        const cmap = new Uint32Array(2 * MS_MAX_COLS);
+        const submit = () => {
+          const n = cols.length;
+          cmap.fill(0);
+          let maxPos = 0;
+          cols.forEach((s, c) => {
+            if (nextPos[s] >= ss.ctx) throw Error(`decoder: generateMany stream ${s} ran past its ${ss.ctx} slot positions`);
+            cmap[c] = slotOf[s]; cmap[MS_MAX_COLS + c] = nextPos[s]; maxPos = Math.max(maxPos, nextPos[s]); nextPos[s]++;
+          });
+          this.device.queue.writeBuffer(ss.cmap, 0, cmap);
+          const r = this.batchStep(n, par, cols.map((s) => loras[s]));
+          r.grid[0] = Math.ceil((maxPos + 1) / this.attnChunk);
+          const enc = this.device.createCommandEncoder({ label: 'gm-step' });
+          const pass = enc.beginComputePass();
+          for (const op of r.ops) { pass.setPipeline(op.p); pass.setBindGroup(0, op.bg); pass.dispatchWorkgroups(...op.grid); }
+          pass.end();
+          const rb = ss.reads[ss.readNext++ % ss.reads.length];
+          enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, n * 4);
+          this.device.queue.submit([enc.finish()]);
+          const p = rb.mapAsync(GPUMapMode.READ).then(() => { const v = new Uint32Array(rb.getMappedRange(0, n * 4).slice(0)); rb.unmap(); return v; });
+          pending.push({ p, cols: cols.slice() });
+          par ^= 1; steps++; colSteps += n;
+        };
+        const wants = () => cols.some((s) => !finish[s] && tokens[s].length + pending.length < caps[s]);
+        let dirty = false;
+        try {
+          for (;;) {
+            while (!dirty && pending.length < depth && cols.length && wants()) submit();
+            if (!pending.length) {
+              if (!dirty) break;
+              // Compaction: the steps in flight are all read, so every remaining stream's last token is known; the batch continues without the finished ones.
+              dirty = false;
+              cols = cols.filter((s) => !finish[s]);
+              if (!cols.length) break;
+              compactions++;
+              this.device.queue.writeBuffer(this.bufs.ids, 0, new Uint32Array(cols.map((s) => tokens[s][tokens[s].length - 1])));
+              continue;
+            }
+            const { p, cols: sc } = pending.shift()!;
+            const v = await p;
+            sc.forEach((s, c) => { if (!finish[s]) { take(s, v[c]); if (finish[s]) dirty = true; } });
+          }
+        } finally { await Promise.all(pending.map((x) => x.p.catch(() => null))); }
+      }
+      const decodeMs = performance.now() - td;
+      if (this.activeLora !== prev) this.swapLora(prev);
+      const results: GenerateManyStreamResult[] = streams.map((_, s) => ({ tokens: tokens[s], text: texts[s], finishReason: finish[s] ?? 'length', loraId: loras[s], promptTokens: plens[s] }));
+      const totalMs = performance.now() - t0, totalTokens = tokens.reduce((n, t) => n + t.length, 0);
+      const metrics: GenerateManyMetrics = {
+        streams: N, prefixTokens: P, prefixSource, prefixMs, forkMs, decodeMs, totalMs, steps, columnSteps: colSteps, compactions, totalTokens,
+        aggregateTokPerSec: totalMs > 0 ? (totalTokens / totalMs) * 1000 : 0, decodeTokPerSec: decodeMs > 0 ? (colSteps > 0 ? ((totalTokens - N) / decodeMs) * 1000 : 0) : 0, streamBytes: ss.bytes,
+      };
+      return { streams: results, metrics };
+    } catch (e) {
+      this.cached.length = 0; this.pos = 0; this.deltaPos = 0; this.deltaZero = false;
+      if (this.activeLora !== prev) this.swapLora(prev);
+      throw e;
+    } finally { this.generating = false; }
+  }
+
+  /** The prompts generateFields builds for `fields` (one chat prompt per field: the shared context, then the field's question) and their shared prefix. */
+  planFields(context: { system?: string; user: string } | readonly ChatMessage[], fields: readonly FieldSpec[], o: { chat?: ChatOptions } = {}): { prefix: number[]; suffixes: number[][]; prompts: number[][] } {
+    checkFields(fields);
+    const base: ChatMessage[] = Array.isArray(context) ? (context as ChatMessage[]).slice()
+      : [...((context as { system?: string }).system ? [{ role: 'system' as const, content: (context as { system: string }).system }] : []), { role: 'user' as const, content: (context as { user: string }).user }];
+    const last = base[base.length - 1];
+    if (!last || last.role !== 'user') throw Error('generateFields: the context must end with a user message');
+    const prompts = fields.map((f) => this.tok.encodeChat([...base.slice(0, -1), { role: 'user', content: `${last.content}\n\n${fieldQuestion(f)}` }], o.chat));
+    const { prefix, suffixes } = splitSharedPrefix(prompts);
+    return { prefix, suffixes, prompts };
+  }
+
+  /**
+   * Field-parallel JSON: one short greedy stream per field of a flat object, all forked from the shared context and decoded together by generateMany,
+   * then parsed to each field's type and assembled. `loraId` is the default adapter of every field (a field's own loraId wins).
+   */
+  async generateFields(context: { system?: string; user: string } | readonly ChatMessage[], fields: readonly FieldSpec[], o: GenerateManyOptions & { loraId?: string | null; chat?: ChatOptions } = {}): Promise<GenerateFieldsResult> {
+    const { prefix, suffixes } = this.planFields(context, fields, o);
+    const r = await this.generateMany(prefix, fields.map((f, i) => ({ suffix: suffixes[i], loraId: f.loraId !== undefined ? f.loraId : (o.loraId ?? null), maxNewTokens: f.maxTokens ?? 24, stop: fieldStops(f) })), o);
+    return { ...assembleFields(fields, r.streams.map((s) => s.text), r.streams.map((s) => s.tokens.length)), metrics: r.metrics };
+  }
+
   async warmup() {
     const ids = this.tok.encode('Warm up the kernels with a sentence long enough to take the GEMM prefill path through every layer.');
     this.reset();
@@ -4164,6 +4844,7 @@ export class Qwen3Engine {
     this.prefixCache = null;
     for (const b of this.deltaSnaps.values()) b.destroy();
     this.deltaSnaps.clear();
+    this.releaseStreams();
     this.cached.length = 0;
     this.vram.reset();
     this.device.destroy();

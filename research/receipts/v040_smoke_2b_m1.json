@@ -1,0 +1,175 @@
+{
+ "when": "2026-12-19T02:08:34.011Z",
+ "script": "scripts/bench-v040-chrome.mjs",
+ "git": {
+  "head": "9836809275de96dcc0815f851d472840c855b1a1",
+  "dirtyFiles": 17
+ },
+ "files": {
+  "m2b": {
+   "name": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+   "bytes": 546689504,
+   "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+  },
+  "b4": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "apply": {
+   "dir": "bonsai2_4b_apply_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84"
+  },
+  "dompi": {
+   "dir": "bonsai2_4b_dom_pi_10mod_r32",
+   "bytes": 121950976,
+   "sha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0"
+  }
+ },
+ "rounds": 5,
+ "maxNewTokens": 64,
+ "hostStart": {
+  "when": "2026-12-19T02:08:34.011Z",
+  "loadavg": [
+   4.85,
+   6.04,
+   6.22
+  ],
+  "swap": "total = 7168.00M  used = 6225.50M  free = 942.50M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 29%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "29130 293.7 2.3 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py c1 [{\"name\":\"rx_s1_t2_r\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true}},{\"name\":\"rx_s1_t2_r_lam003\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.003}},{\"name\":\"rx_s1_t2_r_lam001\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.001}}]",
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "hostEnd": {
+  "when": "2026-12-19T02:09:04.909Z",
+  "loadavg": [
+   5.95,
+   6.19,
+   6.27
+  ],
+  "swap": "total = 8192.00M  used = 7280.75M  free = 911.25M  (encrypted)",
+  "memFreePct": "System-wide memory free percentage: 29%",
+  "llamaServer": [],
+  "otherGpuJobs": [
+   "29130 54.8 0.6 /opt/homebrew/Cellar/python@3.12/3.12.13_4/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python scripts/run_p3_dev_fast.py c1 [{\"name\":\"rx_s1_t2_r\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true}},{\"name\":\"rx_s1_t2_r_lam003\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.003}},{\"name\":\"rx_s1_t2_r_lam001\",\"recipe\":{\"values\":\"regex\",\"q_mode\":\"style\",\"k_q\":1,\"n_tmpl\":2,\"rescue\":true,\"lam\":0.001}}]",
+   "26472 0.0 0.0 bash -c logs/p3_wait_free.sh 900"
+  ]
+ },
+ "wallSeconds": 25.6,
+ "errorsTotal": {
+  "device": 0,
+  "console": 0,
+  "page": 0,
+  "wasmCalls": 0
+ },
+ "failure": null,
+ "phase": "smoke",
+ "tier": {
+  "tier": "fast-sg32-f16",
+  "tierName": "fast-sg32-f16|apple|metal-3|||limits=adapter",
+  "deviceLimits": "adapter",
+  "maxBinding": "4294967292"
+ },
+ "loadMs": 6442.5,
+ "prefixTokens": 1401,
+ "rows": [
+  {
+   "N": 1,
+   "i": 0,
+   "solo": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "batch": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "equal": true,
+   "soloText": "I am interested in this role because I have over six years of experience designi",
+   "batchText": "I am interested in this role because I have over six years of experience designi",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 2,
+   "i": 0,
+   "solo": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "batch": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "equal": true,
+   "soloText": "I am interested in this role because I have over six years of experience designi",
+   "batchText": "I am interested in this role because I have over six years of experience designi",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 2,
+   "i": 1,
+   "solo": "4c47d38ba2ec03541fa53af3878bce0195f3e26061bfe3e5b4805c8a75548191",
+   "batch": "4c47d38ba2ec03541fa53af3878bce0195f3e26061bfe3e5b4805c8a75548191",
+   "equal": true,
+   "soloText": "I have over nine years of experience building streaming and batch pipelines for ",
+   "batchText": "I have over nine years of experience building streaming and batch pipelines for ",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 4,
+   "i": 0,
+   "solo": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "batch": "3d1e574ad8f836fce770878b14bcd7ee5e9390c4bafe40d8d82eb1a076282948",
+   "equal": true,
+   "soloText": "I am interested in this role because I have over six years of experience designi",
+   "batchText": "I am interested in this role because I have over six years of experience designi",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 4,
+   "i": 1,
+   "solo": "4c47d38ba2ec03541fa53af3878bce0195f3e26061bfe3e5b4805c8a75548191",
+   "batch": "4c47d38ba2ec03541fa53af3878bce0195f3e26061bfe3e5b4805c8a75548191",
+   "equal": true,
+   "soloText": "I have over nine years of experience building streaming and batch pipelines for ",
+   "batchText": "I have over nine years of experience building streaming and batch pipelines for ",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 4,
+   "i": 2,
+   "solo": "a7d05cc878ac1bd0e416041412e64b400a3c3020f7e63cbc74f49c2655bee69e",
+   "batch": "a7d05cc878ac1bd0e416041412e64b400a3c3020f7e63cbc74f49c2655bee69e",
+   "equal": true,
+   "soloText": "I led a team of six engineers through a complex migration from a self-managed Ai",
+   "batchText": "I led a team of six engineers through a complex migration from a self-managed Ai",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  },
+  {
+   "N": 4,
+   "i": 3,
+   "solo": "5a7997e0a30daf4245a3f9cd468a0d2bfd01938d95558be3a847ea14c62b54a8",
+   "batch": "5a7997e0a30daf4245a3f9cd468a0d2bfd01938d95558be3a847ea14c62b54a8",
+   "equal": true,
+   "soloText": "I have designed and built a streaming pipeline on Apache Kafka and Apache Flink ",
+   "batchText": "I have designed and built a streaming pipeline on Apache Kafka and Apache Flink ",
+   "soloN": 24,
+   "batchN": 24,
+   "reused": 1401
+  }
+ ],
+ "exact": true,
+ "deviceErrors": {
+  "m2b#0": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "wasm": 0,
+ "consoleErrors": [],
+ "pageErrors": []
+}

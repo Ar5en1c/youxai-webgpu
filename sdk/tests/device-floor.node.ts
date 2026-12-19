@@ -215,12 +215,18 @@ function buildAll(names: Set<string>): Built[] {
     for (const posBuf of [false, true]) add('attn256PrologueWgsl', `${T} pos${posBuf}`, () => attn256PrologueWgsl(posBuf, f16));
     for (const U of [1, 2, 4, 8]) add('attn256DecodeWgsl', `${T} U${U}`, () => attn256DecodeWgsl(U, reduce, f16));
     add('attn256MergeWgsl', T, () => attn256MergeWgsl(f16));
+    // v0.4 generateMany: the multi-stream (column map) variants of the decode kernels
+    add('attn256PrologueWgsl', `${T} ms`, () => attn256PrologueWgsl(false, f16, true));
+    for (const U of [1, 2, 4, 8]) add('attn256DecodeWgsl', `${T} U${U} ms`, () => attn256DecodeWgsl(U, reduce, f16, true));
+    add('attn256MergeWgsl', `${T} ms`, () => attn256MergeWgsl(f16, true));
     const g256 = floorAttn256Geom(reduce);
     add('attn256PrefillWgsl', `${T} BQ${g256.BQ} BK${g256.BK}`, () => attn256PrefillWgsl(g256.BQ, reduce, f16, g256.BK));
     // Gated DeltaNet
     for (const guard of [false, true]) add('deltaPrepWgsl', `${T} guard${guard}`, () => deltaPrepWgsl(guard));
     for (const split of [false, true]) for (const guard of [false, true]) add('deltaRecWgsl', `${T} split${split} guard${guard}`, () => deltaRecWgsl(split, guard, reduce));
     add('deltaGnormWgsl', T, () => deltaGnormWgsl(f16));
+    add('deltaPrepWgsl', `${T} ms`, () => deltaPrepWgsl(false, true));
+    add('deltaRecWgsl', `${T} ms`, () => deltaRecWgsl(false, false, reduce, true));
     add('deltaChunkRecWgsl', T, () => deltaChunkRecWgsl(reduce));
     // pruning, MTP, LoRA
     add('attnImportanceWgsl', T, () => attnImportanceWgsl(f16));

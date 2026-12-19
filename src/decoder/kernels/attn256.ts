@@ -17,7 +17,11 @@ const UNPACK4_WGSL = 'fn unpack4(u: vec2<u32>) -> vec4<f32> { return vec4<f32>(u
 
 /** QK-norm (RMSNorm with weight), partial rotate-half RoPE on the first 64 dims, K/V stores. Grid (nq + 2 nkv, T), 256 threads.
  *  Bindings: 0 qkv, 1 qOut [T][nq][256], 2 gOut [T][nq][256], 3 kc (f16 or packed u32), 4 vc (f16 or packed u32), 5 rope [maxCtx][32] vec2 (cos, sin), 6 nw [q 256 | k 256], 7 params. */
-export function attn256PrologueWgsl(posBuf = false, f16 = true): string {
+export function attn256PrologueWgsl(posBuf = false, f16 = true, ms = false): string {
+  // ms (v0.4 generateMany): column t is one decode token of the stream in slot cmap[t] at position cmap[16 + t] (binding 8); the K / V caches hold
+  // one [nkv][maxCtx][256] block per slot. Same expressions as a T = 1 decode column (rope offset 0), so the rows and q equal a single stream step.
+  if (ms && posBuf) throw Error('attn256: the multi-stream prologue has no posIdx form');
+  const kvBase = ms ? 'cmap[t] * nkv + ' : '';
   // Wave 9A: the RoPE position is pos0 + t + params.p0 (p0 = rope offset, 0 unless a pruned prefill moved the rows), or with posBuf the
   // original position posIdx[params.p1 + t] of a compacted column. K and V always go to row pos0 + t.
   return /* wgsl */ `
@@ -30,13 +34,13 @@ ${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, nkv: u32, pos0: u32, maxCtx: u3
 @group(0) @binding(5) var<storage, read> rope: array<vec2<f32>>;
 @group(0) @binding(6) var<storage, read> nw: array<f32>;
 @group(0) @binding(7) var<uniform> params: P;
-${posBuf ? '@group(0) @binding(8) var<storage, read> posIdx: array<u32>;' : ''}
+${posBuf ? '@group(0) @binding(8) var<storage, read> posIdx: array<u32>;' : ''}${ms ? '@group(0) @binding(8) var<storage, read> cmap: array<u32>;' : ''}
 var<workgroup> red: array<f32, 256>;
 var<workgroup> vals: array<f32, 256>;
 @compute @workgroup_size(256)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) d: u32) {
   let slot = wid.x; let t = wid.y;
-  let pos = params.pos0 + t;
+  let pos = ${ms ? 'cmap[16u + t]' : 'params.pos0 + t'};
   let rp = ${posBuf ? 'posIdx[params.p1 + t]' : 'pos + params.p0'};
   let nq = params.nq; let nkv = params.nkv;
   let isQ = slot < nq;
@@ -73,9 +77,9 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   ${f16 ? `if (isQ) {
     qOut[(t * nq + slot) * 256u + d] = v;
   } else if (isK) {
-    kc[((slot - nq) * params.maxCtx + pos) * 256u + d] = f16(v);
+    kc[((${kvBase}slot - nq) * params.maxCtx + pos) * 256u + d] = f16(v);
   } else {
-    vc[((slot - nq - nkv) * params.maxCtx + pos) * 256u + d] = f16(v);
+    vc[((${kvBase}slot - nq - nkv) * params.maxCtx + pos) * 256u + d] = f16(v);
   }` : `if (isQ) {
     qOut[(t * nq + slot) * 256u + d] = v;
   } else {
@@ -84,8 +88,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     workgroupBarrier();
     if (d < 128u) {
       let pk = pack2x16float(vec2<f32>(vals[2u * d], vals[2u * d + 1u]));
-      if (isK) { kc[((slot - nq) * params.maxCtx + pos) * 128u + d] = pk; }
-      else { vc[((slot - nq - nkv) * params.maxCtx + pos) * 128u + d] = pk; }
+      if (isK) { kc[((${kvBase}slot - nq) * params.maxCtx + pos) * 128u + d] = pk; }
+      else { vc[((${kvBase}slot - nq - nkv) * params.maxCtx + pos) * 128u + d] = pk; }
     }
   }`}
 }
@@ -104,10 +108,13 @@ export function attn256RopeTable(maxCtx: number, theta = 10000000): Float32Array
 
 /** Flash-decoding partials for one query token. Grid (chunks, kvHeads), 32 lanes, a lane owns dims 8 lane .. 8 lane + 7.
  *  Bindings: 0 q (vec4<f32> [nq][256]), 1 kc (vec4<f16> or vec2<u32>), 2 vc, 3 part (vec4<f32>, 65 per (head, chunk)), 4 params. */
-export function attn256DecodeWgsl(U = 4, reduce: ReduceMode = 'subgroup', f16 = true): string {
+export function attn256DecodeWgsl(U = 4, reduce: ReduceMode = 'subgroup', f16 = true, ms = false): string {
+  // ms (v0.4 generateMany): grid (chunks of the longest stream, nkv, N); column t = wid.z reads the KV block of slot cmap[t] (binding 5) up to its own
+  // position cmap[16 + t], params.p0 is nkv. A chunk past that position returns (uniformly per workgroup); every other chunk runs the T = 1 code.
   const G = A256.G;
   const gs = Array.from({ length: G }, (_, i) => i), us = Array.from({ length: U }, (_, i) => i);
   const wgr = reduce === 'workgroup';
+  const qh = ms ? 't * params.nq + ' : '';
   const ld = (buf: string, idx: string) => (f16 ? `vec4<f32>(${buf}[${idx}])` : `unpack4(${buf}[${idx}])`);
   return /* wgsl */ `
 ${f16 ? 'enable f16;\n' : ''}${wgr ? '' : 'enable subgroups;\n'}struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
@@ -115,18 +122,18 @@ ${f16 ? 'enable f16;\n' : ''}${wgr ? '' : 'enable subgroups;\n'}struct P { nq: u
 @group(0) @binding(1) var<storage, read> kc: array<${f16 ? 'vec4<f16>' : 'vec2<u32>'}>;
 @group(0) @binding(2) var<storage, read> vc: array<${f16 ? 'vec4<f16>' : 'vec2<u32>'}>;
 @group(0) @binding(3) var<storage, read_write> part: array<vec4<f32>>;
-@group(0) @binding(4) var<uniform> params: P;
+@group(0) @binding(4) var<uniform> params: P;${ms ? '\n@group(0) @binding(5) var<storage, read> cmap: array<u32>;' : ''}
 ${wgr ? `var<workgroup> wred: array<f32, ${U * 32}>;` : ''}
 ${f16 ? '' : UNPACK4_WGSL}
 @compute @workgroup_size(32)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
-  let chunk = wid.x; let kvh = wid.y;
-  let nPos = params.pos0 + 1u;
-  let p0 = chunk * params.chunk;
+  let chunk = wid.x; let kvh = wid.y;${ms ? '\n  let t = wid.z;' : ''}
+  let nPos = ${ms ? 'cmap[16u + t] + 1u' : 'params.pos0 + 1u'};
+  let p0 = chunk * params.chunk;${ms ? '\n  if (p0 >= nPos) { return; }' : ''}
   let p1 = min(p0 + params.chunk, nPos);
-  ${gs.map(g => `let qa${g} = q[(kvh * ${G}u + ${g}u) * 64u + lane * 2u] * params.scale; let qb${g} = q[(kvh * ${G}u + ${g}u) * 64u + lane * 2u + 1u] * params.scale;
+  ${gs.map(g => `let qa${g} = q[(${qh}kvh * ${G}u + ${g}u) * 64u + lane * 2u] * params.scale; let qb${g} = q[(${qh}kvh * ${G}u + ${g}u) * 64u + lane * 2u + 1u] * params.scale;
   var m${g} = -3.0e38; var l${g} = 0.0; var a${g} = vec4<f32>(0.0); var b${g} = vec4<f32>(0.0);`).join('\n  ')}
-  let base = kvh * params.maxCtx;
+  let base = ${ms ? '(cmap[t] * params.p0 + kvh) * params.maxCtx' : 'kvh * params.maxCtx'};
   var p = p0;
   for (; p + ${U}u <= p1; p = p + ${U}u) {
     ${us.map(u => `let ka${u} = ${ld('kc', `(base + p + ${u}u) * 64u + lane * 2u`)}; let kb${u} = ${ld('kc', `(base + p + ${u}u) * 64u + lane * 2u + 1u`)};
@@ -157,7 +164,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     }`).join('\n    ')}
   }
   ${gs.map(g => `{
-    let rec = ((kvh * ${G}u + ${g}u) * params.maxChunks + chunk) * 65u;
+    let rec = ((${qh}kvh * ${G}u + ${g}u) * params.maxChunks + chunk) * 65u;
     part[rec + lane * 2u] = a${g}; part[rec + lane * 2u + 1u] = b${g};
     if (lane == 0u) { part[rec + 64u] = vec4<f32>(m${g}, l${g}, 0.0, 0.0); }
   }`).join('\n  ')}
@@ -166,19 +173,21 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
 }
 
 /** Fold the chunk partials and apply the output gate. Grid (nq, 1), 32 lanes. Bindings: 0 part, 1 gate (vec4<f32> [nq][256]), 2 out (vec4<f16> or vec4<f32> [nq][256]), 3 params. */
-export function attn256MergeWgsl(f16 = true): string {
+export function attn256MergeWgsl(f16 = true, ms = false): string {
+  // ms (v0.4 generateMany): grid (nq, N); column t = wid.y folds its own chunks (position cmap[16 + t], binding 4) and writes its own rows.
+  const hq = ms ? '(t * params.nq + h)' : 'h';
   return /* wgsl */ `
 ${f16 ? 'enable f16;\n' : ''}struct P { nq: u32, maxCtx: u32, pos0: u32, chunk: u32, maxChunks: u32, scale: f32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<storage, read> part: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read> gate: array<vec4<f32>>;
 @group(0) @binding(2) var<storage, read_write> outv: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;
-@group(0) @binding(3) var<uniform> params: P;
+@group(0) @binding(3) var<uniform> params: P;${ms ? '\n@group(0) @binding(4) var<storage, read> cmap: array<u32>;' : ''}
 @compute @workgroup_size(32)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lane: u32) {
-  let h = wid.x;
-  let nPos = params.pos0 + 1u;
+  let h = wid.x;${ms ? '\n  let t = wid.y;' : ''}
+  let nPos = ${ms ? 'cmap[16u + t] + 1u' : 'params.pos0 + 1u'};
   let n = (nPos + params.chunk - 1u) / params.chunk;
-  let rec0 = h * params.maxChunks;
+  let rec0 = ${hq} * params.maxChunks;
   var M = -3.0e38;
   for (var i = 0u; i < n; i = i + 1u) { M = max(M, part[(rec0 + i) * 65u + 64u].x); }
   var L = 0.0; var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
@@ -189,11 +198,11 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     a = a + part[(rec0 + i) * 65u + lane * 2u] * w;
     b = b + part[(rec0 + i) * 65u + lane * 2u + 1u] * w;
   }
-  let ga = gate[h * 64u + lane * 2u]; let gb = gate[h * 64u + lane * 2u + 1u];
+  let ga = gate[${hq} * 64u + lane * 2u]; let gb = gate[${hq} * 64u + lane * 2u + 1u];
   let oa = a / L / (vec4<f32>(1.0) + exp(-ga));
   let ob = b / L / (vec4<f32>(1.0) + exp(-gb));
-  outv[h * 64u + lane * 2u] = ${f16 ? 'vec4<f16>(oa)' : 'oa'};
-  outv[h * 64u + lane * 2u + 1u] = ${f16 ? 'vec4<f16>(ob)' : 'ob'};
+  outv[${hq} * 64u + lane * 2u] = ${f16 ? 'vec4<f16>(oa)' : 'oa'};
+  outv[${hq} * 64u + lane * 2u + 1u] = ${f16 ? 'vec4<f16>(ob)' : 'ob'};
 }
 `;
 }
