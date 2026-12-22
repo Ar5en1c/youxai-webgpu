@@ -22,11 +22,24 @@ export function attnPrefillStorageBytes(D: number, G: number, BQ: number, BK = 3
   return reduce === 'workgroup' ? k + ((BQ * G) / 4) * 128 * 4 : k;
 }
 
-export function attnPrefillWgsl(D: number, G: number, BQ: number, BK: number, _qGlobal = true, _vGlobal = true, reduce: ReduceMode = 'subgroup', q8g = 0, f16 = true): string {
+/**
+ * Which keys a query row may read, for models whose layers are not plain causal (LFM3). 'causal' (the default) is the text of every other model.
+ *   window  causal and at most params.p6 positions back, itself included; keys no row of the block can read are skipped
+ *   both    every key of the pass, before and after the query (pos0 + T keys)
+ */
+export type AttnPrefillMask = 'causal' | 'window' | 'both';
+const maskText = (m: AttnPrefillMask) => ({
+  nKeys: m === 'both' ? 'params.pos0 + params.T' : 'params.pos0 + lastTok + 1u',
+  kb0: m === 'window' ? 'select(0u, (params.pos0 + tok0 + 1u - params.p6) / 32u * 32u, params.pos0 + tok0 + 1u > params.p6)' : '0u',
+  sees: (r: number) => (m === 'both' ? 'key < nKeys' : m === 'window' ? `key <= lim${r} && key + params.p6 > lim${r}` : `key <= lim${r}`),
+});
+
+export function attnPrefillWgsl(D: number, G: number, BQ: number, BK: number, _qGlobal = true, _vGlobal = true, reduce: ReduceMode = 'subgroup', q8g = 0, f16 = true, mask: AttnPrefillMask = 'causal'): string {
+  const mt = maskText(mask);
   if ((D !== 128 && D !== 64) || BK !== 32) throw Error('attnPrefill: D 64 or 128, BK 32');
   const ROWS = BQ * G;
   if (ROWS % 4) throw Error('attnPrefill: BQ * G must be a multiple of 4');
-  if (reduce === 'workgroup') return attnPrefillWgWgsl(D, G, BQ, BK, q8g, f16);
+  if (reduce === 'workgroup') return attnPrefillWgWgsl(D, G, BQ, BK, q8g, f16, mask);
   if (!f16) throw Error('attnPrefill: the f32 tier (no shader-f16) uses the workgroup reduction');
   const RPS = ROWS / 4, D4 = D / 4, DV = D / 32;
   const F = DV === 4 ? 'vec4<f32>' : 'vec2<f32>';
@@ -52,11 +65,11 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let lane = t & 31u; let sg = t >> 5u;
   ${rs.map(r => `let qb${r} = (min(tok0 + (sg * ${RPS}u + ${r}u) / ${G}u, params.T - 1u) * params.nq + kvh * ${G}u + (sg * ${RPS}u + ${r}u) % ${G}u) * ${D4}u;`).join('\n  ')}
   let lastTok = min(tok0 + ${BQ}u, params.T) - 1u;
-  let nKeys = params.pos0 + lastTok + 1u;
+  let nKeys = ${mt.nKeys};
   ${rs.map(r => `var m${r} = -3.0e38; var l${r} = 0.0; var a${r} = ${F}(0.0);
   let lim${r} = params.pos0 + tok0 + (sg * ${RPS}u + ${r}u) / ${G}u;`).join('\n  ')}
   let base = kvh * params.maxCtx;
-  for (var kb = 0u; kb < nKeys; kb = kb + ${BK}u) {
+  for (var kb = ${mt.kb0}; kb < nKeys; kb = kb + ${BK}u) {
     workgroupBarrier();
     for (var i = t; i < ${BK * D4}u; i = i + 128u) {
       let kk = kb + i / ${D4}u;
@@ -72,7 +85,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
     }
     let key = kb + lane;
     ${rs.map(r => `{
-      let sv = select(-3.0e38, s${r} * params.scale, key <= lim${r});
+      let sv = select(-3.0e38, s${r} * params.scale, ${mt.sees(r)});
       let mx = max(m${r}, subgroupMax(sv));
       let cr = exp(m${r} - mx);
       s${r} = exp(sv - mx);
@@ -93,7 +106,8 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
 `;
 }
 
-function attnPrefillWgWgsl(D: number, G: number, BQ: number, BK: number, q8g = 0, f16 = true): string {
+function attnPrefillWgWgsl(D: number, G: number, BQ: number, BK: number, q8g = 0, f16 = true, mask: AttnPrefillMask = 'causal'): string {
+  const mt = maskText(mask);
   if (!f16 && q8g) throw Error('attnPrefill: kvQuant q8_0 needs shader-f16 (not available on portable-wg-f32)');
   const ROWS = BQ * G;
   const RPS = ROWS / 4, D4 = D / 4, DV = D / 32;
@@ -123,11 +137,11 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
   let lane = t & 31u; let sg = t >> 5u;
   ${rs.map(r => `let qb${r} = (min(tok0 + (sg * ${RPS}u + ${r}u) / ${G}u, params.T - 1u) * params.nq + kvh * ${G}u + (sg * ${RPS}u + ${r}u) % ${G}u) * ${D4}u;`).join('\n  ')}
   let lastTok = min(tok0 + ${BQ}u, params.T) - 1u;
-  let nKeys = params.pos0 + lastTok + 1u;
+  let nKeys = ${mt.nKeys};
   ${rs.map(r => `var m${r} = -3.0e38; var l${r} = 0.0; var a${r} = ${F}(0.0);
   let lim${r} = params.pos0 + tok0 + (sg * ${RPS}u + ${r}u) / ${G}u;`).join('\n  ')}
   let base = kvh * params.maxCtx;
-  for (var kb = 0u; kb < nKeys; kb = kb + ${BK}u) {
+  for (var kb = ${mt.kb0}; kb < nKeys; kb = kb + ${BK}u) {
     workgroupBarrier();
     for (var i = t; i < ${BK * D4}u; i = i + 128u) {
       let kk = kb + i / ${D4}u;
@@ -142,7 +156,7 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
       ${rs.map(r => `s${r} = s${r} + dot(q[qb${r} + i], kv);`).join('\n      ')}
     }
     let key = kb + lane;
-    ${rs.map(r => `let sv${r} = select(-3.0e38, s${r} * params.scale, key <= lim${r});`).join('\n    ')}
+    ${rs.map(r => `let sv${r} = select(-3.0e38, s${r} * params.scale, ${mt.sees(r)});`).join('\n    ')}
 ${tree('max', rs.map(r => `sv${r}`), rs.map(r => `bm${r}`))}
     ${rs.map(r => `let mx${r} = max(m${r}, bm${r});
     let cr${r} = exp(m${r} - mx${r});

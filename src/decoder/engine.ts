@@ -926,7 +926,8 @@ export class Qwen3Engine {
   }
 
   /** Adapter, device and tier routing shared by load() and loadGguf(). Destroys the device itself when a later step here fails. */
-  private static async openDevice(opts: EngineOptions): Promise<{ device: GPUDevice; adapter: GPUAdapter; opts: EngineOptions; hasF16: boolean; reduce: ReduceMode; reduceWhy: string; precisionWhy: string }> {
+  /** @internal */
+  static async openDevice(opts: EngineOptions): Promise<{ device: GPUDevice; adapter: GPUAdapter; opts: EngineOptions; hasF16: boolean; reduce: ReduceMode; reduceWhy: string; precisionWhy: string }> {
     resolveGemmOptions(opts); // throws on a bad prefillPrecision before any GPU work
     resolveKvQuant(opts.kvQuant); // and on a bad kvQuant
     if (opts.kvQuantGroup !== undefined) resolveKvQuantGroup(opts.kvQuantGroup, 128);

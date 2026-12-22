@@ -41,7 +41,7 @@ function bytesToUnicode(): string[] {
 /** GPT-2's split, used by ByteLevel when its use_regex is on. */
 const GPT2_SPLIT = "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+";
 
-export type ChatStyle = { kind: 'qwen3' } | { kind: 'qwen35' } | { kind: 'chatml'; defaultSystem: string | null } | { kind: 'llama3'; knowledge: string | null } | { kind: 'phi' } | { kind: 'smollm3'; knowledge: string };
+export type ChatStyle = { kind: 'qwen3' } | { kind: 'qwen35' } | { kind: 'chatml'; defaultSystem: string | null } | { kind: 'llama3'; knowledge: string | null } | { kind: 'phi' } | { kind: 'smollm3'; knowledge: string } | { kind: 'lfm3' };
 
 /** The date Llama 3.x templates print when no strftime_now is given (the dumps pass it explicitly). */
 export const LLAMA_DATE = '26 Jul 2024';
@@ -54,6 +54,8 @@ export function chatStyleOf(template: string | undefined): ChatStyle {
     const m = /Knowledge Cutoff Date: ([^\\"\n]*)/.exec(t);
     return { kind: 'smollm3', knowledge: m ? m[1] : '' };
   }
+  // LFM3: BOS, plain ChatML turns, and an empty <think></think> on one line in front of every reply when thinking is off.
+  if (t.includes('<|im_start|>') && t.includes('bos_token') && t.includes('<think></think>')) return { kind: 'lfm3' };
   // Qwen3.5 renders every message through render_content(...)|trim and prefills an empty think block when thinking is off.
   if (t.includes('<|im_start|>') && t.includes('enable_thinking') && t.includes('render_content')) return { kind: 'qwen35' };
   if (t.includes('<|im_start|>') && t.includes('enable_thinking')) return { kind: 'qwen3' };
@@ -308,6 +310,14 @@ export class BpeTokenizer {
         s += i > lastQuery ? `<|im_start|>assistant\n<think>\n${reasoning}\n</think>\n\n${content}<|im_end|>\n` : `<|im_start|>assistant\n${content}<|im_end|>\n`;
       });
       return s + '<|im_start|>assistant\n<think>\n\n</think>\n\n';
+    }
+    if (st.kind === 'lfm3') {
+      let s = '<|startoftext|>';
+      messages.forEach((m, i) => {
+        if (m.role === 'system' && i === 0 && !m.content) return;
+        s += `<|im_start|>${m.role}\n${m.role === 'assistant' ? '<think></think>' + (m.content.includes('</think>') ? m.content.split('</think>').pop()!.trim() : m.content) : m.content}<|im_end|>\n`;
+      });
+      return s + '<|im_start|>assistant\n<think></think>';
     }
     if (st.kind === 'phi') return messages.map(m => `<|${m.role}|>${m.content}<|end|>`).join('') + '<|assistant|>';
     if (st.kind === 'llama3') {

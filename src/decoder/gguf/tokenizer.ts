@@ -17,12 +17,12 @@ export function preTokenizerFor(pre: string): { type: string; pretokenizers?: un
   const split = (re: string) => ({ type: 'Sequence', pretokenizers: [{ type: 'Split', pattern: { Regex: re }, behavior: 'Isolated' }, byte] });
   switch (pre) {
     case 'qwen2': case 'qwen35': case 'deepseek-r1-qwen': return split(QWEN2);
-    case 'llama-bpe': case 'llama3': return split(LLAMA3);
+    case 'llama-bpe': case 'llama3': case 'lfm2': return split(LLAMA3); // lfm2 is LFM2 and LFM3: llama.cpp maps it to the Llama 3 split
     case 'gpt-4o': case 'smaug-bpe': return split(GPT4O);
     // SmolLM2: individual digits, then the GPT-2 split (the model's tokenizer.json: Digits + ByteLevel use_regex).
     case 'smollm': return { type: 'Sequence', pretokenizers: [{ type: 'Digits', individual_digits: true }, { type: 'ByteLevel', add_prefix_space: false, use_regex: true }] };
     case 'gpt-2': case 'default': case '': return { type: 'ByteLevel', add_prefix_space: false, use_regex: true };
-    default: throw Error(`gguf tokenizer: pre-tokenizer '${pre}' is not supported (qwen2, qwen35, llama-bpe, gpt-4o, smollm, gpt-2)`);
+    default: throw Error(`gguf tokenizer: pre-tokenizer '${pre}' is not supported (qwen2, qwen35, llama-bpe, lfm2, gpt-4o, smollm, gpt-2)`);
   }
 }
 
