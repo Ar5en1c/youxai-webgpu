@@ -48,6 +48,7 @@ const AJV_FREE = new Set([
   'opfs-prefix',
   'generatemany-gguf',
   'v040-wave2',
+  'lfm3',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

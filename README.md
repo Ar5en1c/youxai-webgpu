@@ -444,6 +444,32 @@ for await (const chunk of engine.generate([{ role: 'user', content: 'Say hello.'
 
 `source` can be a URL (HTTP Range), an `ArrayBuffer`, or a `Blob` / `File`. Supported: dense `llama` (Llama 3.x, SmolLM2), `qwen3` (including YaRN rope scaling), `qwen2` (with attention bias), `phi3` and `smollm3` with byte-level BPE vocabularies, and the hybrid `qwen35`; Q1_0, Q4_0, Q5_0, Q8_0, Q4_K, Q5_K, Q6_K, IQ4_XS, F16 and F32 weights, plus Q2_0, PQ2_0, PTQ1_0, TQ1_0, TQ2_0, Q2_K, Q3_K (experimental), Q4_1, Q5_1 and IQ4_NL. All three kernel tiers run it. Prefill runs a tiled GEMM in 256 token chunks. Measured numbers and limits are in `UNIVERSAL_GGUF_ENGINE_RECEIPT.md`.
 
+### LFM3 and the d1 decision model
+
+`Lfm3Engine` loads Liquid AI's LFM3 2B GGUF files as they are. It covers the text side of LFM3-Omni and the d1 decision model. There's no audio or image input yet.
+
+```ts
+import { Lfm3Engine } from 'youxai-webgpu';
+
+const chat = await Lfm3Engine.loadGguf(omniUrl, { maxContext: 4096 });
+for await (const t of chat.generateIds(chat.tok.encodePrompt([{ role: 'user', content: 'Name three rivers in Peru.' }]))) console.log(t.text);
+
+const d1 = await Lfm3Engine.loadGguf(d1Url);
+const { choice, probabilities } = await d1.decide({
+  state: { page: 'Checkout', 'the person said': 'pay with my card' },
+  instructions: 'Which control does the person want to use first?',
+  options: [{ key: 'e4', description: 'button "Pay with card"' }, { key: 'e5', description: 'link "Back to cart"' }],
+});
+```
+
+d1 never writes text. It reads the question and the options once, then returns one option and a probability for each.
+
+I checked both Q4_K_M files on an Apple M1 in Chrome 159 against llama.cpp b13598 on the same Mac. LFM3-Omni writes 44 tokens a second, where llama.cpp with Metal does 48. It reads a 537 token prompt in 1.29 s, about 416 tokens a second. llama.cpp is still well ahead there with 563 on a 512 token prompt. On both test prompts the first 48 greedy tokens match llama.cpp's, on all three tiers.
+
+For d1 I used 48 browser commands. It picked the same option as llama.cpp on 47 of them, and the odd one was a near tie (0.347 against 0.350). Both were right on 34 of the 48. The median answer took 1.14 s here and 0.84 s in llama.cpp.
+
+I've only run the 2B Q4_K_M files, and only on that M1. Receipts: [`lfm3_2b_q4km_m1_receipt.json`](research/receipts/lfm3_2b_q4km_m1_receipt.json) and [`gguf_blocked_gemm_sweep_m1.json`](research/receipts/gguf_blocked_gemm_sweep_m1.json).
+
 ## Gemma 4 E2B notes
 
 The Gemma 4 E2B and E4B speeds in the multi-model matrix above come from the Nov 15 to 18 sweep on a pre-release branch, and LiteRT-LM leads first token on both on the RTX 5070. Older Gemma figures from before that sweep are withdrawn. To measure this build on your own hardware, open the [bench page](https://ar5en1c.github.io/youxai-webgpu/legacy-bench/) and choose **Profile this device**, then **Run benchmark**, and use **Copy result JSON** to save the build, GPU details, generated text and timings. It profiles your GPU first, with no download, and only fetches weights if you ask it to.

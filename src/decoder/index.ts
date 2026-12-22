@@ -85,8 +85,14 @@ export { loadGgufModel, loadGgufMtpSideLoad, checkMtpSideLoadFile, checkMtpSideL
 export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
 export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlQ2GemvWgsl, ggmlQ2McWgsl, q2McGeom, q2McEligible, Q2_MC_KL, GGML_GEMV_MAX_C, Q2_FAST, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant, type Q2FastVariant, type Q2McGeom } from './gguf/wgsl';
 export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, ggmlGemmShort, GGML_GEMM_SHORT_T, type GgmlGemmOpts } from './gguf/gemm';
+export { ggmlBlkWgsl, ggmlBlkName, ggmlBlkGrid, ggmlBlkPlan, GGML_BLK_FULL, GGML_BLK_SHORT, ggmlBlkTile, ggmlBlkSharedBytes, type GgmlBlkOpts, type GgmlBlkGeom } from './gguf/gemmBlk';
 export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
 export { readHadamardMeta, hadamardWgsl, hadamardParams, hadamardGrid, hadamardName, hadamardStages, HADAMARD_MAX_BLOCK, HADAMARD_STAGE_BLOCK, hadamardForwardRef, hadamardInverseRef, whtBlocksInPlace, signOffset, gdnPermSource, type HadamardMeta, type GdnPerm } from './gguf/hadamard';
+
+// Liquid LFM3 (src/decoder/lfm3): LFM3-Omni's text trunk and the d1 decision model, from their GGUFs.
+export { Lfm3Engine, type Lfm3Options, type Lfm3Checkpoint } from './lfm3/engine';
+export { readLfm3Config, type Lfm3Config } from './lfm3/config';
+export { decisionPrompt, decisionAnswer, type Lfm3Question, type Lfm3Answer } from './lfm3/decision';
 
 /** Load a standard `.gguf` (URL, ArrayBuffer, Blob / File) directly: no export step, no WASM. Defaults match `loadDecoder` (drafting off); GGUF prefill runs the tiled GGML GEMM in 256 token chunks. */
 export function loadGguf(source: GgufSource, opts: EngineOptions & GgufLoadOptions = {}): Promise<Qwen3Engine> {

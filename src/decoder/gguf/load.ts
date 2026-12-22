@@ -54,7 +54,7 @@ export interface GgufTensorReader {
   readF32(name: string): Promise<Float32Array>;
 }
 
-function tensorReader(src: ByteSource, file: GgufFile): GgufTensorReader {
+export function tensorReader(src: ByteSource, file: GgufFile): GgufTensorReader {
   const readRaw = async (t: GgufTensorInfo): Promise<Uint8Array> => {
     if (t.byteLength < 0) throw Error(`gguf: tensor ${t.name} has an unknown type ${t.type}`);
     const out = new Uint8Array(t.byteLength);
