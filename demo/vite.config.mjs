@@ -18,5 +18,15 @@ export default defineConfig({
   base: process.env.DEMO_BASE ?? './',
   define: { __BUILD__: JSON.stringify(process.env.GITHUB_SHA ?? 'dev') },
   plugins: [facts()],
-  build: { target: 'es2022', outDir: process.env.DEMO_OUT ?? fileURLToPath(new URL('../dist-demo', import.meta.url)), emptyOutDir: true },
+  build: {
+    target: 'es2022',
+    outDir: process.env.DEMO_OUT ?? fileURLToPath(new URL('../dist-demo', import.meta.url)),
+    emptyOutDir: true,
+    rollupOptions: {
+      input: {
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
+        speedtest: fileURLToPath(new URL('./speedtest.html', import.meta.url)),
+      },
+    },
+  },
 });

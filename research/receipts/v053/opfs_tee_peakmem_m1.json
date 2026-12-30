@@ -1,0 +1,1768 @@
+{
+  "script": "scripts/bench-opfs-tee-peakmem.mjs",
+  "entrySha256": "4f229f8de4143b37ffe08275dda0728fc1d8d363bc9211fd5feaf58b8a9bc4b3",
+  "testedAt": "2026-12-27T02:29:07.805Z",
+  "rounds": 2,
+  "q4bUnthrottled": {
+    "none": [
+      {
+        "loadMs": 7631,
+        "coldFirstTokMs": 359.8,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "none"
+        },
+        "peakRendererMiB": 591.4,
+        "netBytes": 4415260352,
+        "netReqs": 135,
+        "errors": [],
+        "exact": true
+      },
+      {
+        "loadMs": 16615.6,
+        "coldFirstTokMs": 603.7,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "none"
+        },
+        "peakRendererMiB": 560.1,
+        "netBytes": 4454444736,
+        "netReqs": 140,
+        "errors": [],
+        "exact": true
+      }
+    ],
+    "tee": [
+      {
+        "loadMs": 11644.4,
+        "coldFirstTokMs": 1050.4,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "miss-cached"
+        },
+        "peakRendererMiB": 597.9,
+        "netBytes": 4484575552,
+        "netReqs": 137,
+        "errors": [],
+        "exact": true
+      },
+      {
+        "loadMs": 12101.3,
+        "coldFirstTokMs": 1004.9,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "miss-cached"
+        },
+        "peakRendererMiB": 576.6,
+        "netBytes": 4280174912,
+        "netReqs": 132,
+        "errors": [],
+        "exact": true
+      }
+    ],
+    "hit": [
+      {
+        "loadMs": 1341.7,
+        "coldFirstTokMs": 335.3,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "hit"
+        },
+        "peakRendererMiB": 515.1,
+        "netBytes": 0,
+        "netReqs": 0,
+        "errors": [],
+        "exact": true
+      },
+      {
+        "loadMs": 1290.6,
+        "coldFirstTokMs": 314.9,
+        "nt": 32,
+        "tokens": [
+          {
+            "token": 1628,
+            "text": "function"
+          },
+          {
+            "token": 10562,
+            "text": "function merge"
+          },
+          {
+            "token": 1037,
+            "text": "function mergeInt"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals"
+          },
+          {
+            "token": 1494,
+            "text": "function mergeIntervals(int"
+          },
+          {
+            "token": 40798,
+            "text": "function mergeIntervals(intervals"
+          },
+          {
+            "token": 25,
+            "text": "function mergeIntervals(intervals:"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]"
+          },
+          {
+            "token": 1590,
+            "text": "function mergeIntervals(intervals: [number, number][]):"
+          },
+          {
+            "token": 498,
+            "text": "function mergeIntervals(intervals: [number, number][]): ["
+          },
+          {
+            "token": 3946,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number"
+          },
+          {
+            "token": 11,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+          },
+          {
+            "token": 1324,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+          },
+          {
+            "token": 44202,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+          },
+          {
+            "token": 313,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+          },
+          {
+            "token": 434,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+          },
+          {
+            "token": 15495,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+          },
+          {
+            "token": 539,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+          },
+          {
+            "token": 1151,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+          },
+          {
+            "token": 854,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+          },
+          {
+            "token": 198,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+          },
+          {
+            "token": 220,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+          },
+          {
+            "token": 26126,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+          },
+          {
+            "token": 10299,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+          },
+          {
+            "token": 1148,
+            "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+          }
+        ],
+        "text": "",
+        "info": {
+          "tier": "fast-sg32-f16",
+          "modelCache": "hit"
+        },
+        "peakRendererMiB": 479.5,
+        "netBytes": 0,
+        "netReqs": 0,
+        "errors": [],
+        "exact": true
+      }
+    ]
+  },
+  "q4bThrottled300": {
+    "none": {
+      "loadMs": 28336.1,
+      "coldFirstTokMs": 385.7,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1628,
+          "text": "function"
+        },
+        {
+          "token": 10562,
+          "text": "function merge"
+        },
+        {
+          "token": 1037,
+          "text": "function mergeInt"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals"
+        },
+        {
+          "token": 1494,
+          "text": "function mergeIntervals(int"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals(intervals"
+        },
+        {
+          "token": 25,
+          "text": "function mergeIntervals(intervals:"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]"
+        },
+        {
+          "token": 1590,
+          "text": "function mergeIntervals(intervals: [number, number][]):"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: [number, number][]): ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+        },
+        {
+          "token": 313,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+        },
+        {
+          "token": 434,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+        },
+        {
+          "token": 15495,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+        },
+        {
+          "token": 539,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+        },
+        {
+          "token": 1151,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+        },
+        {
+          "token": 854,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+        },
+        {
+          "token": 10299,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+        },
+        {
+          "token": 1148,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "none"
+      },
+      "peakRendererMiB": 562.8,
+      "netBytes": 2929125376,
+      "netReqs": 131,
+      "errors": [],
+      "exact": true
+    },
+    "tee": {
+      "loadMs": 28367.7,
+      "coldFirstTokMs": 1170.2,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1628,
+          "text": "function"
+        },
+        {
+          "token": 10562,
+          "text": "function merge"
+        },
+        {
+          "token": 1037,
+          "text": "function mergeInt"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals"
+        },
+        {
+          "token": 1494,
+          "text": "function mergeIntervals(int"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals(intervals"
+        },
+        {
+          "token": 25,
+          "text": "function mergeIntervals(intervals:"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]"
+        },
+        {
+          "token": 1590,
+          "text": "function mergeIntervals(intervals: [number, number][]):"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: [number, number][]): ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+        },
+        {
+          "token": 313,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+        },
+        {
+          "token": 434,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+        },
+        {
+          "token": 15495,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+        },
+        {
+          "token": 539,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+        },
+        {
+          "token": 1151,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+        },
+        {
+          "token": 854,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+        },
+        {
+          "token": 10299,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+        },
+        {
+          "token": 1148,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "miss-cached"
+      },
+      "peakRendererMiB": 562.6,
+      "netBytes": 2938259776,
+      "netReqs": 131,
+      "errors": [],
+      "exact": true
+    },
+    "hit": {
+      "loadMs": 1286,
+      "coldFirstTokMs": 369.4,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1628,
+          "text": "function"
+        },
+        {
+          "token": 10562,
+          "text": "function merge"
+        },
+        {
+          "token": 1037,
+          "text": "function mergeInt"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals"
+        },
+        {
+          "token": 1494,
+          "text": "function mergeIntervals(int"
+        },
+        {
+          "token": 40798,
+          "text": "function mergeIntervals(intervals"
+        },
+        {
+          "token": 25,
+          "text": "function mergeIntervals(intervals:"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]"
+        },
+        {
+          "token": 1590,
+          "text": "function mergeIntervals(intervals: [number, number][]):"
+        },
+        {
+          "token": 498,
+          "text": "function mergeIntervals(intervals: [number, number][]): ["
+        },
+        {
+          "token": 3946,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number"
+        },
+        {
+          "token": 11,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number,"
+        },
+        {
+          "token": 1324,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number"
+        },
+        {
+          "token": 44202,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][]"
+        },
+        {
+          "token": 313,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n "
+        },
+        {
+          "token": 434,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  //"
+        },
+        {
+          "token": 15495,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort"
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals"
+        },
+        {
+          "token": 539,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by"
+        },
+        {
+          "token": 1151,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start"
+        },
+        {
+          "token": 854,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time"
+        },
+        {
+          "token": 198,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n"
+        },
+        {
+          "token": 220,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n "
+        },
+        {
+          "token": 26126,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals"
+        },
+        {
+          "token": 10299,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort"
+        },
+        {
+          "token": 1148,
+          "text": "function mergeIntervals(intervals: [number, number][]): [number, number][] {\n  // Sort intervals by start time\n  intervals.sort(("
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "hit"
+      },
+      "peakRendererMiB": 523.7,
+      "netBytes": 0,
+      "netReqs": 0,
+      "errors": [],
+      "exact": true
+    }
+  },
+  "smolUnthrottled": {
+    "none": {
+      "loadMs": 926,
+      "coldFirstTokMs": 94,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1559,
+          "text": "//"
+        },
+        {
+          "token": 12066,
+          "text": "// Example"
+        },
+        {
+          "token": 6486,
+          "text": "// Example usage"
+        },
+        {
+          "token": 42,
+          "text": "// Example usage:"
+        },
+        {
+          "token": 198,
+          "text": "// Example usage:\n"
+        },
+        {
+          "token": 4794,
+          "text": "// Example usage:\nconst"
+        },
+        {
+          "token": 12752,
+          "text": "// Example usage:\nconst intervals"
+        },
+        {
+          "token": 446,
+          "text": "// Example usage:\nconst intervals ="
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = ["
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  ["
+        },
+        {
+          "token": 33,
+          "text": "// Example usage:\nconst intervals = [\n  [1"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, "
+        },
+        {
+          "token": 35,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  ["
+        },
+        {
+          "token": 34,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, "
+        },
+        {
+          "token": 36,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  ["
+        },
+        {
+          "token": 37,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, "
+        },
+        {
+          "token": 39,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n  ["
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "none"
+      },
+      "peakRendererMiB": 401.3,
+      "netBytes": 361830752,
+      "netReqs": 13,
+      "errors": []
+    },
+    "tee": {
+      "loadMs": 728.5,
+      "coldFirstTokMs": 65.6,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1559,
+          "text": "//"
+        },
+        {
+          "token": 12066,
+          "text": "// Example"
+        },
+        {
+          "token": 6486,
+          "text": "// Example usage"
+        },
+        {
+          "token": 42,
+          "text": "// Example usage:"
+        },
+        {
+          "token": 198,
+          "text": "// Example usage:\n"
+        },
+        {
+          "token": 4794,
+          "text": "// Example usage:\nconst"
+        },
+        {
+          "token": 12752,
+          "text": "// Example usage:\nconst intervals"
+        },
+        {
+          "token": 446,
+          "text": "// Example usage:\nconst intervals ="
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = ["
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  ["
+        },
+        {
+          "token": 33,
+          "text": "// Example usage:\nconst intervals = [\n  [1"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, "
+        },
+        {
+          "token": 35,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  ["
+        },
+        {
+          "token": 34,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, "
+        },
+        {
+          "token": 36,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  ["
+        },
+        {
+          "token": 37,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, "
+        },
+        {
+          "token": 39,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n  ["
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "miss-cached"
+      },
+      "peakRendererMiB": 468.2,
+      "netBytes": 357016224,
+      "netReqs": 12,
+      "errors": [],
+      "exact": true
+    },
+    "hit": {
+      "loadMs": 213,
+      "coldFirstTokMs": 65.9,
+      "nt": 32,
+      "tokens": [
+        {
+          "token": 1559,
+          "text": "//"
+        },
+        {
+          "token": 12066,
+          "text": "// Example"
+        },
+        {
+          "token": 6486,
+          "text": "// Example usage"
+        },
+        {
+          "token": 42,
+          "text": "// Example usage:"
+        },
+        {
+          "token": 198,
+          "text": "// Example usage:\n"
+        },
+        {
+          "token": 4794,
+          "text": "// Example usage:\nconst"
+        },
+        {
+          "token": 12752,
+          "text": "// Example usage:\nconst intervals"
+        },
+        {
+          "token": 446,
+          "text": "// Example usage:\nconst intervals ="
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = ["
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  ["
+        },
+        {
+          "token": 33,
+          "text": "// Example usage:\nconst intervals = [\n  [1"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, "
+        },
+        {
+          "token": 35,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  ["
+        },
+        {
+          "token": 34,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, "
+        },
+        {
+          "token": 36,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  ["
+        },
+        {
+          "token": 37,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5"
+        },
+        {
+          "token": 28,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5,"
+        },
+        {
+          "token": 216,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, "
+        },
+        {
+          "token": 39,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7"
+        },
+        {
+          "token": 1750,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],"
+        },
+        {
+          "token": 3805,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n "
+        },
+        {
+          "token": 933,
+          "text": "// Example usage:\nconst intervals = [\n  [1, 3],\n  [2, 4],\n  [5, 7],\n  ["
+        }
+      ],
+      "text": "",
+      "info": {
+        "tier": "fast-sg32-f16",
+        "modelCache": "hit"
+      },
+      "peakRendererMiB": 326.5,
+      "netBytes": 0,
+      "netReqs": 0,
+      "errors": [],
+      "exact": true
+    }
+  },
+  "summary": {
+    "q4bFastMedLoadNoneMs": 12123.3,
+    "q4bFastMedLoadTeeMs": 11872.8,
+    "q4bFastMedLoadHitMs": 1316.2,
+    "q4bFastMedPeakNoneMiB": 575.8,
+    "q4bFastMedPeakTeeMiB": 587.3,
+    "q4bFastPeakDeltaMiB": 11.5,
+    "q4bT300PeakDeltaMiB": -0.2,
+    "q4bT300LoadDeltaMs": 31.6,
+    "allExact": true
+  }
+}

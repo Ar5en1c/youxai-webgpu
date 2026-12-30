@@ -163,24 +163,30 @@ export function gemmParams(rows: number, K: number, T: number): ArrayBuffer {
 }
 
 /** Cast T rows of K f32 to f16 (default) or f32, optionally through RMSNorm with weight nw. One workgroup per row. */
-export function CAST_F16_WGSL(norm: boolean, f16 = true): string {
+export function CAST_F16_WGSL(norm: boolean, f16 = true, sg = false): string {
+  const useSg = norm && sg;
   return /* wgsl */ `
-${f16 ? 'enable f16;\n' : ''}struct P { K: u32, T: u32, eps: f32, p0: u32 }
+${f16 ? 'enable f16;\n' : ''}${useSg ? 'enable subgroups;\n' : ''}struct P { K: u32, T: u32, eps: f32, p0: u32 }
 @group(0) @binding(0) var<storage, read> x: array<vec4<f32>>;
 @group(0) @binding(1) var<storage, read_write> y: array<${f16 ? 'vec4<f16>' : 'vec4<f32>'}>;
 @group(0) @binding(2) var<uniform> params: P;
 ${norm ? '@group(0) @binding(3) var<storage, read> nw: array<vec4<f32>>;' : ''}
-var<workgroup> red: array<f32, 256>;
+var<workgroup> red: array<f32, ${useSg ? 8 : 256}>;
 @compute @workgroup_size(256)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
   let n = params.K / 4u; let base = wid.x * n;
   var rn = 1.0;
-  ${norm ? `var ss = 0.0;
+  ${norm ? (useSg ? `var ss = 0.0;
+  for (var i = t; i < n; i = i + 256u) { let v = x[base + i]; ss = ss + dot(v, v); }
+  let ws = subgroupAdd(ss);
+  if ((t & 31u) == 0u) { red[t >> 5u] = ws; }
+  workgroupBarrier();
+  rn = inverseSqrt(((red[0] + red[1]) + (red[2] + red[3]) + (red[4] + red[5]) + (red[6] + red[7])) / f32(params.K) + params.eps);` : `var ss = 0.0;
   for (var i = t; i < n; i = i + 256u) { let v = x[base + i]; ss = ss + dot(v, v); }
   red[t] = ss;
   workgroupBarrier();
   for (var s = 128u; s > 0u; s = s >> 1u) { if (t < s) { red[t] = red[t] + red[t + s]; } workgroupBarrier(); }
-  rn = inverseSqrt(red[0] / f32(params.K) + params.eps);` : ''}
+  rn = inverseSqrt(red[0] / f32(params.K) + params.eps);`) : ''}
   for (var i = t; i < n; i = i + 256u) { let outv = x[base + i] * rn${norm ? ' * nw[i]' : ''}; y[base + i] = ${f16 ? 'vec4<f16>(outv)' : 'outv'}; }
 }
 `;

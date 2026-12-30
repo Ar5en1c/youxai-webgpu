@@ -67,7 +67,7 @@ This branch adds a **3-tier automatic kernel router** in `src/decoder/engine.ts`
 
 ## 4. `youxai-dom-2b/demo-hijack/` Compatibility Verification
 
-Updated `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-dom-2b/demo-hijack/app.ts` to import `loadDecoder` from `/Users/kuldeepsingh/MyProjects/gemma4-webgpu-engine-oss-release/src/decoder`, use canonical `engine.generate(..., { maxNewTokens: 160, draft: 2, drafter: 'mtp' })`, display `engine.adapterInfo.tier` in the GPU pill, and accept `?reduce=workgroup` / `?precision=f32` query overrides for testing.
+Updated `/Users/you/MyProjects/youxai-moonshot-lab/youxai-dom-2b/demo-hijack/app.ts` to import `loadDecoder` from `/Users/you/MyProjects/gemma4-webgpu-engine-oss-release/src/decoder`, use canonical `engine.generate(..., { maxNewTokens: 160, draft: 2, drafter: 'mtp' })`, display `engine.adapterInfo.tier` in the GPU pill, and accept `?reduce=workgroup` / `?precision=f32` query overrides for testing.
 
 Verified live in Apple M1 Chrome across all 4 scenarios x 2 models (`v3.1` + `v3.2` = 8 runs per tier):
 - **`portable-wg-f16`** (`research/receipts/demo_hijack_portable_wg_f16_receipt.json`): **`0` console errors, `0` non-loopback requests, `0` WASM**, **38.8 to 53.7 tok/s** (MTP `K=2`), **`8/8` exact text and verdict parity** vs the original `fast-sg32-f16` `demo_verify_receipt.json`.

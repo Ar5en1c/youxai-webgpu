@@ -150,13 +150,13 @@ export const FACTS: Record<string, Fact> = {
   'weights.sha': f(MODEL_CONFIG.weightsSha256, MODEL_CONFIG.weightsSha256.slice(0, 8), undefined, { source: MODEL }),
   'drafter.k': f(MODEL_CONFIG.K, String(MODEL_CONFIG.K), undefined, { source: MODEL }),
 
-  // Rewind explainer, Apple M1 stage profile (qwen35-2b-w14a-m1-stage-profile.json) and README.
+  // Rewind explainer, Apple M1 stage profile (qwen35-2b-w14a-m1-stage-profile.json) and docs/DETAILS.md.
   'stage.draft': f(0.885, '0.885', 'ms', { source: `${DRIFT_DIR}/qwen35-2b-w14a-m1-stage-profile.json`, machine: 'Apple M1', browser: 'Chrome 158', runs: 'one K=2 drafter call' }),
   'stage.verify': f(21.856, '21.9', 'ms', { source: `${DRIFT_DIR}/qwen35-2b-w14a-m1-stage-profile.json`, machine: 'Apple M1', browser: 'Chrome 158', runs: 'one 3-column verify pass' }),
-  'stage.commit': f(0.71, '0.71', 'ms', { source: 'README.md', machine: 'Apple M1', runs: 'full accept' }),
-  'stage.replay': f('1.01 to 1.41', '1.01 to 1.41', 'ms', { source: 'README.md', machine: 'Apple M1', runs: 'partial accept' }),
-  'stage.side': f(18.9, '18.9', 'MB', { source: 'README.md', runs: 'S+1, S+2 candidate states' }),
-  'stage.proj': f(4.7, '4.7', 'MB', { source: 'README.md', runs: 'q, k, v, gates per column' }),
+  'stage.commit': f(0.71, '0.71', 'ms', { source: 'docs/DETAILS.md', machine: 'Apple M1', runs: 'full accept' }),
+  'stage.replay': f('1.01 to 1.41', '1.01 to 1.41', 'ms', { source: 'docs/DETAILS.md', machine: 'Apple M1', runs: 'partial accept' }),
+  'stage.side': f(18.9, '18.9', 'MB', { source: 'docs/DETAILS.md', runs: 'S+1, S+2 candidate states' }),
+  'stage.proj': f(4.7, '4.7', 'MB', { source: 'docs/DETAILS.md', runs: 'q, k, v, gates per column' }),
 
   // Nov 15 to 18 multi-model matrix, plain decode, both GPUs. Every count is computed from the receipt's cells.
   'matrix.models': f(MX.models.length, String(MX.models.length), undefined, mx),

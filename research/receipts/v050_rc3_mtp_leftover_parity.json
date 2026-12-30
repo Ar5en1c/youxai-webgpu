@@ -1,0 +1,307 @@
+{
+  "script": "scripts/verify-v050-mtp-leftover-parity.mjs",
+  "baseSha": "7804b31",
+  "headSha": "3aaddf2",
+  "worktreeClean": true,
+  "llamaServerStart": "",
+  "llamaServerEnd": "",
+  "lengths": [
+    65,
+    66,
+    67,
+    68,
+    129,
+    130
+  ],
+  "qwen08b": {
+    "mtpVsPlainFast": [
+      {
+        "length": 65,
+        "leftover": 1,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 4736,
+        "plainLen": 40
+      },
+      {
+        "length": 66,
+        "leftover": 2,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 48213,
+        "plainLen": 40
+      },
+      {
+        "length": 67,
+        "leftover": 3,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 12204,
+        "plainLen": 40
+      },
+      {
+        "length": 68,
+        "leftover": 4,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 65272,
+        "plainLen": 40
+      },
+      {
+        "length": 129,
+        "leftover": 1,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 12204,
+        "plainLen": 40
+      },
+      {
+        "length": 130,
+        "leftover": 2,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "plainFirstTok": 65272,
+        "plainLen": 40
+      }
+    ],
+    "vs040": {
+      "fast-sg32-f16": {
+        "tier05": "fast-sg32-f16",
+        "dawnErrors": [],
+        "rows": [
+          {
+            "length": 65,
+            "leftover": 1,
+            "logitsEqual": false,
+            "maxAbsDiff": 0.008111000061035156,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 66,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 67,
+            "leftover": 3,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 68,
+            "leftover": 4,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 129,
+            "leftover": 1,
+            "logitsEqual": false,
+            "maxAbsDiff": 0.008419036865234375,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 130,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          }
+        ]
+      },
+      "portable-wg-f16": {
+        "tier05": "portable-wg-f16",
+        "dawnErrors": [],
+        "rows": [
+          {
+            "length": 65,
+            "leftover": 1,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 66,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 67,
+            "leftover": 3,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 68,
+            "leftover": 4,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 129,
+            "leftover": 1,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 130,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          }
+        ]
+      },
+      "portable-wg-f32": {
+        "tier05": "portable-wg-f32",
+        "dawnErrors": [],
+        "rows": [
+          {
+            "length": 65,
+            "leftover": 1,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 66,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 67,
+            "leftover": 3,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 68,
+            "leftover": 4,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 129,
+            "leftover": 1,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          },
+          {
+            "length": 130,
+            "leftover": 2,
+            "logitsEqual": true,
+            "maxAbsDiff": 0,
+            "tokensEqual": true,
+            "firstTokMatch": true
+          }
+        ]
+      }
+    }
+  },
+  "bonsai4bMtp": {
+    "tier": "fast-sg32-f16",
+    "dawnErrors": [],
+    "rows": [
+      {
+        "length": 65,
+        "leftover": 1,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 17,
+        "mtpDrafted": 36,
+        "mtpAccepted": 24
+      },
+      {
+        "length": 66,
+        "leftover": 2,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 16,
+        "mtpDrafted": 36,
+        "mtpAccepted": 24
+      },
+      {
+        "length": 67,
+        "leftover": 3,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 17,
+        "mtpDrafted": 35,
+        "mtpAccepted": 24
+      },
+      {
+        "length": 68,
+        "leftover": 4,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 17,
+        "mtpDrafted": 36,
+        "mtpAccepted": 23
+      },
+      {
+        "length": 129,
+        "leftover": 1,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 3,
+        "mtpDrafted": 6,
+        "mtpAccepted": 4
+      },
+      {
+        "length": 130,
+        "leftover": 2,
+        "logitsEqual": true,
+        "maxAbsDiff": 0,
+        "tokensEqual40": true,
+        "firstTokEqual": true,
+        "mtpPasses": 2,
+        "mtpDrafted": 4,
+        "mtpAccepted": 4
+      }
+    ]
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "testedAt": "2026-12-24T00:56:37.467Z"
+}

@@ -1,0 +1,125 @@
+{
+  "platform": "win32",
+  "model": "Llama-3.2-1B-Instruct-Q4_K_M.gguf",
+  "baseAdapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallback": "false",
+    "reduce": "subgroup",
+    "reduceReason": "self test passed",
+    "precision": "f16",
+    "precisionReason": "shader-f16 granted",
+    "tier": "fast-sg32-f16",
+    "deviceLimits": "adapter",
+    "limit.maxStorageBufferBindingSize": "2147483644",
+    "limit.maxBufferSize": "2147483648",
+    "limit.maxStorageBuffersPerShaderStage": "16",
+    "limit.maxComputeWorkgroupStorageSize": "32768",
+    "limit.maxComputeInvocationsPerWorkgroup": "1024",
+    "limit.maxComputeWorkgroupSizeX": "1024",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256"
+  },
+  "candAdapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "isFallback": "false",
+    "reduce": "subgroup",
+    "reduceReason": "self test passed",
+    "precision": "f16",
+    "precisionReason": "shader-f16 granted",
+    "tier": "fast-sg32-f16",
+    "deviceLimits": "adapter",
+    "limit.maxStorageBufferBindingSize": "2147483644",
+    "limit.maxBufferSize": "2147483648",
+    "limit.maxStorageBuffersPerShaderStage": "16",
+    "limit.maxComputeWorkgroupStorageSize": "32768",
+    "limit.maxComputeInvocationsPerWorkgroup": "1024",
+    "limit.maxComputeWorkgroupSizeX": "1024",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256",
+    "fastK": "verified"
+  },
+  "prefillDiff": {
+    "maxAbsDiff": 0.000319,
+    "rmse": 6e-05,
+    "klNats": 0,
+    "top1Match": true,
+    "argA": 578,
+    "argB": 578
+  },
+  "firstDiffStep": 33,
+  "baseText": " The Time Traveller was a man of the world, and yet, he was a man of the future. His eyes, like the stars, shone with a light that was both ancient and eternal. His voice, low and soothing, was like the gentle lapping of waves on a summer's day. He spoke",
+  "candText": " The Time Traveller was a man of the world, and yet, he was a man of the future. His eyes, like the stars, shone with a deep and abiding wisdom, and his voice, like the gentle lapping of the waves, was full of the soft, soothing music of the ages.",
+  "divPoint": {
+    "step": 33,
+    "baseTop5": [
+      {
+        "id": 3177,
+        "logit": 17.410831451416016,
+        "text": " light"
+      },
+      {
+        "id": 5655,
+        "logit": 17.409564971923828,
+        "text": " deep"
+      },
+      {
+        "id": 5647,
+        "logit": 16.464412689208984,
+        "text": " sense"
+      },
+      {
+        "id": 28254,
+        "logit": 16.29241180419922,
+        "text": " profound"
+      },
+      {
+        "id": 13310,
+        "logit": 16.235639572143555,
+        "text": " hint"
+      }
+    ],
+    "candTop5": [
+      {
+        "id": 5655,
+        "logit": 17.409095764160156,
+        "text": " deep"
+      },
+      {
+        "id": 3177,
+        "logit": 17.407989501953125,
+        "text": " light"
+      },
+      {
+        "id": 5647,
+        "logit": 16.461902618408203,
+        "text": " sense"
+      },
+      {
+        "id": 28254,
+        "logit": 16.293689727783203,
+        "text": " profound"
+      },
+      {
+        "id": 13310,
+        "logit": 16.236827850341797,
+        "text": " hint"
+      }
+    ],
+    "baseMargin": 0.001266,
+    "candMargin": 0.001106,
+    "logitDiffAtStep": {
+      "maxAbsDiff": 0.006123,
+      "rmse": 0.001277,
+      "klNats": 1.19e-06,
+      "top1Match": false,
+      "argA": 3177,
+      "argB": 5655
+    }
+  }
+}

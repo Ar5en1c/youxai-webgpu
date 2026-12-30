@@ -9,6 +9,7 @@ import { readConfig, type ModelConfig } from '../config';
 import type { GgufFile, GgufValue } from './reader';
 import { gpuQuant } from './dequant';
 import { readHadamardMeta } from './hadamard';
+import { unsupportedModelError } from '../errors';
 
 export const GGUF_DENSE_ARCHS = ['llama', 'qwen2', 'qwen3', 'phi3', 'smollm3'] as const;
 export const GGUF_HYBRID_ARCHS = ['qwen35'] as const;
@@ -37,7 +38,7 @@ export async function ggufToConfig(file: GgufFile, readF32: (name: string) => Pr
   const kv = file.kv;
   const arch = String(kv.get('general.architecture') ?? '');
   const modelType = MODEL_TYPE[arch];
-  if (!modelType) throw Error(`gguf: architecture '${arch}' is not supported (dense: ${GGUF_DENSE_ARCHS.join(', ')}; hybrid metadata: ${GGUF_HYBRID_ARCHS.join(', ')})`);
+  if (!modelType) throw unsupportedModelError(arch || 'unknown', [...GGUF_DENSE_ARCHS, ...GGUF_HYBRID_ARCHS]);
   const A = (k: string): GgufValue | undefined => kv.get(`${arch}.${k}`);
   const need = (k: string): number => {
     const v = num(A(k));

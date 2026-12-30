@@ -12,7 +12,7 @@
 //      C = 2, 4, 8, 16 and gates draft > 0 at a C = 2 cost over 1.5 steps, the adaptive verify covers dense GGUF engines, lastStats is reset per request.
 import fs from 'node:fs';
 import path from 'node:path';
-import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvRowTile, ggmlQ2McWgsl, q2McGeom, q2McEligible, Q2_MC_KL, GGML_GEMV_MAX_C, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvRowTile, ggmlQ2McWgsl, q2McGeom, q2McGroups, Q2_MC_GROUP, q2McEligible, Q2_MC_KL, GGML_GEMV_MAX_C, type GgmlMode } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmShort, ggmlGemmSharedBytes, ggmlGemmTile, GGML_GEMM_SHORT_T } from '../../src/decoder/gguf/gemm';
 import { hadamardWgsl, hadamardStages, hadamardGrid, whtBlocksInPlace, readHadamardMeta, HADAMARD_MAX_BLOCK, HADAMARD_STAGE_BLOCK } from '../../src/decoder/gguf/hadamard';
 import { GGML } from '../../src/decoder/gguf/reader';
@@ -56,14 +56,15 @@ export async function main(): Promise<number> {
     assert(threw === 2, 'C 17 and the workgroup tier are refused');
   });
 
-  await check('word-fold Q2 family: one KL at every C, register budget 16 R + R C <= 80, row tile and names', () => {
+  await check('word-fold Q2 family: one KL at every C, register budget at the group widths, row tile and names', () => {
     for (const mode of MODES) {
       const names = new Set<string>();
       for (let C = 1; C <= 16; C++) {
-        const g = q2McGeom(mode, C), regs = (mode === 'swiglu' ? 2 : 1) * (16 * g.R + g.R * C);
+        const g = q2McGeom(mode, C), live = 9 * C + (mode === 'swiglu' ? 2 : 1) * g.R * C;
         assert(g.KL === Q2_MC_KL && Q2_MC_KL === 32, `KL ${g.KL} at ${mode} C${C}`);
-        assert(16 * g.R + g.R * C <= 80, `budget ${mode} C${C} R${g.R}`);
-        assert(regs <= 160, `swiglu doubles the per row state: ${regs}`);
+        // the measured spill line of the row-first order (q2McGeom); wider passes run as groups
+        if (C <= Q2_MC_GROUP) assert(live <= 84, `budget ${mode} C${C} R${g.R}: ${live}`);
+        const gr = q2McGroups(C); let at = 0; for (const [c0, n] of gr) { assert(c0 === at && n >= 1 && n <= Q2_MC_GROUP, `groups of ${C}`); at += n; } assert(at === C && gr.length === Math.ceil(C / Q2_MC_GROUP), `groups cover ${C}`);
         const o = { type: GGML.PQ2_0, C, mode, xf16: true, out16: mode === 'swiglu', reduce: 'subgroup' as const };
         assert(ggmlGemvRowTile(o) === (g.wg / g.KL) * g.R, `row tile ${mode} C${C}`);
         const n = ggmlGemvName(o);
@@ -73,6 +74,21 @@ export async function main(): Promise<number> {
         assert(/0x64006400u/.test(w) && /subgroupAdd/.test(w), `magic decode and subgroup reduce in ${n}`);
         assert((strip(w).match(/\b1025\.0h\b|\b1025h\b|f16\(1025/g) ?? []).length > 0, `the 1025 bias in ${n}`);
       }
+    }
+  });
+
+  await check('word-fold Q2 family: the same FMA text per row and column at every C, R and column group (the bit-exact family)', () => {
+    for (const mode of MODES) {
+      const seq = (C: number) => {
+        const w = strip(ggmlQ2McWgsl({ type: GGML.PQ2_0, C, mode, xf16: true, out16: mode === 'swiglu', reduce: 'subgroup' }));
+        assert(w.includes('(params.col0 + 0u) * params.xStride4') && w.includes('(params.col0 + 0u) * params.dstStride'), 'column offset');
+        return Array.from({ length: C }, (_, c) => {
+          const row = w.slice(w.indexOf('{ let w = wq['), w.indexOf(' }', w.indexOf(`a0_${c} = fma(t${c}, s, a0_${c})`)));
+          const f = [...row.matchAll(new RegExp(`t${c} = fma\\([^;]*;|a0_${c} = fma\\([^;]*;`, 'g'))].map((m) => m[0].replace(new RegExp(`\\bt${c}\\b`, 'g'), 't').replace(new RegExp(`x${c}_`, 'g'), 'x_').replace(new RegExp(`a0_${c}`, 'g'), 'a'));
+          assert(f.length === 17, `${mode} C${C} column ${c}: ${f.length} FMAs`); return f.join('');
+        });
+      };
+      const ref = seq(1)[0]; for (let C = 2; C <= 16; C++) seq(C).forEach((x, c) => assert(x === ref, `${mode} C${C} column ${c}`));
     }
   });
 

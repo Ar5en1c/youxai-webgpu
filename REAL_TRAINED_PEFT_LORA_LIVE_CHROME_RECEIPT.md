@@ -15,7 +15,7 @@ Method: the real PEFT `adapter_config.json` + `adapter_model.safetensors` from t
 ## bonsai2_2b: Ternary-Bonsai-2-2B-Q2_0.gguf + bonsai2_2b_apply_r32
 
 - Trunk: 546689504 bytes, SHA-256 `c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650`. Loaded once in 3427 ms (0 WASM calls: 0).
-- Adapter: `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32`, 62561656 bytes, SHA-256 `dccb3f49f916ffe4c59b72424fd4b89e38cfc774487278d493366e7c907768ff`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`. Loaded straight from the PEFT files in 471 ms: rank 32, 150 modules, 31260672 params, 62530560 GPU bytes.
+- Adapter: `/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32`, 62561656 bytes, SHA-256 `dccb3f49f916ffe4c59b72424fd4b89e38cfc774487278d493366e7c907768ff`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`. Loaded straight from the PEFT files in 471 ms: rank 32, 150 modules, 31260672 params, 62530560 GPU bytes.
 - Hot swap: first `null` to `apply_r32` 0.0000 ms, back to `null` 0.1000 ms (Chrome rounds performance.now to 0.1 ms). 2000 timed swaps: median 0.0000 ms, p99 0.0000 ms, max 0.1000 ms, mean 0.00090 ms. Batched 3000 swaps: 0.00027 ms mean per swap. Trunk reloads: 0.
 - First activation of each state also records its decode passes once: null_0 swap 0.1000 ms, first 8 token generate 286 ms; apply_r32_1 swap 0.2000 ms, first 8 token generate 348 ms; null_2 swap 0.1000 ms, first 8 token generate 286 ms.
 - Decode tok/s (per prompt, 2689 / 2325 new tokens): base median 55.13 mean 53.39; apply_r32 median 45.57 mean 41.46.
@@ -87,7 +87,7 @@ Fail to pass: resume_tailoring-002, resume_tailoring-003, anti_hallucination-001
 ## bonsai2_4b: Ternary-Bonsai-2-4B-Q2_0.gguf + bonsai2_4b_apply_r32
 
 - Trunk: 1212103520 bytes, SHA-256 `64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4`. Loaded once in 6417 ms (0 WASM calls: 0).
-- Adapter: `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_r32`, 84968376 bytes, SHA-256 `e05b49cdb28d20884d160594e3870cdfea918992157ffc2de9d89464d3b3fb90`, config SHA-256 `6be26c4c51924a304476ef20d02e760ff92f9c724d52df795e66e87eb2e3c108`. Loaded straight from the PEFT files in 707 ms: rank 32, 128 modules, 42467328 params, 84942336 GPU bytes.
+- Adapter: `/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_r32`, 84968376 bytes, SHA-256 `e05b49cdb28d20884d160594e3870cdfea918992157ffc2de9d89464d3b3fb90`, config SHA-256 `6be26c4c51924a304476ef20d02e760ff92f9c724d52df795e66e87eb2e3c108`. Loaded straight from the PEFT files in 707 ms: rank 32, 128 modules, 42467328 params, 84942336 GPU bytes.
 - Hot swap: first `null` to `apply_r32` 0.2000 ms, back to `null` 0.3000 ms (Chrome rounds performance.now to 0.1 ms). 2000 timed swaps: median 0.0000 ms, p99 0.1000 ms, max 0.1000 ms, mean 0.00100 ms. Batched 3000 swaps: 0.00050 ms mean per swap. Trunk reloads: 0.
 - First activation of each state also records its decode passes once: null_0 swap 0.1000 ms, first 8 token generate 645 ms; apply_r32_1 swap 0.2000 ms, first 8 token generate 712 ms; null_2 swap 0.1000 ms, first 8 token generate 635 ms.
 - Decode tok/s (per prompt, 2198 / 2325 new tokens): base median 27.04 mean 24.67; apply_r32 median 24.22 mean 22.02.

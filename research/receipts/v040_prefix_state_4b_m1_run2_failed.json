@@ -65,7 +65,7 @@
   "page": 0,
   "wasmCalls": null
  },
- "failure": "page.evaluate: InvalidStateError: An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.\n    at /Users/kuldeepsingh/MyProjects/gemma4-webgpu-engine-oss-release/scripts/bench-v040-chrome.mjs:525:24",
+ "failure": "page.evaluate: InvalidStateError: An operation that depends on state cached in an interface object was made but the state had changed since it was read from disk.\n    at /Users/you/MyProjects/gemma4-webgpu-engine-oss-release/scripts/bench-v040-chrome.mjs:525:24",
  "phase": "prefix",
  "consoleErrors": [],
  "pageErrors": []

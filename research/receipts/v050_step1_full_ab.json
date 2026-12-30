@@ -1,0 +1,424 @@
+{
+  "baseRef": "v0.4.0",
+  "baseSha": "d935514",
+  "headSha": "3f1bce1",
+  "rounds": 3,
+  "browsers": {
+    "chrome": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "ok": true,
+          "passed": 348,
+          "total": 348,
+          "ms": 2636.1,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 339,
+          "total": 339,
+          "ms": 2429.1,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 339,
+          "total": 339,
+          "ms": 2160.4,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {
+        "smollm2": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "5965",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 128.22,
+          "v050MedianToks": 123.91,
+          "deltaPct": -3.36,
+          "v040MedianTtftMs": 36.7,
+          "v050MedianTtftMs": 35.9,
+          "v050WarmupMaxSubmitMs": 51.1,
+          "v050MaxSubmitMs": 51.1,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 119.53,
+              "v050Toks": 123.91,
+              "v040TtftMs": 41.2,
+              "v050TtftMs": 37.2
+            },
+            {
+              "round": 2,
+              "v040Toks": 128.22,
+              "v050Toks": 121.17,
+              "v040TtftMs": 36.7,
+              "v050TtftMs": 35.2
+            },
+            {
+              "round": 3,
+              "v040Toks": 137.12,
+              "v050Toks": 131.66,
+              "v040TtftMs": 34.1,
+              "v050TtftMs": 35.9
+            }
+          ]
+        },
+        "qwen3": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "3929",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 92.37,
+          "v050MedianToks": 95.45,
+          "deltaPct": 3.33,
+          "v040MedianTtftMs": 43.7,
+          "v050MedianTtftMs": 40.9,
+          "v050WarmupMaxSubmitMs": 57.3,
+          "v050MaxSubmitMs": 57.3,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 95.9,
+              "v050Toks": 97.01,
+              "v040TtftMs": 42.2,
+              "v050TtftMs": 40.9
+            },
+            {
+              "round": 2,
+              "v040Toks": 92.37,
+              "v050Toks": 95.45,
+              "v040TtftMs": 43.9,
+              "v050TtftMs": 39.2
+            },
+            {
+              "round": 3,
+              "v040Toks": 90.23,
+              "v050Toks": 90.71,
+              "v040TtftMs": 43.7,
+              "v050TtftMs": 45.7
+            }
+          ]
+        },
+        "qwen35": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "2736",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 63.4,
+          "v050MedianToks": 66.05,
+          "deltaPct": 4.18,
+          "v040MedianTtftMs": 57.7,
+          "v050MedianTtftMs": 54.5,
+          "v050WarmupMaxSubmitMs": 57.3,
+          "v050MaxSubmitMs": 66.3,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 67.34,
+              "v050Toks": 68.44,
+              "v040TtftMs": 52.3,
+              "v050TtftMs": 54.5
+            },
+            {
+              "round": 2,
+              "v040Toks": 62.82,
+              "v050Toks": 66.05,
+              "v040TtftMs": 59.9,
+              "v050TtftMs": 53.9
+            },
+            {
+              "round": 3,
+              "v040Toks": 63.4,
+              "v050Toks": 63.91,
+              "v040TtftMs": 57.7,
+              "v050TtftMs": 59.9
+            }
+          ]
+        }
+      },
+      "fit08b": {
+        "fast-sg32-f16": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "3390",
+          "v050WarmupMaxSubmitMs": 42.1,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 70.4,
+              "v050MedianMs": 70.5,
+              "deltaPct": -0.14,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 69.8
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 108.9,
+              "v050MedianMs": 108.7,
+              "deltaPct": 0.18,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 107.7
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 318.1,
+              "v050MedianMs": 315.6,
+              "deltaPct": 0.79,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 107.9
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "3346",
+          "v050WarmupMaxSubmitMs": 41.5,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 51.7,
+              "v050MedianMs": 71,
+              "deltaPct": -37.33,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 70.5
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 128,
+              "v050MedianMs": 110.7,
+              "deltaPct": 13.52,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 109.9
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 395.2,
+              "v050MedianMs": 323.4,
+              "deltaPct": 18.17,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 110
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f32": {
+          "tier040": "portable-wg-f32",
+          "tier050": "portable-wg-f32",
+          "submitTokenLayers": "2497",
+          "v050WarmupMaxSubmitMs": 56.5,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 66.7,
+              "v050MedianMs": 103.6,
+              "deltaPct": -55.32,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 102.8
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 173.3,
+              "v050MedianMs": 157.7,
+              "deltaPct": 9,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 156.9
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 531.6,
+              "v050MedianMs": 478.9,
+              "deltaPct": 9.91,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 116.7
+            }
+          },
+          "dawnErrors050": []
+        }
+      }
+    },
+    "safari": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "skipped": true
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 339,
+          "total": 339,
+          "ms": 1892,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 339,
+          "total": 339,
+          "ms": 11654,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {
+        "smollm2": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "4208",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 75.73,
+          "v050MedianToks": 76.06,
+          "deltaPct": 0.44,
+          "v040MedianTtftMs": 54.2,
+          "v050MedianTtftMs": 54.6,
+          "v050WarmupMaxSubmitMs": 59,
+          "v050MaxSubmitMs": 63,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 74.93,
+              "v050Toks": 75.45,
+              "v040TtftMs": 57.4,
+              "v050TtftMs": 59
+            },
+            {
+              "round": 2,
+              "v040Toks": 75.73,
+              "v050Toks": 76.06,
+              "v040TtftMs": 54.2,
+              "v050TtftMs": 52.8
+            },
+            {
+              "round": 3,
+              "v040Toks": 75.82,
+              "v050Toks": 76.31,
+              "v040TtftMs": 52.6,
+              "v050TtftMs": 54.6
+            }
+          ]
+        },
+        "qwen3": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "3054",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 63.9,
+          "v050MedianToks": 63.8,
+          "deltaPct": -0.16,
+          "v040MedianTtftMs": 64.8,
+          "v050MedianTtftMs": 66.8,
+          "v050WarmupMaxSubmitMs": 58,
+          "v050MaxSubmitMs": 88,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 63.9,
+              "v050Toks": 63.8,
+              "v040TtftMs": 64.8,
+              "v050TtftMs": 67.2
+            },
+            {
+              "round": 2,
+              "v040Toks": 61.03,
+              "v050Toks": 60.32,
+              "v040TtftMs": 70.2,
+              "v050TtftMs": 64
+            },
+            {
+              "round": 3,
+              "v040Toks": 65.15,
+              "v050Toks": 64.84,
+              "v040TtftMs": 63.4,
+              "v050TtftMs": 66.8
+            }
+          ]
+        },
+        "qwen35": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2153",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 51.19,
+          "v050MedianToks": 49.57,
+          "deltaPct": -3.16,
+          "v040MedianTtftMs": 79.4,
+          "v050MedianTtftMs": 81.4,
+          "v050WarmupMaxSubmitMs": 73,
+          "v050MaxSubmitMs": 91,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 50.77,
+              "v050Toks": 49.2,
+              "v040TtftMs": 78.8,
+              "v050TtftMs": 84.4
+            },
+            {
+              "round": 2,
+              "v040Toks": 51.19,
+              "v050Toks": 51.19,
+              "v040TtftMs": 84.4,
+              "v050TtftMs": 79.4
+            },
+            {
+              "round": 3,
+              "v040Toks": 51.28,
+              "v050Toks": 49.57,
+              "v040TtftMs": 79.4,
+              "v050TtftMs": 81.4
+            }
+          ]
+        }
+      },
+      "fit08b": {
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2560",
+          "v050WarmupMaxSubmitMs": 53,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 69,
+              "v050MedianMs": 93,
+              "deltaPct": -34.78,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 89
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 164,
+              "v050MedianMs": 141,
+              "deltaPct": 14.02,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 137
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 497,
+              "v050MedianMs": 399,
+              "deltaPct": 19.72,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 111
+            }
+          },
+          "dawnErrors050": []
+        }
+      }
+    }
+  }
+}

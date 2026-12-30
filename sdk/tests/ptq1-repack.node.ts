@@ -81,7 +81,7 @@ await check('many blocks: repackForGpu(143) equals the PQ2_0 GPU bytes built fro
   let threw = false; try { repackForGpu(GGML.PTQ1_0, new Uint8Array(29)); } catch { threw = true; } assert(threw, 'a partial block is rejected');
 });
 
-const DIR = process.env.BONSAI4B_DIR ?? '/Users/kuldeepsingh/MyProjects/JobApplicationTracker/JobTracker-new/browser-extension/scripts/litert-experiment/.local/bonsai2/Ternary-Bonsai-2-4B-gguf';
+const DIR = process.env.BONSAI4B_DIR ?? '/Users/you/MyProjects/JobApplicationTracker/JobTracker-new/browser-extension/scripts/litert-experiment/.local/bonsai2/Ternary-Bonsai-2-4B-gguf';
 const FA = `${DIR}/Ternary-Bonsai-2-4B-PTQ1_0.gguf`, FB = `${DIR}/Ternary-Bonsai-2-4B-PQ2_0.gguf`;
 const real = fs.existsSync(FA) && fs.existsSync(FB);
 await check(real ? 'real Ternary-Bonsai-2-4B tensors: PTQ1_0 repack equals the PQ2_0 twin (sample of tensors, all weights of each)' : 'real 4B pair (skipped: files not found, set BONSAI4B_DIR)', async () => {

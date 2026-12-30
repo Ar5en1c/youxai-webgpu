@@ -1,0 +1,37 @@
+{
+  "payload": {
+    "schema": "youxai-speedtest-v1",
+    "date": "2026-12-23",
+    "status": "pass",
+    "gpu": "Apple GPU",
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "os": "macOS",
+    "browser": "Chrome 159",
+    "isFallbackAdapter": false,
+    "subgroupRange": "32..32",
+    "features": [
+      "shader-f16",
+      "subgroup-size-control",
+      "subgroups",
+      "timestamp-query"
+    ],
+    "maxBufferMB": 4096,
+    "maxWorkgroupStorageB": 32768,
+    "tier": "fast-sg32-f16",
+    "tierReason": "self test passed; shader-f16 granted",
+    "modelId": "smollm2-360m-q4_0",
+    "modelName": "SmolLM2-360M-Instruct-Q4_0.gguf",
+    "decodeToks": 148.69,
+    "prefillToks": 973.9,
+    "ttftMs": 84.2,
+    "loadMs": 992.9,
+    "warmupMs": 533.2,
+    "longestSubmitMs": 82.9,
+    "dawnErrors": 0,
+    "errorCode": null,
+    "errorReason": null
+  },
+  "consoleErrors": [],
+  "pageErrors": []
+}

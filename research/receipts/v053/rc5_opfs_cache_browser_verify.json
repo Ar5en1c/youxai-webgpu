@@ -1,0 +1,258 @@
+{
+  "entrySha256": "c84c30f4151d3ecf038208b4c856347a73b434a8447c2504543c8140348ff162",
+  "testedAt": "2026-12-27T05:25:03.485Z",
+  "checks": {
+    "p0_1": {
+      "etag_visible": {
+        "pass": true,
+        "v1": {
+          "len": 4194304,
+          "first": 65
+        },
+        "v2": {
+          "cacheStatus": "miss-cached",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        },
+        "v3": {
+          "cacheStatus": "hit",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        }
+      },
+      "etag_hidden_cors": {
+        "pass": true,
+        "v1": {
+          "len": 4194304,
+          "first": 65
+        },
+        "v2": {
+          "cacheStatus": "none",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        },
+        "v3": {
+          "cacheStatus": "miss-cached",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        }
+      },
+      "last_modified_only": {
+        "pass": true,
+        "v1": {
+          "len": 4194304,
+          "first": 65
+        },
+        "v2": {
+          "cacheStatus": "miss-cached",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        },
+        "v3": {
+          "cacheStatus": "hit",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        }
+      },
+      "head_403_etag_on_get": {
+        "pass": true,
+        "v1": {
+          "len": 4194304,
+          "first": 65
+        },
+        "v2": {
+          "cacheStatus": "miss-cached",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        },
+        "v3": {
+          "cacheStatus": "hit",
+          "length": 8388608,
+          "bad": 0,
+          "firstBad": -1,
+          "firstByte": 66,
+          "lastByte": 66
+        }
+      }
+    },
+    "p1_1_mid_change": {
+      "pass": true,
+      "errCode": "FILE_CHANGED",
+      "cachedAfter": 0
+    },
+    "p1_2_damage": {
+      "pass": true,
+      "interiorStatus": "hit",
+      "midStatus": "miss-cached",
+      "repairedBad": 0
+    },
+    "p1_3_short_write": {
+      "pass": true,
+      "errCode": "STORAGE_QUOTA",
+      "completeCount": 0
+    },
+    "p1_4_tab_close_and_orphans": {
+      "pass": true,
+      "visibleAfterTabClose": true,
+      "bytesStoredAfterClose": 5242880,
+      "status2": "partial-resumed",
+      "bad": 0,
+      "deleted": true,
+      "orphanSeen": true,
+      "orphanDeleted": true,
+      "noSize": {
+        "len": 65536,
+        "b0": 65,
+        "cacheStatus": "none",
+        "cachedCount": 0
+      }
+    },
+    "p1_5_sandbox_iframe": {
+      "pass": true,
+      "ok": true,
+      "cacheStatus": "none",
+      "len": 65536,
+      "b0": 65,
+      "errSeen": "SecurityError"
+    },
+    "p2_1_offline_preserve": {
+      "pass": true,
+      "failedOffline": true,
+      "status": "hit",
+      "bad": 0
+    },
+    "p2_3_fallback_on_error": {
+      "pass": true,
+      "errCode": "STORAGE_QUOTA",
+      "status": "none",
+      "bad": 0,
+      "leftCount": 0
+    },
+    "gemma_040_upgrade_and_no_etag": {
+      "pass": true,
+      "save040": {
+        "ok": true,
+        "resumed": 0,
+        "fetched": 11,
+        "netBytes": 1049024,
+        "bytes": [
+          65
+        ]
+      },
+      "openOnline": {
+        "ok": true,
+        "resumed": 11,
+        "fetched": 0,
+        "netBytes": 0,
+        "bytes": [
+          65
+        ]
+      },
+      "openOfflineEtag": {
+        "ok": true,
+        "resumed": 11,
+        "fetched": 0,
+        "netBytes": 0,
+        "bytes": [
+          65
+        ]
+      },
+      "openOfflineNoEtag": {
+        "ok": true,
+        "resumed": 11,
+        "fetched": 0,
+        "netBytes": 0,
+        "bytes": [
+          65
+        ]
+      },
+      "saveNoEtag": {
+        "ok": true,
+        "resumed": 0,
+        "fetched": 11,
+        "netBytes": 1049024,
+        "bytes": [
+          65
+        ]
+      },
+      "openNoEtag": {
+        "ok": true,
+        "resumed": 11,
+        "fetched": 0,
+        "netBytes": 0,
+        "bytes": [
+          65
+        ]
+      },
+      "partial040": {
+        "ok": false,
+        "err": "dropped"
+      },
+      "partialNewB": {
+        "ok": false,
+        "err": "dropped"
+      },
+      "afterPartialB": {
+        "ok": true,
+        "resumed": 2,
+        "fetched": 9,
+        "netBytes": 1048896,
+        "bytes": [
+          66
+        ]
+      },
+      "warmAfterPartialB": {
+        "ok": true,
+        "resumed": 11,
+        "fetched": 0,
+        "netBytes": 0,
+        "bytes": [
+          66
+        ]
+      }
+    },
+    "rc4_opfs_p2_fixes": {
+      "pass": true,
+      "p21Head": {
+        "errCode": "FILE_CHANGED",
+        "left": 0
+      },
+      "p24Step2": {
+        "errCode": "FILE_CHANGED",
+        "left": 0
+      },
+      "p24Step3": {
+        "bad": 0
+      },
+      "p25": {
+        "status2": "miss-cached",
+        "bad": 0
+      },
+      "p28": {
+        "bytesStored": 4194304
+      }
+    }
+  },
+  "allPass": true
+}

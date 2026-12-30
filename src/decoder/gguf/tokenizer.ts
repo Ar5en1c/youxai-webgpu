@@ -34,15 +34,16 @@ export function ggufTokenizer(file: GgufFile): BpeTokenizer {
   const merges = kv.get('tokenizer.ggml.merges');
   if (!Array.isArray(tokens) || !Array.isArray(merges)) throw Error('gguf tokenizer: tokenizer.ggml.tokens / merges are missing');
   const types = kv.get('tokenizer.ggml.token_type');
-  const vocab: Record<string, number> = {};
+  const toks = tokens as string[];
   const added: { id: number; content: string; special: boolean }[] = [];
-  (tokens as string[]).forEach((t, i) => {
-    if (!(t in vocab)) vocab[t] = i;
-    const ty = Array.isArray(types) ? (types[i] as number) : 1;
-    if (ty === 3 || ty === 4) added.push({ id: i, content: t, special: ty === 3 });
-  });
+  if (Array.isArray(types)) {
+    for (let i = 0; i < toks.length; i++) {
+      const ty = types[i] as number;
+      if (ty === 3 || ty === 4) added.push({ id: i, content: toks[i], special: ty === 3 });
+    }
+  }
   const pre = String(kv.get('tokenizer.ggml.pre') ?? '');
-  const json = { added_tokens: added, normalizer: null, pre_tokenizer: preTokenizerFor(pre), model: { type: 'BPE', vocab, merges: merges as string[] } };
+  const json = { added_tokens: added, normalizer: null, pre_tokenizer: preTokenizerFor(pre), model: { type: 'BPE', tokens: toks, merges: merges as string[] } };
   const eos = new Set<number>();
   for (const k of ['tokenizer.ggml.eos_token_id', 'tokenizer.ggml.eot_token_id', 'tokenizer.ggml.eom_token_id']) { const e = kv.get(k); if (typeof e === 'number') eos.add(e); }
   for (const t of ['<|im_end|>', '<|endoftext|>', '<|eot_id|>', '<|end|>']) { const a = added.find((x) => x.content === t); if (a) eos.add(a.id); }

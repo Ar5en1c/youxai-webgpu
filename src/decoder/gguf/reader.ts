@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Zero-dependency, zero-WASM GGUF v2/v3 reader. Reads the header and the tensor table of a standard, unmodified Hugging Face
+import { fileChangedError } from '../errors';
+
+/** Strip optional weak-validator prefix (W/) and whitespace before comparing ETags. */
+export function normalizeEtag(etag: string | null | undefined): string | null {
+  if (!etag) return null;
+  const t = etag.trim();
+  if (!t) return null;
+  const stripped = t.startsWith('W/') || t.startsWith('w/') ? t.slice(2).trim() : t;
+  return stripped || null;
+}
 // `.gguf` from an HTTP(S) URL (Range requests), an ArrayBuffer / Uint8Array, or a Blob / File (OPFS, <input type=file>).
 // Only header bytes are fetched here; tensor bytes are read later, one tensor at a time, by the engine's weight loader.
 //
@@ -55,70 +65,247 @@ export function rowBytes(t: number, ne0: number): number {
 
 export interface ByteSource {
   /** Exactly `length` bytes at `offset`, or fewer only at end of file. */
-  read(offset: number, length: number): Promise<Uint8Array>;
+  read(offset: number, length: number, signal?: AbortSignal): Promise<Uint8Array>;
   /**
    * Optional zero-garbage read: up to dst.length bytes at `offset` written INTO dst's memory, returning a view of the bytes read (fewer only at
    * end of file). The view may sit on a NEW ArrayBuffer object over the same memory (a BYOB stream read transfers the buffer and detaches
    * dst), so the caller keeps using the returned view's buffer as its scratch from then on.
    */
-  readInto?(offset: number, dst: Uint8Array): Promise<Uint8Array>;
+  readInto?(offset: number, dst: Uint8Array, signal?: AbortSignal): Promise<Uint8Array>;
   readonly label: string;
   /** Total size when known (Blob / memory); URLs learn it lazily. */
   size?: number;
+  /** HTTP ETag header if learned from a response. */
+  etag?: string;
+  /** HTTP Last-Modified header if learned from a response. */
+  lastModified?: string;
+  /** Cache status reported by OPFS-backed sources ('hit' | 'miss-cached' | 'partial-resumed'). */
+  cacheStatus?: string;
+  /** True when backed by an already-resident Uint8Array (no I/O coalescing needed). */
+  readonly inMemory?: boolean;
+  /** Optional lifecycle hook called once all model tensors finish loading (commits tee cache). */
+  finalize?(signal?: AbortSignal): Promise<void>;
+  /** Optional lifecycle hook called in finally on both success and failure (flushes partial state, releases locks/handles). */
+  close?(): Promise<void>;
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (!signal?.aborted) return;
+  if (typeof signal.throwIfAborted === 'function') signal.throwIfAborted();
+  throw signal.reason ?? new Error('gguf: load aborted');
+}
+
+function combineSignals(a?: AbortSignal, b?: AbortSignal): { signal?: AbortSignal; cleanup(): void } {
+  if (!a && !b) return { signal: undefined, cleanup() {} };
+  if (!a) return { signal: b, cleanup() {} };
+  if (!b) return { signal: a, cleanup() {} };
+  if (a === b) return { signal: a, cleanup() {} };
+  const ac = new AbortController();
+  const onAbortA = () => ac.abort(a.reason);
+  const onAbortB = () => ac.abort(b.reason);
+  if (a.aborted) { ac.abort(a.reason); return { signal: ac.signal, cleanup() {} }; }
+  if (b.aborted) { ac.abort(b.reason); return { signal: ac.signal, cleanup() {} }; }
+  a.addEventListener('abort', onAbortA, { once: true });
+  b.addEventListener('abort', onAbortB, { once: true });
+  return {
+    signal: ac.signal,
+    cleanup() {
+      a.removeEventListener('abort', onAbortA);
+      b.removeEventListener('abort', onAbortB);
+    },
+  };
 }
 
 export function bytesSource(bytes: Uint8Array, label = 'memory'): ByteSource {
-  return { label, size: bytes.length, read: async (o, n) => bytes.subarray(o, Math.min(bytes.length, o + n)) };
+  return {
+    label,
+    size: bytes.length,
+    inMemory: true,
+    read: async (o, n, signal) => { throwIfAborted(signal); return bytes.subarray(o, Math.min(bytes.length, o + n)); },
+  };
 }
 
-export interface BlobLike { readonly size: number; slice(start: number, end: number): { arrayBuffer(): Promise<ArrayBuffer> } }
+export interface BlobLike {
+  readonly size: number;
+  slice(start: number, end: number): {
+    arrayBuffer(): Promise<ArrayBuffer>;
+    stream?(): ReadableStream<Uint8Array>;
+  };
+}
 export function blobSource(blob: BlobLike, label = 'blob'): ByteSource {
-  return { label, size: blob.size, read: async (o, n) => new Uint8Array(await blob.slice(o, Math.min(blob.size, o + n)).arrayBuffer()) };
-}
-
-/** HTTP Range source. A 200 reply (server ignored Range) is an error: it would pull the whole multi-hundred-MB file per request. */
-export function httpRangeSource(url: string, opts: { fetch?: typeof fetch; headers?: Record<string, string> } = {}): ByteSource {
-  const f = opts.fetch ?? ((i: RequestInfo | URL, init?: RequestInit) => fetch(i, init));
-  const src: ByteSource = {
-    label: url,
-    async read(o, n) {
-      if (n <= 0) return new Uint8Array(0);
-      const r = await f(url, { headers: { ...opts.headers, Range: `bytes=${o}-${o + n - 1}` } });
-      if (r.status === 416) return new Uint8Array(0);
-      if (r.status !== 206) throw Error(`gguf: ${url} answered ${r.status} to a Range request (want 206)`);
-      const cr = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '');
-      if (cr) src.size = Number(cr[1]);
-      return new Uint8Array(await r.arrayBuffer());
+  return {
+    label,
+    size: blob.size,
+    read: async (o, n, signal) => {
+      throwIfAborted(signal);
+      if (n <= 0 || o >= blob.size) return new Uint8Array(0);
+      const out = new Uint8Array(await blob.slice(o, Math.min(blob.size, o + n)).arrayBuffer());
+      throwIfAborted(signal);
+      return out;
     },
-    // The weight loader's path: the Range reply is read with a BYOB reader straight into the caller's scratch, so a model load allocates no
-    // per-request ArrayBuffer for the JS heap to collect. A runtime whose fetch body is not a byte stream falls back to one arrayBuffer() copy.
-    async readInto(o, dst) {
-      const n = dst.length;
-      if (n <= 0) return dst.subarray(0, 0);
-      const r = await f(url, { headers: { ...opts.headers, Range: `bytes=${o}-${o + n - 1}` } });
-      if (r.status === 416) return dst.subarray(0, 0);
-      if (r.status !== 206) throw Error(`gguf: ${url} answered ${r.status} to a Range request (want 206)`);
-      const cr = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '');
-      if (cr) src.size = Number(cr[1]);
+    async readInto(o, dst, signal) {
+      throwIfAborted(signal);
+      const avail = Math.max(0, Math.min(dst.length, blob.size - o));
+      if (avail <= 0) return dst.subarray(0, 0);
+      const sl = blob.slice(o, o + avail);
       let reader: ReadableStreamBYOBReader | null = null;
-      try { reader = r.body ? r.body.getReader({ mode: 'byob' }) : null; } catch { reader = null; }
-      if (!reader) {
-        const b = new Uint8Array(await r.arrayBuffer()), take = Math.min(b.length, n);
-        dst.set(b.subarray(0, take)); return dst.subarray(0, take);
-      }
-      let buf = dst.buffer as ArrayBuffer, got = 0;
-      const off = dst.byteOffset;
       try {
-        while (got < n) {
-          const { value, done } = await reader.read(new Uint8Array(buf, off + got, n - got));
+        const st = typeof sl.stream === 'function' ? sl.stream() : null;
+        reader = st ? st.getReader({ mode: 'byob' }) : null;
+      } catch {
+        reader = null;
+      }
+      if (!reader) {
+        const b = new Uint8Array(await sl.arrayBuffer());
+        throwIfAborted(signal);
+        const take = Math.min(b.length, avail);
+        dst.set(take === b.length ? b : b.subarray(0, take), 0);
+        return dst.subarray(0, take);
+      }
+      let buf = dst.buffer as ArrayBuffer;
+      let got = 0;
+      const off = dst.byteOffset;
+      const onAbort = () => { reader!.cancel(signal?.reason).catch(() => undefined); };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        while (got < avail) {
+          throwIfAborted(signal);
+          const { value, done } = await reader.read(new Uint8Array(buf, off + got, avail - got));
           if (value) { buf = value.buffer as ArrayBuffer; got += value.byteLength; }
           if (done) break;
         }
+        throwIfAborted(signal);
       } finally {
-        if (got >= n) await reader.cancel().catch(() => undefined); // a server that sends more than asked: drop the rest
+        signal?.removeEventListener('abort', onAbort);
+        if (got >= avail || signal?.aborted) await reader.cancel().catch(() => undefined);
         reader.releaseLock();
       }
       return new Uint8Array(buf, off, got);
+    },
+  };
+}
+
+/** HTTP Range source. A 200 reply (server ignored Range) cancels the response body and throws: pulling the full file per request would OOM. */
+export function httpRangeSource(
+  url: string,
+  opts: {
+    fetch?: typeof fetch;
+    headers?: Record<string, string>;
+    cache?: RequestCache;
+    signal?: AbortSignal;
+    /** Throw FILE_CHANGED if ETag (sans W/), Last-Modified (when no ETag is visible), or total size changes across Range responses. */
+    sameFile?: boolean;
+    expectedEtag?: string | null;
+    expectedLastModified?: string | null;
+    expectedSize?: number | null;
+  } = {},
+): ByteSource {
+  // Default to cache: 'no-store' on global fetch so Chrome's HTTP cache does not restart concurrent 32 MiB Range requests;
+  // a caller-provided fetch or explicit cache option always wins.
+  const f = opts.fetch ?? ((i: RequestInfo | URL, init?: RequestInit) => fetch(i, { cache: 'no-store', ...init }));
+  let pinnedEtag = normalizeEtag(opts.expectedEtag);
+  let pinnedLm = opts.expectedLastModified?.trim() || null;
+  let pinnedSize = opts.expectedSize && opts.expectedSize > 0 ? opts.expectedSize : null;
+  const checkResponseIdentity = async (r: Response): Promise<void> => {
+    const cr = /\/(\d+)$/.exec(r.headers.get('content-range') ?? '');
+    const crSize = cr ? Number(cr[1]) : null;
+    const rawEt = r.headers.get('etag');
+    const normEt = normalizeEtag(rawEt);
+    const lm = r.headers.get('last-modified')?.trim() || null;
+    if (opts.sameFile) {
+      const sizeDrift = crSize !== null && pinnedSize !== null && crSize !== pinnedSize;
+      const etagDrift = normEt !== null && pinnedEtag !== null && normEt !== pinnedEtag;
+      const lmDrift = (normEt === null || pinnedEtag === null) && lm !== null && pinnedLm !== null && lm !== pinnedLm;
+      if (sizeDrift || etagDrift || lmDrift) {
+        await r.body?.cancel?.().catch(() => undefined);
+        const detail = sizeDrift
+          ? `size ${pinnedSize} -> ${crSize}`
+          : etagDrift
+            ? `etag ${pinnedEtag} -> ${normEt}`
+            : `last-modified ${pinnedLm} -> ${lm}`;
+        throw fileChangedError(url, detail);
+      }
+    }
+    if (crSize !== null && crSize > 0) {
+      src.size = crSize;
+      if (pinnedSize === null) pinnedSize = crSize;
+    }
+    if (rawEt) {
+      src.etag = rawEt;
+      if (pinnedEtag === null && normEt !== null) pinnedEtag = normEt;
+    }
+    if (lm) {
+      src.lastModified = lm;
+      if (pinnedLm === null) pinnedLm = lm;
+    }
+  };
+  const src: ByteSource = {
+    label: url,
+    async read(o, n, callSignal) {
+      if (n <= 0) return new Uint8Array(0);
+      const { signal, cleanup } = combineSignals(opts.signal, callSignal);
+      try {
+        throwIfAborted(signal);
+        const init: RequestInit = { headers: { ...opts.headers, Range: `bytes=${o}-${o + n - 1}` } };
+        if (opts.cache !== undefined) init.cache = opts.cache;
+        if (signal) init.signal = signal;
+        const r = await f(url, init);
+        if (r.status === 416) { await r.body?.cancel?.().catch(() => undefined); return new Uint8Array(0); }
+        if (r.status !== 206) {
+          await r.body?.cancel?.().catch(() => undefined);
+          throw Error(`gguf: ${url} answered ${r.status} to a Range request (want 206)`);
+        }
+        await checkResponseIdentity(r);
+        return new Uint8Array(await r.arrayBuffer());
+      } finally {
+        cleanup();
+      }
+    },
+    // The weight loader's path: the Range reply is read with a BYOB reader straight into the caller's scratch, so a model load allocates no
+    // per-request ArrayBuffer for the JS heap to collect. A runtime whose fetch body is not a byte stream falls back to one arrayBuffer() copy.
+    async readInto(o, dst, callSignal) {
+      const n = dst.length;
+      if (n <= 0) return dst.subarray(0, 0);
+      const { signal, cleanup } = combineSignals(opts.signal, callSignal);
+      try {
+        throwIfAborted(signal);
+        const init: RequestInit = { headers: { ...opts.headers, Range: `bytes=${o}-${o + n - 1}` } };
+        if (opts.cache !== undefined) init.cache = opts.cache;
+        if (signal) init.signal = signal;
+        const r = await f(url, init);
+        if (r.status === 416) { await r.body?.cancel?.().catch(() => undefined); return dst.subarray(0, 0); }
+        if (r.status !== 206) {
+          await r.body?.cancel?.().catch(() => undefined);
+          throw Error(`gguf: ${url} answered ${r.status} to a Range request (want 206)`);
+        }
+        await checkResponseIdentity(r);
+        let reader: ReadableStreamBYOBReader | null = null;
+        try { reader = r.body ? r.body.getReader({ mode: 'byob' }) : null; } catch { reader = null; }
+        if (!reader) {
+          const b = new Uint8Array(await r.arrayBuffer()), take = Math.min(b.length, n);
+          dst.set(b.subarray(0, take)); return dst.subarray(0, take);
+        }
+        let buf = dst.buffer as ArrayBuffer, got = 0;
+        const off = dst.byteOffset;
+        const onAbort = () => { reader!.cancel(signal?.reason).catch(() => undefined); };
+        signal?.addEventListener('abort', onAbort, { once: true });
+        try {
+          while (got < n) {
+            throwIfAborted(signal);
+            const { value, done } = await reader.read(new Uint8Array(buf, off + got, n - got));
+            if (value) { buf = value.buffer as ArrayBuffer; got += value.byteLength; }
+            if (done) break;
+          }
+          throwIfAborted(signal);
+        } finally {
+          signal?.removeEventListener('abort', onAbort);
+          if (got >= n || signal?.aborted) await reader.cancel().catch(() => undefined); // drop any excess or aborted tail
+          reader.releaseLock();
+        }
+        return new Uint8Array(buf, off, got);
+      } finally {
+        cleanup();
+      }
     },
   };
   return src;
@@ -127,8 +314,8 @@ export function httpRangeSource(url: string, opts: { fetch?: typeof fetch; heade
 /** Anything `loadGguf` accepts as a model: URL string / URL, bytes, or a Blob / File. */
 export type GgufSource = string | URL | ArrayBuffer | ArrayBufferView | Blob | ByteSource;
 
-export function toByteSource(s: GgufSource, o: { fetch?: typeof fetch } = {}): ByteSource {
-  if (typeof s === 'string' || s instanceof URL) return httpRangeSource(String(s), { fetch: o.fetch });
+export function toByteSource(s: GgufSource, o: { fetch?: typeof fetch; fetchCache?: RequestCache; signal?: AbortSignal } = {}): ByteSource {
+  if (typeof s === 'string' || s instanceof URL) return httpRangeSource(String(s), { fetch: o.fetch, cache: o.fetchCache, signal: o.signal });
   if (s instanceof ArrayBuffer) return bytesSource(new Uint8Array(s));
   if (ArrayBuffer.isView(s)) return bytesSource(new Uint8Array(s.buffer, s.byteOffset, s.byteLength));
   if (typeof (s as ByteSource).read === 'function') return s as ByteSource;
@@ -138,63 +325,126 @@ export function toByteSource(s: GgufSource, o: { fetch?: typeof fetch } = {}): B
 
 const UTF8 = new TextDecoder('utf-8');
 
-/** Forward-only reader that fetches in growing chunks as the parse needs bytes. */
+const UTF8_CODES = new Uint16Array(64);
+/** Fast UTF-8 string decode: handles 1-byte ASCII and 2-byte UTF-8 (including GPT-2 BPE U+0100..U+0143) without crossing TextDecoder. */
+function decodeUtf8(buf: Uint8Array, off: number, n: number): string {
+  if (n === 0) return '';
+  if (n <= 64) {
+    let outLen = 0;
+    const end = off + n;
+    for (let i = off; i < end; ) {
+      const b0 = buf[i++];
+      if (b0 < 0x80) {
+        UTF8_CODES[outLen++] = b0;
+      } else if (b0 >= 0xc2 && b0 <= 0xdf && i < end) {
+        const b1 = buf[i++];
+        if ((b1 & 0xc0) !== 0x80) return UTF8.decode(buf.subarray(off, end));
+        UTF8_CODES[outLen++] = ((b0 & 0x1f) << 6) | (b1 & 0x3f);
+      } else {
+        return UTF8.decode(buf.subarray(off, end));
+      }
+    }
+    if (outLen === 1) return String.fromCharCode(UTF8_CODES[0]);
+    if (outLen === 2) return String.fromCharCode(UTF8_CODES[0], UTF8_CODES[1]);
+    if (outLen === 3) return String.fromCharCode(UTF8_CODES[0], UTF8_CODES[1], UTF8_CODES[2]);
+    if (outLen === 4) return String.fromCharCode(UTF8_CODES[0], UTF8_CODES[1], UTF8_CODES[2], UTF8_CODES[3]);
+    return String.fromCharCode.apply(null, UTF8_CODES.subarray(0, outLen) as unknown as number[]);
+  }
+  return UTF8.decode(buf.subarray(off, off + n));
+}
+
+/** Forward-only reader that fetches in growing chunks and decodes buffered scalars/arrays synchronously. */
 class Cursor {
   pos = 0;
   private buf = new Uint8Array(0);
+  private dv = new DataView(this.buf.buffer, 0, 0);
   private bufStart = 0;
-  constructor(private src: ByteSource, private chunk: number, private maxChunk: number) {}
+  constructor(private src: ByteSource, private chunk: number, private maxChunk: number, private signal?: AbortSignal) {}
   get fetched(): number { return this.bufStart + this.buf.length; }
-  private async ensure(n: number): Promise<void> {
+  has(n: number): boolean { return this.pos + n <= this.bufStart + this.buf.length; }
+  async ensure(n: number): Promise<void> {
+    if (this.pos + n <= this.bufStart + this.buf.length) return;
     while (this.pos + n > this.bufStart + this.buf.length) {
+      throwIfAborted(this.signal);
       const have = this.bufStart + this.buf.length;
-      const more = await this.src.read(have, Math.max(this.chunk, this.pos + n - have));
+      const more = await this.src.read(have, Math.max(this.chunk, this.pos + n - have), this.signal);
       if (more.length === 0) throw Error(`gguf: ${this.src.label} ended at byte ${have} inside the header`);
       const keepFrom = Math.min(this.pos, have) - this.bufStart;
       const tail = this.buf.subarray(keepFrom);
       const nb = new Uint8Array(tail.length + more.length);
       nb.set(tail, 0); nb.set(more, tail.length);
       this.bufStart += keepFrom; this.buf = nb;
+      this.dv = new DataView(nb.buffer, nb.byteOffset, nb.byteLength);
       this.chunk = Math.min(this.maxChunk, this.chunk * 2);
     }
   }
-  private async view(n: number): Promise<DataView> {
-    await this.ensure(n);
-    const v = new DataView(this.buf.buffer, this.buf.byteOffset + this.pos - this.bufStart, n);
-    this.pos += n;
+  u8Sync(): number { const v = this.buf[this.pos - this.bufStart]; this.pos += 1; return v; }
+  i8Sync(): number { const v = this.dv.getInt8(this.pos - this.bufStart); this.pos += 1; return v; }
+  u16Sync(): number { const v = this.dv.getUint16(this.pos - this.bufStart, true); this.pos += 2; return v; }
+  i16Sync(): number { const v = this.dv.getInt16(this.pos - this.bufStart, true); this.pos += 2; return v; }
+  u32Sync(): number { const v = this.dv.getUint32(this.pos - this.bufStart, true); this.pos += 4; return v; }
+  i32Sync(): number { const v = this.dv.getInt32(this.pos - this.bufStart, true); this.pos += 4; return v; }
+  f32Sync(): number { const v = this.dv.getFloat32(this.pos - this.bufStart, true); this.pos += 4; return v; }
+  f64Sync(): number { const v = this.dv.getFloat64(this.pos - this.bufStart, true); this.pos += 8; return v; }
+  u64Sync(): number {
+    const o = this.pos - this.bufStart;
+    const lo = this.dv.getUint32(o, true), hi = this.dv.getUint32(o + 4, true);
+    if (hi > 0x1fffff) throw Error(`gguf: u64 exceeds 2^53`);
+    this.pos += 8;
+    return hi * 4294967296 + lo;
+  }
+  i64Sync(): number {
+    const o = this.pos - this.bufStart;
+    const lo = this.dv.getUint32(o, true), hi = this.dv.getInt32(o + 4, true);
+    if (hi > 0x1fffff || hi < -0x200000) throw Error(`gguf: i64 exceeds 2^53`);
+    const v = hi * 4294967296 + lo;
+    if (v > Number.MAX_SAFE_INTEGER || v < -Number.MAX_SAFE_INTEGER) throw Error(`gguf: i64 ${v} exceeds 2^53`);
+    this.pos += 8;
     return v;
   }
-  async u8() { return (await this.view(1)).getUint8(0); }
-  async i8() { return (await this.view(1)).getInt8(0); }
-  async u16() { return (await this.view(2)).getUint16(0, true); }
-  async i16() { return (await this.view(2)).getInt16(0, true); }
-  async u32() { return (await this.view(4)).getUint32(0, true); }
-  async i32() { return (await this.view(4)).getInt32(0, true); }
-  async f32() { return (await this.view(4)).getFloat32(0, true); }
-  async f64() { return (await this.view(8)).getFloat64(0, true); }
-  async u64(): Promise<number> {
-    const x = (await this.view(8)).getBigUint64(0, true);
-    if (x > BigInt(Number.MAX_SAFE_INTEGER)) throw Error(`gguf: u64 ${x} exceeds 2^53`);
-    return Number(x);
+  /** Try decoding a length-prefixed string synchronously if both length and bytes are buffered; returns null if ensure() is needed. */
+  tryStrSync(): string | null {
+    const avail = this.bufStart + this.buf.length - this.pos;
+    if (avail < 8) return null;
+    const o = this.pos - this.bufStart;
+    const lo = this.dv.getUint32(o, true), hi = this.dv.getUint32(o + 4, true);
+    if (hi !== 0 || lo > 1 << 30) return null;
+    if (avail < 8 + lo) return null;
+    this.pos += 8 + lo;
+    return decodeUtf8(this.buf, o + 8, lo);
   }
-  async i64(): Promise<number> {
-    const x = (await this.view(8)).getBigInt64(0, true);
-    if (x > BigInt(Number.MAX_SAFE_INTEGER) || x < -BigInt(Number.MAX_SAFE_INTEGER)) throw Error(`gguf: i64 ${x} exceeds 2^53`);
-    return Number(x);
-  }
+  async u8() { if (!this.has(1)) await this.ensure(1); return this.u8Sync(); }
+  async i8() { if (!this.has(1)) await this.ensure(1); return this.i8Sync(); }
+  async u16() { if (!this.has(2)) await this.ensure(2); return this.u16Sync(); }
+  async i16() { if (!this.has(2)) await this.ensure(2); return this.i16Sync(); }
+  async u32() { if (!this.has(4)) await this.ensure(4); return this.u32Sync(); }
+  async i32() { if (!this.has(4)) await this.ensure(4); return this.i32Sync(); }
+  async f32() { if (!this.has(4)) await this.ensure(4); return this.f32Sync(); }
+  async f64() { if (!this.has(8)) await this.ensure(8); return this.f64Sync(); }
+  async u64(): Promise<number> { if (!this.has(8)) await this.ensure(8); return this.u64Sync(); }
+  async i64(): Promise<number> { if (!this.has(8)) await this.ensure(8); return this.i64Sync(); }
   async str(): Promise<string> {
+    const fast = this.tryStrSync();
+    if (fast !== null) return fast;
     const n = await this.u64();
     if (n > 1 << 30) throw Error(`gguf: string of ${n} bytes`);
-    await this.ensure(n);
-    const s = UTF8.decode(this.buf.subarray(this.pos - this.bufStart, this.pos - this.bufStart + n));
+    if (!this.has(n)) await this.ensure(n);
+    const o = this.pos - this.bufStart;
     this.pos += n;
-    return s;
+    return decodeUtf8(this.buf, o, n);
   }
 }
 
 export const GGUF_MAGIC = 0x46554747; // 'GGUF' little endian
 export const GGUF_VALUE = { U8: 0, I8: 1, U16: 2, I16: 3, U32: 4, I32: 5, F32: 6, BOOL: 7, STRING: 8, ARRAY: 9, U64: 10, I64: 11, F64: 12 } as const;
 export type GgufValue = number | boolean | string | unknown[];
+
+const SCALAR_BYTES: Readonly<Record<number, number>> = {
+  [GGUF_VALUE.U8]: 1, [GGUF_VALUE.I8]: 1, [GGUF_VALUE.BOOL]: 1,
+  [GGUF_VALUE.U16]: 2, [GGUF_VALUE.I16]: 2,
+  [GGUF_VALUE.U32]: 4, [GGUF_VALUE.I32]: 4, [GGUF_VALUE.F32]: 4,
+  [GGUF_VALUE.U64]: 8, [GGUF_VALUE.I64]: 8, [GGUF_VALUE.F64]: 8,
+};
 
 async function readScalar(c: Cursor, t: number): Promise<number | boolean | string> {
   switch (t) {
@@ -219,6 +469,36 @@ async function readValue(c: Cursor, t: number): Promise<GgufValue> {
   const at = await c.u32(), n = await c.u64();
   if (at === GGUF_VALUE.ARRAY) throw Error('gguf: nested arrays are not used by any GGUF writer');
   const out: unknown[] = new Array(n);
+  if (at === GGUF_VALUE.STRING) {
+    for (let i = 0; i < n; i++) {
+      const s = c.tryStrSync();
+      out[i] = s !== null ? s : await c.str();
+    }
+    return out;
+  }
+  const sz = SCALAR_BYTES[at];
+  if (sz !== undefined) {
+    const batch = 65536;
+    for (let i = 0; i < n; ) {
+      const take = Math.min(batch, n - i);
+      if (!c.has(take * sz)) await c.ensure(take * sz);
+      const end = i + take;
+      switch (at) {
+        case GGUF_VALUE.U8: for (; i < end; i++) out[i] = c.u8Sync(); break;
+        case GGUF_VALUE.I8: for (; i < end; i++) out[i] = c.i8Sync(); break;
+        case GGUF_VALUE.BOOL: for (; i < end; i++) out[i] = c.u8Sync() !== 0; break;
+        case GGUF_VALUE.U16: for (; i < end; i++) out[i] = c.u16Sync(); break;
+        case GGUF_VALUE.I16: for (; i < end; i++) out[i] = c.i16Sync(); break;
+        case GGUF_VALUE.U32: for (; i < end; i++) out[i] = c.u32Sync(); break;
+        case GGUF_VALUE.I32: for (; i < end; i++) out[i] = c.i32Sync(); break;
+        case GGUF_VALUE.F32: for (; i < end; i++) out[i] = c.f32Sync(); break;
+        case GGUF_VALUE.U64: for (; i < end; i++) out[i] = c.u64Sync(); break;
+        case GGUF_VALUE.I64: for (; i < end; i++) out[i] = c.i64Sync(); break;
+        case GGUF_VALUE.F64: for (; i < end; i++) out[i] = c.f64Sync(); break;
+      }
+    }
+    return out;
+  }
   for (let i = 0; i < n; i++) out[i] = await readScalar(c, at);
   return out;
 }
@@ -243,8 +523,8 @@ export interface GgufFile {
   headerBytesFetched: number;
 }
 
-export async function parseGguf(src: ByteSource, o: { chunk?: number; maxChunk?: number } = {}): Promise<GgufFile> {
-  const c = new Cursor(src, o.chunk ?? 1 << 20, o.maxChunk ?? 8 << 20);
+export async function parseGguf(src: ByteSource, o: { chunk?: number; maxChunk?: number; signal?: AbortSignal } = {}): Promise<GgufFile> {
+  const c = new Cursor(src, o.chunk ?? 4 << 20, o.maxChunk ?? 16 << 20, o.signal);
   const magic = await c.u32();
   if (magic !== GGUF_MAGIC) throw Error(`gguf: ${src.label} has magic 0x${magic.toString(16)}, not GGUF`);
   const version = await c.u32();

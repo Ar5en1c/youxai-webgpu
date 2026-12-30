@@ -10,12 +10,10 @@ export class LoadError extends Error {
 }
 
 /**
- * The hybrid Qwen3.5 kernels (DeltaNet recurrence, head_dim 256 attention) need WebGPU subgroups that are exactly
- * 32 lanes wide, and the engine checks that with a known answer test at load. A newer driver doesn't change the
- * subgroup width, so the message says which hardware works today instead of suggesting an update.
+ * Shown only when a browser lacks WebGPU or fails all kernel tiers (including the portable workgroup-memory fallbacks).
  */
-export const SUBGROUP_HINT = 'Qwen3.5 needs 32-lane WebGPU subgroups. Today that means Apple Silicon or an NVIDIA GPU in desktop Chrome or Edge. '
-  + 'Intel GPUs, 64-wide AMD GPUs, Safari and iOS aren\'t supported yet. The recorded race and receipts on this page still work.';
+export const SUBGROUP_HINT = 'This engine runs on any WebGPU browser via its fast 32-lane subgroup tier or portable workgroup-memory fallbacks (f16 and f32). '
+  + 'If WebGPU failed to start here, try desktop Chrome, Edge or Safari 26+ with hardware acceleration on.';
 
 const URL_HINT = 'Check the ?model= and ?drafter= values in the page URL, or the fields under Weights location.';
 

@@ -21,11 +21,11 @@
 //     on eviction and clear, live state reuse only when the state sits exactly at the reused prefix.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Qwen3Engine, decoderActivationBytes, decoderScratchBytes, hybridScratchBytes, hybridSnapshotStateBytes, deltaLayerStateBytes, kvLayersOf, decoderKvRowBytes, createDecoderPrefixCopyBackend } from '../../src/decoder/engine';
+import { Qwen3Engine, planPrefillSubmits, decoderActivationBytes, decoderScratchBytes, hybridScratchBytes, hybridSnapshotStateBytes, deltaLayerStateBytes, kvLayersOf, decoderKvRowBytes, createDecoderPrefixCopyBackend } from '../../src/decoder/engine';
 import { readConfig } from '../../src/decoder/config';
 import { BpeTokenizer, chatStyleOf } from '../../src/decoder/tokenizer';
 import { PrefixKvCache, createPrefixKvLayout, prefixSnapshotBytes, type PrefixKvCopyBackend } from '../../src/prefixCache';
-import { subgroupSelfTestExpected } from '../../src/decoder/engine';
+import { subgroupSelfTestExpected, tierSelfTestExpected } from '../../src/decoder/engine';
 
 const results: { name: string; ok: boolean; detail?: string }[] = [];
 async function check(name: string, body: () => void | Promise<void>): Promise<void> {
@@ -66,8 +66,9 @@ class FakeBuffer {
   data: ArrayBuffer; label: string; size: number; usage: number; destroyed = false;
   constructor(d: { size: number; usage: number; label?: string }) { this.size = d.size; this.label = d.label ?? ''; this.usage = d.usage; this.data = new ArrayBuffer(d.size); }
   async mapAsync(): Promise<void> {
-    // The device's subgroup self test reads its output back: answer it as a 32 wide subgroup device would.
+    // The device's subgroup & tier self tests read their output back: answer them as a conforming 32-wide GPU would.
     if (this.label === 'subgroup-selftest:staging') { const f = new Float32Array(this.data); for (let i = 0; i < f.length / 4; i++) for (let k = 0; k < 4; k++) f[i * 4 + k] = subgroupSelfTestExpected(i, k); }
+    if (this.label === 'tier-selftest:staging') { const f = new Float32Array(this.data); const [s, k] = tierSelfTestExpected(); f[0] = s; f[1] = k; }
   }
   getMappedRange() { return this.data; }
   unmap() {}
@@ -416,6 +417,37 @@ async function run_(): Promise<number> {
     equal(await countSubmits({}, 100), 1, 'fast-sg32-f16 keeps single-submit prefill untouched');
     equal(await countSubmits({ reduce: 'workgroup', portablePrefillSubmitChunk: 32 }, 100), 4, 'portable-wg-f16 splits 100 tokens into 4 x <=32-token submits');
     equal(await countSubmits({ precision: 'f32' }, 100), 2, 'portable-wg-f32 defaults to 64-token submits (100 -> 2 submits)');
+
+    // Timed submits (EngineOptions.maxSubmitMs): the same dispatches in the same order on every tier, only cut into more submits, between layers.
+    equal(planPrefillSubmits(512, 16, Infinity), { tokens: 512, layers: 16 }, 'not timed: one submit');
+    equal(planPrefillSubmits(512, 16, 512 * 5 + 3), { tokens: 512, layers: 5 }, 'whole chunk, five layers a submit');
+    equal(planPrefillSubmits(512, 16, 300), { tokens: 256, layers: 1 }, 'one layer over 512 tokens is too slow: the largest power of two that fits');
+    equal(planPrefillSubmits(512, 16, 1), { tokens: 8, layers: 1 }, 'never below 8 tokens');
+    const trace = async (opts: Record<string, unknown>, budget: number, nTok: number) => {
+      const { eng: e, fake } = await loadEngine({ prefillChunk: 128, maxContext: 256, ...opts });
+      (e as any).submitBudget = budget;
+      const perSubmit: number[] = [], grids: string[] = [];
+      const dispatch = (e as any).dispatch.bind(e);
+      let open = 0;
+      (e as any).dispatch = (pass: any, pipe: any, binds: any, grid: any) => { open += 1; grids.push(`${pipe.label ?? ''}:${grid.join('x')}`); return dispatch(pass, pipe, binds, grid); };
+      const submit = fake.device.queue.submit;
+      fake.device.queue.submit = (cbs: any[]) => { perSubmit.push(open); open = 0; return submit(cbs); };
+      await e.prefill(range(nTok));
+      const state = [(e as any).convPar, (e as any).deltaPos, (e as any).pos];
+      e.dispose();
+      return { perSubmit, grids, state };
+    };
+    for (const opts of [{}, { reduce: 'workgroup' }, { precision: 'f32' }]) {
+      const whole = await trace({ ...opts, portablePrefillSubmitChunk: 128 }, Infinity, 200);
+      const cut = await trace(opts, 128 * 2, 200); // 4 layers, 128 + 72 tokens, two layers of a full chunk a submit
+      equal(cut.grids, whole.grids, `${JSON.stringify(opts)}: the same dispatches in the same order`);
+      equal(cut.state, whole.state, `${JSON.stringify(opts)}: the same conv ring half and position after it`);
+      assert(cut.perSubmit.length === 4 && Math.max(...cut.perSubmit) < Math.max(...whole.perSubmit), `${JSON.stringify(opts)}: more, smaller submits (${cut.perSubmit})`);
+    }
+
+    // warmup() on a GPU nothing is known about: its first prefill (20 tokens) never goes out as one submit.
+    const start = await trace({}, 8 * 4, 20);
+    assert(start.perSubmit.length >= 3, `the unmeasured budget cuts 20 tokens into small submits (${start.perSubmit})`);
 
     const { eng } = await loadEngine({});
     const c = eng.cfg;

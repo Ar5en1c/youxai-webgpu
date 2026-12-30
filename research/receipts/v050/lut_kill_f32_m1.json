@@ -1,0 +1,1485 @@
+{
+ "res": [
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R2 PW7",
+   "ms": 0.097977625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R4 PW7",
+   "ms": 0.107144125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW7",
+   "ms": 0.117576375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.123821
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.127430375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R2 PW7",
+   "ms": 0.16131525
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R8 PW7",
+   "ms": 0.170200625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R8 PW7",
+   "ms": 0.201382375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R4 PW7",
+   "ms": 0.255819125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.126638625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R2 PW4",
+   "ms": 0.173393125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R2 PW4",
+   "ms": 0.218599375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.334151375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R4 PW4",
+   "ms": 0.3371095
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW2",
+   "ms": 0.495243
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R4 PW4",
+   "ms": 0.582866125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R8 PW4",
+   "ms": 0.982682875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R8 PW4",
+   "ms": 1.01261475
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.17894775
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R2 PW2",
+   "ms": 0.598792875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R2 PW2",
+   "ms": 0.607449
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R4 PW2",
+   "ms": 0.7931545
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R4 PW2",
+   "ms": 0.812867625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R4 PW2",
+   "ms": 1.38447375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R8 PW2",
+   "ms": 1.779186375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R8 PW2",
+   "ms": 1.85162275
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.207949875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R2 PW2",
+   "ms": 0.769112
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R2 PW2",
+   "ms": 0.857153625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW2",
+   "ms": 1.092220875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW2",
+   "ms": 1.131516
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW1",
+   "ms": 1.188971375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW1",
+   "ms": 1.19000275
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R4 PW2",
+   "ms": 1.833410875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R8 PW2",
+   "ms": 2.41838975
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R8 PW2",
+   "ms": 2.483743375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.32301125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R4 PW7",
+   "ms": 0.256798
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.289469375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R2 PW7",
+   "ms": 0.30013075
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R2 PW7",
+   "ms": 0.35348425
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R8 PW7",
+   "ms": 0.3581715
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW7",
+   "ms": 0.368030875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.54077825
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R4 PW7",
+   "ms": 0.549486375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R8 PW7",
+   "ms": 0.726457625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.297531875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R2 PW4",
+   "ms": 0.8867625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R2 PW4",
+   "ms": 0.999380625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW2",
+   "ms": 1.442951875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW4",
+   "ms": 1.95064725
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R4 PW4",
+   "ms": 1.986907125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R4 PW4",
+   "ms": 2.742385125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R8 PW4",
+   "ms": 3.344360375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R8 PW4",
+   "ms": 5.549321625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.38277025
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R2 PW2",
+   "ms": 2.1185145
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R2 PW2",
+   "ms": 2.2625905
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R4 PW2",
+   "ms": 3.827103125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R4 PW2",
+   "ms": 3.996860875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R4 PW2",
+   "ms": 4.98249175
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R8 PW2",
+   "ms": 5.850332625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R8 PW2",
+   "ms": 8.8124385
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.4810655
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R2 PW2",
+   "ms": 2.825368375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R2 PW2",
+   "ms": 2.8370245
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW1",
+   "ms": 5.855660625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW2",
+   "ms": 6.19419175
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW2",
+   "ms": 6.249560875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R4 PW2",
+   "ms": 6.706777875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW1",
+   "ms": 7.151083625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R8 PW2",
+   "ms": 8.77299625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R8 PW2",
+   "ms": 12.636807125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.595694
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.136961375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg256 R2 PW7",
+   "ms": 0.220283125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg128 R2 PW7",
+   "ms": 0.272568625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg256 R4 PW7",
+   "ms": 0.308823375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg128 R4 PW7",
+   "ms": 0.347583125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.349249875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg64 R4 PW7",
+   "ms": 0.432686
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg128 R8 PW7",
+   "ms": 0.531169
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "lut wg64 R8 PW7",
+   "ms": 0.63208925
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.144753
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg256 R2 PW4",
+   "ms": 0.30858375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg128 R2 PW4",
+   "ms": 0.363083125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.874887625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg64 R4 PW4",
+   "ms": 0.98963075
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg256 R4 PW4",
+   "ms": 0.9979795
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg128 R4 PW2",
+   "ms": 1.334125375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg128 R8 PW4",
+   "ms": 2.632579625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 2,
+   "name": "lut wg64 R8 PW4",
+   "ms": 2.688995375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.189346125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg256 R2 PW2",
+   "ms": 0.990188
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg128 R2 PW2",
+   "ms": 1.010719
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg128 R4 PW2",
+   "ms": 1.878846375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg256 R4 PW2",
+   "ms": 1.950939
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg64 R4 PW2",
+   "ms": 2.124983125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg64 R8 PW2",
+   "ms": 4.889237875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 3,
+   "name": "lut wg128 R8 PW2",
+   "ms": 5.203446625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.22236125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg256 R2 PW2",
+   "ms": 1.148368
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg128 R2 PW2",
+   "ms": 1.23201775
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg128 R4 PW2",
+   "ms": 2.660204125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg64 R4 PW2",
+   "ms": 2.8287745
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg128 R4 PW1",
+   "ms": 2.8953725
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg256 R4 PW2",
+   "ms": 2.91607525
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg256 R4 PW1",
+   "ms": 3.28258025
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg64 R8 PW2",
+   "ms": 6.809896125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 4,
+   "name": "lut wg128 R8 PW2",
+   "ms": 6.9878465
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.41787375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.0636345
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg256 R2 PW7",
+   "ms": 0.09952975
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg128 R2 PW7",
+   "ms": 0.121149125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg256 R4 PW7",
+   "ms": 0.139018625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg128 R4 PW7",
+   "ms": 0.14986225
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.155398625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg64 R4 PW7",
+   "ms": 0.194319875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg128 R8 PW7",
+   "ms": 0.24008475
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 1,
+   "name": "lut wg64 R8 PW7",
+   "ms": 0.2836935
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.0682125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg256 R2 PW4",
+   "ms": 0.134576125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg128 R2 PW4",
+   "ms": 0.167195375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.395410625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg256 R4 PW4",
+   "ms": 0.448461875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg64 R4 PW4",
+   "ms": 0.449123375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg128 R4 PW2",
+   "ms": 0.592121125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg128 R8 PW4",
+   "ms": 1.175966375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 2,
+   "name": "lut wg64 R8 PW4",
+   "ms": 1.202039
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.088998625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg256 R2 PW2",
+   "ms": 0.452112875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg128 R2 PW2",
+   "ms": 0.456967
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg128 R4 PW2",
+   "ms": 0.843367375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg256 R4 PW2",
+   "ms": 0.873793875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg64 R4 PW2",
+   "ms": 0.94869375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg64 R8 PW2",
+   "ms": 2.183701
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 3,
+   "name": "lut wg128 R8 PW2",
+   "ms": 2.324370875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.104029625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg256 R2 PW2",
+   "ms": 0.521898375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg128 R2 PW2",
+   "ms": 0.55492375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg128 R4 PW2",
+   "ms": 1.18650275
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg64 R4 PW2",
+   "ms": 1.279532625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg128 R4 PW1",
+   "ms": 1.296209375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg256 R4 PW2",
+   "ms": 1.304042625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg256 R4 PW1",
+   "ms": 1.4713995
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg64 R8 PW2",
+   "ms": 3.04085475
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 4,
+   "name": "lut wg128 R8 PW2",
+   "ms": 3.11155675
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 4096,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.17269525
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R4 PW7",
+   "ms": 0.7990085
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg256 R2 PW7",
+   "ms": 0.8483415
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW4",
+   "ms": 0.8739865
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.900799
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R4 PW7",
+   "ms": 0.9768815
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R8 PW7",
+   "ms": 0.991047
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg128 R2 PW7",
+   "ms": 1.349771
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R8 PW7",
+   "ms": 1.718494
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "lut wg64 R4 PW7",
+   "ms": 2.1506545
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 1.0127345
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R2 PW4",
+   "ms": 1.5513725
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R2 PW4",
+   "ms": 1.7151405
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW4",
+   "ms": 2.763937
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg256 R4 PW4",
+   "ms": 2.911206
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R4 PW2",
+   "ms": 3.3877405
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R4 PW4",
+   "ms": 4.994778
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg128 R8 PW4",
+   "ms": 5.5719355
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "lut wg64 R8 PW4",
+   "ms": 8.86549
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 1.3753955
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R2 PW2",
+   "ms": 4.811219
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R2 PW2",
+   "ms": 4.9941115
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg256 R4 PW2",
+   "ms": 6.5112755
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R4 PW2",
+   "ms": 6.900416
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg128 R8 PW2",
+   "ms": 10.9676035
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R4 PW2",
+   "ms": 11.601219
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "lut wg64 R8 PW2",
+   "ms": 16.0267345
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 1.619954
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R2 PW2",
+   "ms": 6.2796545
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R2 PW2",
+   "ms": 7.0829955
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW1",
+   "ms": 8.432226
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW2",
+   "ms": 8.4761205
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R4 PW2",
+   "ms": 8.759325
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg256 R4 PW1",
+   "ms": 9.746914
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R4 PW2",
+   "ms": 15.2183095
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg128 R8 PW2",
+   "ms": 19.5104525
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "lut wg64 R8 PW2",
+   "ms": 21.114282
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 2.574731
+  }
+ ],
+ "nerr": 0
+}

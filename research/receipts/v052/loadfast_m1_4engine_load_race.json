@@ -1,0 +1,2006 @@
+{
+  "script": "bench_m1_load_race.mjs",
+  "commit": "0413e41",
+  "versions": {
+    "@huggingface/transformers": "4.3.2",
+    "@mlc-ai/web-llm": "0.2.89",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "youxai-webgpu": "0.4.0",
+    "@wllama/wllama": "4.1.0"
+  },
+  "warmStateNote": "Round 0 is first download / cold cache (reported apart). In Rounds 1..6 (6 rotated rounds, fresh browser context and page per load): ours and wllama read the same local Q4_0 GGUF file from local HTTP 127.0.0.1 server (no internet); webllm and tjs read from Chrome persistent on-disk browser cache (CacheStorage/IndexedDB) populated in Round 0.",
+  "warmRounds": 6,
+  "models": {
+    "smollm2-360m": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 544.5,
+          "coldFirstTokMs": 39.2,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 951.6,
+          "coldFirstTokMs": 45.3,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 9053,
+          "coldFirstTokMs": 342.3,
+          "tokens": 8,
+          "externalRequests": 21,
+          "externalBytes": 210235539,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 11065.3,
+          "coldFirstTokMs": 116.3,
+          "tokens": 8,
+          "externalRequests": 14,
+          "externalBytes": 278304650,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 490,
+            "coldFirstTokMs": 24.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 504.2,
+            "coldFirstTokMs": 24.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 453.6,
+            "coldFirstTokMs": 24.9,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 496.6,
+            "coldFirstTokMs": 23.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 467,
+            "coldFirstTokMs": 23.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 456.2,
+            "coldFirstTokMs": 24.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 593.1,
+            "coldFirstTokMs": 42.5,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 528.6,
+            "coldFirstTokMs": 42.9,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 537.8,
+            "coldFirstTokMs": 43,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 543.8,
+            "coldFirstTokMs": 42.9,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 538.9,
+            "coldFirstTokMs": 43,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 521.8,
+            "coldFirstTokMs": 43,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 483.4,
+            "coldFirstTokMs": 214.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 471.9,
+            "coldFirstTokMs": 218,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 469.2,
+            "coldFirstTokMs": 219.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 471.5,
+            "coldFirstTokMs": 217.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 475.8,
+            "coldFirstTokMs": 217.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 471,
+            "coldFirstTokMs": 220.8,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1188.5,
+            "coldFirstTokMs": 105.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 874.8,
+            "coldFirstTokMs": 139.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 900.4,
+            "coldFirstTokMs": 102,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 890.4,
+            "coldFirstTokMs": 103.3,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 854.2,
+            "coldFirstTokMs": 96.3,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 853.7,
+            "coldFirstTokMs": 86.5,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 544.5,
+          "warmCount": 6,
+          "warmMedianMs": 478.5,
+          "warmMinMs": 453.6,
+          "warmMaxMs": 504.2,
+          "warmAllMs": [
+            490,
+            504.2,
+            453.6,
+            496.6,
+            467,
+            456.2
+          ],
+          "coldFirstTokMedianMs": 24.3,
+          "warmTotalMedianMs": 502.3
+        },
+        "wllama": {
+          "firstDownloadMs": 951.6,
+          "warmCount": 6,
+          "warmMedianMs": 538.3,
+          "warmMinMs": 521.8,
+          "warmMaxMs": 593.1,
+          "warmAllMs": [
+            593.1,
+            528.6,
+            537.8,
+            543.8,
+            538.9,
+            521.8
+          ],
+          "coldFirstTokMedianMs": 43,
+          "warmTotalMedianMs": 581.3
+        },
+        "webllm": {
+          "firstDownloadMs": 9053,
+          "warmCount": 6,
+          "warmMedianMs": 471.7,
+          "warmMinMs": 469.2,
+          "warmMaxMs": 483.4,
+          "warmAllMs": [
+            483.4,
+            471.9,
+            469.2,
+            471.5,
+            475.8,
+            471
+          ],
+          "coldFirstTokMedianMs": 217.9,
+          "warmTotalMedianMs": 690.8
+        },
+        "tjs": {
+          "firstDownloadMs": 11065.3,
+          "warmCount": 6,
+          "warmMedianMs": 882.6,
+          "warmMinMs": 853.7,
+          "warmMaxMs": 1188.5,
+          "warmAllMs": [
+            1188.5,
+            874.8,
+            900.4,
+            890.4,
+            854.2,
+            853.7
+          ],
+          "coldFirstTokMedianMs": 102.7,
+          "warmTotalMedianMs": 998
+        }
+      }
+    },
+    "qwen3-0.6b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 827.3,
+          "coldFirstTokMs": 39,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 1529.9,
+          "coldFirstTokMs": 55.5,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 12989.1,
+          "coldFirstTokMs": 353.1,
+          "tokens": 8,
+          "externalRequests": 25,
+          "externalBytes": 353368709,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 21663.9,
+          "coldFirstTokMs": 300.3,
+          "tokens": 8,
+          "externalRequests": 14,
+          "externalBytes": 584475164,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 829.4,
+            "coldFirstTokMs": 31.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 794.2,
+            "coldFirstTokMs": 30.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 792,
+            "coldFirstTokMs": 30.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 799.9,
+            "coldFirstTokMs": 32.4,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 753.8,
+            "coldFirstTokMs": 29.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 752.2,
+            "coldFirstTokMs": 32.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 913,
+            "coldFirstTokMs": 53.2,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 959.4,
+            "coldFirstTokMs": 53.6,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 918.4,
+            "coldFirstTokMs": 53.5,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 821.2,
+            "coldFirstTokMs": 54.8,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 800.4,
+            "coldFirstTokMs": 53,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 836.7,
+            "coldFirstTokMs": 53.5,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1022.3,
+            "coldFirstTokMs": 229.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 973.4,
+            "coldFirstTokMs": 230.5,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 987.2,
+            "coldFirstTokMs": 232.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1032.9,
+            "coldFirstTokMs": 234.6,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 988.6,
+            "coldFirstTokMs": 234.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1014.3,
+            "coldFirstTokMs": 232.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 2245.4,
+            "coldFirstTokMs": 262,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 2673.5,
+            "coldFirstTokMs": 182.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 2560.1,
+            "coldFirstTokMs": 279.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 2625.6,
+            "coldFirstTokMs": 321.5,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 2741.5,
+            "coldFirstTokMs": 169,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 2051.3,
+            "coldFirstTokMs": 588.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 827.3,
+          "warmCount": 6,
+          "warmMedianMs": 793.1,
+          "warmMinMs": 752.2,
+          "warmMaxMs": 829.4,
+          "warmAllMs": [
+            829.4,
+            794.2,
+            792,
+            799.9,
+            753.8,
+            752.2
+          ],
+          "coldFirstTokMedianMs": 30.8,
+          "warmTotalMedianMs": 823.4
+        },
+        "wllama": {
+          "firstDownloadMs": 1529.9,
+          "warmCount": 6,
+          "warmMedianMs": 874.9,
+          "warmMinMs": 800.4,
+          "warmMaxMs": 959.4,
+          "warmAllMs": [
+            913,
+            959.4,
+            918.4,
+            821.2,
+            800.4,
+            836.7
+          ],
+          "coldFirstTokMedianMs": 53.5,
+          "warmTotalMedianMs": 928.2
+        },
+        "webllm": {
+          "firstDownloadMs": 12989.1,
+          "warmCount": 6,
+          "warmMedianMs": 1001.5,
+          "warmMinMs": 973.4,
+          "warmMaxMs": 1032.9,
+          "warmAllMs": [
+            1022.3,
+            973.4,
+            987.2,
+            1032.9,
+            988.6,
+            1014.3
+          ],
+          "coldFirstTokMedianMs": 232.7,
+          "warmTotalMedianMs": 1235.2
+        },
+        "tjs": {
+          "firstDownloadMs": 21663.9,
+          "warmCount": 6,
+          "warmMedianMs": 2592.8,
+          "warmMinMs": 2051.3,
+          "warmMaxMs": 2741.5,
+          "warmAllMs": [
+            2245.4,
+            2673.5,
+            2560.1,
+            2625.6,
+            2741.5,
+            2051.3
+          ],
+          "coldFirstTokMedianMs": 270.9,
+          "warmTotalMedianMs": 2847.8
+        }
+      }
+    },
+    "qwen3.5-0.8b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 1076.5,
+          "coldFirstTokMs": 56.4,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 2135.6,
+          "coldFirstTokMs": 93.1,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 15740.1,
+          "coldFirstTokMs": 455.3,
+          "tokens": 8,
+          "externalRequests": 29,
+          "externalBytes": 444119048,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 17342.4,
+          "coldFirstTokMs": 202.3,
+          "tokens": 8,
+          "externalRequests": 16,
+          "externalBytes": 493881192,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1047.4,
+            "coldFirstTokMs": 32.9,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1039.2,
+            "coldFirstTokMs": 33,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1007.6,
+            "coldFirstTokMs": 31.6,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1029.2,
+            "coldFirstTokMs": 32.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1017.4,
+            "coldFirstTokMs": 33.4,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1016.1,
+            "coldFirstTokMs": 33.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1056.7,
+            "coldFirstTokMs": 77.1,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1070.1,
+            "coldFirstTokMs": 77.8,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1069.1,
+            "coldFirstTokMs": 76.7,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1060.8,
+            "coldFirstTokMs": 78.7,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1078.9,
+            "coldFirstTokMs": 77.8,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1062.4,
+            "coldFirstTokMs": 78.6,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1239.5,
+            "coldFirstTokMs": 281.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1252,
+            "coldFirstTokMs": 279.6,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1250.8,
+            "coldFirstTokMs": 280.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1253.3,
+            "coldFirstTokMs": 278.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1247.7,
+            "coldFirstTokMs": 281.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1255.7,
+            "coldFirstTokMs": 278.6,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1269,
+            "coldFirstTokMs": 147.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1271.8,
+            "coldFirstTokMs": 147.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1291.5,
+            "coldFirstTokMs": 139.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1269.8,
+            "coldFirstTokMs": 150,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1284.5,
+            "coldFirstTokMs": 146.8,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1269.3,
+            "coldFirstTokMs": 141.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 1076.5,
+          "warmCount": 6,
+          "warmMedianMs": 1023.3,
+          "warmMinMs": 1007.6,
+          "warmMaxMs": 1047.4,
+          "warmAllMs": [
+            1047.4,
+            1039.2,
+            1007.6,
+            1029.2,
+            1017.4,
+            1016.1
+          ],
+          "coldFirstTokMedianMs": 33,
+          "warmTotalMedianMs": 1056.3
+        },
+        "wllama": {
+          "firstDownloadMs": 2135.6,
+          "warmCount": 6,
+          "warmMedianMs": 1065.8,
+          "warmMinMs": 1056.7,
+          "warmMaxMs": 1078.9,
+          "warmAllMs": [
+            1056.7,
+            1070.1,
+            1069.1,
+            1060.8,
+            1078.9,
+            1062.4
+          ],
+          "coldFirstTokMedianMs": 77.8,
+          "warmTotalMedianMs": 1143.4
+        },
+        "webllm": {
+          "firstDownloadMs": 15740.1,
+          "warmCount": 6,
+          "warmMedianMs": 1251.4,
+          "warmMinMs": 1239.5,
+          "warmMaxMs": 1255.7,
+          "warmAllMs": [
+            1239.5,
+            1252,
+            1250.8,
+            1253.3,
+            1247.7,
+            1255.7
+          ],
+          "coldFirstTokMedianMs": 279.9,
+          "warmTotalMedianMs": 1531.3
+        },
+        "tjs": {
+          "firstDownloadMs": 17342.4,
+          "warmCount": 6,
+          "warmMedianMs": 1270.8,
+          "warmMinMs": 1269,
+          "warmMaxMs": 1291.5,
+          "warmAllMs": [
+            1269,
+            1271.8,
+            1291.5,
+            1269.8,
+            1284.5,
+            1269.3
+          ],
+          "coldFirstTokMedianMs": 146.9,
+          "warmTotalMedianMs": 1419.5
+        }
+      }
+    },
+    "llama-3.2-1b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 1333,
+          "coldFirstTokMs": 407.4,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 2402.9,
+          "coldFirstTokMs": 79.4,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "externalBytes": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 22861.1,
+          "coldFirstTokMs": 345,
+          "tokens": 8,
+          "externalRequests": 51,
+          "externalBytes": 701564644,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 41541.5,
+          "coldFirstTokMs": 436.2,
+          "tokens": 8,
+          "externalRequests": 16,
+          "externalBytes": 1106898641,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1311.6,
+            "coldFirstTokMs": 35.9,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1312.5,
+            "coldFirstTokMs": 36.6,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1389.1,
+            "coldFirstTokMs": 40.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1344.2,
+            "coldFirstTokMs": 38,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1236,
+            "coldFirstTokMs": 38.3,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1251.3,
+            "coldFirstTokMs": 40.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1545,
+            "coldFirstTokMs": 77.7,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1493.7,
+            "coldFirstTokMs": 77.9,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1425.1,
+            "coldFirstTokMs": 77.6,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1410.3,
+            "coldFirstTokMs": 77.4,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1161.3,
+            "coldFirstTokMs": 78.1,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1586.5,
+            "coldFirstTokMs": 77.7,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1638.9,
+            "coldFirstTokMs": 223.9,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1573.2,
+            "coldFirstTokMs": 225.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1583.2,
+            "coldFirstTokMs": 228.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 1564.6,
+            "coldFirstTokMs": 228.8,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 1195.5,
+            "coldFirstTokMs": 230.5,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 1603.2,
+            "coldFirstTokMs": 232.8,
+            "tokens": 8,
+            "externalRequests": 0,
+            "externalBytes": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 3693.1,
+            "coldFirstTokMs": 304.8,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 3483,
+            "coldFirstTokMs": 538.1,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 3544.7,
+            "coldFirstTokMs": 333.6,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          },
+          {
+            "round": 4,
+            "order": [
+              "tjs",
+              "ours",
+              "wllama",
+              "webllm"
+            ],
+            "loadMs": 3382.1,
+            "coldFirstTokMs": 360.1,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          },
+          {
+            "round": 5,
+            "order": [
+              "ours",
+              "webllm",
+              "wllama",
+              "tjs"
+            ],
+            "loadMs": 3525.5,
+            "coldFirstTokMs": 507.9,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          },
+          {
+            "round": 6,
+            "order": [
+              "tjs",
+              "wllama",
+              "webllm",
+              "ours"
+            ],
+            "loadMs": 3792.5,
+            "coldFirstTokMs": 620.9,
+            "tokens": 8,
+            "externalRequests": 1,
+            "externalBytes": 5547312,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 1333,
+          "warmCount": 6,
+          "warmMedianMs": 1312,
+          "warmMinMs": 1236,
+          "warmMaxMs": 1389.1,
+          "warmAllMs": [
+            1311.6,
+            1312.5,
+            1389.1,
+            1344.2,
+            1236,
+            1251.3
+          ],
+          "coldFirstTokMedianMs": 38.1,
+          "warmTotalMedianMs": 1348.3
+        },
+        "wllama": {
+          "firstDownloadMs": 2402.9,
+          "warmCount": 6,
+          "warmMedianMs": 1459.4,
+          "warmMinMs": 1161.3,
+          "warmMaxMs": 1586.5,
+          "warmAllMs": [
+            1545,
+            1493.7,
+            1425.1,
+            1410.3,
+            1161.3,
+            1586.5
+          ],
+          "coldFirstTokMedianMs": 77.7,
+          "warmTotalMedianMs": 1537.2
+        },
+        "webllm": {
+          "firstDownloadMs": 22861.1,
+          "warmCount": 6,
+          "warmMedianMs": 1578.2,
+          "warmMinMs": 1195.5,
+          "warmMaxMs": 1638.9,
+          "warmAllMs": [
+            1638.9,
+            1573.2,
+            1583.2,
+            1564.6,
+            1195.5,
+            1603.2
+          ],
+          "coldFirstTokMedianMs": 228.5,
+          "warmTotalMedianMs": 1804.9
+        },
+        "tjs": {
+          "firstDownloadMs": 41541.5,
+          "warmCount": 6,
+          "warmMedianMs": 3535.1,
+          "warmMinMs": 3382.1,
+          "warmMaxMs": 3792.5,
+          "warmAllMs": [
+            3693.1,
+            3483,
+            3544.7,
+            3382.1,
+            3525.5,
+            3792.5
+          ],
+          "coldFirstTokMedianMs": 434,
+          "warmTotalMedianMs": 4009.5
+        }
+      }
+    }
+  },
+  "testedAt": "2026-12-24T16:48:08.791Z",
+  "buildNote": "Development build of 0.5.2 on feat/load-fast (commit 0413e41). Script did not record entry sha256 and read the stale 0.4.0 label in its versions field; ours and wllama read from a local HTTP server on the Mac while WebLLM and Transformers.js read from Chrome cache. Transformers.js Qwen3-0.6B used the older Qwen3-0.6B-ONNX repo and is excluded from public claims."
+}

@@ -200,18 +200,18 @@ export async function main(): Promise<number> {
     }
     assert(/this\.encodeMtpDraftHead\(null\)/.test(chain) && !/'head', 'store', m\.hot/.test(chain), 'chain head through encodeMtpDraftHead');
     assert(/const pickOnly = !!m\.gguf;/.test(chain) && /const one = pick && pickOnly, CA = one \? 1 : C/.test(chain), 'one column only for a GGUF head');
-    assert(/mtpPosWgsl\(K, SPEC\.POS, SPEC\.FEAT, pickOnly\)/.test(chain) && /`mtp-pos-k\$\{K\}\$\{pickOnly \? '-p1' : ''\}`/.test(chain), 'distinct pos kernel per mode');
+    assert(/mtpPosWgsl\(K, SPEC\.POS, SPEC\.FEAT, pickOnly, CS\)/.test(chain) && /`mtp-pos-k\$\{K\}\$\{CS === K \+ 1 \? '' : `s\$\{CS\}`\}\$\{pickOnly \? '-p1' : ''\}`/.test(chain), 'distinct pos kernel per mode');
     const head = src.slice(src.indexOf('  private encodeMtpDraftHead('), src.indexOf('  /** Rotate the T rows'));
     assert(/if \(!gg\) this\.gemv\(pass, 'head', 'store', m\.hot/.test(head) && /gg\.head === 'full'\) this\.headGemv\(pass, m\.logits, 1\)/.test(head), 'g32 hot head unchanged, whole GGUF table through headGemv (row slices)');
     const lw = src.slice(src.indexOf('  private async loadGgufWeights('), src.indexOf('  private async loadGgufHybridLayers('));
     assert(/if \(loadMtp\) await this\.loadGgufMtp\(m, \{ mat, vec, upload, pair \}, emb\);/.test(lw) && /this\.opts\.ggufMtp !== false/.test(lw), 'loaded by loadGguf through the streaming mat()');
     // default K: a request naming drafter 'mtp' and no draft drafts mtpDefaultDraft on a GGUF MTP layer, even though loadGguf loads with draft 0
     assert(/const mtpK = o\.drafter === 'mtp' && !\(\(this\.opts\.draft \?\? 0\) > 0\) \? this\.mtpDefaultDraft : null;/.test(src) && /const draftAsked = o\.draft \?\? mtpK \?\? this\.opts\.draft \?\? 0;/.test(src), 'default K precedence');
-    assert(/if \(this\.verifyCols <= PREFILL_GEMV_COLS\) \{ draft = 0; this\.lastMtpGated = true; \}/.test(src) && /this\.lastMtpGated = false;\s*const mtpGateKey = `\$\{this\.activeLora \?\? ''\}\|\$\{Math\.min\(draft, 4\)\}`;/.test(src), 'GGUF MTP drafts only with the word-fold verify kernels, plain elsewhere (lastMtpGated)');
-    assert(/const GGUF_MTP_MIN_ACC = 0\.4, GGUF_MTP_GATE_MIN_DRAFTS = 16, GGUF_MTP_REPROBE = 8;/.test(src)
+    assert(/if \(this\.verifyCols <= PREFILL_GEMV_COLS\) \{ draft = 0; this\.lastMtpGated = true; \}/.test(src) && /this\.lastMtpGated = false;\s*const mtpAuto = mtpK !== null && o\.draft === undefined;\s*const mtpGateKey = `\$\{this\.activeLora \?\? ''\}\|\$\{mtpAuto \? 'auto' : Math\.min\(draft, 4\)\}`;/.test(src), 'GGUF MTP drafts only with the word-fold verify kernels, plain elsewhere (lastMtpGated)');
+    assert(/const GGUF_MTP_MIN_ACC = 0\.35, GGUF_MTP_GATE_MIN_DRAFTS = 16, GGUF_MTP_REPROBE = 8;/.test(src)
       && /g\.rate < \(this\.opts\.ggufMtpMinAcc \?\? GGUF_MTP_MIN_ACC\)\) \{\s*if \(g\.gated < GGUF_MTP_REPROBE\) \{ g\.gated\+\+; draft = 0; this\.lastMtpGated = true; \} else g\.gated = 0;/.test(src)
-      && /if \(useMtp && this\.mtp\?\.gguf && st\.eagleDrafted >= GGUF_MTP_GATE_MIN_DRAFTS\) \{/.test(src), 'acceptance gate per adapter and K: below 0.4 accepted share the next 8 requests decode plain, then one re-probes');
-    assert(/get mtpDefaultDraft\(\): number \| null \{ return this\.mtp\?\.gguf \? GGUF_MTP_DRAFT : null; \}/.test(src) && /const GGUF_MTP_DRAFT = 1;/.test(src) && /const GGUF_MTP_HOT = 65536;/.test(src), 'defaults: K 1, 65,536 row draft head, GGUF heads only');
+      && /if \(useMtp && this\.mtp\?\.gguf && st\.eagleDrafted >= GGUF_MTP_GATE_MIN_DRAFTS\) \{/.test(src), 'acceptance gate per adapter and K: below 0.35 accepted share the next 8 requests decode plain, then one re-probes');
+    assert(/get mtpDefaultDraft\(\): number \| null \{ return this\.mtp\?\.gguf \? mtpDeviceProfile\(this\.adapterInfo\.vendor, this\.adapterInfo\.device\)\.defaultDraft : null; \}/.test(src) && /const GGUF_MTP_HOT = 65536;/.test(src), 'defaults: per-device K profile (2 on M1, 4 on NVIDIA), 65,536 row draft head, GGUF heads only');
   });
 
   await check('receipt: research/receipts/wave2b_4b_mtp_m1_receipt.json gates', () => {

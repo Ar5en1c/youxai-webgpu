@@ -1,0 +1,207 @@
+{
+  "baseRef": "v0.4.0",
+  "baseSha": "7804b31",
+  "headSha": "3aaddf2",
+  "worktreeClean": true,
+  "llamaServerStart": "",
+  "llamaServerEnd": "",
+  "rounds": 3,
+  "browsers": {
+    "chrome": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "ok": true,
+          "passed": 372,
+          "total": 372,
+          "ms": 2803.6,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 2224.9,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1961.6,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {},
+      "fit08b": {
+        "fast-sg32-f16": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "3398",
+          "v050WarmupMaxSubmitMs": 41.1,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 72,
+              "v050MedianMs": 54,
+              "deltaPct": 25,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 51.3
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 112.7,
+              "v050MedianMs": 112.8,
+              "deltaPct": -0.09,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 109.3
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 319.5,
+              "v050MedianMs": 313,
+              "deltaPct": 2.03,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 105.5
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "3193",
+          "v050WarmupMaxSubmitMs": 42.7,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 54.7,
+              "v050MedianMs": 57.5,
+              "deltaPct": -5.12,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 55.1
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 129.9,
+              "v050MedianMs": 113.8,
+              "deltaPct": 12.39,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 111.2
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 394.2,
+              "v050MedianMs": 321.6,
+              "deltaPct": 18.42,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 107.5
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f32": {
+          "tier040": "portable-wg-f32",
+          "tier050": "portable-wg-f32",
+          "submitTokenLayers": "2551",
+          "v050WarmupMaxSubmitMs": 57.9,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 70.1,
+              "v050MedianMs": 74,
+              "deltaPct": -5.56,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 69.9
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 175.4,
+              "v050MedianMs": 160.4,
+              "deltaPct": 8.55,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 158.2
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 527,
+              "v050MedianMs": 474.7,
+              "deltaPct": 9.92,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 108.5
+            }
+          },
+          "dawnErrors050": []
+        }
+      },
+      "pageErrors": [],
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    "safari": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "skipped": true
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1582,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1382,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {},
+      "fit08b": {
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2603",
+          "v050WarmupMaxSubmitMs": 53,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 66,
+              "v050MedianMs": 72,
+              "deltaPct": -9.09,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 65
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 166,
+              "v050MedianMs": 141,
+              "deltaPct": 15.06,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 138
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 494,
+              "v050MedianMs": 388,
+              "deltaPct": 21.46,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 108
+            }
+          },
+          "dawnErrors050": []
+        }
+      },
+      "pageErrors": []
+    }
+  }
+}

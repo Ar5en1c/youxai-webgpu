@@ -1,0 +1,64 @@
+{
+  "script": "scripts/verify-defer-mtp-chrome.mjs",
+  "model": "Qwen3.5-4B-Q4_K_M.gguf",
+  "entrySha256": "d9bef3a81e442bf433b1d1546cb272632ad6cda42dcfb65466fd6ba52004df11",
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": "",
+    "isFallback": "false",
+    "reduce": "subgroup",
+    "reduceReason": "self test passed",
+    "precision": "f16",
+    "precisionReason": "shader-f16 granted",
+    "tier": "fast-sg32-f16",
+    "deviceLimits": "adapter",
+    "limit.maxStorageBufferBindingSize": "4294967292",
+    "limit.maxBufferSize": "4294967292",
+    "limit.maxStorageBuffersPerShaderStage": "10",
+    "limit.maxComputeWorkgroupStorageSize": "32768",
+    "limit.maxComputeInvocationsPerWorkgroup": "1024",
+    "limit.maxComputeWorkgroupSizeX": "1024",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256",
+    "fastK": "verified",
+    "fastBlk": "verified"
+  },
+  "gpuErrors": 0,
+  "lost": null,
+  "checks": {
+    "t0BreakTokenExact": true,
+    "snapSavedAfterT0Break": true,
+    "turn2AfterT0BreakMtpReuse": true,
+    "turn2AfterT0BreakExact": true,
+    "turn2AfterT0BreakDrafted": true,
+    "fromSnapMtpReuse": true,
+    "fromSnapExact": true,
+    "max1ExactAndZeroSpecBatches": true,
+    "turn2AfterMax1MtpReuse": true,
+    "t1BreakExactAndLiveSnap": true
+  },
+  "turn2Info": {
+    "reusedTokens": 12,
+    "boundaryRow": true,
+    "promptRows": 6,
+    "fallback": null
+  },
+  "snapInfo": {
+    "reusedTokens": 12,
+    "boundaryRow": true,
+    "promptRows": 6,
+    "fallback": null
+  },
+  "max1Turn2Info": {
+    "reusedTokens": 12,
+    "boundaryRow": true,
+    "promptRows": 6,
+    "fallback": null
+  },
+  "pageErrors": [],
+  "consoleErrors": [],
+  "allPass": true,
+  "testedAt": "2026-12-24T07:14:03.115Z"
+}

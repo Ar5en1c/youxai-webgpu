@@ -1,0 +1,75 @@
+{
+  "script": "scripts/verify-v050-mtp-eos-chrome.mjs",
+  "headSha": "0d08462",
+  "worktreeClean": true,
+  "llamaServerStart": "",
+  "llamaServerEnd": "",
+  "adapterInfo": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": "",
+    "isFallback": "false",
+    "reduce": "subgroup",
+    "reduceReason": "self test passed",
+    "precision": "f16",
+    "precisionReason": "shader-f16 granted",
+    "tier": "fast-sg32-f16",
+    "deviceLimits": "adapter",
+    "limit.maxStorageBufferBindingSize": "4294967292",
+    "limit.maxBufferSize": "4294967292",
+    "limit.maxStorageBuffersPerShaderStage": "10",
+    "limit.maxComputeWorkgroupStorageSize": "32768",
+    "limit.maxComputeInvocationsPerWorkgroup": "1024",
+    "limit.maxComputeWorkgroupSizeX": "1024",
+    "limit.maxComputeWorkgroupsPerDimension": "65535",
+    "limit.minStorageBufferOffsetAlignment": "256"
+  },
+  "mtpDefaultDraft": 2,
+  "turn1": {
+    "stop": "eos",
+    "tokens": 2,
+    "text": "Paris",
+    "noopRounds": 11,
+    "batches": 2,
+    "autoK": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "liveLen": 24,
+    "exactVsPlain": true
+  },
+  "turn2": {
+    "reusedTokens": 24,
+    "boundaryRow": true,
+    "fallback": null,
+    "gated": false,
+    "tokens": 18,
+    "text": "France is a beautiful country with many famous cities like Paris and the Eiffel Tower.",
+    "exactVsPlain": true
+  },
+  "tightContextE1": {
+    "maxContext": 512,
+    "promptTokens": 73,
+    "requestedNewTokens": 415,
+    "spareContextTokens": 24,
+    "autoTokens": 396,
+    "autoStop": "eos",
+    "autoK": [
+      0,
+      187,
+      44,
+      0
+    ],
+    "autoExactVsPlain": true,
+    "k4Tokens": 396,
+    "k4Stop": "eos",
+    "k4ExactVsPlain": true
+  },
+  "dawnErrors": [],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "testedAt": "2026-12-24T00:20:24.351Z"
+}

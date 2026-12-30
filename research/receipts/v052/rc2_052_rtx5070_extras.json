@@ -1,0 +1,218 @@
+{
+  "script": "pc_rc2_extras.mjs",
+  "packageVersion": "0.5.2-rc.2",
+  "packageSha256": "5f3ca20eb28bea4aa5c8b6237393b08b5c4e5bad6fba9ba5ec5a09d79c50c488",
+  "entrySha256": "1d8278d5ce0e8f67f04b0d87c025089def6ae265a2d9e7a14d94e0328ff469a0",
+  "allEarlyStopPass": true,
+  "allWarmLoadOk": true,
+  "pageErrors": 0,
+  "consoleErrors": 1,
+  "earlyStop": {
+    "smollm2-dense": {
+      "depth_default": {
+        "cycles": 50,
+        "abortsHandled": 2,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "32.6"
+        }
+      },
+      "depth_2": {
+        "cycles": 50,
+        "abortsHandled": 2,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "17.8"
+        }
+      },
+      "depth_3": {
+        "cycles": 50,
+        "abortsHandled": 2,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "10.3"
+        }
+      },
+      "depth_4": {
+        "cycles": 50,
+        "abortsHandled": 2,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "10.9"
+        }
+      }
+    },
+    "qwen35-08b-hybrid": {
+      "depth_default": {
+        "cycles": 50,
+        "abortsHandled": 5,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "82.5"
+        }
+      },
+      "depth_2": {
+        "cycles": 50,
+        "abortsHandled": 5,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "11.9"
+        }
+      },
+      "depth_3": {
+        "cycles": 50,
+        "abortsHandled": 5,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "11.8"
+        }
+      },
+      "depth_4": {
+        "cycles": 50,
+        "abortsHandled": 5,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastLoadProbeMs": "11.0"
+        }
+      }
+    },
+    "bonsai4b-mtp": {
+      "depth_default": {
+        "cycles": 15,
+        "abortsHandled": 1,
+        "mismatches": 0,
+        "allMatch": true,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastNormSg": "verified",
+          "fastWhtSg": "verified",
+          "fastLoadProbeMs": "107.2"
+        }
+      }
+    }
+  },
+  "warmLoad": {
+    "smollm2-360m": {
+      "cold": {
+        "loadMs": 434.9,
+        "coldFirstTokMs": 146.8,
+        "firstTok": 339,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "34.3"
+        }
+      },
+      "warm": {
+        "loadMs": 428,
+        "coldFirstTokMs": 146.2,
+        "firstTok": 339,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "35.4"
+        }
+      }
+    },
+    "qwen3-0.6b": {
+      "cold": {
+        "loadMs": 676.9,
+        "coldFirstTokMs": 138.5,
+        "firstTok": 3555,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "66.5"
+        }
+      },
+      "warm": {
+        "loadMs": 672.9,
+        "coldFirstTokMs": 138.4,
+        "firstTok": 3555,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "67.6"
+        }
+      }
+    },
+    "qwen3.5-0.8b": {
+      "cold": {
+        "loadMs": 862.8,
+        "coldFirstTokMs": 390.8,
+        "firstTok": 271,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "88.0"
+        }
+      },
+      "warm": {
+        "loadMs": 860,
+        "coldFirstTokMs": 385.9,
+        "firstTok": 271,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "86.3"
+        }
+      }
+    },
+    "llama-3.2-1b": {
+      "cold": {
+        "loadMs": 1009.3,
+        "coldFirstTokMs": 148.9,
+        "firstTok": 358,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "66.2"
+        }
+      },
+      "warm": {
+        "loadMs": 1017.5,
+        "coldFirstTokMs": 146.2,
+        "firstTok": 358,
+        "gpuErrors": 0,
+        "info": {
+          "tier": "fast-sg32-f16",
+          "fastLoadProbeMs": "77.1"
+        }
+      }
+    }
+  },
+  "testedAt": "2026-12-24T23:38:05.792Z"
+}

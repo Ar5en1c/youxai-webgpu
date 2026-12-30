@@ -1,0 +1,75 @@
+{
+  "schema": "youxai-wgsl-parity-v1",
+  "createdAt": "2026-12-24T09:59:45.047Z",
+  "rc2": {
+    "version": "0.5.1-rc.2",
+    "tarballSha256": "78146bab18b6907c35adec80f0abb0728cbfc6130ba3580d582a9390397e7bff",
+    "entrySha256": "d9bef3a81e442bf433b1d1546cb272632ad6cda42dcfb65466fd6ba52004df11",
+    "commit": "8a2fb12"
+  },
+  "rc3": {
+    "version": "0.5.1-rc.3",
+    "entrySha256": "ed5c0a03fda89a2159cacb772aa7a6b1f5d92f6376f4ce23a2e0ad1a1a76a7d7",
+    "commit": "bd3a71a"
+  },
+  "kernelSourceGitDiffBytes": 0,
+  "totalShadersChecked": 1003,
+  "totalDiffs": 0,
+  "allByteIdentical": true,
+  "rows": [
+    {
+      "model": "Qwen3.5-4B-Q4_K_M",
+      "profile": "apple-m1-fast-sg32-f16",
+      "shaderCount": 258,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "53eb55bb06d129d8d8197fe2fc6dcf94ae28e78d26a4c5ba639608d2c40fff70",
+      "diffs": []
+    },
+    {
+      "model": "Qwen3.5-4B-Q4_K_M",
+      "profile": "nvidia-rtx5070-fast-sg32-f16",
+      "shaderCount": 225,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "301ebcd66f1a4bfc7ee723eaba29d75c8d7e168ff1e675d44361e86441540b3f",
+      "diffs": []
+    },
+    {
+      "model": "Ternary-Bonsai-2-4B-Q2_0",
+      "profile": "apple-m1-fast-sg32-f16",
+      "shaderCount": 123,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "f1e812fd21e1ba29580699e2f23dc9b534cb80f1892c9e0d1043369c361fe8b9",
+      "diffs": []
+    },
+    {
+      "model": "Ternary-Bonsai-2-4B-Q2_0",
+      "profile": "nvidia-rtx5070-fast-sg32-f16",
+      "shaderCount": 115,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "e0d9452f9a8d3f3ca10db413bf43c810394d54616fa083f79292c2e793ae7a41",
+      "diffs": []
+    },
+    {
+      "model": "Llama-3.2-1B-Q4_K_M",
+      "profile": "apple-m1-fast-sg32-f16",
+      "shaderCount": 154,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "ded00130a1527c8ebebfa5acec29b1f19601984a0d2f76b0d2a314bc726b1ced",
+      "diffs": []
+    },
+    {
+      "model": "Llama-3.2-1B-Q4_K_M",
+      "profile": "nvidia-rtx5070-fast-sg32-f16",
+      "shaderCount": 128,
+      "diffCount": 0,
+      "byteIdentical": true,
+      "combinedSha256": "c85e89bc52bc596bbccf066d7d54a63c0dc9703adacc3a3530b6dd41df95341a",
+      "diffs": []
+    }
+  ]
+}

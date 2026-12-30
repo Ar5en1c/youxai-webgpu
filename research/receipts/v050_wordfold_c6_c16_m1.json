@@ -1,0 +1,573 @@
+{
+ "res": [
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.13025325
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.233425125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.285673625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.3565725
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 6,
+   "name": "shipped",
+   "ms": 0.387275375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 0.45814925
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.28794875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.450184125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.4943415
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 7,
+   "name": "shipped",
+   "ms": 0.5722725
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 0.82060725
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.474975125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 8,
+   "name": "shipped",
+   "ms": 0.511411375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.562470625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.581081125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 0.9278155
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 12,
+   "name": "shipped",
+   "ms": 0.699759875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.883577125
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 1.145446
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.313360875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.367364625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 16,
+   "name": "shipped",
+   "ms": 1.013698
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 1.178125625
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.70104175
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.911384375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 2.507986
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.243413
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.5226535
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 6,
+   "name": "shipped",
+   "ms": 0.694182125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.0407445
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 6,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.16429475
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 0.9164235
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 1.129123375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 7,
+   "name": "shipped",
+   "ms": 1.29629275
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 7,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.984725
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 8,
+   "name": "shipped",
+   "ms": 1.144102375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 1.310120625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.38936425
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 8,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 2.110426125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 12,
+   "name": "shipped",
+   "ms": 1.57756975
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.82685225
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 12,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 2.433306625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 16,
+   "name": "shipped",
+   "ms": 2.0288805
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 2.774197375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 16,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 5.652809625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.16531525
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 6,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.2389285
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 6,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.30339125
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 6,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.394056375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 6,
+   "name": "shipped",
+   "ms": 0.453154625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 6,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 0.53836675
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 7,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.320364875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 7,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.5087265
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 7,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.544897875
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 7,
+   "name": "shipped",
+   "ms": 0.732843
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 7,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 0.910616375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 8,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.59548575
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 8,
+   "name": "shipped",
+   "ms": 0.632870625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 8,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 0.63891725
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 8,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 0.7267285
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 8,
+   "name": "fma word wg128 R6 rowh",
+   "ms": 1.040968375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 12,
+   "name": "shipped",
+   "ms": 0.8501745
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 12,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 0.965094625
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 12,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 1.212028375
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 12,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.39276
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 12,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 1.740911
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 16,
+   "name": "shipped",
+   "ms": 1.142144
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 16,
+   "name": "fma word wg128 R2 rowh",
+   "ms": 1.302902
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 16,
+   "name": "fma word wg128 R3 rowh",
+   "ms": 1.9096115
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 16,
+   "name": "fma word wg128 R1 rowh",
+   "ms": 2.3390945
+  },
+  {
+   "mode": "store",
+   "rows": 2560,
+   "K": 9216,
+   "C": 16,
+   "name": "fma word wg128 R4 rowh",
+   "ms": 2.87182075
+  }
+ ],
+ "nerr": 0
+}

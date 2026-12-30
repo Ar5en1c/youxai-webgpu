@@ -21,9 +21,9 @@
   "gguf": "Ternary-Bonsai-2-4B-Q2_0.gguf",
   "ggufBytes": 1212103520,
   "ggufSha256": "64a5183b44921bdb5ac4a6f5f92007821d6ebe5c66997d3c147fd214ab9433d4",
-  "adapterDir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_10mod_r32",
+  "adapterDir": "/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_10mod_r32",
   "adapterSha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84",
-  "pytorchReference": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/receipts/gate2/A_apply10_v1_fp16.json",
+  "pytorchReference": "/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/receipts/gate2/A_apply10_v1_fp16.json",
   "promptIds": [
     "resume_tailoring-001",
     "resume_tailoring-002",

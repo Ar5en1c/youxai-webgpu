@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebGPU Reproducer: subgroupAdd after divergent store (NVIDIA D3D12)</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0d0e11; color: #f2f0ea; padding: 20px; max-width: 820px; }
+  pre { background: #16181d; padding: 14px; border-radius: 8px; overflow: auto; }
+  button { padding: 8px 14px; font: 600 14px sans-serif; cursor: pointer; }
+  .pass { color: #35c486; } .fail { color: #ff5c57; }
+</style>
+</head>
+<body>
+<h1>Minimal Reproducer: subgroupAdd after divergent store</h1>
+<p>Tests whether a divergent branch before <code>subgroupAdd()</code> (and a workgroup-shared write in lane 0) produces exact 32-lane sums, or drops lanes / miscompiles under D3D12 / FXC / DXC.</p>
+<button id="run">Run Reproducer</button>
+<pre id="out">Click Run Reproducer...</pre>
+<script>
+const WGSL = `
+enable subgroups;
+@group(0) @binding(0) var<storage, read_write> out: array<f32>;
+var<workgroup> scratch: array<f32, 2>;
+@compute @workgroup_size(64)
+fn main(@builtin(local_invocation_index) lid: u32, @builtin(workgroup_id) wid: vec3<u32>, @builtin(subgroup_size) sgSize: u32) {
+  let idx = wid.x * 64u + lid;
+  let v = f32(idx + 1u);
+  // Divergent branch + store before subgroupAdd (pattern that triggered wrong sums on NVIDIA D3D12)
+  if ((lid & 31u) == 0u) {
+    scratch[lid >> 5u] = v;
+  }
+  let s = subgroupAdd(v);
+  let m = subgroupMax(v);
+  let sh = subgroupShuffle(v, 5u);
+  let xr = subgroupShuffleXor(v, 8u);
+  workgroupBarrier();
+  out[idx * 5u + 0u] = s;
+  out[idx * 5u + 1u] = m;
+  out[idx * 5u + 2u] = sh;
+  out[idx * 5u + 3u] = xr;
+  out[idx * 5u + 4u] = f32(sgSize) + scratch[lid >> 5u] * 0.0;
+}
+`;
+
+async function run() {
+  const log = (s) => { document.getElementById('out').textContent = s; };
+  if (!navigator.gpu) return log('FAIL: navigator.gpu is undefined');
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) return log('FAIL: requestAdapter returned null');
+  const info = adapter.info || {};
+  if (!adapter.features.has('subgroups')) {
+    return log(`SKIP: adapter (${info.vendor} / ${info.architecture}) does not expose subgroups.`);
+  }
+  const device = await adapter.requestDevice({ requiredFeatures: ['subgroups'] });
+  const groups = 4, N = groups * 64;
+  const bytes = N * 5 * 4;
+  const pipe = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module: device.createShaderModule({ code: WGSL }), entryPoint: 'main' },
+  });
+  const outBuf = device.createBuffer({ size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const readBuf = device.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const bg = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: outBuf } }] });
+  const enc = device.createCommandEncoder();
+  const pass = enc.beginComputePass();
+  pass.setPipeline(pipe); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(groups); pass.end();
+  enc.copyBufferToBuffer(outBuf, 0, readBuf, 0, bytes);
+  device.queue.submit([enc.finish()]);
+  await readBuf.mapAsync(GPUMapMode.READ);
+  const got = new Float32Array(readBuf.getMappedRange().slice(0));
+  readBuf.unmap();
+  outBuf.destroy(); readBuf.destroy(); device.destroy();
+
+  const sgSizes = new Set();
+  const mismatches = [];
+  for (let i = 0; i < N; i++) {
+    const sg = got[i * 5 + 4];
+    sgSizes.add(sg);
+    const base = Math.floor(i / sg) * sg;
+    const lane = i % sg;
+    const expSum = (sg * (2 * (base + 1) + (sg - 1))) / 2;
+    const expMax = base + sg;
+    const expShuf = base + Math.min(5, sg - 1) + 1;
+    const expXor = (lane ^ 8) < sg ? base + (lane ^ 8) + 1 : NaN;
+    if (got[i * 5 + 0] !== expSum || got[i * 5 + 1] !== expMax || (sg >= 6 && got[i * 5 + 2] !== expShuf) || (Number.isFinite(expXor) && got[i * 5 + 3] !== expXor)) {
+      if (mismatches.length < 10) {
+        mismatches.push({ lane: i, sg, got: [got[i*5], got[i*5+1], got[i*5+2], got[i*5+3]], exp: [expSum, expMax, expShuf, expXor] });
+      }
+    }
+  }
+  log(JSON.stringify({
+    verdict: mismatches.length === 0 ? 'PASS' : 'FAIL',
+    adapter: { vendor: info.vendor, architecture: info.architecture, description: info.description, sgMin: info.subgroupMinSize, sgMax: info.subgroupMaxSize },
+    observedSubgroupSizes: [...sgSizes],
+    mismatchCount: mismatches.length,
+    firstMismatches: mismatches,
+  }, null, 2));
+}
+document.getElementById('run').addEventListener('click', run);
+</script>
+</body>
+</html>

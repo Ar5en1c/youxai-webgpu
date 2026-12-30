@@ -1,0 +1,945 @@
+{
+  "schema": "youxai-loadms-v1",
+  "createdAt": "2026-12-24T09:05:14.607Z",
+  "platform": "darwin",
+  "arch": "arm64",
+  "rounds": 4,
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "metal-3",
+    "device": "",
+    "description": ""
+  },
+  "engines": [
+    {
+      "id": "v050",
+      "label": "0.5.0",
+      "tarballSha256": "273b2b4ce385faf0d8d94c82b9633168b362d84d7b42917fd4498ddbcbe0caba",
+      "entrySha256": "754f7f328f27fa9b9e77bb953f472b11b2869d8262e88489753e6e5bf6ac8216"
+    },
+    {
+      "id": "rc2",
+      "label": "0.5.1-rc.2",
+      "tarballSha256": "78146bab18b6907c35adec80f0abb0728cbfc6130ba3580d582a9390397e7bff",
+      "entrySha256": "d9bef3a81e442bf433b1d1546cb272632ad6cda42dcfb65466fd6ba52004df11"
+    },
+    {
+      "id": "rc3",
+      "label": "0.5.1-rc.3",
+      "tarballSha256": null,
+      "entrySha256": "ed5c0a03fda89a2159cacb772aa7a6b1f5d92f6376f4ce23a2e0ad1a1a76a7d7"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "models": [
+    {
+      "model": "Qwen3.5-4B-Q4_K_M",
+      "bytes": 2834975040,
+      "v050LoadMs": 4875.4,
+      "rc2LoadMs": 5742.3,
+      "rc3LoadMs": 4933.6,
+      "rc2DeltaMs": 866.9,
+      "rc3DeltaMs": 58.3,
+      "rc3SavedVsRc2Ms": 808.6,
+      "rc3ProbeMs": 58.5,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": "verified",
+        "fastBlk": "verified",
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 5048.7,
+            "wallLoadMs": 5049,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5729,
+            "wallLoadMs": 5729.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4933.4,
+            "wallLoadMs": 4933.6,
+            "fastLoadProbeMs": 58.7,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4933.8,
+            "wallLoadMs": 4933.9,
+            "fastLoadProbeMs": 58.4,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5769.5,
+            "wallLoadMs": 5769.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4878.9,
+            "wallLoadMs": 4879,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 4862,
+            "wallLoadMs": 4862.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5703.4,
+            "wallLoadMs": 5703.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4882.6,
+            "wallLoadMs": 4882.7,
+            "fastLoadProbeMs": 57.6,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4942.9,
+            "wallLoadMs": 4943,
+            "fastLoadProbeMs": 58.5,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5755.5,
+            "wallLoadMs": 5755.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4871.8,
+            "wallLoadMs": 4871.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Ternary-Bonsai-2-4B-Q2_0",
+      "bytes": 1212103520,
+      "v050LoadMs": 4972.5,
+      "rc2LoadMs": 5269.6,
+      "rc3LoadMs": 4988.4,
+      "rc2DeltaMs": 297.2,
+      "rc3DeltaMs": 15.9,
+      "rc3SavedVsRc2Ms": 281.3,
+      "rc3ProbeMs": 18.9,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": null,
+        "fastBlk": "verified",
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 5172.8,
+            "wallLoadMs": 5173,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5215.6,
+            "wallLoadMs": 5215.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4997,
+            "wallLoadMs": 4997.2,
+            "fastLoadProbeMs": 19,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4956.6,
+            "wallLoadMs": 4956.7,
+            "fastLoadProbeMs": 18.9,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5287.9,
+            "wallLoadMs": 5288,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4994.3,
+            "wallLoadMs": 4994.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 4950.6,
+            "wallLoadMs": 4950.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5251.4,
+            "wallLoadMs": 5251.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 5034.9,
+            "wallLoadMs": 5035,
+            "fastLoadProbeMs": 19,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4979.8,
+            "wallLoadMs": 4979.9,
+            "fastLoadProbeMs": 18.8,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5302.7,
+            "wallLoadMs": 5302.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4939.4,
+            "wallLoadMs": 4939.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Llama-3.2-1B-Q4_K_M",
+      "bytes": 807694368,
+      "v050LoadMs": 1748.1,
+      "rc2LoadMs": 2389.5,
+      "rc3LoadMs": 1820.8,
+      "rc2DeltaMs": 641.4,
+      "rc3DeltaMs": 72.7,
+      "rc3SavedVsRc2Ms": 568.7,
+      "rc3ProbeMs": 56.5,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": "verified",
+        "fastBlk": "verified",
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 1772.2,
+            "wallLoadMs": 1772.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2413.1,
+            "wallLoadMs": 2413.1,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 1839.6,
+            "wallLoadMs": 1839.8,
+            "fastLoadProbeMs": 56.9,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 1777.3,
+            "wallLoadMs": 1777.5,
+            "fastLoadProbeMs": 55.7,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2370.6,
+            "wallLoadMs": 2370.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 1736.6,
+            "wallLoadMs": 1736.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 1729.4,
+            "wallLoadMs": 1729.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2395.2,
+            "wallLoadMs": 2395.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 1821.3,
+            "wallLoadMs": 1821.4,
+            "fastLoadProbeMs": 56.1,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 1820.3,
+            "wallLoadMs": 1820.6,
+            "fastLoadProbeMs": 57.2,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2383.8,
+            "wallLoadMs": 2383.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 1759.6,
+            "wallLoadMs": 1759.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Qwen3.5-0.8B-Q4_0",
+      "bytes": 507154688,
+      "v050LoadMs": 2292,
+      "rc2LoadMs": 2444.4,
+      "rc3LoadMs": 2265.2,
+      "rc2DeltaMs": 152.4,
+      "rc3DeltaMs": -26.8,
+      "rc3SavedVsRc2Ms": 179.2,
+      "rc3ProbeMs": 24.3,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": "verified",
+        "fastBlk": "verified",
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 2325,
+            "wallLoadMs": 2325.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2410.8,
+            "wallLoadMs": 2411,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 2277.1,
+            "wallLoadMs": 2277.2,
+            "fastLoadProbeMs": 24.4,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 2262,
+            "wallLoadMs": 2262.1,
+            "fastLoadProbeMs": 24.1,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2441.9,
+            "wallLoadMs": 2442.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 2271.2,
+            "wallLoadMs": 2271.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 2305.8,
+            "wallLoadMs": 2305.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2446.9,
+            "wallLoadMs": 2447,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 2256,
+            "wallLoadMs": 2256.1,
+            "fastLoadProbeMs": 24.9,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 2268.4,
+            "wallLoadMs": 2268.5,
+            "fastLoadProbeMs": 24.1,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2447.4,
+            "wallLoadMs": 2447.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": "verified",
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 2278.2,
+            "wallLoadMs": 2278.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "apple",
+              "architecture": "metal-3",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    }
+  ]
+}

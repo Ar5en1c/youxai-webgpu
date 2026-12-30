@@ -211,6 +211,9 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
 `;
 }
 
+/** Sentinel token id emitted by argmax kernels if any logit is IEEE 754 NaN (prevents silent garbage tokens). */
+export const ARGMAX_NAN_SENTINEL = 0xfffffffe;
+
 /** Stage 1: each workgroup of 256 reduces 256 * PER logits to (value, index). */
 export const ARGMAX_PER = 16;
 export const ARGMAX_PARTIAL_WGSL = /* wgsl */ `
@@ -224,17 +227,22 @@ var<workgroup> bi: array<u32, 256>;
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
   let c = wid.y;
   let base = wid.x * ${256 * ARGMAX_PER}u;
-  var best = -3.0e38; var bidx = 0xffffffffu;
+  var best = -3.0e38; var bidx = 0xffffffffu; var hasNan = false;
   for (var j = 0u; j < ${ARGMAX_PER}u; j = j + 1u) {
     let i = base + j * 256u + t;
-    if (i < params.n) { let v = logits[c * params.stride + i]; if (v > best) { best = v; bidx = i; } }
+    if (i < params.n) {
+      let v = logits[c * params.stride + i];
+      if ((bitcast<u32>(v) & 0x7fffffffu) > 0x7f800000u) { hasNan = true; }
+      else if (v > best) { best = v; bidx = i; }
+    }
   }
-  bv[t] = best; bi[t] = bidx;
+  bv[t] = best; bi[t] = select(bidx, ${ARGMAX_NAN_SENTINEL}u, hasNan);
   workgroupBarrier();
   for (var s = 128u; s > 0u; s = s >> 1u) {
     if (t < s) {
       let ov = bv[t + s]; let oi = bi[t + s];
-      if (ov > bv[t] || (ov == bv[t] && oi < bi[t])) { bv[t] = ov; bi[t] = oi; }
+      if (bi[t] == ${ARGMAX_NAN_SENTINEL}u || oi == ${ARGMAX_NAN_SENTINEL}u) { bi[t] = ${ARGMAX_NAN_SENTINEL}u; }
+      else if (ov > bv[t] || (ov == bv[t] && oi < bi[t])) { bv[t] = ov; bi[t] = oi; }
     }
     workgroupBarrier();
   }
@@ -251,17 +259,19 @@ var<workgroup> bi: array<u32, 256>;
 @compute @workgroup_size(256)
 fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {
   let c = wid.x;
-  var best = -3.0e38; var bidx = 0xffffffffu;
+  var best = -3.0e38; var bidx = 0xffffffffu; var hasNan = false;
   for (var i = t; i < params.parts; i = i + 256u) {
     let p = part[c * params.parts + i]; let v = bitcast<f32>(p.x);
-    if (v > best || (v == best && p.y < bidx)) { best = v; bidx = p.y; }
+    if (p.y == ${ARGMAX_NAN_SENTINEL}u || (bitcast<u32>(v) & 0x7fffffffu) > 0x7f800000u) { hasNan = true; }
+    else if (v > best || (v == best && p.y < bidx)) { best = v; bidx = p.y; }
   }
-  bv[t] = best; bi[t] = bidx;
+  bv[t] = best; bi[t] = select(bidx, ${ARGMAX_NAN_SENTINEL}u, hasNan);
   workgroupBarrier();
   for (var s = 128u; s > 0u; s = s >> 1u) {
     if (t < s) {
       let ov = bv[t + s]; let oi = bi[t + s];
-      if (ov > bv[t] || (ov == bv[t] && oi < bi[t])) { bv[t] = ov; bi[t] = oi; }
+      if (bi[t] == ${ARGMAX_NAN_SENTINEL}u || oi == ${ARGMAX_NAN_SENTINEL}u) { bi[t] = ${ARGMAX_NAN_SENTINEL}u; }
+      else if (ov > bv[t] || (ov == bv[t] && oi < bi[t])) { bv[t] = ov; bi[t] = oi; }
     }
     workgroupBarrier();
   }

@@ -11,12 +11,16 @@
 // reused: rewind(checkpoint) puts them back and moves the write position; the K / V rows before it are still there.
 import { Qwen3Engine, type EngineOptions } from '../engine';
 import type { BpeTokenizer } from '../tokenizer';
-import { parseGguf, toByteSource, rowBytes, type GgufFile, type GgufSource } from '../gguf/reader';
-import { tensorReader, STREAM_CHUNK, type GgufLoadOptions, type GgufTensorReader } from '../gguf/load';
+import { parseGguf, rowBytes, type GgufFile, type GgufSource } from '../gguf/reader';
+import { openGgufSource, tensorReader, coalescingReader, resolveCoalesceConfig, STREAM_CHUNK, type GgufLoadOptions, type GgufTensorReader } from '../gguf/load';
+import { normalizeCacheOption } from '../gguf/opfsCache';
 import { ggufTokenizer } from '../gguf/tokenizer';
 import { gpuQuant, gpuRowWords, repackInto } from '../gguf/dequant';
 import { planRowSplit, type RowSlice } from '../gguf/rowSplit';
-import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlGemvRowTile, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from '../gguf/wgsl';
+import { ggmlGemvWgsl, ggmlGemvName, ggmlGemvGrid, ggmlGemvParams, ggmlGemvRowTile, ggmlEmbedWgsl, ggmlEmbedParams, isKMcGpuType, type GgmlGemvOpts, type GgmlMode } from '../gguf/wgsl';
+import { runFastGgmlSelfTest, type FastGgmlCase, type FastGgmlBlkCase } from '../gguf/selftest';
+import { isAppleAdapter, isNvidiaAdapter } from '../mtpModel';
+import { GGML } from '../gguf/reader';
 import { ggmlBlkWgsl, ggmlBlkName, ggmlBlkGrid, ggmlBlkPlan, ggmlBlkSharedBytes, GGML_BLK_FULL, type GgmlBlkOpts } from '../gguf/gemmBlk';
 import { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmShort, type GgmlGemmOpts } from '../gguf/gemm';
 import { CAST_F16_WGSL } from '../kernels/gemm';
@@ -33,7 +37,7 @@ interface Layer {
   /** conv: [b | c | x]. attention: q, k, v (one row block) and the head gate. */
   proj: Mat[]; headGate?: Mat; qkNorm?: GPUBuffer; k?: GPUBuffer; v?: GPUBuffer; conv?: GPUBuffer; state?: [GPUBuffer, GPUBuffer];
 }
-export interface Lfm3Options extends Pick<EngineOptions, 'reduce' | 'precision' | 'deviceLimits' | 'onProgress' | 'timestamps'>, GgufLoadOptions {
+export interface Lfm3Options extends Pick<EngineOptions, 'reduce' | 'precision' | 'deviceLimits' | 'onProgress' | 'timestamps' | 'skipSelfTest'>, GgufLoadOptions {
   /** Longest prompt plus reply (default 4096; a decision model 2048, and its scratch grows with it because a prompt is one pass). */
   maxContext?: number;
   /** Most tokens of one prefill pass (default 256). A decision model always takes maxContext. */
@@ -62,29 +66,70 @@ export class Lfm3Engine {
   private pipes = new Map<string, GPUComputePipeline>();
   private uni: GPUBuffer[] = []; private uniUsed = 0;
   private par = 0; private pos = 0; private busy = false; private own: GPUBuffer[] = [];
+  private fastQ4 = true; private fastK = true; private fastBlk = true; private readonly skipSelfTest: boolean;
   readonly maxContext: number; readonly maxCols: number;
 
   private constructor(readonly device: GPUDevice, readonly cfg: Lfm3Config, readonly tok: BpeTokenizer, private reduce: ReduceMode, private f16: boolean, opts: Lfm3Options) {
     this.maxContext = Math.min(opts.maxContext ?? (cfg.decision ? 2048 : 4096), cfg.contextLength);
     this.maxCols = cfg.decision ? this.maxContext : Math.min(opts.prefillChunk ?? 256, this.maxContext);
+    this.skipSelfTest = !!opts.skipSelfTest;
     device.addEventListener?.('uncapturederror', (e) => { this.errors.push(String((e as GPUUncapturedErrorEvent).error?.message ?? e)); });
     device.lost.then((i) => { this.lost = i.message || i.reason || 'lost'; }).catch(() => { this.lost = 'lost'; });
   }
 
   static async loadGguf(source: GgufSource, opts: Lfm3Options = {}): Promise<Lfm3Engine> {
-    const t0 = performance.now(), src = toByteSource(source, { fetch: opts.fetch }), file = await parseGguf(src), r = tensorReader(src, file);
-    const cfg = await readLfm3Config(file, r.readF32), tok = ggufTokenizer(file);
-    const dv = await Qwen3Engine.openDevice({ reduce: opts.reduce, precision: opts.precision, deviceLimits: opts.deviceLimits, timestamps: opts.timestamps });
-    try {
-      const e = new Lfm3Engine(dv.device, cfg, tok, dv.reduce, dv.hasF16, opts);
-      for (const k of ['vendor', 'architecture', 'device', 'description'] as const) e.adapterInfo[k] = String(dv.adapter.info?.[k] ?? '');
-      e.adapterInfo.tier = !dv.hasF16 ? 'portable-wg-f32' : dv.reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
-      e.adapterInfo.reduceReason = dv.reduceWhy;
-      await e.loadWeights(file, r, opts);
-      e.allocate();
-      e.loadMs = performance.now() - t0;
-      return e;
-    } catch (err) { dv.device.destroy(); throw err; }
+    const t0 = performance.now();
+    const checkAborted = () => {
+      if (opts.signal?.aborted) {
+        if (typeof opts.signal.throwIfAborted === 'function') opts.signal.throwIfAborted();
+        throw opts.signal.reason ?? new Error('gguf: load aborted');
+      }
+    };
+    const cacheOpt = normalizeCacheOption(opts.cache);
+    const maxAttempts = cacheOpt?.fallbackOnError ? 3 : 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      checkAborted();
+      const useCache = attempt < 2 ? opts.cache : 'none';
+      const src = await openGgufSource(source, { fetch: opts.fetch, fetchCache: opts.fetchCache, signal: opts.signal, cache: useCache });
+      const ownsSrc = src !== source;
+      try {
+        const file = await parseGguf(src, { signal: opts.signal }), r = tensorReader(src, file);
+        const cfg = await readLfm3Config(file, r.readF32), tok = ggufTokenizer(file);
+        checkAborted();
+        const dv = await Qwen3Engine.openDevice({ reduce: opts.reduce, precision: opts.precision, deviceLimits: opts.deviceLimits, timestamps: opts.timestamps, skipSelfTest: opts.skipSelfTest });
+        try {
+          checkAborted();
+          const e = new Lfm3Engine(dv.device, cfg, tok, dv.reduce, dv.hasF16, opts);
+          for (const k of ['vendor', 'architecture', 'device', 'description'] as const) e.adapterInfo[k] = String(dv.adapter.info?.[k] ?? '');
+          e.adapterInfo.tier = !dv.hasF16 ? 'portable-wg-f32' : dv.reduce === 'subgroup' ? 'fast-sg32-f16' : 'portable-wg-f16';
+          e.adapterInfo.reduceReason = dv.reduceWhy;
+          e.adapterInfo.modelCache = src.cacheStatus ?? 'none';
+          e.fastQ4 = !isAppleAdapter(e.adapterInfo.vendor, e.adapterInfo.device);
+          await e.loadWeights(file, r, opts);
+          checkAborted();
+          if (ownsSrc) await src.finalize?.(opts.signal);
+          e.adapterInfo.modelCache = src.cacheStatus ?? 'none';
+          checkAborted();
+          await e.verifyFastGgmlKernels();
+          checkAborted();
+          e.allocate();
+          e.loadMs = performance.now() - t0;
+          return e;
+        } catch (err) { dv.device.destroy(); throw err; }
+      } catch (err) {
+        if (ownsSrc) await src.close?.().catch(() => {});
+        if ((err as { code?: string })?.code === 'FILE_CHANGED' && attempt + 1 < maxAttempts && !opts.signal?.aborted) {
+          if (attempt === 1) {
+            try { cacheOpt?.onCacheError?.(err); } catch { /* ignore callback error */ }
+          }
+          continue;
+        }
+        throw err;
+      } finally {
+        if (ownsSrc) await src.close?.().catch(() => {});
+      }
+    }
+    throw Error('gguf: unexpected load retry exhaustion');
   }
 
   // ------------------------------------------------------------------------------------------------------------------------------ memory
@@ -94,7 +139,10 @@ export class Lfm3Engine {
     return b;
   }
 
-  private async loadWeights(file: GgufFile, r: GgufTensorReader, opts: Lfm3Options): Promise<void> {
+  private async loadWeights(file: GgufFile, rIn: GgufTensorReader, opts: Lfm3Options): Promise<void> {
+    const { windowBytes, prefetch } = resolveCoalesceConfig({ deviceLimits: opts.deviceLimits, coalesce: opts.coalesce });
+    const r = coalescingReader(rIn, windowBytes, prefetch, opts.signal);
+    try {
     const c = this.cfg, d = this.device, W = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     let total = 0; for (const t of file.tensors.values()) total += Math.max(0, t.byteLength);
     const add = (n: number) => { this.weightBytes += n; opts.onProgress?.({ phase: 'weights', loaded: this.weightBytes, total }); };
@@ -111,8 +159,15 @@ export class Lfm3Engine {
       for (const sl of plan.slices) {
         const b = this.buf(name, sl.bytes, W); slices.push({ ...sl, buf: b });
         for (let at = sl.row0, end = sl.row0 + sl.rows; at < end; at += step) {
-          const n = Math.min(step, end - at), cap = raw.length, v = await r.readInto(t, at * fr, raw.subarray(0, n * fr));
-          raw = new Uint8Array(v.buffer, 0, cap); // an in-place read may hand the scratch back on a new ArrayBuffer
+          const n = Math.min(step, end - at), bytes = n * fr;
+          let v: Uint8Array;
+          if (r.readView) {
+            v = await r.readView(t, at * fr, bytes, raw);
+          } else {
+            const cap = raw.length;
+            v = await r.readInto(t, at * fr, raw.subarray(0, bytes));
+            raw = new Uint8Array(v.buffer, 0, cap);
+          }
           d.queue.writeBuffer(b, (at - sl.row0) * gr, repackInto(t.type, v, gpu) as Uint8Array<ArrayBuffer>);
         }
       }
@@ -126,33 +181,85 @@ export class Lfm3Engine {
       add(file.tensors.get(name)!.byteLength);
       return put(name, v);
     };
-    this.embed = await mat('token_embd.weight', c.vocab, c.hidden);
-    this.head = c.tied ? this.embed : await mat('output.weight', c.vocab, c.hidden);
-    this.finalNorm = await vec('output_norm.weight', c.hidden);
+    // Stream all model tensors in ascending file-offset order so coalesced prefetch windows advance sequentially.
     const kvd = c.kvHeads * c.headDim, H = c.hidden;
+    type LoadJobInput =
+      | { kind: 'mat'; name: string; rows: number; K: number }
+      | { kind: 'vec'; name: string; n: number }
+      | { kind: 'f32'; name: string; n: number };
+    type LoadJob = LoadJobInput & { off: number };
+    const jobs: LoadJob[] = [];
+    const seenJob = new Set<string>();
+    const addJob = (j: LoadJobInput) => {
+      if (seenJob.has(j.name)) return;
+      seenJob.add(j.name);
+      const t = file.tensors.get(j.name);
+      jobs.push({ ...j, off: t ? t.absOffset : Number.MAX_SAFE_INTEGER });
+    };
+    addJob({ kind: 'mat', name: 'token_embd.weight', rows: c.vocab, K: H });
+    if (!c.tied) addJob({ kind: 'mat', name: 'output.weight', rows: c.vocab, K: H });
+    addJob({ kind: 'vec', name: 'output_norm.weight', n: H });
+    for (const [i, kind] of c.layers.entries()) {
+      const p = `blk.${i}.`;
+      addJob({ kind: 'vec', name: p + 'attn_norm.weight', n: H });
+      if (c.postNorms) addJob({ kind: 'vec', name: p + 'post_attention_norm.weight', n: H });
+      addJob({ kind: 'vec', name: p + 'ffn_norm.weight', n: H });
+      if (c.postNorms) addJob({ kind: 'vec', name: p + 'post_ffw_norm.weight', n: H });
+      addJob({ kind: 'mat', name: p + 'ffn_gate.weight', rows: c.intermediate, K: H });
+      addJob({ kind: 'mat', name: p + 'ffn_up.weight', rows: c.intermediate, K: H });
+      addJob({ kind: 'mat', name: p + 'ffn_down.weight', rows: H, K: c.intermediate });
+      addJob({ kind: 'mat', name: p + (kind === 'conv' ? 'shortconv.out_proj.weight' : 'attn_output.weight'), rows: H, K: H });
+      if (kind === 'conv') {
+        addJob({ kind: 'mat', name: p + 'shortconv.in_proj.weight', rows: 3 * H, K: H });
+        addJob({ kind: 'vec', name: p + 'shortconv.conv.weight', n: H * c.convKernel });
+      } else {
+        addJob({ kind: 'mat', name: p + 'attn_q.weight', rows: H, K: H });
+        addJob({ kind: 'mat', name: p + 'attn_k.weight', rows: kvd, K: H });
+        addJob({ kind: 'mat', name: p + 'attn_v.weight', rows: kvd, K: H });
+        addJob({ kind: 'mat', name: p + 'attn_gate.weight', rows: c.heads, K: H });
+        addJob({ kind: 'f32', name: p + 'attn_q_norm.weight', n: c.headDim });
+        addJob({ kind: 'f32', name: p + 'attn_k_norm.weight', n: c.headDim });
+      }
+    }
+    jobs.sort((a, b) => a.off - b.off);
+    const mats = new Map<string, Mat>();
+    const vecs = new Map<string, GPUBuffer>();
+    const f32s = new Map<string, Float32Array>();
+    for (const j of jobs) {
+      if (j.kind === 'mat') mats.set(j.name, await mat(j.name, j.rows, j.K));
+      else if (j.kind === 'vec') vecs.set(j.name, await vec(j.name, j.n));
+      else {
+        const v = await r.readF32(j.name);
+        if (v.length !== j.n) throw Error(`lfm3: ${j.name} has ${v.length} values, expected ${j.n}`);
+        f32s.set(j.name, v);
+      }
+    }
+    this.embed = mats.get('token_embd.weight')!;
+    this.head = c.tied ? this.embed : mats.get('output.weight')!;
+    this.finalNorm = vecs.get('output_norm.weight')!;
     for (const [i, kind] of c.layers.entries()) {
       const p = `blk.${i}.`;
       const L: Layer = {
-        kind, norm: await vec(p + 'attn_norm.weight', H), postNorm: c.postNorms ? await vec(p + 'post_attention_norm.weight', H) : null,
-        ffnNorm: await vec(p + 'ffn_norm.weight', H), ffnPost: c.postNorms ? await vec(p + 'post_ffw_norm.weight', H) : null,
-        gate: await mat(p + 'ffn_gate.weight', c.intermediate, H), up: await mat(p + 'ffn_up.weight', c.intermediate, H), down: await mat(p + 'ffn_down.weight', H, c.intermediate),
-        out: await mat(p + (kind === 'conv' ? 'shortconv.out_proj.weight' : 'attn_output.weight'), H, H), proj: [],
+        kind, norm: vecs.get(p + 'attn_norm.weight')!, postNorm: c.postNorms ? vecs.get(p + 'post_attention_norm.weight')! : null,
+        ffnNorm: vecs.get(p + 'ffn_norm.weight')!, ffnPost: c.postNorms ? vecs.get(p + 'post_ffw_norm.weight')! : null,
+        gate: mats.get(p + 'ffn_gate.weight')!, up: mats.get(p + 'ffn_up.weight')!, down: mats.get(p + 'ffn_down.weight')!,
+        out: mats.get(p + (kind === 'conv' ? 'shortconv.out_proj.weight' : 'attn_output.weight'))!, proj: [],
       };
       if (kind === 'conv') {
-        L.proj = [await mat(p + 'shortconv.in_proj.weight', 3 * H, H)];
-        L.conv = await vec(p + 'shortconv.conv.weight', H * c.convKernel);
+        L.proj = [mats.get(p + 'shortconv.in_proj.weight')!];
+        L.conv = vecs.get(p + 'shortconv.conv.weight')!;
         const st = (c.convKernel - 1) * H * 4;
         if (!c.decision) L.state = [this.buf(p + 'state0', st), this.buf(p + 'state1', st)];
       } else {
-        L.proj = [await mat(p + 'attn_q.weight', H, H), await mat(p + 'attn_k.weight', kvd, H), await mat(p + 'attn_v.weight', kvd, H)];
-        L.headGate = await mat(p + 'attn_gate.weight', c.heads, H);
-        const qk = new Float32Array(2 * c.headDim), qn = await r.readF32(p + 'attn_q_norm.weight'), kn = await r.readF32(p + 'attn_k_norm.weight');
-        if (qn.length !== c.headDim || kn.length !== c.headDim) throw Error(`lfm3: ${p}attn_q_norm / attn_k_norm are not head_dim ${c.headDim} long`);
+        L.proj = [mats.get(p + 'attn_q.weight')!, mats.get(p + 'attn_k.weight')!, mats.get(p + 'attn_v.weight')!];
+        L.headGate = mats.get(p + 'attn_gate.weight')!;
+        const qk = new Float32Array(2 * c.headDim), qn = f32s.get(p + 'attn_q_norm.weight')!, kn = f32s.get(p + 'attn_k_norm.weight')!;
         qk.set(qn, 0); qk.set(kn, c.headDim); L.qkNorm = put(p + 'qk_norm', qk);
         L.k = this.buf(p + 'k', kvd * this.maxContext * 2); L.v = this.buf(p + 'v', kvd * this.maxContext * 2);
       }
       this.layers.push(L);
     }
+    } finally { r.dispose(); }
   }
 
   private allocate(): void {
@@ -181,6 +288,13 @@ export class Lfm3Engine {
     let p = this.pipes.get(name);
     if (!p) { p = this.device.createComputePipeline({ label: name, layout: 'auto', compute: { module: this.device.createShaderModule({ label: name, code: code() }), entryPoint: 'main' } }); this.pipes.set(name, p); }
     return p;
+  }
+  private pipeAsync(name: string, code: () => string): Promise<GPUComputePipeline> {
+    const hit = this.pipes.get(name);
+    if (hit) return Promise.resolve(hit);
+    if (typeof this.device.createComputePipelineAsync !== 'function') return Promise.resolve(this.pipe(name, code));
+    const mod = this.device.createShaderModule({ label: name, code: code() });
+    return this.device.createComputePipelineAsync({ label: name, layout: 'auto', compute: { module: mod, entryPoint: 'main' } }).then((p) => { this.pipes.set(name, p); return p; });
   }
   private uniform(data: ArrayBuffer): GPUBuffer {
     const b = (this.uni[this.uniUsed] ??= this.buf('uniform', 64, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST)); this.uniUsed++;
@@ -211,13 +325,75 @@ export class Lfm3Engine {
         const g: GgmlGemmOpts = { type: m.type, type2, mode, xf16: this.f16, out16: !!o.up && this.f16, short: ggmlGemmShort(this.f16, T) };
         ops.push(this.op(this.pipe(ggmlGemmName(g), () => ggmlGemmWgsl(g)), ent, ggmlGemmGrid(sl.rows, T, this.f16, mode, undefined, g.short)));
       } else {
-        const g: GgmlGemvOpts = { type: m.type, type2, C: 1, mode, xf16: this.f16, out16: !!o.up && this.f16, reduce: this.reduce };
+        const g: GgmlGemvOpts = { type: m.type, type2, C: 1, mode, xf16: this.f16, out16: !!o.up && this.f16, reduce: this.reduce, fastQ4: this.fastQ4, fastK: this.fastK };
         ops.push(this.op(this.pipe(ggmlGemvName(g), () => ggmlGemvWgsl(g)), ent, ggmlGemvGrid(Math.ceil(sl.rows / ggmlGemvRowTile(g)))));
       }
     }
   }
-  /** The blocked GEMM needs f16 and 14 KiB of workgroup memory; the f32 tier keeps gemm.ts. */
-  private get blk(): boolean { return this.f16 && ggmlBlkSharedBytes({ ...GGML_BLK_FULL, type: 0, mode: 'swiglu', xf16: true }) <= this.device.limits.maxComputeWorkgroupStorageSize; }
+
+  /** Load-time known-answer check for the fast Q4_0 / K-quant decode and blocked prefill GEMM kernels; falls back to 0.5.0 kernels on any mismatch. */
+  private async verifyFastGgmlKernels(): Promise<void> {
+    if (!this.f16) return;
+    const isTestedVendor = isAppleAdapter(this.adapterInfo.vendor, this.adapterInfo.device) || isNvidiaAdapter(this.adapterInfo.vendor, this.adapterInfo.device);
+    if (this.skipSelfTest) {
+      if (!isTestedVendor) { this.fastQ4 = false; this.fastK = false; this.fastBlk = false; }
+      return;
+    }
+    const specs: FastGgmlCase[] = [];
+    const blkSpecs: FastGgmlBlkCase[] = [];
+    const seen = new Set<string>(), blkSeen = new Set<string>();
+    const probeK = (type: number, K: number, isBlk: boolean): number => {
+      if (isBlk) return K <= 512 ? K : 512;
+      if (type === GGML.Q4_0) return K <= 512 ? K : (K % 256 === 0 ? 512 : 256 + (K % 256));
+      if (isKMcGpuType(type)) return K <= 768 ? K : ((K / 256) % 2 === 0 ? 512 : 768);
+      return K <= 512 ? K : 512;
+    };
+    const add = (type: number, mode: GgmlMode, K: number) => {
+      if (this.reduce !== 'subgroup') return;
+      if (type === GGML.Q4_0 && !this.fastQ4) return;
+      if (type !== GGML.Q4_0 && !isKMcGpuType(type)) return;
+      const pk = probeK(type, K, false);
+      const key = `${type}:${mode}:${pk}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      specs.push({ type, mode, C: 1, K: pk });
+    };
+    const addBlk = (type: number, mode: GgmlMode, K: number, type2?: number) => {
+      if (!this.blk) return;
+      const t2 = mode === 'swiglu' && type2 !== undefined && type2 !== type ? type2 : undefined;
+      const pk = probeK(type, K, true);
+      const key = `${type}:${t2 ?? type}:${mode}:${pk}`;
+      if (blkSeen.has(key)) return;
+      blkSeen.add(key);
+      blkSpecs.push({ type, type2: t2, mode, K: pk });
+    };
+    add(this.head.type, 'store', this.head.K);
+    for (const L of this.layers) {
+      for (const m of L.proj) { add(m.type, 'store', m.K); addBlk(m.type, 'store', m.K); }
+      if (L.headGate) { add(L.headGate.type, 'store', L.headGate.K); addBlk(L.headGate.type, 'store', L.headGate.K); }
+      add(L.out.type, 'store', L.out.K); addBlk(L.out.type, 'store', L.out.K);
+      if (L.gate.type === L.up.type) add(L.gate.type, 'swiglu', L.gate.K);
+      addBlk(L.gate.type, 'swiglu', L.gate.K, L.up.type);
+      add(L.down.type, 'store', L.down.K); addBlk(L.down.type, 'store', L.down.K);
+    }
+    if (!specs.length && !blkSpecs.length) return;
+    const res = await runFastGgmlSelfTest(this.device, specs, { pipe: (n, c) => this.pipe(n, c), pipeAsync: (n, c) => this.pipeAsync(n, c), blkCases: blkSpecs });
+    this.adapterInfo.fastLoadProbeMs = res.ms.toFixed(1);
+    if (specs.some((s) => s.type === GGML.Q4_0)) {
+      if (!res.q4Ok) { this.fastQ4 = false; this.adapterInfo.fastQ4 = `fallback: ${res.q4Reason}`; }
+      else this.adapterInfo.fastQ4 = 'verified';
+    }
+    if (specs.some((s) => isKMcGpuType(s.type))) {
+      if (!res.kOk) { this.fastK = false; this.adapterInfo.fastK = `fallback: ${res.kReason}`; }
+      else this.adapterInfo.fastK = 'verified';
+    }
+    if (blkSpecs.length) {
+      if (!res.blkOk) { this.fastBlk = false; this.adapterInfo.fastBlk = `fallback: ${res.blkReason}`; }
+      else this.adapterInfo.fastBlk = 'verified';
+    }
+  }
+  /** The blocked GEMM needs f16, 14 KiB of workgroup memory, a non-NVIDIA GPU, and a passing load-time check; otherwise keeps gemm.ts. */
+  private get blk(): boolean { return this.f16 && this.fastBlk && !isNvidiaAdapter(this.adapterInfo.vendor, this.adapterInfo.device) && ggmlBlkSharedBytes({ ...GGML_BLK_FULL, type: 0, mode: 'swiglu', xf16: true }) <= (this.device.limits?.maxComputeWorkgroupStorageSize ?? 16384); }
   private norm(ops: Op[], x: Bind, w: GPUBuffer, T: number): void {
     ops.push(this.op(this.pipe('norm', () => CAST_F16_WGSL(true, this.f16)), [x, this.B.x16, this.uniform(this.normU(this.cfg.hidden, T)), w], [T, 1, 1]));
   }

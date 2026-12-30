@@ -12,17 +12,17 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { build } from 'esbuild';
-import { chromium } from '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+import { chromium } from '/Users/you/MyProjects/localqa/node_modules/playwright/index.mjs';
 
-const REPO = '/Users/kuldeepsingh/MyProjects/gemma4-webgpu-engine-oss-release';
+const REPO = '/Users/you/MyProjects/gemma4-webgpu-engine-oss-release';
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const MODELS = {
-  apply2b: '/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-apply-2b/receipts/colab_distill_v2/g32-v140k',
-  dom2b: '/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-dom-2b/receipts/run_v3_2_pi/g32-v140k',
-  fit08b: '/Users/kuldeepsingh/MyProjects/gemma4-webgpu-engine/.claude/worktrees/consolidate/weights/qwen3.5-0.8b-l16-lora-g32',
+  apply2b: '/Users/you/MyProjects/youxai-moonshot-lab/youxai-apply-2b/receipts/colab_distill_v2/g32-v140k',
+  dom2b: '/Users/you/MyProjects/youxai-moonshot-lab/youxai-dom-2b/receipts/run_v3_2_pi/g32-v140k',
+  fit08b: '/Users/you/MyProjects/gemma4-webgpu-engine/.claude/worktrees/consolidate/weights/qwen3.5-0.8b-l16-lora-g32',
 };
-const FIT_HEAD_PATH = '/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-fit-0.8b-v2/data/score-head-w11a-B-ridge.json';
-const MTP_PATH = '/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/native-mtp-chrome-demo/weights/mtp-q4-hot16k.safetensors';
+const FIT_HEAD_PATH = '/Users/you/MyProjects/youxai-moonshot-lab/youxai-fit-0.8b-v2/data/score-head-w11a-B-ridge.json';
+const MTP_PATH = '/Users/you/MyProjects/youxai-moonshot-lab/native-mtp-chrome-demo/weights/mtp-q4-hot16k.safetensors';
 const OUT_PATH = path.join(REPO, 'research/receipts/portable_wgsl_m1_receipt.json');
 
 const APPLY_PROMPTS = [

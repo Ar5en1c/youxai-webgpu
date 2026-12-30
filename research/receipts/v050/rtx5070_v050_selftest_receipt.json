@@ -1,0 +1,97 @@
+{
+  "packageVersion": "0.5.0",
+  "packageSha256": "273b2b4ce385faf0d8d94c82b9633168b362d84d7b42917fd4498ddbcbe0caba",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": "",
+    "features": [
+      "depth32float-stencil8",
+      "rg11b10ufloat-renderable",
+      "bgra8unorm-storage",
+      "texture-formats-tier1",
+      "chromium-experimental-multi-draw-indirect",
+      "texture-compression-bc",
+      "dual-source-blending",
+      "core-features-and-limits",
+      "chromium-experimental-sampling-resource-table",
+      "chromium-experimental-timestamp-query-inside-passes",
+      "float32-filterable",
+      "indirect-first-instance",
+      "float32-blendable",
+      "atomic-vec2u-min-max",
+      "subgroup-size-control",
+      "texture-compression-unaligned",
+      "depth-clip-control",
+      "texture-compression-bc-sliced-3d",
+      "shader-f16",
+      "timestamp-query",
+      "clip-distances",
+      "texture-formats-tier2",
+      "primitive-index",
+      "texture-component-swizzle",
+      "subgroups"
+    ]
+  },
+  "tiers": {
+    "fast-sg32-f16": {
+      "subgroupSelfTest": true,
+      "tierSelfTest": true,
+      "ggml": {
+        "passed": 372,
+        "total": 372,
+        "failed": 0,
+        "maxRel": 0.0005584234978196899,
+        "failures": []
+      },
+      "lora": {
+        "passed": 44,
+        "total": 44,
+        "failed": 0,
+        "maxRel": 0.0004849709206533698,
+        "failures": []
+      },
+      "elapsedMs": 18957.8
+    },
+    "portable-wg-f16": {
+      "subgroupSelfTest": null,
+      "tierSelfTest": true,
+      "ggml": {
+        "passed": 357,
+        "total": 357,
+        "failed": 0,
+        "maxRel": 0.0005584234978196899,
+        "failures": []
+      },
+      "lora": {
+        "passed": 44,
+        "total": 44,
+        "failed": 0,
+        "maxRel": 0.0004849709206533698,
+        "failures": []
+      },
+      "elapsedMs": 22927
+    },
+    "portable-wg-f32": {
+      "subgroupSelfTest": null,
+      "tierSelfTest": true,
+      "ggml": {
+        "passed": 357,
+        "total": 357,
+        "failed": 0,
+        "maxRel": 7.683230763272449e-7,
+        "failures": []
+      },
+      "lora": {
+        "passed": 44,
+        "total": 44,
+        "failed": 0,
+        "maxRel": 6.956001203928253e-7,
+        "failures": []
+      },
+      "elapsedMs": 23083.4
+    }
+  },
+  "testedAt": "2026-12-24T05:16:42.217Z"
+}

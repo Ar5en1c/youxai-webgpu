@@ -21,6 +21,7 @@
 //   TQ1_0  54 B per 256 (qs[48], qh[4], d @52)           -> 2 PQ2_0 blocks side by side (18 words), the f16 d written to both
 // Weight 0..127 of a 256 block are in the first PQ2_0 block, 128..255 in the second, so a unit of 32 weights is wholly inside one PQ2_0 block.
 import { GGML, GGML_TYPES, ggmlTypeName } from './reader';
+import { unsupportedQuantError } from '../errors';
 
 export interface GpuQuant {
   id: number;
@@ -66,7 +67,7 @@ export const SUPPORTED_GGML_TYPES = Object.values(GPU_QUANTS).map((q) => q.name)
 
 export function gpuQuant(type: number): GpuQuant {
   const q = GPU_QUANTS[type];
-  if (!q) throw Error(`gguf: weight type ${ggmlTypeName(type)} is not supported (supported: ${SUPPORTED_GGML_TYPES.join(', ')})`);
+  if (!q) throw unsupportedQuantError(ggmlTypeName(type));
   return q;
 }
 
@@ -232,12 +233,94 @@ export function repackInto(type: number, raw: Uint8Array, out: Uint8Array): Uint
     }
     return out;
   }
-  for (let b = 0; b < n; b++) {
-    const s = b * q.fileBytes, d = b * gb;
-    // a reused scratch holds the last chunk's bytes: the pad bytes are written as zero, as a fresh buffer has them
-    if (type === GGML.Q6_K) { out.set(raw.subarray(s, s + 210), d); out[d + 210] = 0; out[d + 211] = 0; }
-    else if (type === GGML.Q3_K) { out.set(raw.subarray(s, s + 110), d); out[d + 110] = 0; out[d + 111] = 0; }
-    else { out[d] = raw[s]; out[d + 1] = raw[s + 1]; out[d + 2] = 0; out[d + 3] = 0; out.set(raw.subarray(s + 2, s + q.fileBytes), d + 4); }
+  const aligned = (raw.byteOffset & 1) === 0 && (out.byteOffset & 3) === 0;
+  if (aligned) {
+    const r16 = new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength >> 1);
+    const o32 = new Uint32Array(out.buffer, out.byteOffset, need >> 2);
+    if (q.fileBytes === 18 && q.gpuWords === 5) {
+      // Q4_0, Q1_0, Q2_0, IQ4_NL: 18 B -> 20 B. Process 2 blocks (36 B -> 40 B) via u32 loads when 4-byte aligned.
+      let b = 0, si = 0, di = 0;
+      if ((raw.byteOffset & 3) === 0 && n >= 2) {
+        const r32 = new Uint32Array(raw.buffer, raw.byteOffset, raw.byteLength >> 2);
+        const pairs = n >> 1;
+        for (let p = 0, s32 = 0; p < pairs; p++, s32 += 9, di += 10) {
+          const w0 = r32[s32], w1 = r32[s32 + 1], w2 = r32[s32 + 2], w3 = r32[s32 + 3], w4 = r32[s32 + 4];
+          o32[di] = w0 & 0xffff;
+          o32[di + 1] = (w0 >>> 16) | (w1 << 16);
+          o32[di + 2] = (w1 >>> 16) | (w2 << 16);
+          o32[di + 3] = (w2 >>> 16) | (w3 << 16);
+          o32[di + 4] = (w3 >>> 16) | (w4 << 16);
+          o32[di + 5] = w4 >>> 16;
+          o32[di + 6] = r32[s32 + 5];
+          o32[di + 7] = r32[s32 + 6];
+          o32[di + 8] = r32[s32 + 7];
+          o32[di + 9] = r32[s32 + 8];
+        }
+        b = pairs << 1;
+        si = b * 9;
+      }
+      for (; b < n; b++, si += 9, di += 5) {
+        o32[di] = r16[si];
+        o32[di + 1] = r16[si + 1] | (r16[si + 2] << 16);
+        o32[di + 2] = r16[si + 3] | (r16[si + 4] << 16);
+        o32[di + 3] = r16[si + 5] | (r16[si + 6] << 16);
+        o32[di + 4] = r16[si + 7] | (r16[si + 8] << 16);
+      }
+      return out;
+    }
+    if (q.fileBytes === 22 && q.gpuWords === 6) {
+      // Q5_0: 22 B (d @0, qh+qs[20] @2) -> 24 B (d @0, 2 zero pad @2, payload @4)
+      for (let b = 0, si = 0, di = 0; b < n; b++, si += 11, di += 6) {
+        o32[di] = r16[si];
+        o32[di + 1] = r16[si + 1] | (r16[si + 2] << 16);
+        o32[di + 2] = r16[si + 3] | (r16[si + 4] << 16);
+        o32[di + 3] = r16[si + 5] | (r16[si + 6] << 16);
+        o32[di + 4] = r16[si + 7] | (r16[si + 8] << 16);
+        o32[di + 5] = r16[si + 9] | (r16[si + 10] << 16);
+      }
+      return out;
+    }
+    if (q.fileBytes === 34 && q.gpuWords === 9) {
+      // Q8_0, PQ2_0: 34 B (d @0, qs[32] @2) -> 36 B (d @0, 2 zero pad @2, qs[32] @4)
+      for (let b = 0, si = 0, di = 0; b < n; b++, si += 17, di += 9) {
+        o32[di] = r16[si];
+        o32[di + 1] = r16[si + 1] | (r16[si + 2] << 16);
+        o32[di + 2] = r16[si + 3] | (r16[si + 4] << 16);
+        o32[di + 3] = r16[si + 5] | (r16[si + 6] << 16);
+        o32[di + 4] = r16[si + 7] | (r16[si + 8] << 16);
+        o32[di + 5] = r16[si + 9] | (r16[si + 10] << 16);
+        o32[di + 6] = r16[si + 11] | (r16[si + 12] << 16);
+        o32[di + 7] = r16[si + 13] | (r16[si + 14] << 16);
+        o32[di + 8] = r16[si + 15] | (r16[si + 16] << 16);
+      }
+      return out;
+    }
+    if (type === GGML.Q6_K || type === GGML.Q3_K) {
+      // Q6_K (210 -> 212 B) and Q3_K (110 -> 112 B): trailing 2 zero pad bytes
+      const u16PerBlk = q.fileBytes >> 1;
+      const fullWords = u16PerBlk >> 1;
+      const u32PerBlk = q.gpuWords;
+      for (let b = 0, si = 0, di = 0; b < n; b++, si += u16PerBlk, di += u32PerBlk) {
+        for (let j = 0; j < fullWords; j++) o32[di + j] = r16[si + (j << 1)] | (r16[si + (j << 1) + 1] << 16);
+        o32[di + fullWords] = r16[si + (fullWords << 1)];
+      }
+      return out;
+    }
+  }
+  // Unaligned slice fallback: zero-allocation byte copy
+  const fb = q.fileBytes;
+  if (type === GGML.Q6_K || type === GGML.Q3_K) {
+    for (let b = 0; b < n; b++) {
+      const s = b * fb, d = b * gb;
+      for (let j = 0; j < fb; j++) out[d + j] = raw[s + j];
+      out[d + fb] = 0; out[d + fb + 1] = 0;
+    }
+  } else {
+    for (let b = 0; b < n; b++) {
+      const s = b * fb, d = b * gb;
+      out[d] = raw[s]; out[d + 1] = raw[s + 1]; out[d + 2] = 0; out[d + 3] = 0;
+      for (let j = 2; j < fb; j++) out[d + j + 2] = raw[s + j];
+    }
   }
   return out;
 }

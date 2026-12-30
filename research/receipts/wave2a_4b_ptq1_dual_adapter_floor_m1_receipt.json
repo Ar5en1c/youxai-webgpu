@@ -7,12 +7,12 @@
  "modelSha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60",
  "adapters": {
   "A": {
-   "dir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_10mod_r32",
+   "dir": "/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_apply_10mod_r32",
    "safetensorsSha256": "664483d484ecbec22e2f212ad9c00512d40a9caac8e1a5eee8e8523037443e84",
    "safetensorsBytes": 121950976
   },
   "B": {
-   "dir": "/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_dom_pi_10mod_r32",
+   "dir": "/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_4b_dom_pi_10mod_r32",
    "safetensorsSha256": "9b3e9fbb260641b4d45850feceb455e0af949ee2453fb26c53b9a6d7729bc1f0",
    "safetensorsBytes": 121950976
   }

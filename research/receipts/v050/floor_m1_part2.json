@@ -1,0 +1,233 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 2,
+ "maxNewTokens": 128,
+ "arms": [
+  "new0",
+  "newd",
+  "new1",
+  "new2",
+  "new3",
+  "new4"
+ ],
+ "oldRev": null,
+ "deviceLimits": "floor",
+ "hostStart": {
+  "when": "2026-12-23T22:19:59.372Z",
+  "loadavg": [
+   1.63,
+   2.65,
+   4.1
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T22:21:42.274Z",
+  "loadavg": [
+   1.46,
+   2.27,
+   3.78
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "new": {
+   "ms": 5850.400000095367,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 16384,
+    "binding": 134217728
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "rag-quote",
+   "cat": "rag",
+   "promptTokens": 245,
+   "arms": {
+    "new0": {
+     "tps": [
+      37.13882492725044,
+      38.48522167522997
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      58.27166248972129,
+      58.261477511878965
+     ],
+     "tau": 3.0606060606060606,
+     "acc": 2.0303030303030303,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      11,
+      22
+     ]
+    },
+    "new1": {
+     "tps": [
+      55.648302726766836,
+      55.260831122172014
+     ],
+     "tau": 1.9056603773584906,
+     "acc": 0.8867924528301887,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      59.73002030650571,
+      59.25223677026405
+     ],
+     "tau": 2.6578947368421053,
+     "acc": 1.631578947368421,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      57.277049087213236,
+      56.59629860283511
+     ],
+     "tau": 3.15625,
+     "acc": 2.125,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      52.67871253028084,
+      52.58729490889053
+     ],
+     "tau": 3.607142857142857,
+     "acc": 2.5714285714285716,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "prose-tech",
+   "cat": "prose",
+   "promptTokens": 29,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.07296819203901,
+      39.31645099461709
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      48.30182938512274,
+      48.45663703352104
+     ],
+     "tau": 1.7066666666666668,
+     "acc": 0.7066666666666667,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      55,
+      20,
+      0
+     ]
+    },
+    "new1": {
+     "tps": [
+      50.49501013828321,
+      52.147491169839384
+     ],
+     "tau": 1.7066666666666668,
+     "acc": 0.7066666666666667,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      46.6311731228199,
+      46.41473576614277
+     ],
+     "tau": 1.9692307692307693,
+     "acc": 0.9846153846153847,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      42.35168573149339,
+      41.96820990681055
+     ],
+     "tau": 2.169491525423729,
+     "acc": 1.2033898305084745,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      35.356347438752785,
+      35.23569070207245
+     ],
+     "tau": 2.245614035087719,
+     "acc": 1.280701754385965,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

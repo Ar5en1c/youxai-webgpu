@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YouxAI WebGPU Speed Test: measure real AI speed on your GPU</title>
+<meta name="description" content="Run a real quantized language model in your browser with WebGPU. Measure tokens per second, time to first token, and see which models fit your GPU. Nothing leaves your device unless you choose to share.">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230a0a0b%22/%3E%3Cpath d=%22M9 9l7 8 7-8M16 17v7%22 fill=%22none%22 stroke=%22%23ff5a1f%22 stroke-width=%222.4%22 stroke-linecap=%22square%22/%3E%3C/svg%3E">
+<link rel="preload" href="./fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  try { const t = localStorage.getItem('yx-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}
+</script>
+<style>
+  @font-face { font-family: "Geist"; src: url("./fonts/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  @font-face { font-family: "Geist Mono"; src: url("./fonts/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --bg: #0a0a0b; --panel: #121316; --raised: #1a1c21; --ink: #f4f2ec; --muted: #9e9b93;
+    --line: rgba(244,242,236,0.12); --accent: #ff5a1f; --ok: #35c486; --warn: #f4b740; --bad: #ff5c57;
+    --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  [data-theme="light"] {
+    --bg: #f3f1ec; --panel: #faf9f6; --raised: #ece9e2; --ink: #121214; --muted: #5b5952;
+    --line: rgba(18,18,20,0.13); --accent: #e04710; --ok: #148556; --warn: #a87100; --bad: #c9342f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--ink); text-underline-offset: 3px; }
+  header.nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .nav-in { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 700; letter-spacing: -0.02em; }
+  .mark { width: 22px; height: 22px; border-radius: 5px; background: var(--raised); border: 1px solid var(--line); display: grid; place-items: center; }
+  .mark svg { width: 15px; height: 15px; fill: none; stroke: var(--accent); stroke-width: 2.3; stroke-linecap: square; }
+  .nav-links { display: flex; align-items: center; gap: 16px; font-size: 14px; }
+  .nav-links a { text-decoration: none; color: var(--muted); }
+  .nav-links a:hover, .nav-links a.active { color: var(--ink); }
+  .theme-btn { background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font: 500 13px/1 var(--sans); cursor: pointer; }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 72px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  h1 { margin: 0 0 10px; font-size: clamp(28px, 4.4vw, 42px); line-height: 1.08; letter-spacing: -0.03em; }
+  .lead { margin: 0 0 24px; max-width: 680px; color: var(--muted); font-size: 16px; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+  .card h2 { margin: 0 0 10px; font-size: 18px; letter-spacing: -0.02em; }
+  .shared-banner { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  button.primary { background: var(--accent); color: #0a0a0b; border: 1px solid var(--accent); font: 700 15px/1 var(--sans); padding: 13px 22px; border-radius: 10px; cursor: pointer; }
+  button.secondary, a.secondary { background: var(--raised); color: var(--ink); border: 1px solid var(--line); font: 600 14px/1 var(--sans); padding: 11px 16px; border-radius: 10px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  select { background: var(--raised); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: 500 14px/1.2 var(--sans); }
+  .privacy-note { font-size: 13px; color: var(--muted); margin: 0; }
+
+  .hw-strip { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 14px; border-radius: 10px; background: var(--raised); font: 13px/1.4 var(--mono); color: var(--muted); margin-bottom: 16px; }
+  .hw-strip strong { color: var(--ink); font-weight: 600; }
+
+  .progress-wrap { margin: 14px 0; }
+  .progress-bar { height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; border: 1px solid var(--line); }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.18s linear; }
+  .progress-label { display: flex; justify-content: space-between; font: 12px/1.4 var(--mono); color: var(--muted); margin-top: 6px; gap: 12px; }
+
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 16px 0; }
+  .metric { background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .metric .k { font: 600 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .metric .v { font: 700 26px/1.15 var(--mono); font-variant-numeric: tabular-nums; margin-top: 6px; letter-spacing: -0.02em; }
+  .metric .s { font: 12px/1.3 var(--mono); color: var(--muted); margin-top: 4px; }
+  .metric.accent .v { color: var(--accent); }
+  .metric.ok .v { color: var(--ok); }
+
+  .stream-box { background: #070809; color: #dcd9d0; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; font: 13px/1.5 var(--mono); min-height: 62px; max-height: 150px; overflow: auto; white-space: pre-wrap; }
+  [data-theme="light"] .stream-box { background: #16171a; color: #eae7df; }
+
+  .error-box { border: 2px solid var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--panel)); border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .error-box h3 { margin: 0 0 6px; font-size: 17px; color: var(--bad); }
+  .error-box p { margin: 0 0 10px; font-size: 14px; }
+  .error-code { font: 12px/1.4 var(--mono); color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font: 600 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font: 700 11px/1 var(--mono); text-transform: uppercase; }
+  .b-fast { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .b-usable { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+  .b-slow { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .b-no { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+  .b-tier { background: var(--raised); color: var(--ink); border: 1px solid var(--line); }
+
+  .share-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (max-width: 760px) { .share-grid { grid-template-columns: 1fr; } }
+  #cardPreview { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: block; background: #0a0a0b; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  .copy-note { font: 12px/1.4 var(--mono); color: var(--ok); min-height: 18px; }
+  details { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--raised); margin-top: 12px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+  pre.json { margin: 10px 0 0; padding: 10px; border-radius: 8px; background: var(--bg); font: 12px/1.45 var(--mono); overflow: auto; max-height: 260px; }
+
+  .wanted { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+  .wanted span { font: 12px/1.2 var(--mono); padding: 6px 10px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); color: var(--muted); }
+  .filter-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .local-pick { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .foot { margin-top: 36px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="nav-in">
+    <a class="brand" href="./index.html">
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4.5 4.5 10 11l5.5-6.5M10 11v5"/></svg></span>
+      <span>YouxAI WebGPU</span>
+    </a>
+    <nav class="nav-links" aria-label="Pages">
+      <a href="./index.html">Main demo</a>
+      <a href="./speedtest.html" class="active">Speed test</a>
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="https://github.com/Ar5en1c/youxai-webgpu" target="_blank" rel="noopener">GitHub</a>
+      <button id="themeToggle" class="theme-btn" type="button">Theme</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <p class="eyebrow"><i aria-hidden="true"></i>Live WebGPU speed test</p>
+  <h1>How fast does real local AI run on your GPU?</h1>
+  <p class="lead">One page, no install. Pick a small quantized model, run a short real prompt in your browser, and see your tokens per second, time to first token, and which larger models will fit your machine. Takes about 30 seconds after the one-time weight download.</p>
+
+  <section id="sharedBanner" class="card shared-banner" hidden>
+    <h2 id="sharedTitle">Shared speed test result</h2>
+    <p id="sharedSummary" class="privacy-note"></p>
+    <div class="btn-row">
+      <button id="runOwnBtn" class="primary" type="button">Run this test on your GPU</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="benchHeading">
+    <h2 id="benchHeading">1. Run on this machine</h2>
+    <div class="hw-strip" id="hwStrip">
+      <span>GPU: <strong id="hwGpu">Checking WebGPU...</strong></span>
+      <span>Browser: <strong id="hwBrowser">...</strong></span>
+      <span>Features: <strong id="hwFeats">...</strong></span>
+      <span>Tier: <strong id="hwTier">pending self-test</strong></span>
+    </div>
+
+    <div class="controls">
+      <button id="startBtn" class="primary" type="button">Start speed test</button>
+      <label for="modelSelect" style="font-size:13px;color:var(--muted);">Model:</label>
+      <select id="modelSelect" aria-label="Select benchmark model"></select>
+      <button id="clearCacheBtn" class="secondary" type="button">Clear cached weights</button>
+    </div>
+
+    <p class="privacy-note">Privacy: everything runs on your GPU inside this tab. No telemetry is sent automatically. Results stay on your device unless you press Share or Submit below.</p>
+
+    <details>
+      <summary>Advanced: test a local .gguf file from disk (zero download)</summary>
+      <div class="local-pick">
+        <label>Local GGUF file: <input id="localGguf" type="file" accept=".gguf"></label>
+      </div>
+    </details>
+
+    <div id="progressWrap" class="progress-wrap" hidden>
+      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      <div class="progress-label"><span id="progressStage">Idle</span><span id="progressMeta"></span></div>
+    </div>
+
+    <div id="errorBox" class="error-box" hidden>
+      <h3 id="errorHeading">Could not run on this browser or GPU</h3>
+      <p id="errorReason"></p>
+      <p id="errorSuggestion"></p>
+      <div class="error-code" id="errorCode"></div>
+      <div class="btn-row">
+        <a id="reportFailLink" class="secondary" style="text-decoration:none;display:inline-flex;align-items:center;" target="_blank" rel="noopener">Report this failure on GitHub</a>
+        <button id="copyFailBtn" class="secondary" type="button">Copy failure report JSON</button>
+      </div>
+      <div id="failCopyNote" class="copy-note"></div>
+    </div>
+
+    <div class="metrics" id="metricsGrid">
+      <div class="metric accent"><div class="k">Decode speed</div><div class="v" id="mToks">...</div><div class="s" id="mToksSub">tokens per second</div></div>
+      <div class="metric"><div class="k">Time to first token</div><div class="v" id="mTtft">...</div><div class="s" id="mTtftSub">prompt read latency</div></div>
+      <div class="metric"><div class="k">Prefill speed</div><div class="v" id="mPrefill">...</div><div class="s" id="mPrefillSub">prompt tok/s</div></div>
+      <div class="metric ok"><div class="k">Kernel tier</div><div class="v" id="mTier" style="font-size:17px;">...</div><div class="s" id="mTierSub">self-test status</div></div>
+      <div class="metric"><div class="k">Longest GPU submit</div><div class="v" id="mSubmit">...</div><div class="s">Windows TDR limit: 2,000 ms</div></div>
+    </div>
+
+    <div style="font:600 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-bottom:6px;">Live model output</div>
+    <div id="streamBox" class="stream-box">Press Start speed test to run a real prompt on your GPU.</div>
+  </section>
+
+  <section class="card" id="fitSection" hidden aria-labelledby="fitHeading">
+    <h2 id="fitHeading">2. Models that will run well on this machine</h2>
+    <p class="privacy-note" id="fitIntro" style="margin-bottom:12px;"></p>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Model</th><th>Download</th><th>Speed</th><th>Status</th><th>Fit notes</th></tr>
+        </thead>
+        <tbody id="fitBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="shareSection" hidden aria-labelledby="shareHeading">
+    <h2 id="shareHeading">3. Share card and optional crowd leaderboard</h2>
+    <div class="share-grid">
+      <div>
+        <canvas id="cardCanvas" width="1200" height="630" hidden></canvas>
+        <img id="cardPreview" alt="Measured WebGPU speed test card">
+      </div>
+      <div>
+        <p class="privacy-note" style="margin-bottom:10px;">Download the card or copy a link that embeds only the numbers on it. Or submit your row to the open crowd leaderboard in this repo with a prefilled GitHub issue or pull request.</p>
+        <div class="btn-row">
+          <button id="downloadPngBtn" class="primary" type="button">Download PNG card</button>
+          <button id="copyLinkBtn" class="secondary" type="button">Copy result link</button>
+        </div>
+        <div class="btn-row">
+          <a id="submitIssueBtn" class="secondary" style="text-decoration:none;display:inline-flex;align-items:center;" target="_blank" rel="noopener">Submit to leaderboard (GitHub Issue)</a>
+          <button id="copyPrJsonBtn" class="secondary" type="button">Copy PR row JSON</button>
+        </div>
+        <div id="shareNote" class="copy-note"></div>
+      </div>
+    </div>
+    <details>
+      <summary>See the exact JSON payload sent if you press Submit or Copy</summary>
+      <pre id="payloadPreview" class="json"></pre>
+    </details>
+  </section>
+
+  <section class="card" id="leaderboard" aria-labelledby="lbHeading">
+    <div class="filter-row">
+      <h2 id="lbHeading" style="margin:0;">Crowd measured leaderboard (zero server)</h2>
+      <div>
+        <label for="lbFilter" style="font-size:13px;color:var(--muted);margin-right:6px;">Filter:</label>
+        <select id="lbFilter" aria-label="Filter leaderboard by model">
+          <option value="all">All models</option>
+        </select>
+      </div>
+    </div>
+    <p class="privacy-note" style="margin-bottom:10px;">Every row below came from a real in-browser model run, not a bandwidth estimate. Stored directly in <code>demo/speedtest-leaderboard.json</code> and updated through GitHub issues or pull requests.</p>
+    <div style="font:600 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin-top:12px;">Hardware we still need real numbers from</div>
+    <div class="wanted" id="wantedList"></div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>GPU</th><th>Browser / OS</th><th>Tier</th><th>Model</th><th>Decode</th><th>TTFT</th><th>Date</th></tr>
+        </thead>
+        <tbody id="lbBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>YouxAI WebGPU (Apache-2.0) | Zero WASM, TypeScript + WGSL</span>
+    <span><a href="./index.html">Back to main demo</a></span>
+  </footer>
+</main>
+
+<script type="module" src="./speedtest.ts"></script>
+</body>
+</html>

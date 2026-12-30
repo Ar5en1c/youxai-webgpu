@@ -1,0 +1,126 @@
+{
+  "model": "Qwen3.5-4B-Q4_K_M",
+  "testedAt": "2026-12-24T22:52:27.127Z",
+  "summary": {
+    "base_051": {
+      "loadMs": 8861,
+      "peakRendererMiB": 812.2,
+      "rendererDeltaMiB": 701.9,
+      "peakJsUsedMiB": 83.3,
+      "peakGpuMiB": 193.4
+    },
+    "cand_32Mx3": {
+      "loadMs": 6301.6,
+      "peakRendererMiB": 605.6,
+      "rendererDeltaMiB": 495.4,
+      "peakJsUsedMiB": 63.6,
+      "peakGpuMiB": 231.3
+    },
+    "cand_8Mx1": {
+      "loadMs": 7466.9,
+      "peakRendererMiB": 657.4,
+      "rendererDeltaMiB": 547,
+      "peakJsUsedMiB": 57.6,
+      "peakGpuMiB": 197.3
+    },
+    "delta_32Mx3_vs_051_rendererMiB": -206.6,
+    "delta_8Mx1_vs_051_rendererMiB": -154.8
+  },
+  "runs": [
+    {
+      "arm": "base",
+      "opts": {},
+      "loadMs": 9222.8,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.4,
+      "peakRendererMiB": 807.9,
+      "rendererDeltaMiB": 697.5,
+      "peakJsUsedMiB": 83.7,
+      "peakJsTotalMiB": 126.5,
+      "peakNetworkMiB": 63.9,
+      "peakGpuMiB": 191.3,
+      "peakTotalMiB": 1454.6
+    },
+    {
+      "arm": "cand",
+      "opts": {},
+      "loadMs": 6466.4,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.4,
+      "peakRendererMiB": 601.3,
+      "rendererDeltaMiB": 490.9,
+      "peakJsUsedMiB": 60.8,
+      "peakJsTotalMiB": 96.6,
+      "peakNetworkMiB": 67.7,
+      "peakGpuMiB": 240,
+      "peakTotalMiB": 1287.6
+    },
+    {
+      "arm": "cand",
+      "opts": {
+        "coalesce": {
+          "windowBytes": 8388608,
+          "prefetch": 1
+        }
+      },
+      "loadMs": 7466.3,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.3,
+      "peakRendererMiB": 689.5,
+      "rendererDeltaMiB": 579.2,
+      "peakJsUsedMiB": 62,
+      "peakJsTotalMiB": 99.1,
+      "peakNetworkMiB": 63.8,
+      "peakGpuMiB": 198.7,
+      "peakTotalMiB": 1376.7
+    },
+    {
+      "arm": "cand",
+      "opts": {},
+      "loadMs": 6136.9,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.2,
+      "peakRendererMiB": 610,
+      "rendererDeltaMiB": 499.8,
+      "peakJsUsedMiB": 66.5,
+      "peakJsTotalMiB": 84.9,
+      "peakNetworkMiB": 67.6,
+      "peakGpuMiB": 222.6,
+      "peakTotalMiB": 1317.1
+    },
+    {
+      "arm": "base",
+      "opts": {},
+      "loadMs": 8499.3,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.3,
+      "peakRendererMiB": 816.5,
+      "rendererDeltaMiB": 706.3,
+      "peakJsUsedMiB": 83,
+      "peakJsTotalMiB": 126.5,
+      "peakNetworkMiB": 64,
+      "peakGpuMiB": 195.6,
+      "peakTotalMiB": 1474.6
+    },
+    {
+      "arm": "cand",
+      "opts": {
+        "coalesce": {
+          "windowBytes": 8388608,
+          "prefetch": 1
+        }
+      },
+      "loadMs": 7467.4,
+      "gpuErrors": 0,
+      "baseRendererMiB": 110.3,
+      "peakRendererMiB": 625.2,
+      "rendererDeltaMiB": 514.9,
+      "peakJsUsedMiB": 53.2,
+      "peakJsTotalMiB": 99.9,
+      "peakNetworkMiB": 63.7,
+      "peakGpuMiB": 196,
+      "peakTotalMiB": 1312.8
+    }
+  ],
+  "buildNote": "Recorded against 0.5.2-rc.2 dist/pkg/decoder/index.js (sha256 1d8278d5ce0e8f67f04b0d87c025089def6ae265a2d9e7a14d94e0328ff469a0) paired against 0.5.1 (sha256 ed5c0a03fda89a2159cacb772aa7a6b1f5d92f6376f4ce23a2e0ad1a1a76a7d7); script did not stamp entry hashes automatically."
+}

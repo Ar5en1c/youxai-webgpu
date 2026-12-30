@@ -4,11 +4,19 @@
 // config.json, or from the GGUF's own metadata.
 import { Qwen3Engine, type EngineOptions } from './engine';
 export {
-  Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions, isSubgroupSizeSupported,
+  Qwen3Engine, Qwen3Engine as DecoderEngine, type EngineOptions as DecoderEngineOptions, isSubgroupSizeSupported, runSubgroupSelfTest, runTierSelfTest,
+  DEFAULT_MAX_SUBMIT_MS, planPrefillSubmits,
   DecoderVramTracker, decoderKvBytes, decoderKvRowBytes, decoderPrefixLayout, decoderScratchBytes, decoderActivationBytes,
   resolvePrefixCacheOptions, resolveGemmOptions, createDecoderPrefixCopyBackend, ggufFingerprintSource, generateManyBufferPlan,
   type DecoderVramReport, type DecoderVramCategory, type DecoderLiveKv, type DecoderPrefixRequest, type DecoderGenerateOptions,
 } from './engine';
+export {
+  EngineError, classifyEngineError, assertFiniteFloat32,
+  noWebGpuError, noAdapterError, deviceLostError, outOfMemoryError, bufferLimitError, workgroupLimitError,
+  selfTestFailedError, nanOutputError, gpuTimeoutError, contextExceededError, unsupportedModelError, unsupportedQuantError, storageQuotaError,
+  type EngineErrorCode,
+} from './errors';
+export { ARGMAX_NAN_SENTINEL } from './kernels/misc';
 export {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, kvQ8RowWords, kvQ8ScaleWords, quantizeKvRow, dequantizeKvRow, KV_Q8_GROUP, type DecoderKvQuant, type DecoderKvQuantGroup,
 } from './kvQuant';
@@ -39,8 +47,10 @@ export {
 
 // Native Qwen3.5 MTP head (src/decoder/mtpModel.ts): validate a file, attach it with Qwen3Engine.attachMtp(), generate with drafter 'mtp'.
 export {
-  decodeMtpModel, isMtpSafetensors, mtpExpectedTensors, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MTP_ARCH, MTP_FORMAT, MTP_DEFAULT_HOT,
-  type MtpModel, type MtpShape, type MtpTensorInfo,
+  decodeMtpModel, isMtpSafetensors, mtpExpectedTensors, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker,
+  MtpAutoDraft, mtpDeviceProfile, isNvidiaAdapter, isAppleAdapter, MTP_AUTO_MAX, MTP_ROUND_COST, MTP_AUTO_MAX_NVIDIA, MTP_ROUND_COST_NVIDIA,
+  MTP_ARCH, MTP_FORMAT, MTP_DEFAULT_HOT,
+  type MtpModel, type MtpShape, type MtpTensorInfo, type MtpDeviceProfile,
 } from './mtpModel';
 
 // Zero-decode linear and MLP scoring heads (src/decoder/scoreHead.ts): parse a head JSON, score via Qwen3Engine.scoreHead().
@@ -81,12 +91,18 @@ export {
 } from './gguf/reader';
 export { ggufToConfig, GGUF_DENSE_ARCHS, GGUF_HYBRID_ARCHS, type GgufModelInfo } from './gguf/config';
 export { ggufTokenizer, preTokenizerFor } from './gguf/tokenizer';
-export { loadGgufModel, loadGgufMtpSideLoad, checkMtpSideLoadFile, checkMtpSideLoadFits, MTP_SIDELOAD_MATCH_KEYS, unpermuteRopeRows, type GgufModel, type GgufLoadOptions, type GgufMtpSideLoad } from './gguf/load';
+export { loadGgufModel, loadGgufMtpSideLoad, openGgufSource, checkMtpSideLoadFile, checkMtpSideLoadFits, MTP_SIDELOAD_MATCH_KEYS, unpermuteRopeRows, type GgufModel, type GgufLoadOptions, type GgufMtpSideLoad } from './gguf/load';
+export {
+  OPFS_CACHE_DIR, listCachedModels, deleteCachedModel, requestPersistentStorage, openOpfsCachedSource,
+  cacheEntryId, canonicalCacheUrl, normalizeCacheOption, resolveMtpCacheOption, IncrementalSha256, sha256Hex,
+  mergeRanges, missingRanges, isRangeCovered, coveredBytes, setOpfsCacheBackendForTest,
+  type OpfsCacheOptions, type GgufCacheOption, type CachedModelInfo, type CacheMeta, type ByteRange, type OpfsCacheBackend, type OpfsFileHandleLike,
+} from './gguf/opfsCache';
 export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES, f16ToF32 as ggufF16ToF32, f32ToF16 as ggufF32ToF16 } from './gguf/dequant';
-export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlQ2GemvWgsl, ggmlQ2McWgsl, q2McGeom, q2McEligible, Q2_MC_KL, GGML_GEMV_MAX_C, Q2_FAST, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant, type Q2FastVariant, type Q2McGeom } from './gguf/wgsl';
+export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlQ2GemvWgsl, ggmlQ2McWgsl, ggmlQ4FastWgsl, ggmlK1Wgsl, ggmlKMcWgsl, q2McGeom, q2McGroups, Q2_MC_GROUP, q2McEligible, Q2_MC_KL, Q4_FAST_GEOM, q4FastEligible, K1_GEOM, k1Eligible, kMcGeom, kMcEligible, isKMcGpuType, GGML_GEMV_MAX_C, Q2_FAST, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant, type Q2FastVariant, type Q2McGeom } from './gguf/wgsl';
 export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, ggmlGemmShort, GGML_GEMM_SHORT_T, type GgmlGemmOpts } from './gguf/gemm';
 export { ggmlBlkWgsl, ggmlBlkName, ggmlBlkGrid, ggmlBlkPlan, GGML_BLK_FULL, GGML_BLK_SHORT, ggmlBlkTile, ggmlBlkSharedBytes, type GgmlBlkOpts, type GgmlBlkGeom } from './gguf/gemmBlk';
-export { verifyGgmlKernels, randomBlocks, type SelfTestRow } from './gguf/selftest';
+export { verifyGgmlKernels, runFastGgmlSelfTest, randomBlocks, type SelfTestRow, type FastGgmlCase, type FastGgmlBlkCase, type FastGgmlSelfTestResult } from './gguf/selftest';
 export { readHadamardMeta, hadamardWgsl, hadamardParams, hadamardGrid, hadamardName, hadamardStages, HADAMARD_MAX_BLOCK, HADAMARD_STAGE_BLOCK, hadamardForwardRef, hadamardInverseRef, whtBlocksInPlace, signOffset, gdnPermSource, type HadamardMeta, type GdnPerm } from './gguf/hadamard';
 
 // Liquid LFM3 (src/decoder/lfm3): LFM3-Omni's text trunk and the d1 decision model, from their GGUFs.

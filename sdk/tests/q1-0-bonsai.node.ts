@@ -175,7 +175,12 @@ export async function main(): Promise<number> {
     for (const reduce of ['subgroup', 'workgroup'] as const) {
       for (const C of [2, 4, 8]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) gen({ type: GGML.Q1_0, C, mode, xf16: true, out16: mode === 'swiglu', reduce });
       for (const type2 of [GGML.Q4_K, GGML.F16, GGML.Q5_0]) gen({ type: GGML.Q1_0, type2, C: 1, mode: 'swiglu', xf16: true, out16: true, reduce });
-      for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) gen({ type, type2: type === GGML.Q4_K && mode === 'swiglu' ? GGML.Q1_0 : undefined, C: 1, mode, xf16: true, out16: mode === 'swiglu', reduce });
+      for (const type of [GGML.Q4_0, GGML.Q5_0, GGML.Q8_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.F16, GGML.F32]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
+        const type2 = type === GGML.Q4_K && mode === 'swiglu' ? GGML.Q1_0 : undefined;
+        // On fast-sg32-f16, unmixed Q4_0 / Q4_K / Q5_K / Q6_K take their dedicated coalesced C = 1 kernels; portable workgroup and mixed pairs stay generic.
+        if (reduce === 'subgroup' && !type2 && (type === GGML.Q4_0 || type === GGML.Q4_K || type === GGML.Q5_K || type === GGML.Q6_K)) continue;
+        gen({ type, type2, C: 1, mode, xf16: true, out16: mode === 'swiglu', reduce });
+      }
     }
     assert(ggmlGemvWgsl({ type: GGML.Q1_0, type2: GGML.Q1_0, C: 1, mode: 'swiglu', xf16: false, reduce: 'workgroup' }).includes('var<workgroup> SG:'), 'Q1_0 + Q1_0 swiglu takes the fast path');
     const nm = (o: Parameters<typeof ggmlGemvName>[0]) => ggmlGemvName(o);

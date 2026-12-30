@@ -32,11 +32,11 @@ General prompt pass count under the locked grader: 3/4 at Stage 1 and 3/4 at Sta
 
 ## Hashes and files
 
-- GGUF `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/_model/Ternary-Bonsai-2-2B-Q2_0.gguf` (546689504 B): SHA-256 `c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650`
-- apply_r32: `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32/adapter_model.safetensors` SHA-256 `dccb3f49f916ffe4c59b72424fd4b89e38cfc774487278d493366e7c907768ff`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`
-- motion_r32: `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/adapters/youxai_motion_bonsai2_2b_r32/adapter_model.safetensors` SHA-256 `46c338ccf3eb8fdd2be1146e9388104a63426a71ab8cb471af2487f57f1414db`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`
-- Raw run log (outside the repo): `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/dual_adapter_chrome_run.json`
-- Contact sheet: `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_motion_contact_sheet.png`
+- GGUF `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/_model/Ternary-Bonsai-2-2B-Q2_0.gguf` (546689504 B): SHA-256 `c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650`
+- apply_r32: `/Users/you/MyProjects/youxai-moonshot-lab/wave3-bonsai/adapters/bonsai2_2b_apply_r32/adapter_model.safetensors` SHA-256 `dccb3f49f916ffe4c59b72424fd4b89e38cfc774487278d493366e7c907768ff`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`
+- motion_r32: `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/adapters/youxai_motion_bonsai2_2b_r32/adapter_model.safetensors` SHA-256 `46c338ccf3eb8fdd2be1146e9388104a63426a71ab8cb471af2487f57f1414db`, config SHA-256 `ef64dea8b8d24ceea4c52250678d021d419219edb1ee54771877072bbfe53968`
+- Raw run log (outside the repo): `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/dual_adapter_chrome_run.json`
+- Contact sheet: `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_motion_contact_sheet.png`
 - Environment: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36, adapter {"vendor": "apple", "architecture": "metal-3", "device": "", "description": ""}
 - M1 load average at start: [2.38, 3.12, 2.94]
 
@@ -91,12 +91,12 @@ Same briefs on the untuned base (`activeLora = null`), live in Chrome:
 
 | Clip | Family | Frames | Seconds | MP4 SHA-256 |
 |---|---|---|---|---|
-| `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_bars_e041.mp4` | bars | 192 | 6.40 | `a0818e1f4882f095e894396cf2bc25d26f738aa99f5ec57914911e33d7da3554` |
-| `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_versus_e066.mp4` | versus | 408 | 13.60 | `69fedc40c245af70e8f639d8db37af002762abe70dc56aa1b49e639aea370699` |
-| `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_stat_e016.mp4` | stat | 282 | 9.40 | `dd2087c5a474054b0f607aebc273cbde43b3429e55860179d4c7122eaedc183b` |
-| `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_timeline_e097.mp4` | timeline | 204 | 6.80 | `569083b63493e112c4a2ff396743a9517c15310aef325e402056cec709563889` |
+| `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_bars_e041.mp4` | bars | 192 | 6.40 | `a0818e1f4882f095e894396cf2bc25d26f738aa99f5ec57914911e33d7da3554` |
+| `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_versus_e066.mp4` | versus | 408 | 13.60 | `69fedc40c245af70e8f639d8db37af002762abe70dc56aa1b49e639aea370699` |
+| `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_stat_e016.mp4` | stat | 282 | 9.40 | `dd2087c5a474054b0f607aebc273cbde43b3429e55860179d4c7122eaedc183b` |
+| `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_timeline_e097.mp4` | timeline | 204 | 6.80 | `569083b63493e112c4a2ff396743a9517c15310aef325e402056cec709563889` |
 
-Contact sheet (2x2 mid-clip frames taken from the MP4s, so some animations are mid-motion): `/Users/kuldeepsingh/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_motion_contact_sheet.png`
+Contact sheet (2x2 mid-clip frames taken from the MP4s, so some animations are mid-motion): `/Users/you/MyProjects/youxai-moonshot-lab/youxai-motion/gate1/chrome_dual_demo/chrome_live_motion_contact_sheet.png`
 
 ## Pixel verifier results, all compiled Chrome scripts
 

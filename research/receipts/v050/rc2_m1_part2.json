@@ -1,0 +1,317 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "headSha": "0d08462",
+ "worktreeClean": true,
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 3,
+ "maxNewTokens": 128,
+ "arms": [
+  "old0",
+  "old1",
+  "new0",
+  "newd",
+  "new1",
+  "new2",
+  "new3",
+  "new4"
+ ],
+ "oldRev": "e9d56d4c40cc56f7c55af7780e9e1e44c896081e",
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-23T23:36:58.542Z",
+  "loadavg": [
+   2.99,
+   3.25,
+   3.59
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T23:40:42.633Z",
+  "loadavg": [
+   1.61,
+   2.59,
+   3.24
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "old": {
+   "ms": 5971.5,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  },
+  "new": {
+   "ms": 5757.5,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "json-resume",
+   "cat": "json",
+   "promptTokens": 275,
+   "arms": {
+    "old0": {
+     "tps": [
+      38.51285783572349,
+      38.637055065409186,
+      38.460373701306146
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      55.37871189815506,
+      56.157417643157196,
+      56.429396604751894
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      38.39525954535453,
+      38.507019192590256,
+      38.44291076373757
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      71.81633114776761,
+      71.6017364859454,
+      71.57348963125926
+     ],
+     "tau": 3.5555555555555554,
+     "acc": 2.5833333333333335,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      8,
+      28
+     ]
+    },
+    "new1": {
+     "tps": [
+      61.677431887003785,
+      61.12822487766155,
+      61.14882758026766
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      66.8737823212983,
+      66.1148420019659,
+      67.13183211925208
+     ],
+     "tau": 2.8444444444444446,
+     "acc": 1.8666666666666667,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      73.22839186040005,
+      72.62537885088177,
+      72.27818565072732
+     ],
+     "tau": 3.764705882352941,
+     "acc": 2.7941176470588234,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      69.25887549582673,
+      69.05176163370344,
+      68.93931169521818
+     ],
+     "tau": 4.413793103448276,
+     "acc": 3.413793103448276,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "json-job",
+   "cat": "json",
+   "promptTokens": 192,
+   "arms": {
+    "old0": {
+     "tps": [
+      37.583981906174394,
+      37.642826210365925,
+      37.9283724355678
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      53.32452456171424,
+      53.48352896449004,
+      53.61294301724322
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      38.39619435949711,
+      37.53279968054283,
+      37.67797005738444
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      66.56064086985968,
+      66.1592505854801,
+      66.57240485541841
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      4,
+      27
+     ]
+    },
+    "new1": {
+     "tps": [
+      58.37379894761002,
+      58.482558743496014,
+      58.5158717821992
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      67.51912045792915,
+      67.53122571874128,
+      67.42243436754177
+     ],
+     "tau": 3,
+     "acc": 1.9736842105263157,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      64.82703229789135,
+      65.3783846340886,
+      65.2575652611593
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      64.45724716129327,
+      64.28124466780396,
+      64.61204185576103
+     ],
+     "tau": 4.56,
+     "acc": 3.52,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "old": {
+   "lostReason": null,
+   "errors": []
+  },
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

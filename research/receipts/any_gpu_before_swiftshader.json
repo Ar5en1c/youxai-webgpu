@@ -1,0 +1,190 @@
+{
+  "when": "2026-12-23T20:26:40.991Z",
+  "newTokens": 32,
+  "prompts": [
+    "The capital of France is",
+    "def fibonacci(n):",
+    "Once upon a time, in a small village by the sea,",
+    "Explain what a hash table is in one sentence:",
+    "2 + 2 = 4, 3 + 3 = 6, 4 + 4 ="
+  ],
+  "rows": [
+    {
+      "id": "chrome-swiftshader",
+      "label": "Chrome SwiftShader (CPU fallback)",
+      "data": {
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+        "webgpu": true,
+        "adapter": {
+          "vendor": "google",
+          "architecture": "swiftshader",
+          "device": "",
+          "description": "",
+          "subgroupMinSize": 4,
+          "subgroupMaxSize": 4,
+          "features": [
+            "bgra8unorm-storage",
+            "chromium-experimental-sampling-resource-table",
+            "chromium-experimental-timestamp-query-inside-passes",
+            "clip-distances",
+            "core-features-and-limits",
+            "depth-clip-control",
+            "depth32float-stencil8",
+            "float32-blendable",
+            "float32-filterable",
+            "indirect-first-instance",
+            "rg11b10ufloat-renderable",
+            "subgroup-size-control",
+            "subgroups",
+            "texture-component-swizzle",
+            "texture-compression-astc",
+            "texture-compression-astc-sliced-3d",
+            "texture-compression-bc",
+            "texture-compression-bc-sliced-3d",
+            "texture-compression-etc2",
+            "texture-compression-unaligned",
+            "timestamp-query"
+          ],
+          "limits": {
+            "maxStorageBufferBindingSize": 1073741824,
+            "maxBufferSize": 1073741824,
+            "maxStorageBuffersPerShaderStage": 10,
+            "maxComputeWorkgroupStorageSize": 32768,
+            "maxComputeInvocationsPerWorkgroup": 256,
+            "maxComputeWorkgroupSizeX": 256
+          }
+        },
+        "selfTest": {
+          "naturalTier": "portable-wg-f32",
+          "reduce": "workgroup",
+          "reduceWhy": "f32 portable tier",
+          "precisionWhy": "no shader-f16 feature",
+          "total": 108,
+          "passed": 108,
+          "ok": true,
+          "ms": 228724.6,
+          "valErrors": [],
+          "scope": null,
+          "failures": []
+        },
+        "models": {
+          "smollm2": {
+            "key": "smollm2",
+            "loadOk": true,
+            "loadMs": 1371.8,
+            "tier": "portable-wg-f32",
+            "runs": [
+              {
+                "i": 0,
+                "prompt": "The capital of France is",
+                "ids": [
+                  7042,
+                  30,
+                  198,
+                  198
+                ],
+                "text": " Paris.\n\n",
+                "ttftMs": 4560.1,
+                "decodeToks": 0.76,
+                "stop": "length",
+                "refMatch": true
+              },
+              {
+                "i": 1,
+                "prompt": "def fibonacci(n):",
+                "ids": [
+                  472,
+                  585,
+                  304,
+                  10204
+                ],
+                "text": "\n    if n <=",
+                "ttftMs": 4762.7,
+                "decodeToks": 0.81,
+                "stop": "length",
+                "refMatch": true
+              },
+              {
+                "i": 2,
+                "prompt": "Once upon a time, in a small village by the sea,",
+                "ids": [
+                  665,
+                  4161,
+                  253,
+                  9357
+                ],
+                "text": " there lived a wise",
+                "ttftMs": 48472.1,
+                "decodeToks": 0.69,
+                "stop": "length",
+                "refMatch": true
+              },
+              {
+                "i": 3,
+                "prompt": "Explain what a hash table is in one sentence:",
+                "ids": [
+                  198,
+                  198,
+                  49,
+                  15345
+                ],
+                "text": "\n\nA hash",
+                "ttftMs": 6863.9,
+                "decodeToks": 0.58,
+                "stop": "length",
+                "refMatch": true
+              },
+              {
+                "i": 4,
+                "prompt": "2 + 2 = 4, 3 + 3 = 6, 4 + 4 =",
+                "ids": [
+                  216,
+                  40,
+                  28,
+                  216
+                ],
+                "text": " 8, ",
+                "ttftMs": 8509.5,
+                "decodeToks": 0.61,
+                "stop": "length",
+                "refMatch": true
+              }
+            ],
+            "error": null,
+            "dawnErrors": [],
+            "lostReason": null,
+            "adapterInfo": {
+              "vendor": "google",
+              "architecture": "swiftshader",
+              "device": "",
+              "description": "",
+              "reduce": "workgroup",
+              "reduceReason": "f32 portable tier",
+              "precision": "f32",
+              "precisionReason": "no shader-f16 feature",
+              "tier": "portable-wg-f32",
+              "portablePrefillSubmitChunk": "64",
+              "deviceLimits": "adapter",
+              "limit.maxStorageBufferBindingSize": "1073741824",
+              "limit.maxBufferSize": "1073741824",
+              "limit.maxStorageBuffersPerShaderStage": "10",
+              "limit.maxComputeWorkgroupStorageSize": "32768",
+              "limit.maxComputeInvocationsPerWorkgroup": "256",
+              "limit.maxComputeWorkgroupSizeX": "256",
+              "limit.maxComputeWorkgroupsPerDimension": "65535",
+              "limit.minStorageBufferOffsetAlignment": "256"
+            },
+            "firstCompileMs": 5488.3,
+            "refMatched": "5/5",
+            "meanDecodeToks": 0.69,
+            "meanTtftMs": 14633.7
+          }
+        }
+      },
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageErrors": []
+    }
+  ]
+}

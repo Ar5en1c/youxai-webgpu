@@ -184,3 +184,62 @@ export class MtpRowTracker {
     return true;
   }
 }
+
+/** Drafts per round the automatic MTP draft count chooses from on Apple M1 and general GPUs: 1 .. this. K = 4 did not beat K = 2 or 3 on the M1 suite (research/receipts/v050). */
+export const MTP_AUTO_MAX = 3;
+/** GPU time of a K = 1, 2, 3 round (draft, verify, accept, roll back) in plain decode steps: Ternary-Bonsai-2-4B, M1 Chrome, 12 prompts x 3 rounds (research/receipts/v050). */
+export const MTP_ROUND_COST: readonly number[] = [1.30, 1.64, 2.03];
+/** Automatic draft cap on NVIDIA GPUs calibrated on RTX 5070 (Qwen3.5-4B-Q4_K_M, K = 1..4 sweep); explicit `draft` up to 4 stays available. */
+export const MTP_AUTO_MAX_NVIDIA = 4;
+/** Measured GPU time of a K = 1, 2, 3, 4 round in plain decode steps on NVIDIA RTX 5070 (Qwen3.5-4B-Q4_K_M: 10.52, 12.46, 13.83, 16.38 ms vs 6.845 ms plain). */
+export const MTP_ROUND_COST_NVIDIA: readonly number[] = [1.54, 1.82, 2.02, 2.39];
+
+export interface MtpDeviceProfile {
+  /** Initial draft count when a GGUF MTP request omits `draft`. */
+  defaultDraft: number;
+  /** Maximum draft count for automatic per-batch K selection. */
+  maxAuto: number;
+  /** Round cost table (length `maxAuto`) in plain decode steps. */
+  roundCost: readonly number[];
+}
+
+/** True when adapter vendor/device strings identify an NVIDIA GPU. */
+export function isNvidiaAdapter(vendor = '', device = ''): boolean {
+  const v = `${vendor} ${device}`.toLowerCase();
+  return v.includes('nvidia') || /\brtx\b|\bgeforce\b|\bquadro\b|\btesla\b/.test(v);
+}
+
+/** True when adapter vendor/device strings identify an Apple GPU. */
+export function isAppleAdapter(vendor = '', device = ''): boolean {
+  const v = `${vendor} ${device}`.toLowerCase();
+  return /\bapple\b/.test(v);
+}
+
+/** Pick the MTP draft profile from adapter vendor/device: K = 2 (auto 1..3) on Apple M1 and general GPUs; K = 2 (auto 1..4, RTX 5070 calibrated) on NVIDIA GPUs. Explicit `draft` (1..4) always stays fixed. */
+export function mtpDeviceProfile(vendor = '', device = ''): MtpDeviceProfile {
+  if (isNvidiaAdapter(vendor, device)) {
+    return { defaultDraft: 2, maxAuto: MTP_AUTO_MAX_NVIDIA, roundCost: MTP_ROUND_COST_NVIDIA };
+  }
+  return { defaultDraft: 2, maxAuto: MTP_AUTO_MAX, roundCost: MTP_ROUND_COST };
+}
+/**
+ * Picks the next batch's draft count from the acceptance seen so far: the K with the most expected tokens per unit of round cost. p[i] is the chance that draft
+ * i + 1 is accepted given the ones before it were; every round's evidence fades by `decay`, and a position not seen lately falls back to a little under
+ * the one before it, so a request that settled on K = 1 tries longer drafts again once its initial drafts land. Speed only: every emitted token is the trunk's argmax.
+ */
+export class MtpAutoDraft {
+  private readonly hit: number[]; private readonly seen: number[];
+  constructor(private readonly cost: readonly number[] = MTP_ROUND_COST, private readonly decay = 0.92, private readonly prior = 4, private readonly initialK?: number) { this.hit = cost.map(() => 0); this.seen = cost.map(() => 0); }
+  record(K: number, accepted: number): void {
+    for (let i = 0; i < this.cost.length; i++) { this.hit[i] *= this.decay; this.seen[i] *= this.decay; if (i < K && i <= accepted) { this.seen[i]++; if (i < accepted) this.hit[i]++; } }
+  }
+  next(): number {
+    if (this.seen[0] === 0 && this.initialK !== undefined) return Math.max(1, Math.min(this.cost.length, this.initialK));
+    let best = 1, rate = 0, p = 0.85 / 0.92, reach = 1, tokens = 1;
+    for (let i = 0; i < this.cost.length; i++) {
+      p = (this.hit[i] + this.prior * 0.92 * p) / (this.seen[i] + this.prior); reach *= p; tokens += reach;
+      if (tokens / this.cost[i] > rate) { rate = tokens / this.cost[i]; best = i + 1; }
+    }
+    return best;
+  }
+}

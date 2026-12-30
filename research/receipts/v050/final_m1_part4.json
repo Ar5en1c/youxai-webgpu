@@ -1,0 +1,315 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 3,
+ "maxNewTokens": 128,
+ "arms": [
+  "old0",
+  "old1",
+  "new0",
+  "newd",
+  "new1",
+  "new2",
+  "new3",
+  "new4"
+ ],
+ "oldRev": "e9d56d4c40cc56f7c55af7780e9e1e44c896081e",
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-23T22:06:14.725Z",
+  "loadavg": [
+   6.32,
+   7.28,
+   6.42
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T22:09:31.896Z",
+  "loadavg": [
+   3.25,
+   5.75,
+   5.99
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "old": {
+   "ms": 6311.100000023842,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  },
+  "new": {
+   "ms": 5879.699999928474,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "rag-quote",
+   "cat": "rag",
+   "promptTokens": 245,
+   "arms": {
+    "old0": {
+     "tps": [
+      35.08771929824562,
+      36.53902367792397,
+      36.83241252302026
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      47.59411736655336,
+      50.27652086475616,
+      49.36808846703346
+     ],
+     "tau": 1.9056603773584906,
+     "acc": 0.8867924528301887,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      38.00258417434666,
+      37.90894271993018,
+      37.69317753486619
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      57.917294107218474,
+      58.136154873910776,
+      58.15305885412067
+     ],
+     "tau": 3.0606060606060606,
+     "acc": 2.0303030303030303,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      11,
+      22
+     ]
+    },
+    "new1": {
+     "tps": [
+      55.20287054926856,
+      54.614964500273075,
+      54.315354950141234
+     ],
+     "tau": 1.9056603773584906,
+     "acc": 0.8867924528301887,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      59.2136428249784,
+      59.0214247788552,
+      59.24872614987688
+     ],
+     "tau": 2.6578947368421053,
+     "acc": 1.631578947368421,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      56.957338951577185,
+      57.56720972050546,
+      57.5904169554095
+     ],
+     "tau": 3.15625,
+     "acc": 2.125,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      52.68148772388997,
+      52.725930612012505,
+      52.74818018911026
+     ],
+     "tau": 3.607142857142857,
+     "acc": 2.5714285714285716,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "rag-job",
+   "cat": "rag",
+   "promptTokens": 161,
+   "arms": {
+    "old0": {
+     "tps": [
+      37.592049022305446,
+      37.634685775225776,
+      37.55723620038396
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      48.98013955671557,
+      48.98342615737483,
+      48.296394310287795
+     ],
+     "tau": 1.8974358974358974,
+     "acc": 0.8717948717948718,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      37.507064685463334,
+      37.87289234760052,
+      38.203893658060345
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      58.790368047197404,
+      58.86147395355045,
+      58.56867779316141
+     ],
+     "tau": 3.217391304347826,
+     "acc": 2.1739130434782608,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      9,
+      14
+     ]
+    },
+    "new1": {
+     "tps": [
+      52.38983780321782,
+      53.36257309941521,
+      53.787208962457385
+     ],
+     "tau": 1.8974358974358974,
+     "acc": 0.8717948717948718,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      57.63916304776944,
+      57.661927330173775,
+      57.43960972646901
+     ],
+     "tau": 2.740740740740741,
+     "acc": 1.7037037037037037,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      59.43657384559994,
+      58.48421727063872,
+      60.03783205973469
+     ],
+     "tau": 3.5238095238095237,
+     "acc": 2.4761904761904763,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      52.646761862645896,
+      52.64676186717207,
+      52.202517163361414
+     ],
+     "tau": 3.8947368421052633,
+     "acc": 2.8421052631578947,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "old": {
+   "lostReason": null,
+   "errors": []
+  },
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

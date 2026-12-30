@@ -1,0 +1,315 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 3,
+ "maxNewTokens": 128,
+ "arms": [
+  "old0",
+  "old1",
+  "new0",
+  "newd",
+  "new1",
+  "new2",
+  "new3",
+  "new4"
+ ],
+ "oldRev": "e9d56d4c40cc56f7c55af7780e9e1e44c896081e",
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-23T21:50:38.125Z",
+  "loadavg": [
+   2.68,
+   3.81,
+   5.2
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T21:54:32.652Z",
+  "loadavg": [
+   5.82,
+   4.34,
+   5.04
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "old": {
+   "ms": 6805,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  },
+  "new": {
+   "ms": 5901.100000023842,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "json-resume",
+   "cat": "json",
+   "promptTokens": 275,
+   "arms": {
+    "old0": {
+     "tps": [
+      36.71050729874259,
+      36.29919684528434,
+      36.867162099906515
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      55.36905436515664,
+      54.4503515697557,
+      54.701296462674605
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      37.68098741882461,
+      35.81904332226308,
+      37.01113248262587
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      70.41472610707211,
+      69.58904109589041,
+      70.3601108033241
+     ],
+     "tau": 3.5555555555555554,
+     "acc": 2.5833333333333335,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      8,
+      28
+     ]
+    },
+    "new1": {
+     "tps": [
+      57.90361555772628,
+      61.44170295113691,
+      58.96007428040854
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      66.10795898511506,
+      65.17834231460097,
+      67.24557873472241
+     ],
+     "tau": 2.8444444444444446,
+     "acc": 1.8666666666666667,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      70.72450854632042,
+      72.85870001621417,
+      72.52998286693318
+     ],
+     "tau": 3.764705882352941,
+     "acc": 2.7941176470588234,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      69.13069511640727,
+      69.07053896595772,
+      69.07429565884539
+     ],
+     "tau": 4.413793103448276,
+     "acc": 3.413793103448276,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "json-job",
+   "cat": "json",
+   "promptTokens": 192,
+   "arms": {
+    "old0": {
+     "tps": [
+      37.078356739439556,
+      30.732410454658194,
+      33.69412887210941
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      52.604627344511805,
+      50.54571479638347,
+      50.995081006009215
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      35.620842920736436,
+      28.731978946136415,
+      33.8455087304598
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      66.07800713316448,
+      57.85081656824786,
+      64.0408047605554
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      4,
+      27
+     ]
+    },
+    "new1": {
+     "tps": [
+      56.55089580487611,
+      44.25471919834539,
+      53.041682313774224
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      67.45060585875697,
+      55.67050940783236,
+      63.99003340726963
+     ],
+     "tau": 3,
+     "acc": 1.9736842105263157,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      65.08466766322803,
+      57.48588289368251,
+      61.792530211108165
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      57.954662014491106,
+      58.93089960886571,
+      61.718280623799274
+     ],
+     "tau": 4.56,
+     "acc": 3.52,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "old": {
+   "lostReason": null,
+   "errors": []
+  },
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

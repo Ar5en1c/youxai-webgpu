@@ -11,7 +11,7 @@
   4.09326171875
  ],
  "model": "Ternary-Bonsai-2-2B-Q2_0.gguf",
- "before": "/private/tmp/claude-501/-Users-kuldeepsingh--t3-scratch-2026-12-02-you-are-my-chief-of-de473fab/153da090-99f2-4d2a-954a-2b91a6f12f53/scratchpad/before",
+ "before": "/private/tmp/claude-501/-Users-you--t3-scratch-2026-12-02-you-are-my-chief-of-de473fab/153da090-99f2-4d2a-954a-2b91a6f12f53/scratchpad/before",
  "rounds": 4,
  "ntok": 128,
  "raw": {

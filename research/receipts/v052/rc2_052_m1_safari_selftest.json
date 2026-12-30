@@ -1,0 +1,132 @@
+{
+  "script": "scripts/verify-selftest-tiers.mjs",
+  "browser": "safari",
+  "platform": "darwin",
+  "packageVersion": "0.5.2-rc.2",
+  "packageSha256": null,
+  "entrySha256": "1d8278d5ce0e8f67f04b0d87c025089def6ae265a2d9e7a14d94e0328ff469a0",
+  "commit": null,
+  "pageErrors": [],
+  "consoleErrors": [],
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15",
+  "adapter": {
+    "vendor": "apple",
+    "architecture": "apple",
+    "device": "apple",
+    "description": "apple",
+    "subgroupMinSize": null,
+    "subgroupMaxSize": null,
+    "features": [
+      "bgra8unorm-storage",
+      "clip-distances",
+      "core-features-and-limits",
+      "depth-clip-control",
+      "depth32float-stencil8",
+      "float16-renderable",
+      "float32-blendable",
+      "float32-filterable",
+      "float32-renderable",
+      "indirect-first-instance",
+      "primitive-index",
+      "rg11b10ufloat-renderable",
+      "shader-f16",
+      "texture-compression-astc",
+      "texture-compression-astc-sliced-3d",
+      "texture-compression-bc",
+      "texture-compression-bc-sliced-3d",
+      "texture-compression-etc2",
+      "texture-formats-tier1",
+      "texture-formats-tier2",
+      "timestamp-query"
+    ],
+    "maxComputeWorkgroupStorageSize": 32768
+  },
+  "tiers": [
+    {
+      "tier": "portable-wg-f16",
+      "ok": true,
+      "ms": 2597,
+      "subgroupSelfTest": null,
+      "tierSelfTest": true,
+      "ggml": {
+        "passed": 429,
+        "total": 429,
+        "blkCount": 72,
+        "kmcMultiColCount": 13,
+        "maxRel": 0.00055842,
+        "failures": []
+      },
+      "lora": {
+        "passed": 44,
+        "total": 44,
+        "maxRel": 0.00048497,
+        "failures": []
+      },
+      "fastLoadProbe": {
+        "q4Ok": true,
+        "q2Ok": true,
+        "f32Ok": true,
+        "kOk": true,
+        "blkOk": true,
+        "whtSgOk": true,
+        "normSgOk": true,
+        "q4Reason": null,
+        "q2Reason": null,
+        "f32Reason": null,
+        "kReason": null,
+        "blkReason": null,
+        "whtSgReason": null,
+        "normSgReason": null,
+        "checked": 6,
+        "maxRel": 0.0007937547435898135,
+        "ms": 37
+      },
+      "gpuErrors": [],
+      "lost": null
+    },
+    {
+      "tier": "portable-wg-f32",
+      "ok": true,
+      "ms": 1621,
+      "subgroupSelfTest": null,
+      "tierSelfTest": true,
+      "ggml": {
+        "passed": 357,
+        "total": 357,
+        "blkCount": 0,
+        "kmcMultiColCount": 13,
+        "maxRel": 0.0000013296,
+        "failures": []
+      },
+      "lora": {
+        "passed": 44,
+        "total": 44,
+        "maxRel": 6.0886e-7,
+        "failures": []
+      },
+      "fastLoadProbe": {
+        "q4Ok": true,
+        "q2Ok": true,
+        "f32Ok": true,
+        "kOk": true,
+        "blkOk": true,
+        "whtSgOk": true,
+        "normSgOk": true,
+        "q4Reason": null,
+        "q2Reason": null,
+        "f32Reason": null,
+        "kReason": null,
+        "blkReason": null,
+        "whtSgReason": null,
+        "normSgReason": null,
+        "checked": 0,
+        "maxRel": 0,
+        "ms": 0
+      },
+      "gpuErrors": [],
+      "lost": null
+    }
+  ],
+  "allPass": true,
+  "testedAt": "2026-12-24T22:30:23.639Z"
+}

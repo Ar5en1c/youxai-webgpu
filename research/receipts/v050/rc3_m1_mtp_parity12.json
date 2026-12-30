@@ -1,0 +1,469 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "headSha": "3aaddf2",
+ "worktreeClean": true,
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 1,
+ "maxNewTokens": 128,
+ "arms": [
+  "new0",
+  "newd"
+ ],
+ "oldRev": null,
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-24T00:58:05.684Z",
+  "loadavg": [
+   2.71,
+   3.99,
+   4.41
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-24T01:00:09.970Z",
+  "loadavg": [
+   1.88,
+   3.25,
+   4.06
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "new": {
+   "ms": 6632.300000071526,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "code-py",
+   "cat": "code",
+   "promptTokens": 37,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.6194313516801
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "58d3395056b44650e89944ab3a9063242edbe20cc6408ab24774238623fca2e8",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      59.45414540451407
+     ],
+     "tau": 2.4615384615384617,
+     "acc": 1.4807692307692308,
+     "sha": "58d3395056b44650e89944ab3a9063242edbe20cc6408ab24774238623fca2e8",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      6,
+      44,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "name": "code-ts",
+   "cat": "code",
+   "promptTokens": 32,
+   "arms": {
+    "new0": {
+     "tps": [
+      35.73538929087819
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b98788bb5a9cc329bab639f998313d923db490c86e3e2c29fe8e75540bc89950",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      51.79022918095198
+     ],
+     "tau": 2.206896551724138,
+     "acc": 1.2241379310344827,
+     "sha": "b98788bb5a9cc329bab639f998313d923db490c86e3e2c29fe8e75540bc89950",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      2,
+      54,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "name": "json-resume",
+   "cat": "json",
+   "promptTokens": 275,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.83910822989266
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      71.02511045148853
+     ],
+     "tau": 3.5555555555555554,
+     "acc": 2.5833333333333335,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      8,
+      28
+     ]
+    }
+   }
+  },
+  {
+   "name": "json-job",
+   "cat": "json",
+   "promptTokens": 192,
+   "arms": {
+    "new0": {
+     "tps": [
+      37.72199225500756
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      66.24846104053528
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      4,
+      27
+     ]
+    }
+   }
+  },
+  {
+   "name": "apply-form",
+   "cat": "apply",
+   "promptTokens": 283,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.11891443961052
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      62.867295340644304
+     ],
+     "tau": 3.1,
+     "acc": 2.066666666666667,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      18,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "name": "apply-cover",
+   "cat": "apply",
+   "promptTokens": 352,
+   "arms": {
+    "new0": {
+     "tps": [
+      39.19269226050316
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "3f5b820d1ec700cdb056e29e3c96dad14a7d54ab13f07ef181b950ae62708174",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      51.62391772642136
+     ],
+     "tau": 2,
+     "acc": 1,
+     "sha": "3f5b820d1ec700cdb056e29e3c96dad14a7d54ab13f07ef181b950ae62708174",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      26,
+      38,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "name": "rag-quote",
+   "cat": "rag",
+   "promptTokens": 245,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.488184126766505
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      57.95085767189288
+     ],
+     "tau": 3.0606060606060606,
+     "acc": 2.0303030303030303,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      11,
+      22
+     ]
+    }
+   }
+  },
+  {
+   "name": "rag-job",
+   "cat": "rag",
+   "promptTokens": 161,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.366531769680215
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      58.56867779316141
+     ],
+     "tau": 3.217391304347826,
+     "acc": 2.1739130434782608,
+     "sha": "ae6f79e3a56ddf7ca182b9da5d10fed84b22388127ef1420d29201fd4dc05ba4",
+     "n": 74,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      9,
+      14
+     ]
+    }
+   }
+  },
+  {
+   "name": "prose-tech",
+   "cat": "prose",
+   "promptTokens": 29,
+   "arms": {
+    "new0": {
+     "tps": [
+      39.29455445544554
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      48.226627174432224
+     ],
+     "tau": 1.7066666666666668,
+     "acc": 0.7066666666666667,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      55,
+      20,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "name": "prose-story",
+   "cat": "prose",
+   "promptTokens": 36,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.696281381450135
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "2c09cc8d04ac5e81b16b29a8246f84c0c4bb01a91d0a2046b5a2447ce09fac8d",
+     "n": 124,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      47.27314654718747
+     ],
+     "tau": 1.7464788732394365,
+     "acc": 0.7323943661971831,
+     "sha": "2c09cc8d04ac5e81b16b29a8246f84c0c4bb01a91d0a2046b5a2447ce09fac8d",
+     "n": 124,
+     "stable": true,
+     "autoK": [
+      0,
+      47,
+      24,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "name": "math-word",
+   "cat": "math",
+   "promptTokens": 65,
+   "arms": {
+    "new0": {
+     "tps": [
+      38.63823055186383
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b3ec79ae45102a5598e4cd637291f01d1dcb0fe255403e2506573802752f4157",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      64.45391798697558
+     ],
+     "tau": 2.909090909090909,
+     "acc": 1.9090909090909092,
+     "sha": "b3ec79ae45102a5598e4cd637291f01d1dcb0fe255403e2506573802752f4157",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      32,
+      12
+     ]
+    }
+   }
+  },
+  {
+   "name": "math-algebra",
+   "cat": "math",
+   "promptTokens": 38,
+   "arms": {
+    "new0": {
+     "tps": [
+      39.12146135657994
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "ad3972c7d58a6a2cf13504a6d726050f3fb24d7c10404dbbbe8886fa9f6725e5",
+     "n": 128,
+     "stable": true
+    },
+    "newd": {
+     "tps": [
+      59.22954948430017
+     ],
+     "tau": 2.6122448979591835,
+     "acc": 1.6326530612244898,
+     "sha": "ad3972c7d58a6a2cf13504a6d726050f3fb24d7c10404dbbbe8886fa9f6725e5",
+     "n": 128,
+     "stable": true,
+     "autoK": [
+      0,
+      0,
+      41,
+      8
+     ]
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

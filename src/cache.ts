@@ -241,10 +241,21 @@ interface ChunkRecord {
   storedAt: number;
 }
 
+/** Strip optional weak-validator prefix (W/) and whitespace before comparing ETags. */
+function normalizeEtag(etag: string | null | undefined): string | null {
+  if (!etag) return null;
+  const t = etag.trim();
+  if (!t) return null;
+  const stripped = t.startsWith('W/') || t.startsWith('w/') ? t.slice(2).trim() : t;
+  return stripped || null;
+}
+
 /** What a completed run marker records, so a resumed load can report what it skipped. */
 export interface RunMarker {
   /** The commit the CDN reported when this run landed. */
   commit: string | null;
+  /** Normalized ETag the CDN reported when this run landed, verified before resuming the run. */
+  etag?: string | null;
   /** Bytes the run's tensors occupy, not counting swallowed gap. */
   bytes: number;
   tensors: number;
@@ -295,6 +306,8 @@ export interface WeightStore {
   markRun(repo: string, revision: string, index: number, marker: RunMarker, piece?: number): Promise<void>;
   clearRun(repo: string, revision: string, index: number, piece?: number): Promise<void>;
   ensureCommit(repo: string, revision: string, commit: string): Promise<boolean>;
+  /** The identity a finished load pinned this scope to, or null when unpinned. */
+  getPin?(repo: string, revision: string): Promise<string | null>;
   clearScope(repo: string, revision: string): Promise<void>;
 }
 
@@ -489,6 +502,10 @@ export class WeightCache implements WeightStore {
    * to capture it as a cache key alongside the revision). A `main` revision that moved to a new
    * commit invalidates the whole scope, which returns true so the caller re-partitions.
    */
+  async getPin(repo: string, revision: string): Promise<string | null> {
+    return await this.getMeta(scopeKey(repo, revision));
+  }
+
   async ensureCommit(repo: string, revision: string, commit: string): Promise<boolean> {
     const key = scopeKey(repo, revision);
     const stored = await this.getMeta(key);
@@ -1134,6 +1151,23 @@ export async function loadWeights(options: LoadWeightsOptions): Promise<LoadRece
     throw new Error(`gemma4 loader: not enough storage to start. ${storage.message}`);
   }
 
+  // Read any existing scope pin before calling ensureCommit so a complete 0.4.0 copy (whose markers
+  // lack per-run etag fields and whose scope pin may carry a W/ prefix) stays intact when the live
+  // ETag matches, while a moved floating revision still clears stale markers before fetchRuns.
+  const expectedCommit = source.lastHeaders?.commit ?? null;
+  const expectedEtag = normalizeEtag(source.lastHeaders?.etag ?? null);
+  const prePin = expectedCommit ?? expectedEtag;
+  const savedPin = normalizeEtag((await options.cache?.getPin?.(options.repo, options.revision)) ?? null);
+  if (prePin && options.cache && savedPin !== prePin) {
+    // No saved pin means no load ever finished in this scope. Clear any unlabelled markers from an
+    // interrupted 0.4.0 download before ensureCommit writes the live pin, so those stale markers
+    // cannot later match the new pin if this load also drops partway through.
+    if (savedPin === null && options.cache.getPin) {
+      await options.cache.clearScope(options.repo, options.revision);
+    }
+    await options.cache.ensureCommit(options.repo, options.revision, prePin);
+  }
+
   const payloadStart = Date.now();
   const result = await fetchRuns({
     plan,
@@ -1141,6 +1175,9 @@ export async function loadWeights(options: LoadWeightsOptions): Promise<LoadRece
     repo: options.repo,
     revision: options.revision,
     cache: options.cache,
+    expectedCommit,
+    expectedEtag,
+    savedPin,
     signal: options.signal,
     poolSize,
     maxBytesInFlight,
@@ -1163,11 +1200,11 @@ export async function loadWeights(options: LoadWeightsOptions): Promise<LoadRece
   // commit says which revision was asked for and a content hash says which bytes arrived. A load
   // that gets neither pins nothing, which costs a stale scope check and never a wrong answer.
   const commit = result.commit
-    ?? source.lastHeaders?.commit
-    ?? result.etag
-    ?? source.lastHeaders?.etag
+    ?? expectedCommit
+    ?? normalizeEtag(result.etag)
+    ?? expectedEtag
     ?? null;
-  if (commit && options.cache) {
+  if (commit && options.cache && savedPin !== commit) {
     await options.cache.ensureCommit(options.repo, options.revision, commit);
   }
 
@@ -1209,6 +1246,9 @@ interface FetchRunsOptions {
   repo: string;
   revision: string;
   cache: WeightStore | null;
+  expectedCommit: string | null;
+  expectedEtag: string | null;
+  savedPin: string | null;
   signal?: AbortSignal;
   poolSize: number;
   maxBytesInFlight: number;
@@ -1265,8 +1305,9 @@ async function fetchRuns(options: FetchRunsOptions): Promise<FetchRunsResult> {
   let cachedBytes = 0;
   let fetchedBytes = 0;
   let wireBytes = 0;
-  let commit: string | null = null;
-  let etag: string | null = null;
+  let commit: string | null = options.expectedCommit;
+  let etag: string | null = options.expectedEtag;
+  let wholeCopy = false;
   let runsCorrupt = 0;
   let piecesResumed = 0;
   let piecesFetched = 0;
@@ -1293,6 +1334,20 @@ async function fetchRuns(options: FetchRunsOptions): Promise<FetchRunsResult> {
     const range = piece.range;
     const marker = await cache.getRun(options.repo, options.revision, range.index, markerPiece(piece));
     if (!marker) return false;
+    // Refuse markers that cannot be matched to the live file so a partial cache from an older
+    // revision can never be joined with runs fetched from a newer file. Complete 0.4.0 copies
+    // have no per-run etag field, so fall back to the scope pin recorded before ensureCommit
+    // (0.4.0 only wrote that pin after every piece finished). When the server exposes neither
+    // commit nor ETag, open a saved copy only if every piece is already saved under one identity
+    // (nothing will be fetched, so nothing can mix). Never call clearRun on an identity refusal:
+    // markRun overwrites the marker once new bytes land, leaving the old copy intact if offline.
+    const markerEtag = normalizeEtag(marker.etag ?? null);
+    const identityMatches = options.expectedCommit !== null
+      ? marker.commit === options.expectedCommit
+      : options.expectedEtag !== null
+        ? (markerEtag ?? options.savedPin) === options.expectedEtag
+        : wholeCopy;
+    if (!identityMatches) return false;
     const digests = marker.digests ?? null;
     const bytes: Uint8Array[] = [];
     for (const planned of range.tensors) {
@@ -1331,12 +1386,30 @@ async function fetchRuns(options: FetchRunsOptions): Promise<FetchRunsResult> {
     return true;
   };
 
+  let clearedNoEtag: Promise<void> | null = null;
   const fetchPiece = async (piece: RangePiece): Promise<void> => {
     const range = piece.range;
+    if (wholeCopy) {
+      throw new Error(
+        'gemma4 loader: part of the saved copy could not be read and the server does not report its version. Load again to download fresh.',
+      );
+    }
     const { body, headers } = await source.fetchRange(range, options.signal);
+    // Clear stale markers once the first new piece arrives from a server with no ETag or commit so
+    // an interrupted download cannot leave a full set of mixed old and new markers behind.
+    if (cache && options.expectedCommit === null && options.expectedEtag === null) {
+      clearedNoEtag ??= cache.clearScope(options.repo, options.revision);
+      await clearedNoEtag;
+    }
     wireBytes += range.byteLength;
-    commit = headers.commit ?? commit;
-    etag = headers.etag ?? etag;
+    const respCommit = headers.commit ?? null;
+    const respEtag = normalizeEtag(headers.etag ?? null);
+    if ((respCommit !== null && commit !== null && respCommit !== commit)
+      || (respEtag !== null && etag !== null && respEtag !== etag)) {
+      throw new Error(`gemma4 loader: file changed on the server during download (${etag ?? commit} -> ${respEtag ?? respCommit})`);
+    }
+    if (respCommit !== null) commit = respCommit;
+    if (respEtag !== null) etag = respEtag;
     await enqueue(async () => {
       let stored = 0;
       const digests: Record<string, string> = {};
@@ -1363,6 +1436,7 @@ async function fetchRuns(options: FetchRunsOptions): Promise<FetchRunsResult> {
       if (cache && stored === range.tensors.reduce((sum, t) => sum + t.byteLength, 0)) {
         await cache.markRun(options.repo, options.revision, range.index, {
           commit,
+          etag,
           bytes: stored,
           tensors: range.tensors.length,
           at: Date.now(),
@@ -1384,6 +1458,19 @@ async function fetchRuns(options: FetchRunsOptions): Promise<FetchRunsResult> {
     if (list) list.push(outcome);
     else outcomes.set(piece.range.index, [outcome]);
   };
+  // When the server exposes neither commit nor ETag, nothing is fetched if every piece is already
+  // saved under a single identity, so nothing can mix. That lets complete copies open offline or
+  // behind hosts that hide ETag while refusing partial resumes without version proof.
+  if (cache && options.expectedCommit === null && options.expectedEtag === null && queue.length > 0) {
+    const ids = new Set<string>();
+    let all = true;
+    for (const piece of queue) {
+      const m = await cache.getRun(options.repo, options.revision, piece.range.index, markerPiece(piece));
+      if (!m) { all = false; break; }
+      ids.add(normalizeEtag(m.etag ?? null) ?? m.commit ?? options.savedPin ?? 'unknown');
+    }
+    wholeCopy = all && ids.size === 1;
+  }
   let inFlightBytes = 0;
   let inFlight = 0;
   const running = new Set<Promise<void>>();

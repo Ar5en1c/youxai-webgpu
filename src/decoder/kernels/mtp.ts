@@ -90,8 +90,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
  * sync pass covers MTP rows pos - k .. pos - k + K (columns past k - 1 are scratch that later writes overwrite before any read), and chain step s
  * (1..K-1) sits at row pos + s - 1. Slots: 0 sync prologue, 1..K+1 sync column attention, then (prologue, attention) per chain step.
  */
-export function mtpPosWgsl(K: number, posWord: number, featWord: number, pickOnly = false): string {
-  const CS = K + 1, W = 64;
+export function mtpPosWgsl(K: number, posWord: number, featWord: number, pickOnly = false, CS = K + 1, eosWord = 6): string {
+  const W = 64; // CS: columns of the sync pass, at least the previous round's K + 1
   let chain = '';
   for (let s = 1; s < K; s++) chain += `  dyn[${(CS + 2 * s - 1) * W + 2}u] = pos + ${s - 1}u;\n  dyn[${(CS + 2 * s) * W + 2}u] = pos + ${s - 1}u;\n`;
   // pickOnly (Wave 2B, the GGUF MTP layer): the sync pass attends for the kept column alone, at row p0 + feat = pos - 1, through slot 1.
@@ -102,7 +102,7 @@ export function mtpPosWgsl(K: number, posWord: number, featWord: number, pickOnl
 @compute @workgroup_size(1)
 fn main() {
   let pos = st[${posWord}u];
-  let p0 = pos - (st[${featWord}u] + 1u);
+  let p0 = select(pos - (st[${featWord}u] + 1u), pos, st[${eosWord}u] >= 2u);
   dyn[2u] = p0;
 ${att}
 ${chain}}

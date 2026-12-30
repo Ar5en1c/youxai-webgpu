@@ -1,0 +1,533 @@
+{
+ "res": [
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.097099
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.11129175
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.12043725
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.10115525
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.120753
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.1288775
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.178082875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nobuild",
+   "ms": 0.132356375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nolookup",
+   "ms": 0.13794675
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R1 PW4 sx f16",
+   "ms": 0.20164175
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16",
+   "ms": 0.209810875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.21041425
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16 one",
+   "ms": 0.213747375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16",
+   "ms": 0.24023475
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R2 PW4 sx f16",
+   "ms": 0.2474
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 f16 nobuild",
+   "ms": 0.2682075
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx f16",
+   "ms": 0.351134875
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R4 PW4 sx f16",
+   "ms": 0.3595565
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx rb f16",
+   "ms": 0.380378
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R3 PW4 sx f16",
+   "ms": 0.384799375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW3 sx f16",
+   "ms": 0.423979375
+  },
+  {
+   "mode": "store",
+   "rows": 8192,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.3224915
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.754593
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.7806015
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.901236
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.789133
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.832446
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.963429
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 1.3688955
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nolookup",
+   "ms": 0.9756725
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nobuild",
+   "ms": 1.031859
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R1 PW4 sx f16",
+   "ms": 1.553078
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 1.6266165
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16 one",
+   "ms": 1.693844
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16",
+   "ms": 1.73639
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16",
+   "ms": 1.876901
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R2 PW4 sx f16",
+   "ms": 1.8775885
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 f16 nobuild",
+   "ms": 2.1047805
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R3 PW4 sx f16",
+   "ms": 2.157788
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx f16",
+   "ms": 2.8417255
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R4 PW4 sx f16",
+   "ms": 3.0455785
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx rb f16",
+   "ms": 3.2918035
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW3 sx f16",
+   "ms": 3.354282
+  },
+  {
+   "mode": "store",
+   "rows": 65536,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 2.572107
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.235959875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.2413245
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 1,
+   "name": "shipped",
+   "ms": 0.250277375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R4 PW7 sx f16",
+   "ms": 0.254834625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "wg256 R2 PW7 sx f16",
+   "ms": 0.291605
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 2,
+   "name": "shipped",
+   "ms": 0.29169875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 3,
+   "name": "shipped",
+   "ms": 0.374270375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nolookup",
+   "ms": 0.33150025
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "shipped",
+   "ms": 0.479049875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R1 PW4 sx f16",
+   "ms": 0.5557
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16 nobuild",
+   "ms": 0.782050625
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R2 PW4 sx f16",
+   "ms": 1.062926375
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16 one",
+   "ms": 1.071494
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 sx f16",
+   "ms": 1.125790125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW4 f16",
+   "ms": 1.318505875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R3 PW4 sx f16",
+   "ms": 1.643428125
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R2 PW3 sx f16",
+   "ms": 1.876236875
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 f16 nobuild",
+   "ms": 2.625189
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg128 R4 PW4 sx f16",
+   "ms": 2.8064885
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx f16",
+   "ms": 2.8213685
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 4,
+   "name": "wg256 R4 PW4 sx rb f16",
+   "ms": 3.0583335
+  },
+  {
+   "mode": "swiglu",
+   "rows": 9216,
+   "K": 2560,
+   "C": 5,
+   "name": "shipped",
+   "ms": 0.60268875
+  }
+ ],
+ "nerr": 0
+}

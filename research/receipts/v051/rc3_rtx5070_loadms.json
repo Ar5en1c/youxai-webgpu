@@ -1,0 +1,945 @@
+{
+  "schema": "youxai-loadms-v1",
+  "createdAt": "2026-12-24T09:56:23.790Z",
+  "platform": "win32",
+  "arch": "x64",
+  "rounds": 4,
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "blackwell",
+    "device": "",
+    "description": ""
+  },
+  "engines": [
+    {
+      "id": "v050",
+      "label": "0.5.0",
+      "tarballSha256": "273b2b4ce385faf0d8d94c82b9633168b362d84d7b42917fd4498ddbcbe0caba",
+      "entrySha256": "754f7f328f27fa9b9e77bb953f472b11b2869d8262e88489753e6e5bf6ac8216"
+    },
+    {
+      "id": "rc2",
+      "label": "0.5.1-rc.2",
+      "tarballSha256": "78146bab18b6907c35adec80f0abb0728cbfc6130ba3580d582a9390397e7bff",
+      "entrySha256": "d9bef3a81e442bf433b1d1546cb272632ad6cda42dcfb65466fd6ba52004df11"
+    },
+    {
+      "id": "rc3",
+      "label": "0.5.1-rc.3",
+      "tarballSha256": null,
+      "entrySha256": "ed5c0a03fda89a2159cacb772aa7a6b1f5d92f6376f4ce23a2e0ad1a1a76a7d7"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "models": [
+    {
+      "model": "Qwen3.5-4B-Q4_K_M",
+      "bytes": 2834975040,
+      "v050LoadMs": 4585.4,
+      "rc2LoadMs": 5760.5,
+      "rc3LoadMs": 4811.1,
+      "rc2DeltaMs": 1175.1,
+      "rc3DeltaMs": 225.8,
+      "rc3SavedVsRc2Ms": 949.3,
+      "rc3ProbeMs": 117.1,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": "verified",
+        "fastBlk": null,
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 4939,
+            "wallLoadMs": 4939,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5830.6,
+            "wallLoadMs": 5830.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 5078.4,
+            "wallLoadMs": 5078.6,
+            "fastLoadProbeMs": 118.5,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4795.5,
+            "wallLoadMs": 4795.6,
+            "fastLoadProbeMs": 116.5,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5773.1,
+            "wallLoadMs": 5773.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4582.4,
+            "wallLoadMs": 4582.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 4588.3,
+            "wallLoadMs": 4588.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5649.2,
+            "wallLoadMs": 5649.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4826.8,
+            "wallLoadMs": 4827.1,
+            "fastLoadProbeMs": 117.2,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4673.6,
+            "wallLoadMs": 4673.8,
+            "fastLoadProbeMs": 117,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 5747.8,
+            "wallLoadMs": 5747.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4468.4,
+            "wallLoadMs": 4468.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Ternary-Bonsai-2-4B-Q2_0",
+      "bytes": 1212103520,
+      "v050LoadMs": 4188.8,
+      "rc2LoadMs": 4205.5,
+      "rc3LoadMs": 4186.8,
+      "rc2DeltaMs": 16.7,
+      "rc3DeltaMs": -2.1,
+      "rc3SavedVsRc2Ms": 18.8,
+      "rc3ProbeMs": 0,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": null,
+        "fastBlk": null,
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 5962.9,
+            "wallLoadMs": 5962.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 4147.6,
+            "wallLoadMs": 4147.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4149.9,
+            "wallLoadMs": 4150,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4195.8,
+            "wallLoadMs": 4195.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 4173.6,
+            "wallLoadMs": 4173.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4201.3,
+            "wallLoadMs": 4201.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 4169.2,
+            "wallLoadMs": 4169.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 4247.3,
+            "wallLoadMs": 4247.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 4177.7,
+            "wallLoadMs": 4177.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 4228.1,
+            "wallLoadMs": 4228.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 4237.4,
+            "wallLoadMs": 4237.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 4176.3,
+            "wallLoadMs": 4176.4,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Llama-3.2-1B-Q4_K_M",
+      "bytes": 807694368,
+      "v050LoadMs": 1798,
+      "rc2LoadMs": 2555.6,
+      "rc3LoadMs": 1841,
+      "rc2DeltaMs": 757.6,
+      "rc3DeltaMs": 43,
+      "rc3SavedVsRc2Ms": 714.6,
+      "rc3ProbeMs": 86.8,
+      "rc3Status": {
+        "fastQ4": null,
+        "fastK": "verified",
+        "fastBlk": null,
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 3269.6,
+            "wallLoadMs": 3269.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2575.8,
+            "wallLoadMs": 2575.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 1860.8,
+            "wallLoadMs": 1861,
+            "fastLoadProbeMs": 87.6,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 1821.3,
+            "wallLoadMs": 1821.4,
+            "fastLoadProbeMs": 95.8,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2585.4,
+            "wallLoadMs": 2585.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 1801.1,
+            "wallLoadMs": 1801.2,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 1795,
+            "wallLoadMs": 1795.1,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2514.9,
+            "wallLoadMs": 2515,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 1904.1,
+            "wallLoadMs": 1904.2,
+            "fastLoadProbeMs": 85.9,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 1811.7,
+            "wallLoadMs": 1811.8,
+            "fastLoadProbeMs": 85.7,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2535.4,
+            "wallLoadMs": 2535.5,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 1732.1,
+            "wallLoadMs": 1732.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    },
+    {
+      "model": "Qwen3.5-0.8B-Q4_0",
+      "bytes": 507154688,
+      "v050LoadMs": 2124.4,
+      "rc2LoadMs": 2760.6,
+      "rc3LoadMs": 2204.2,
+      "rc2DeltaMs": 636.1,
+      "rc3DeltaMs": 79.8,
+      "rc3SavedVsRc2Ms": 556.4,
+      "rc3ProbeMs": 67.9,
+      "rc3Status": {
+        "fastQ4": "verified",
+        "fastK": "verified",
+        "fastBlk": null,
+        "tier": "fast-sg32-f16"
+      },
+      "rounds": [
+        {
+          "round": 1,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 3176.2,
+            "wallLoadMs": 3176.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2757.3,
+            "wallLoadMs": 2757.6,
+            "fastLoadProbeMs": null,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 2223.2,
+            "wallLoadMs": 2223.3,
+            "fastLoadProbeMs": 72.1,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 2,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 2185.2,
+            "wallLoadMs": 2185.2,
+            "fastLoadProbeMs": 67,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2769.8,
+            "wallLoadMs": 2769.8,
+            "fastLoadProbeMs": null,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 2117.8,
+            "wallLoadMs": 2117.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 3,
+          "order": "v050,rc2,rc3",
+          "v050": {
+            "loadMs": 2123.3,
+            "wallLoadMs": 2123.3,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2763.8,
+            "wallLoadMs": 2764.1,
+            "fastLoadProbeMs": null,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc3": {
+            "loadMs": 2176.8,
+            "wallLoadMs": 2176.9,
+            "fastLoadProbeMs": 68.8,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        },
+        {
+          "round": 4,
+          "order": "rc3,rc2,v050",
+          "rc3": {
+            "loadMs": 2231.5,
+            "wallLoadMs": 2231.6,
+            "fastLoadProbeMs": 66,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "rc2": {
+            "loadMs": 2750.8,
+            "wallLoadMs": 2750.9,
+            "fastLoadProbeMs": null,
+            "fastQ4": "verified",
+            "fastK": "verified",
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          },
+          "v050": {
+            "loadMs": 2125.6,
+            "wallLoadMs": 2125.7,
+            "fastLoadProbeMs": null,
+            "fastQ4": null,
+            "fastK": null,
+            "fastBlk": null,
+            "tier": "fast-sg32-f16",
+            "adapter": {
+              "vendor": "nvidia",
+              "architecture": "blackwell",
+              "device": "",
+              "description": ""
+            },
+            "gpuErrors": []
+          }
+        }
+      ]
+    }
+  ]
+}

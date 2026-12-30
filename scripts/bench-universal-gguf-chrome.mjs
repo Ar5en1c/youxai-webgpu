@@ -21,7 +21,7 @@ import crypto from 'node:crypto';
 import { build } from 'esbuild';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 // PLAYWRIGHT_PATH (a playwright package dir or its index.mjs) and CHROME_PATH override the Mac defaults, so the same script runs on Windows.
-const pwEntry = process.env.PLAYWRIGHT_PATH ? (process.env.PLAYWRIGHT_PATH.endsWith('.mjs') ? process.env.PLAYWRIGHT_PATH : path.join(process.env.PLAYWRIGHT_PATH, 'index.mjs')) : '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+const pwEntry = process.env.PLAYWRIGHT_PATH ? (process.env.PLAYWRIGHT_PATH.endsWith('.mjs') ? process.env.PLAYWRIGHT_PATH : path.join(process.env.PLAYWRIGHT_PATH, 'index.mjs')) : '/Users/you/MyProjects/localqa/node_modules/playwright/index.mjs';
 const { chromium } = await import(pathToFileURL(pwEntry).href);
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

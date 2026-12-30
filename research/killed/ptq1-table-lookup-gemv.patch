@@ -1,0 +1,186 @@
+diff --git a/src/decoder/gguf/dequant.ts b/src/decoder/gguf/dequant.ts
+index a58bfd0..984887d 100644
+--- a/src/decoder/gguf/dequant.ts
++++ b/src/decoder/gguf/dequant.ts
+@@ -60,12 +60,21 @@ export const GPU_QUANTS: Readonly<Record<number, GpuQuant>> = {
+   [GGML.Q6_K]: { id: GGML.Q6_K, name: 'Q6_K', blockElems: 256, fileBytes: 210, gpuWords: 53 },
+   [GGML.IQ4_XS]: { id: GGML.IQ4_XS, name: 'IQ4_XS', blockElems: 256, fileBytes: 136, gpuWords: 34 },
+ };
++/**
++ * GPU-only type id: PTQ1_0 kept in its native 28 B block (7 words: 26 bytes of 5 trits each, the last two bytes hold 4, then the f16 d) with the rows of a
++ * 32 row strip interleaved word by word: word w of row r is at (r >> 5) * 32 * rowWords + w * 32 + (r & 31). A 32 lane subgroup that owns 32 consecutive rows
++ * then reads 32 consecutive words per load. The table lookup kernels (gguf/ternLut.ts) read it; every other kernel reaches it through typeFns and rowBaseWgsl.
++ * 22% smaller than the PQ2_0 repack. Matrices whose row count is not a multiple of 32 keep PTQ1_0.
++ */
++export const GPU_PTQ1N = 1143;
++export const STRIP_ROWS = 32;
++const PTQ1N_QUANT: GpuQuant = { id: GPU_PTQ1N, name: 'PTQ1N', blockElems: 128, fileBytes: 28, gpuWords: 7 };
+ /** ggml's kvalues_iq4nl: the non-linear 4-bit codebook of IQ4_NL / IQ4_XS. */
+ export const KVALUES_IQ4NL = [-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113] as const;
+ export const SUPPORTED_GGML_TYPES = Object.values(GPU_QUANTS).map((q) => q.name);
+ 
+ export function gpuQuant(type: number): GpuQuant {
+-  const q = GPU_QUANTS[type];
++  const q = type === GPU_PTQ1N ? PTQ1N_QUANT : GPU_QUANTS[type];
+   if (!q) throw Error(`gguf: weight type ${ggmlTypeName(type)} is not supported (supported: ${SUPPORTED_GGML_TYPES.join(', ')})`);
+   return q;
+ }
+@@ -242,6 +251,34 @@ export function repackInto(type: number, raw: Uint8Array, out: Uint8Array): Uint
+   return out;
+ }
+ 
++// Two trit bytes -> the two canonical bytes of the same trits: a byte b holds the five digits of floor(b * 243 / 256), and 13 of the 256 values are a second spelling
++// of a neighbour. The lookup tables are indexed by the canonical byte, ceil(v * 256 / 243).
++let CANON16: Uint16Array | null = null;
++const canon16 = (): Uint16Array => {
++  if (CANON16) return CANON16;
++  const c = Uint8Array.from({ length: 256 }, (_, b) => Math.ceil((Math.floor((b * 243) / 256) * 256) / 243)), t = new Uint16Array(65536);
++  for (let i = 0; i < 65536; i++) t[i] = c[i & 255] | (c[i >> 8] << 8);
++  return (CANON16 = t);
++};
++
++/** Native PTQ1_0 rows -> the GPU_PTQ1N strips (see there), trit bytes canonical. `raw` holds a whole number of 32 row strips of `rowBytes` B rows; returns a view of `out`. */
++export function interleaveStrips(raw: Uint8Array, rowBytes: number, out: Uint8Array): Uint8Array {
++  const strip = STRIP_ROWS * rowBytes, W = rowBytes / 4;
++  if (rowBytes % 28 || raw.length % strip) throw Error(`gguf: ${raw.length} B is not a whole number of ${STRIP_ROWS} row strips of ${rowBytes} B PTQ1_0 rows`);
++  if (out.length < raw.length) throw Error(`gguf: strip scratch is ${out.length} B, need ${raw.length}`);
++  const o32 = new Uint32Array(out.buffer, out.byteOffset, raw.length / 4);
++  const r32 = raw.byteOffset % 4 === 0 ? new Uint32Array(raw.buffer, raw.byteOffset, raw.length / 4) : new Uint32Array(raw.slice().buffer);
++  const C = canon16(), B = W / 7;
++  for (let s = 0; s < r32.length; s += STRIP_ROWS * W) for (let r = 0; r < STRIP_ROWS; r++) {
++    let a = s + r * W, b = s + r;
++    for (let k = 0; k < B; k++) {
++      for (let w = 0; w < 6; w++, b += STRIP_ROWS) { const v = r32[a++]; o32[b] = C[v & 65535] | (C[v >>> 16] << 16); }
++      const v = r32[a++]; o32[b] = C[v & 65535] | (v & 0xffff0000); b += STRIP_ROWS; // two trit bytes and the f16 scale
++    }
++  }
++  return out.subarray(0, raw.length);
++}
++
+ function scaleMinK4(sc: Uint8Array, o: number, j: number): [number, number] {
+   if (j < 4) return [sc[o + j] & 63, sc[o + j + 4] & 63];
+   return [(sc[o + j + 4] & 15) | ((sc[o + j - 4] >> 6) << 4), (sc[o + j + 4] >> 4) | ((sc[o + j] >> 6) << 4)];
+diff --git a/src/decoder/gguf/ternLut.ts b/src/decoder/gguf/ternLut.ts
+new file mode 100644
+index 0000000..fc75d61
+--- /dev/null
++++ b/src/decoder/gguf/ternLut.ts
+@@ -0,0 +1,118 @@
++// SPDX-License-Identifier: Apache-2.0
++// Table lookup GEMV over native PTQ1_0 blocks (GPU_PTQ1N, dequant.ts), 1 to 4 activation columns per dispatch.
++//
++// A PTQ1_0 byte holds 5 trits. For one byte position the sum of trit * x over its 5 weights takes 243 values, so a workgroup computes them once into
++// workgroup memory, indexed by the byte itself, and every row it owns replaces 5 multiply-adds PER COLUMN by one table load and one vector add for all
++// columns. The word-fold kernel (wgsl.ts ggmlQ2McWgsl) decodes a weight once but still pays one f32 FMA per weight per column, which is what a multi-column
++// verify pass on a ternary trunk spends its time on.
++//
++// Layout: a thread owns R rows (row strip s, lane r & 31) and walks K one block (128 weights, 7 words) at a time, PW words per phase:
++//   build    the PW * 4 tables of the phase, 27 jobs per table (one per value of the first three trits), 9 entries per job, dealt over the threads;
++//   lookup   per row and word: acc = fma(T[b0] + T[b1] + T[b2] + T[b3], d, acc), with the block's f16 scale d (the last word has two bytes).
++// Bit-exact family: the entry arithmetic, the per word sum and the per row word order do not depend on C, R, wg or PW, and no value crosses threads (there is
++// no reduction), so column c of any pass equals the one column pass on that column bit for bit. It needs no subgroup operation.
++import { GPU_PTQ1N } from './dequant';
++import type { GgmlMode } from './wgsl';
++
++export interface TernLutGeom {
++  /** Rows per thread (and matrix). */
++  R: number;
++  /** Threads per workgroup, a multiple of 32. */
++  wg: number;
++  /** Block words per table phase, 1..7: PW * 4 tables of 256 entries live in workgroup memory. */
++  PW: number;
++}
++export interface TernLutOpts {
++  /** Columns, 1..TERN_LUT_MAX_C. */
++  C: number;
++  mode: GgmlMode;
++  /** f16 activations (needs shader-f16) or f32. */
++  xf16: boolean;
++  /** swiglu only: f16 output. */
++  out16?: boolean;
++  geom: TernLutGeom;
++}
++export const TERN_LUT_MAX_C = 4;
++
++/** Columns of one table entry: 1, 2 or 4 (three columns use a four wide entry). */
++const lutWidth = (C: number): number => (C <= 2 ? C : 4);
++/** Workgroup memory of the kernel in bytes. */
++export const ternLutSharedBytes = (C: number, PW: number): number => PW * 4 * 256 * 4 * lutWidth(C);
++export const ternLutRowTile = (g: TernLutGeom): number => g.wg * g.R;
++export const ternLutName = (o: TernLutOpts): string => `ggml-PTQ1N-lut-${o.mode}-c${o.C}-r${o.geom.R}w${o.geom.wg}p${o.geom.PW}${o.xf16 ? '-x16' : '-x32'}${o.out16 ? '-o16' : ''}`;
++
++/** Bindings and uniform as ggmlGemvWgsl: 0 w (gate), [1 w2 (up), swiglu only], then x, dst, params (ggmlGemvParams; p9 = first column of this dispatch). */
++export function ternLutWgsl(o: TernLutOpts): string {
++  const { C, mode } = o, { R, wg, PW } = o.geom;
++  if (!Number.isInteger(C) || C < 1 || C > TERN_LUT_MAX_C) throw Error(`tern lut: C 1..${TERN_LUT_MAX_C}`);
++  if (wg % 32 || wg > 256 || !(R >= 1) || !(PW >= 1 && PW <= 7)) throw Error('tern lut: bad geometry');
++  if (o.out16 && (!o.xf16 || mode !== 'swiglu')) throw Error('tern lut: out16 is the swiglu output on an f16 tier only');
++  const sw = mode === 'swiglu', W = lutWidth(C), VT = W === 1 ? 'f32' : `vec${W}<f32>`, zero = `${VT}(0.0)`;
++  const rs = Array.from({ length: R }, (_, i) => i), mats: [string, string, string, string][] = [['a', 'wq', 'rowOff0', 'rowWords'], ...(sw ? [['u', 'wq2', 'rowOff1', 'rowWords2'] as [string, string, string, string]] : [])];
++  const L: string[] = [];
++  if (o.xf16) L.push('enable f16;');
++  L.push('struct P { rows: u32, units: u32, rowWords: u32, xStride4: u32, dstStride: u32, dstOff: u32, rowOff0: u32, rowOff1: u32, rowWords2: u32, col0: u32, p10: u32, p11: u32 }');
++  L.push('@group(0) @binding(0) var<storage, read> wq: array<u32>;');
++  let b = 1;
++  if (sw) L.push(`@group(0) @binding(${b++}) var<storage, read> wq2: array<u32>;`);
++  L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'f16' : 'f32'}>;`);
++  L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
++  L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
++  L.push(`var<workgroup> T: array<${VT}, ${PW * 4 * 256}>;`);
++  // weight index in the block of digit k of byte i
++  L.push('fn wi(i: u32, k: u32) -> u32 { if (i < 16u) { return i + 16u * k; } if (i < 24u) { return 64u + i + 8u * k; } return 96u + i + 2u * k; }');
++  const el = Array.from({ length: W }, (_, c) => (c < C ? `f32(x[(params.col0 + ${c}u) * params.xStride4 * 4u + i])` : '0.0'));
++  L.push(`fn gx(i: u32) -> ${VT} { return ${W === 1 ? el[0] : `${VT}(${el.join(', ')})`}; }`);
++  // the byte that stores the five trits of v (v = sum digit_k * 3^(4 - k)): ceil(v * 256 / 243)
++  L.push('fn enc(v: u32) -> u32 { return ((v * 256u + 242u) * 17261u) >> 22u; }');
++  L.push(`@compute @workgroup_size(${wg})`);
++  L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lid: u32) {');
++  L.push(`  let lane = lid & 31u; let strip0 = (wid.x + nwg.x * wid.y) * ${(wg / 32) * R}u + (lid >> 5u) * ${R}u; let strips = params.rows / 32u;`);
++  for (const [m, , off, rw] of mats) for (const r of rs) L.push(`  let b${m}${r} = (min(strip0 + ${r}u, strips - 1u) + params.${off} / 32u) * 32u * params.${rw} + lane; var ${m}${r} = ${zero};`);
++  L.push('  for (var bl = 0u; bl < params.units / 4u; bl = bl + 1u) {');
++  L.push('    let bw = bl * 224u; let bx = bl * 128u;');
++  for (let p = 0; p < 7; p += PW) {
++    const words = Array.from({ length: Math.min(PW, 7 - p) }, (_, q) => p + q), nb = words.reduce((a, w) => a + (w === 6 ? 2 : 4), 0);
++    L.push('    workgroupBarrier();');
++    L.push(`    for (var j = lid; j < ${nb * 27}u; j = j + ${wg}u) {`);
++    L.push(`      let t = j / 27u; let p3 = j - t * 27u; let by = ${p * 4}u + t;`);
++    L.push(`      let s = fma(${VT}(f32(p3 % 3u) - 1.0), gx(bx + wi(by, 2u)), fma(${VT}(f32((p3 / 3u) % 3u) - 1.0), gx(bx + wi(by, 1u)), gx(bx + wi(by, 0u)) * (f32(p3 / 9u) - 1.0)));`);
++    L.push(`      let y3 = gx(bx + wi(by, 3u)); var y4 = ${zero}; if (by < 24u) { y4 = gx(bx + wi(by, 4u)); }`);
++    for (let d3 = 0; d3 < 3; d3++) {
++      L.push(`      let h${d3} = s${['  - y3', '', ' + y3'][d3]};`);
++      for (let d4 = 0; d4 < 3; d4++) L.push(`      T[t * 256u + enc(p3 * 9u + ${d3 * 3 + d4}u)] = h${d3}${[' - y4', '', ' + y4'][d4]};`);
++    }
++    L.push('    }');
++    L.push('    workgroupBarrier();');
++    for (const [m, wb] of mats) for (const r of rs) {
++      L.push(`    { let hd = ${wb}[b${m}${r} + bw + 192u]; let d = ${VT}(unpack2x16float(hd).y);`);
++      words.forEach((w, q) => {
++        const n = w === 6 ? 2 : 4, ix = (k: number) => `${(q * 4 + k) * 256}u + ${k === 0 ? '(w & 255u)' : k === 3 ? '(w >> 24u)' : `((w >> ${8 * k}u) & 255u)`}`;
++        L.push(`      { let w = ${w === 6 ? 'hd' : `${wb}[b${m}${r} + bw + ${w * 32}u]`}; ${m}${r} = fma(${Array.from({ length: n }, (_, k) => `T[${ix(k)}]`).join(' + ')}, d, ${m}${r}); }`);
++      });
++      L.push('    }');
++    }
++  }
++  L.push('  }');
++  for (const r of rs) {
++    L.push(`  { let row = (strip0 + ${r}u) * 32u + lane; if (row < params.rows) {`);
++    for (let c = 0; c < C; c++) {
++      const g = (m: string) => (W === 1 ? `${m}${r}` : `${m}${r}.${'xyzw'[c]}`), at = `dst[(params.col0 + ${c}u) * params.dstStride + params.dstOff + row]`;
++      const e = `${g('a')} / (1.0 + exp(-${g('a')})) * ${g('u')}`;
++      L.push(mode === 'store' ? `    ${at} = ${g('a')};` : mode === 'add' ? `    ${at} = ${at} + ${g('a')};` : `    ${at} = ${o.out16 ? `f16(${e})` : e};`);
++    }
++    L.push('  } }');
++  }
++  L.push('}');
++  return L.join('\n');
++}
++
++/** Geometry for a matrix of `rows` rows at C columns on a device with `shared` bytes of workgroup memory (the WebGPU floor is 16,384). */
++export function ternLutGeom(mode: GgmlMode, rows: number, C: number, shared = 16384): TernLutGeom {
++  const PW = Math.min(7, Math.max(1, Math.floor(Math.min(shared, 32768) / ternLutSharedBytes(C, 1)) >= 7 ? 7 : Math.floor(Math.min(shared, 32768) / ternLutSharedBytes(C, 1))));
++  return { R: 4, wg: 128, PW: PW === 6 || PW === 5 ? 4 : PW === 3 ? 2 : PW };
++}
++
++/** Whether a matrix of `rows` rows can be stored and run as GPU_PTQ1N. */
++export const ternLutRows = (rows: number): boolean => rows >= 32 && rows % 32 === 0;
++export const isTernLut = (type: number): boolean => type === GPU_PTQ1N;

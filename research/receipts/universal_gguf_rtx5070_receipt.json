@@ -808,7 +808,7 @@
   "hygiene": {
     "gpuBefore": "0 % util, 622 MiB, no python / ffmpeg / GPU job, no GPU lock file found",
     "gpuAfter": "0 % util, 724 MiB",
-    "temporaryFolderRemoved": "C:\\Users\\kponi\\tmp_q1_0_verify (3 GGUF files, bundle copy)",
+    "temporaryFolderRemoved": "C:\\Users\\you\\tmp_q1_0_verify (3 GGUF files, bundle copy)",
     "note": "No YouTube GPU lock file exists in the places searched (Video pipeline, x-growth, %TEMP%, .claude, Desktop\\MyProjects); only unrelated comtypes and uv lock files were found."
   },
   "q1FastKernelRun": {
@@ -1115,7 +1115,7 @@
     "hygiene": {
       "gpuBefore": "0 %, 732 MiB (nvidia-smi, no python / ffmpeg, only desktop processes)",
       "gpuAfterCleanup": "0 %, 756 MiB (3 readings after the task, the folder and the scheduled task were removed)",
-      "temporaryFolderRemoved": "C:\\Users\\kponi\\tmp_q1_fast (GGUF, bundle copy, node_modules junction removed with rmdir, shared node_modules untouched)"
+      "temporaryFolderRemoved": "C:\\Users\\you\\tmp_q1_fast (GGUF, bundle copy, node_modules junction removed with rmdir, shared node_modules untouched)"
     }
   }
 }

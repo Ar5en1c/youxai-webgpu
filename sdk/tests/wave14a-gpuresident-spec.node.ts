@@ -69,7 +69,8 @@ function batch(cfg: SpecConfig, l: Live, st: Uint32Array, tokens: number[], rows
     const preds: number[] = [];
     for (let c = 0; c < C; c++) preds.push(c <= j ? tokens[pos + 1 + c] : (tokens[pos + 1 + c] + 3) % 900);
     const side: Live = { S: l.S.slice(), ring: l.ring, par };
-    const out = pass(side, proj, C, par);
+    // spec-begin sets VPREP.T = C while live and 0 after EOS, so delta-prep-guard skips writing cout on empty rounds.
+    const out = st[SPEC.EOS] === 0 ? pass(side, proj, C, par) : new Float32Array(C * 128 * H);
     const gates = specAcceptRef(cfg, st, preds);
     const k = st[SPEC.ROUNDK + r];
     if (gates.commit) l.S = side.S;
@@ -125,7 +126,8 @@ check('spec-accept: an end token mid round keeps the whole round (the state hold
   specIdsRef(cfg, st, [8, 8, 8]);
   const g = specAcceptRef(cfg, st, [8, 8, 8, 8]);
   assert(!g.commit && g.replayT === 0 && st[SPEC.ROUNDK + 1] === 0, 'a round after the end token must do nothing');
-  for (const w of [SPEC.POS, SPEC.LAST, SPEC.FEAT, SPEC.OUTN, SPEC.K, SPEC.PAR, SPEC.EOS]) assert(st[w] === before[w], `word ${w} changed after the end`);
+  for (const w of [SPEC.POS, SPEC.LAST, SPEC.FEAT, SPEC.OUTN, SPEC.K, SPEC.PAR]) assert(st[w] === before[w], `word ${w} changed after the end`);
+  assert(st[SPEC.EOS] === 2, 'first no-op round marks EOS = 2 so later rounds leave MTP boundary and KV rows untouched');
   const r = specReadBatch(cfg, st, 2);
   assert(JSON.stringify(r.tokens) === JSON.stringify([2, EOS]) && r.all.length === 4 && r.live === 1 && r.noop === 1 && r.eos && r.pos === 14, JSON.stringify(r));
 });
@@ -165,13 +167,13 @@ for (const K of [1, 2, 3, 4]) {
   });
 }
 
-check('oracle: an end token mid batch; one no-op round after it leaves the state and the live ring intact, a second one rewrites the live ring', () => {
+check('oracle: an end token mid batch; 1, 2, or 3+ no-op rounds after it leave BOTH state and live conv ring bit-identical to plain decoding', () => {
   const K = 2, cfg = cfgOf(K);
   const N = 200, rows = deltaTestProj(N, H, 77);
   const tokens = Array.from({ length: N + 8 }, (_, i) => 10 + ((i * 13) % 800));
   const g = rng(5);
   const garbage = () => { const r = new Float32Array(PS); for (let i = 0; i < PS; i++) r[i] = (g() - 0.5) * 4; return r; };
-  for (const tail of [1, 2, 3]) {
+  for (const tail of [1, 2, 3, 5]) {
     const start = 9;
     tokens[start + 3] = EOS; // round 1 (k = 2 at pos 11) predicts the end token at its 2nd column
     const l = warm(0, start, rows), ref = cloneLive(l);
@@ -187,8 +189,7 @@ check('oracle: an end token mid batch; one no-op round after it leaves the state
     assert(same(l.S, ref.S), `tail ${tail}: the state changed after the end token`);
     const livePar = l.par ^ (r.live & 1);
     const ringOk = same(l.ring[livePar], ref.ring[ref.par]);
-    if (tail === 1) assert(ringOk, 'one no-op round must not touch the live ring');
-    else assert(!ringOk, `tail ${tail}: expected the live ring to be rewritten (the engine marks the state unusable for this case)`);
+    assert(ringOk, `tail ${tail}: empty rounds after EOS must leave the live conv ring intact`);
     assert(kept.flat().length === 4, 'kept columns');
     tokens[start + 3] = 10 + (((start + 3) * 13) % 800);
   }
@@ -200,7 +201,7 @@ check('WGSL builds: the kernels name their bindings, constants and gate slots as
   assert((b.match(/@binding\(/g) ?? []).length === 6 && (i.match(/@binding\(/g) ?? []).length === 3 && (a.match(/@binding\(/g) ?? []).length === 3 && (c.match(/@binding\(/g) ?? []).length === 3, 'binding counts');
   assert(a.includes(`dyn[${sl.COMMIT * 64}u] = commit`) && a.includes(`dyn[${sl.PREP * 64}u] = t`) && a.includes(`dyn[${sl.REC * 64}u] = t`), 'gate slots');
   assert(a.includes('t == 999u || t == 998u') && i.includes('d >= 1000u'), 'end ids and vocabulary');
-  assert(b.includes(`dyn[${sl.PRO * 64 + 2}u] = pos`) && b.includes('hid[i] = feat[st[4] * 64u + i]'), 'position slots and feature select');
+  assert(b.includes(`dyn[${sl.PRO * 64 + 2}u] = pos`) && b.includes(`dyn[${sl.VPREP * 64}u] = select(3u, 0u, st[6] != 0u)`) && b.includes('st[6] < 2u') && b.includes('hid[i] = feat[st[4] * 64u + i]'), 'position slots, VPREP EOS guard, and feature select');
   let threw = false; try { specAcceptWgsl({ ...cfg, C: 4 }); } catch { threw = true; }
   assert(threw, 'C must be K + 1');
 });

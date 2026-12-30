@@ -1,0 +1,278 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 3,
+ "maxNewTokens": 128,
+ "arms": [
+  "old0",
+  "old1",
+  "new0",
+  "new1",
+  "new2",
+  "new3",
+  "new4"
+ ],
+ "oldRev": "e9d56d4c40cc56f7c55af7780e9e1e44c896081e",
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-23T20:39:14.108Z",
+  "loadavg": [
+   7.49,
+   7.5,
+   10.27
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T20:43:19.230Z",
+  "loadavg": [
+   3.67,
+   5.78,
+   8.83
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "old": {
+   "ms": 6577.600000023842,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  },
+  "new": {
+   "ms": 5794.099999904633,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "json-resume",
+   "cat": "json",
+   "promptTokens": 275,
+   "arms": {
+    "old0": {
+     "tps": [
+      32.034304452011604,
+      31.18401021442236,
+      30.172004180975314
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      46.02783415403205,
+      44.445999858529184,
+      43.71170923144564
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      33.03248627940408,
+      33.73263566118735,
+      31.694534564512104
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new1": {
+     "tps": [
+      48.21198086618369,
+      48.075103152404736,
+      47.16630765760806
+     ],
+     "tau": 2,
+     "acc": 0.984375,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      53.16699459851166,
+      51.85154942329338,
+      51.893923917163605
+     ],
+     "tau": 2.8444444444444446,
+     "acc": 1.8666666666666667,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      58.53613569257208,
+      56.68377594286989,
+      56.91749204621254
+     ],
+     "tau": 3.764705882352941,
+     "acc": 2.7941176470588234,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      55.164625140026736,
+      54.037954215566025,
+      53.46017848068926
+     ],
+     "tau": 4.413793103448276,
+     "acc": 3.413793103448276,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "json-job",
+   "cat": "json",
+   "promptTokens": 192,
+   "arms": {
+    "old0": {
+     "tps": [
+      30.061986219563366,
+      33.21282661775379,
+      36.144963695654134
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "old1": {
+     "tps": [
+      41.50596877869605,
+      44.397296871712626,
+      52.326927529520724
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      31.774597193073504,
+      36.98249059073801,
+      35.377727685155925
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new1": {
+     "tps": [
+      45.86411234544993,
+      56.528264132066035,
+      48.400222728171435
+     ],
+     "tau": 2,
+     "acc": 0.9824561403508771,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new2": {
+     "tps": [
+      52.68556508589688,
+      65.12217611623717,
+      64.0262904422497
+     ],
+     "tau": 3,
+     "acc": 1.9736842105263157,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new3": {
+     "tps": [
+      52.407012335358985,
+      56.869652742828386,
+      63.56528097933789
+     ],
+     "tau": 3.6774193548387095,
+     "acc": 2.6451612903225805,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    },
+    "new4": {
+     "tps": [
+      51.59110624227734,
+      52.81854725682869,
+      63.195570716678766
+     ],
+     "tau": 4.56,
+     "acc": 3.52,
+     "sha": "b7426556c49fc0fcadae1a9b923811288e3ccb5afc19903edc6ed40e952c464d",
+     "n": 114,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "old": {
+   "lostReason": null,
+   "errors": []
+  },
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

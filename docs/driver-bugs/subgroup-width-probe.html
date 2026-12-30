@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>WebGPU Reproducer: runtime subgroup_size across workgroup sizes</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #0d0e11; color: #f2f0ea; padding: 20px; max-width: 820px; }
+  pre { background: #16181d; padding: 14px; border-radius: 8px; overflow: auto; }
+  button { padding: 8px 14px; font: 600 14px sans-serif; cursor: pointer; }
+</style>
+</head>
+<body>
+<h1>Minimal Reproducer: subgroup_size variance across workgroup sizes</h1>
+<p>Measures <code>@builtin(subgroup_size)</code> across workgroup sizes 32, 64, 128, and 256, and checks whether <code>adapter.info.subgroupMinSize</code> / <code>subgroupMaxSize</code> matches runtime behavior (e.g. Mesa lavapipe 8-wide AVX2, Intel SIMD8/16/32, AMD wave32/64).</p>
+<button id="run">Run Probe</button>
+<pre id="out">Click Run Probe...</pre>
+<script>
+async function run() {
+  const log = (s) => { document.getElementById('out').textContent = s; };
+  if (!navigator.gpu) return log('FAIL: navigator.gpu is undefined');
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })
+    ?? await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
+  if (!adapter) return log('FAIL: requestAdapter returned null');
+  const info = adapter.info || {};
+  const report = {
+    userAgent: navigator.userAgent,
+    adapter: {
+      vendor: info.vendor || '', architecture: info.architecture || '', description: info.description || '',
+      isFallbackAdapter: Boolean(adapter.isFallbackAdapter ?? info.isFallbackAdapter ?? false),
+      subgroupMinSize: info.subgroupMinSize ?? null, subgroupMaxSize: info.subgroupMaxSize ?? null,
+      hasSubgroups: adapter.features.has('subgroups'), hasF16: adapter.features.has('shader-f16'),
+    },
+    observed: {},
+  };
+  if (!adapter.features.has('subgroups')) {
+    report.note = 'Adapter does not expose subgroups feature.';
+    return log(JSON.stringify(report, null, 2));
+  }
+  const device = await adapter.requestDevice({ requiredFeatures: ['subgroups'] });
+  for (const wg of [32, 64, 128, 256]) {
+    const code = `enable subgroups;
+@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+@compute @workgroup_size(${wg})
+fn main(@builtin(local_invocation_index) lid: u32, @builtin(subgroup_size) sg: u32) { out[lid] = sg; }`;
+    const pipe = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
+    const b = device.createBuffer({ size: wg * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+    const st = device.createBuffer({ size: wg * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+    const bg = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: b } }] });
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginComputePass(); pass.setPipeline(pipe); pass.setBindGroup(0, bg); pass.dispatchWorkgroups(1); pass.end();
+    enc.copyBufferToBuffer(b, 0, st, 0, wg * 4);
+    device.queue.submit([enc.finish()]);
+    await st.mapAsync(GPUMapMode.READ);
+    const vals = [...new Set(new Uint32Array(st.getMappedRange().slice(0)))].sort((a, b) => a - b);
+    st.unmap(); b.destroy(); st.destroy();
+    report.observed[`wg${wg}`] = vals;
+  }
+  device.destroy();
+  log(JSON.stringify(report, null, 2));
+}
+document.getElementById('run').addEventListener('click', run);
+</script>
+</body>
+</html>

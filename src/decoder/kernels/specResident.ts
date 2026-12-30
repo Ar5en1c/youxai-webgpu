@@ -24,6 +24,8 @@
 // The arithmetic of every pass is the Wave 10C verify's, kernel for kernel, so the tokens stay bit-identical to plain greedy decoding.
 // The pure-TS mirror of spec-accept (specAcceptRef) is what sdk/tests/wave14a-gpuresident-spec.node.ts drives against the DeltaNet oracle.
 
+import { ARGMAX_NAN_SENTINEL } from './misc';
+
 /** SpecState word offsets (u32). The first 16 words are the 64 byte control block; per-round accept lengths and the out ring follow. */
 export const SPEC = {
   POS: 0, PAR: 1, LAST: 2, K: 3, FEAT: 4, OUTN: 5, EOS: 6, ROUND: 7, DRAFT: 8, // DRAFT: raw draft slots 8..15 (K <= 7)
@@ -35,9 +37,9 @@ export const SPEC = {
 } as const;
 
 /** Uniform slots (256 bytes each) of the dynamic uniform buffer: 0 = proU, 1..C = column t's attention uniform, C+1 / C+2 = replay prep / rec
- *  params (word 0 = T), C+3 = the commit flag (word 0). */
+ *  params (word 0 = T), C+3 = the commit flag (word 0), C+4 = verify delta-prep params (word 0 = T: C while live, 0 after EOS so empty rounds leave the live conv ring untouched). */
 export const SPEC_SLOT_BYTES = 256;
-export const specSlots = (C: number) => ({ PRO: 0, COL: 1, PREP: C + 1, REC: C + 2, COMMIT: C + 3, COUNT: C + 4 });
+export const specSlots = (C: number) => ({ PRO: 0, COL: 1, PREP: C + 1, REC: C + 2, COMMIT: C + 3, VPREP: C + 4, COUNT: C + 5 });
 
 export interface SpecConfig {
   /** Verify columns (K + 1). */
@@ -73,13 +75,14 @@ export function specBeginWgsl(c: SpecConfig): string {
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let i = gid.x;
-  if (i < ${c.hidden}u) { hid[i] = feat[st[${S.FEAT}] * ${c.hidden}u + i]; }
+  if (i < ${c.hidden}u && st[${S.EOS}] < 2u) { hid[i] = feat[st[${S.FEAT}] * ${c.hidden}u + i]; }
   if (i == 0u) {
     let pos = st[${S.POS}];
     dyn[${sl.PRO * W + 2}u] = pos;
     for (var t = 0u; t < ${c.C}u; t = t + 1u) {
       dyn[(${sl.COL}u + t) * ${W}u + 2u] = pos + t;
     }
+    dyn[${sl.VPREP * W}u] = select(${c.C}u, 0u, st[${S.EOS}] != 0u);
     tok[0] = t2d[st[${S.LAST}]];
   }
 }
@@ -120,6 +123,7 @@ fn main() {
   let r = st[${S.ROUND}];
   st[${S.ROUND}] = r + 1u;
   if (st[${S.EOS}] != 0u) {
+    st[${S.EOS}] = 2u;
     st[${S.ROUNDK}u + r] = 0u;
     gates(0u, 0u);
     return;
@@ -137,7 +141,7 @@ fn main() {
     let t = ids[i];
     st[${S.OUT}u + n] = t;
     n = n + 1u;
-    if (${eosExpr(c, 't')}) { eos = 1u; }
+    if (${eosExpr(c, 't')} || t == ${ARGMAX_NAN_SENTINEL}u) { eos = 1u; }
   }
   st[${S.OUTN}] = n;
   st[${S.LAST}] = ids[k - 1u];
@@ -183,12 +187,12 @@ export function specIdsRef(c: SpecConfig, st: Uint32Array, dout: ArrayLike<numbe
 /** spec-accept on the CPU, word for word what the WGSL does to SpecState, plus the gates it writes. */
 export function specAcceptRef(c: SpecConfig, st: Uint32Array, preds: ArrayLike<number>): SpecGates {
   const r = st[SPEC.ROUND]; st[SPEC.ROUND] = r + 1;
-  if (st[SPEC.EOS] !== 0) { st[SPEC.ROUNDK + r] = 0; return { commit: false, replayT: 0 }; }
+  if (st[SPEC.EOS] !== 0) { st[SPEC.EOS] = 2; st[SPEC.ROUNDK + r] = 0; return { commit: false, replayT: 0 }; }
   let j = 0;
   while (j < c.K && st[SPEC.DRAFT + j] === (preds[j] >>> 0)) j++;
   const k = j + 1;
   let n = st[SPEC.OUTN], eos = 0;
-  for (let i = 0; i < k; i++) { const t = preds[i] >>> 0; st[SPEC.OUT + n] = t; n++; if (c.eos.includes(t)) eos = 1; }
+  for (let i = 0; i < k; i++) { const t = preds[i] >>> 0; st[SPEC.OUT + n] = t; n++; if (c.eos.includes(t) || t === ARGMAX_NAN_SENTINEL) eos = 1; }
   st[SPEC.OUTN] = n; st[SPEC.LAST] = preds[k - 1]; st[SPEC.FEAT] = k - 1; st[SPEC.POS] += k; st[SPEC.K] = k; st[SPEC.PAR] ^= 1;
   st[SPEC.ROUNDK + r] = k; st[SPEC.EOS] = eos;
   return k === c.C ? { commit: true, replayT: 0 } : { commit: false, replayT: k };

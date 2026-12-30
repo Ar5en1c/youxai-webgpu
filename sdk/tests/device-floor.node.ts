@@ -16,8 +16,9 @@ import { planRowSplit, ROW_SPLIT_ALIGN, WEBGPU_FLOOR_LIMITS } from '../../src/de
 import { GPU_QUANTS, gpuRowWords, repackForGpu, repackInto, gpuBytesOf, storedAsIs } from '../../src/decoder/gguf/dequant';
 import { GGML, GGML_TYPES, rowBytes } from '../../src/decoder/gguf/reader';
 import { unpermuteRopeRows } from '../../src/decoder/gguf/load';
-import { ggmlGemvWgsl, ggmlQ2McWgsl, isTwoBitGpuType, ggmlBiasWgsl, ggmlEmbedWgsl, ggmlEmbedParams, GGML_GEMV_MAX_C, type GgmlMode } from '../../src/decoder/gguf/wgsl';
+import { ggmlQ4McWgsl, ggmlGemvWgsl, ggmlQ2McWgsl, ggmlQ4FastWgsl, ggmlK1Wgsl, ggmlKMcWgsl, isTwoBitGpuType, isKMcGpuType, ggmlBiasWgsl, ggmlEmbedWgsl, ggmlEmbedParams, GGML_GEMV_MAX_C, type GgmlMode } from '../../src/decoder/gguf/wgsl';
 import { ggmlGemmWgsl } from '../../src/decoder/gguf/gemm';
+import { ggmlBlkWgsl, GGML_BLK_FULL, GGML_BLK_SHORT } from '../../src/decoder/gguf/gemmBlk';
 import { hadamardWgsl, hadamardStages, HADAMARD_MAX_BLOCK } from '../../src/decoder/gguf/hadamard';
 import { wordWgsl } from '../../src/decoder/kernels/gemvMulti';
 import { word8Wgsl } from '../../src/decoder/kernels/gemv8';
@@ -156,9 +157,24 @@ function buildAll(names: Set<string>): Built[] {
           () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } }));
       }
     }
+    if (reduce === 'subgroup') for (let C = 2; C <= 8; C++) for (const mode of ['store', 'add'] as const) add('ggmlQ4McWgsl', `${T} C${C} ${mode}`, () => ggmlQ4McWgsl({ C, mode }));
     // the Q2 word-fold multi-column family by name (fast-sg32-f16 only: subgroups and f16), with and without the fused LoRA epilogue
     if (reduce === 'subgroup') for (const type of TYPES.filter(isTwoBitGpuType)) for (let C = 1; C <= GGML_GEMV_MAX_C; C++) for (const mode of MODES) for (const lora of [false, true]) {
       add('ggmlQ2McWgsl', `${T} ${GPU_QUANTS[type].name} C${C} ${mode}${lora ? ' lora' : ''}`, () => ggmlQ2McWgsl({ type, C, mode, xf16: true, out16: mode === 'swiglu', reduce, ...(lora ? { lora: { nd: mode === 'swiglu' ? 2 : 1 } as const } : {}) }));
+    }
+    if (reduce === 'subgroup') for (const mode of MODES) for (const lora of [false, true]) {
+      add('ggmlQ4FastWgsl', `${T} Q4_0 C1 ${mode}${lora ? ' lora' : ''}`, () => ggmlQ4FastWgsl({ type: GGML.Q4_0, C: 1, mode, xf16: true, out16: mode === 'swiglu', reduce, ...(lora ? { lora: { nd: mode === 'swiglu' ? 2 : 1 } as const } : {}) }));
+    }
+    // the coalesced K-quant family (fast-sg32-f16 only: Q4_K / Q5_K C = 1 via ggmlK1Wgsl, Q6_K C = 1 and all K-quants C >= 2 via ggmlKMcWgsl), with and without fused LoRA
+    if (reduce === 'subgroup') for (const type of [GGML.Q4_K, GGML.Q5_K]) for (const mode of MODES) for (const lora of [false, true]) {
+      add('ggmlK1Wgsl', `${T} ${GPU_QUANTS[type].name} C1 ${mode}${lora ? ' lora' : ''}`, () => ggmlK1Wgsl({ type, C: 1, mode, xf16: true, out16: mode === 'swiglu', reduce, ...(lora ? { lora: { nd: mode === 'swiglu' ? 2 : 1 } as const } : {}) }));
+    }
+    if (reduce === 'subgroup') for (const type of TYPES.filter(isKMcGpuType)) for (let C = type === GGML.Q6_K ? 1 : 2; C <= GGML_GEMV_MAX_C; C++) for (const mode of MODES) for (const lora of [false, true]) {
+      add('ggmlKMcWgsl', `${T} ${GPU_QUANTS[type].name} C${C} ${mode}${lora ? ' lora' : ''}`, () => ggmlKMcWgsl({ type, C, mode, xf16: true, out16: mode === 'swiglu', reduce, ...(lora ? { lora: { nd: mode === 'swiglu' ? 2 : 1 } as const } : {}) }));
+    }
+    // GGUF register-blocked GEMM (prefill, f16 tiers: K-quants and 2-bit ternary types)
+    if (f16) for (const type of [GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.Q2_0, GGML.PQ2_0, GGML.PTQ1_0]) for (const mode of MODES) for (const geom of [GGML_BLK_FULL, GGML_BLK_SHORT]) {
+      add('ggmlBlkWgsl', `${T} ${GPU_QUANTS[type].name} ${mode} tq${geom.TQ}`, () => ggmlBlkWgsl({ ...geom, type, mode, xf16: true, out16: mode === 'swiglu' }));
     }
     // GGUF GEMM (prefill): every type and mode, mixed pairs
     for (const type of TYPES) for (const mode of MODES) {

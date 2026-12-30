@@ -1,0 +1,84 @@
+{
+  "model": "SmolLM2-360M-Instruct-Q4_0",
+  "modelBytes": 229733280,
+  "testedAt": "2026-12-24T16:44:20.449Z",
+  "throttled": [
+    {
+      "profile": "300Mbps_20ms",
+      "mbps": 300,
+      "rttMs": 20,
+      "coalesceOn": {
+        "loadMs": 21540.6,
+        "coldTtftMs": 122.8,
+        "totalToFirstTokMs": 21663.4,
+        "warmTtftMs": 90.3,
+        "warmTps": 159.4,
+        "fetchCount": 8,
+        "gpuErrors": 0
+      },
+      "coalesceOff": {
+        "loadMs": 28301.8,
+        "coldTtftMs": 150.1,
+        "totalToFirstTokMs": 28451.9,
+        "warmTtftMs": 89.3,
+        "warmTps": 158.9,
+        "fetchCount": 294,
+        "gpuErrors": 0
+      },
+      "loadSpeedup": 1.31,
+      "coldTtftDeltaMs": -27.3,
+      "totalToFirstTokSavedMs": 6788.5,
+      "exact": true
+    },
+    {
+      "profile": "50Mbps_40ms",
+      "mbps": 50,
+      "rttMs": 40,
+      "coalesceOn": {
+        "loadMs": 46347.9,
+        "coldTtftMs": 124.1,
+        "totalToFirstTokMs": 46472,
+        "warmTtftMs": 89.8,
+        "warmTps": 159.2,
+        "fetchCount": 8,
+        "gpuErrors": 0
+      },
+      "coalesceOff": {
+        "loadMs": 58043.2,
+        "coldTtftMs": 151.2,
+        "totalToFirstTokMs": 58194.4,
+        "warmTtftMs": 90.1,
+        "warmTps": 159.7,
+        "fetchCount": 294,
+        "gpuErrors": 0
+      },
+      "loadSpeedup": 1.25,
+      "coldTtftDeltaMs": -27.1,
+      "totalToFirstTokSavedMs": 11722.4,
+      "exact": true
+    }
+  ],
+  "noRange": {
+    "ok": true,
+    "error": "gguf: http://127.0.0.1:55519/norange.gguf answered 200 to a Range request (want 206)",
+    "elapsedMs": 2.2,
+    "serverBytesSent": 65536,
+    "totalFileBytes": 229733280
+  },
+  "huggingFace": {
+    "url": "https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/7be6f65f/SmolLM2-360M-Instruct-Q4_0.gguf",
+    "loadMs": 7744.2,
+    "coldTtftMs": 122.7,
+    "totalToFirstTokMs": 7866.9,
+    "warmTtftMs": 90.8,
+    "warmTps": 158.9,
+    "effectiveMbps": 237.3,
+    "fetchCount": 8,
+    "statuses": {
+      "206": 8
+    },
+    "exactVsLocal": true,
+    "gpuErrors": 0
+  },
+  "buildNote": "Development build of 0.5.2 on feat/load-fast (commit 0413e41); script did not record entry sha256. Compares coalescingReader enabled vs disabled on one run per link."
+}

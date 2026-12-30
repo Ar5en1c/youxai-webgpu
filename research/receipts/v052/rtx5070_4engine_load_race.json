@@ -1,0 +1,1139 @@
+{
+  "script": "pc_load_race.mjs",
+  "platform": "win32",
+  "commit": "9072d3f",
+  "versions": {
+    "@huggingface/transformers": "4.3.2",
+    "@mlc-ai/web-llm": "0.2.89",
+    "@wllama/wllama": "4.1.0",
+    "esbuild": "0.25.12",
+    "playwright-core": "1.56.1",
+    "youxai-webgpu": "file:youxai-webgpu-0.5.1-rc.2.tgz"
+  },
+  "warmStateNote": "Round 0 is cold/first download (reported apart). In Rounds 1..3 (rotated, fresh browser context and page per load): ours and wllama read the same local Q4_0 GGUF file from local HTTP 127.0.0.1; webllm and tjs read from Chrome on-disk cache populated in Round 0.",
+  "warmRounds": 3,
+  "models": {
+    "smollm2-360m": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 467.9,
+          "coldFirstTokMs": 114,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 1386.3,
+          "coldFirstTokMs": 51.8,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 119680.8,
+          "coldFirstTokMs": 7594.1,
+          "tokens": 7,
+          "externalRequests": 21,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 157293.4,
+          "coldFirstTokMs": 217.2,
+          "tokens": 8,
+          "externalRequests": 14,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 571.4,
+            "coldFirstTokMs": 16.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 577.9,
+            "coldFirstTokMs": 16.7,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 611.5,
+            "coldFirstTokMs": 16.5,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 598.3,
+            "coldFirstTokMs": 32.6,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 621.4,
+            "coldFirstTokMs": 45.3,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 616.6,
+            "coldFirstTokMs": 30,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 519.7,
+            "coldFirstTokMs": 60,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 517,
+            "coldFirstTokMs": 61.9,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 516.4,
+            "coldFirstTokMs": 59.4,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1008.6,
+            "coldFirstTokMs": 108.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 975.7,
+            "coldFirstTokMs": 97.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 971.2,
+            "coldFirstTokMs": 78.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 467.9,
+          "warmCount": 3,
+          "warmMedianMs": 577.9,
+          "warmMinMs": 571.4,
+          "warmMaxMs": 611.5,
+          "warmAllMs": [
+            571.4,
+            577.9,
+            611.5
+          ],
+          "coldFirstTokMedianMs": 16.7,
+          "warmTotalMedianMs": 594.6
+        },
+        "wllama": {
+          "firstDownloadMs": 1386.3,
+          "warmCount": 3,
+          "warmMedianMs": 616.6,
+          "warmMinMs": 598.3,
+          "warmMaxMs": 621.4,
+          "warmAllMs": [
+            598.3,
+            621.4,
+            616.6
+          ],
+          "coldFirstTokMedianMs": 32.6,
+          "warmTotalMedianMs": 646.6
+        },
+        "webllm": {
+          "firstDownloadMs": 119680.8,
+          "warmCount": 3,
+          "warmMedianMs": 517,
+          "warmMinMs": 516.4,
+          "warmMaxMs": 519.7,
+          "warmAllMs": [
+            519.7,
+            517,
+            516.4
+          ],
+          "coldFirstTokMedianMs": 60,
+          "warmTotalMedianMs": 578.9
+        },
+        "tjs": {
+          "firstDownloadMs": 157293.4,
+          "warmCount": 3,
+          "warmMedianMs": 975.7,
+          "warmMinMs": 971.2,
+          "warmMaxMs": 1008.6,
+          "warmAllMs": [
+            1008.6,
+            975.7,
+            971.2
+          ],
+          "coldFirstTokMedianMs": 97.4,
+          "warmTotalMedianMs": 1073.1
+        }
+      }
+    },
+    "qwen3-0.6b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 1495.8,
+          "coldFirstTokMs": 105.8,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 2017.8,
+          "coldFirstTokMs": 56.4,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 208863.5,
+          "coldFirstTokMs": 7180.6,
+          "tokens": 7,
+          "externalRequests": 25,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 331411.7,
+          "coldFirstTokMs": 293.8,
+          "tokens": 8,
+          "externalRequests": 14,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 654.8,
+            "coldFirstTokMs": 15.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 644.8,
+            "coldFirstTokMs": 15.8,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 661.3,
+            "coldFirstTokMs": 15.4,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 881.6,
+            "coldFirstTokMs": 38.5,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 836.6,
+            "coldFirstTokMs": 50.4,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 878.8,
+            "coldFirstTokMs": 35.3,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 871,
+            "coldFirstTokMs": 66.9,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 862.8,
+            "coldFirstTokMs": 67.1,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 878.8,
+            "coldFirstTokMs": 66.5,
+            "tokens": 7,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 2055.9,
+            "coldFirstTokMs": 153.4,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1990.3,
+            "coldFirstTokMs": 159,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1987.6,
+            "coldFirstTokMs": 169,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 1495.8,
+          "warmCount": 3,
+          "warmMedianMs": 654.8,
+          "warmMinMs": 644.8,
+          "warmMaxMs": 661.3,
+          "warmAllMs": [
+            654.8,
+            644.8,
+            661.3
+          ],
+          "coldFirstTokMedianMs": 15.8,
+          "warmTotalMedianMs": 670.6
+        },
+        "wllama": {
+          "firstDownloadMs": 2017.8,
+          "warmCount": 3,
+          "warmMedianMs": 878.8,
+          "warmMinMs": 836.6,
+          "warmMaxMs": 881.6,
+          "warmAllMs": [
+            881.6,
+            836.6,
+            878.8
+          ],
+          "coldFirstTokMedianMs": 38.5,
+          "warmTotalMedianMs": 914.1
+        },
+        "webllm": {
+          "firstDownloadMs": 208863.5,
+          "warmCount": 3,
+          "warmMedianMs": 871,
+          "warmMinMs": 862.8,
+          "warmMaxMs": 878.8,
+          "warmAllMs": [
+            871,
+            862.8,
+            878.8
+          ],
+          "coldFirstTokMedianMs": 66.9,
+          "warmTotalMedianMs": 937.9
+        },
+        "tjs": {
+          "firstDownloadMs": 331411.7,
+          "warmCount": 3,
+          "warmMedianMs": 1990.3,
+          "warmMinMs": 1987.6,
+          "warmMaxMs": 2055.9,
+          "warmAllMs": [
+            2055.9,
+            1990.3,
+            1987.6
+          ],
+          "coldFirstTokMedianMs": 159,
+          "warmTotalMedianMs": 2156.6
+        }
+      }
+    },
+    "qwen3.5-0.8b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 1742.4,
+          "coldFirstTokMs": 259.5,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 2331.2,
+          "coldFirstTokMs": 114.7,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 250930,
+          "coldFirstTokMs": 7737.9,
+          "tokens": 8,
+          "externalRequests": 29,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 279160.6,
+          "coldFirstTokMs": 407.8,
+          "tokens": 8,
+          "externalRequests": 16,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 781.8,
+            "coldFirstTokMs": 20.6,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 827,
+            "coldFirstTokMs": 20.7,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 810.9,
+            "coldFirstTokMs": 21,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1053.7,
+            "coldFirstTokMs": 46.6,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1061.2,
+            "coldFirstTokMs": 53.8,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1078,
+            "coldFirstTokMs": 49.2,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1090.3,
+            "coldFirstTokMs": 93.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1084,
+            "coldFirstTokMs": 93.7,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1099,
+            "coldFirstTokMs": 93.3,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1344.7,
+            "coldFirstTokMs": 182.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1352.6,
+            "coldFirstTokMs": 182,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1346.8,
+            "coldFirstTokMs": 180.8,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 1742.4,
+          "warmCount": 3,
+          "warmMedianMs": 810.9,
+          "warmMinMs": 781.8,
+          "warmMaxMs": 827,
+          "warmAllMs": [
+            781.8,
+            827,
+            810.9
+          ],
+          "coldFirstTokMedianMs": 20.7,
+          "warmTotalMedianMs": 831.9
+        },
+        "wllama": {
+          "firstDownloadMs": 2331.2,
+          "warmCount": 3,
+          "warmMedianMs": 1061.2,
+          "warmMinMs": 1053.7,
+          "warmMaxMs": 1078,
+          "warmAllMs": [
+            1053.7,
+            1061.2,
+            1078
+          ],
+          "coldFirstTokMedianMs": 49.2,
+          "warmTotalMedianMs": 1115
+        },
+        "webllm": {
+          "firstDownloadMs": 250930,
+          "warmCount": 3,
+          "warmMedianMs": 1090.3,
+          "warmMinMs": 1084,
+          "warmMaxMs": 1099,
+          "warmAllMs": [
+            1090.3,
+            1084,
+            1099
+          ],
+          "coldFirstTokMedianMs": 93.3,
+          "warmTotalMedianMs": 1183.5
+        },
+        "tjs": {
+          "firstDownloadMs": 279160.6,
+          "warmCount": 3,
+          "warmMedianMs": 1346.8,
+          "warmMinMs": 1344.7,
+          "warmMaxMs": 1352.6,
+          "warmAllMs": [
+            1344.7,
+            1352.6,
+            1346.8
+          ],
+          "coldFirstTokMedianMs": 182,
+          "warmTotalMedianMs": 1527.6
+        }
+      }
+    },
+    "llama-3.2-1b": {
+      "firstDownload": {
+        "ours": {
+          "loadMs": 2364.8,
+          "coldFirstTokMs": 259.5,
+          "tokens": 8,
+          "tier": "fast-sg32-f16",
+          "gpuErrors": 0,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "wllama": {
+          "loadMs": 2713.5,
+          "coldFirstTokMs": 52.6,
+          "tokens": 8,
+          "webgpu": true,
+          "externalRequests": 0,
+          "errors": []
+        },
+        "webllm": {
+          "loadMs": 363779,
+          "coldFirstTokMs": 7931.2,
+          "tokens": 6,
+          "externalRequests": 51,
+          "errors": []
+        },
+        "tjs": {
+          "loadMs": 634503.5,
+          "coldFirstTokMs": 1457.8,
+          "tokens": 8,
+          "externalRequests": 16,
+          "errors": []
+        }
+      },
+      "warmRounds": {
+        "ours": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1102.5,
+            "coldFirstTokMs": 21.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 987.2,
+            "coldFirstTokMs": 21.6,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 970.3,
+            "coldFirstTokMs": 22.1,
+            "tokens": 8,
+            "tier": "fast-sg32-f16",
+            "gpuErrors": 0,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "wllama": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1229.4,
+            "coldFirstTokMs": 31,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1168.9,
+            "coldFirstTokMs": 30.4,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1160.6,
+            "coldFirstTokMs": 28.5,
+            "tokens": 8,
+            "webgpu": true,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "webllm": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 1266.6,
+            "coldFirstTokMs": 57.5,
+            "tokens": 6,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 1285.9,
+            "coldFirstTokMs": 59.1,
+            "tokens": 6,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 1256.3,
+            "coldFirstTokMs": 59.4,
+            "tokens": 6,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ],
+        "tjs": [
+          {
+            "round": 1,
+            "order": [
+              "ours",
+              "wllama",
+              "webllm",
+              "tjs"
+            ],
+            "loadMs": 2968.6,
+            "coldFirstTokMs": 356.2,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 2,
+            "order": [
+              "wllama",
+              "webllm",
+              "tjs",
+              "ours"
+            ],
+            "loadMs": 2721.5,
+            "coldFirstTokMs": 563.1,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          },
+          {
+            "round": 3,
+            "order": [
+              "webllm",
+              "tjs",
+              "ours",
+              "wllama"
+            ],
+            "loadMs": 2696.1,
+            "coldFirstTokMs": 558.3,
+            "tokens": 8,
+            "externalRequests": 0,
+            "errors": []
+          }
+        ]
+      },
+      "summary": {
+        "ours": {
+          "firstDownloadMs": 2364.8,
+          "warmCount": 3,
+          "warmMedianMs": 987.2,
+          "warmMinMs": 970.3,
+          "warmMaxMs": 1102.5,
+          "warmAllMs": [
+            1102.5,
+            987.2,
+            970.3
+          ],
+          "coldFirstTokMedianMs": 21.6,
+          "warmTotalMedianMs": 1008.8
+        },
+        "wllama": {
+          "firstDownloadMs": 2713.5,
+          "warmCount": 3,
+          "warmMedianMs": 1168.9,
+          "warmMinMs": 1160.6,
+          "warmMaxMs": 1229.4,
+          "warmAllMs": [
+            1229.4,
+            1168.9,
+            1160.6
+          ],
+          "coldFirstTokMedianMs": 30.4,
+          "warmTotalMedianMs": 1199.3
+        },
+        "webllm": {
+          "firstDownloadMs": 363779,
+          "warmCount": 3,
+          "warmMedianMs": 1266.6,
+          "warmMinMs": 1256.3,
+          "warmMaxMs": 1285.9,
+          "warmAllMs": [
+            1266.6,
+            1285.9,
+            1256.3
+          ],
+          "coldFirstTokMedianMs": 59.1,
+          "warmTotalMedianMs": 1324.1
+        },
+        "tjs": {
+          "firstDownloadMs": 634503.5,
+          "warmCount": 3,
+          "warmMedianMs": 2721.5,
+          "warmMinMs": 2696.1,
+          "warmMaxMs": 2968.6,
+          "warmAllMs": [
+            2968.6,
+            2721.5,
+            2696.1
+          ],
+          "coldFirstTokMedianMs": 558.3,
+          "warmTotalMedianMs": 3284.6
+        }
+      }
+    }
+  },
+  "testedAt": "2026-12-24T20:38:54.089Z",
+  "buildNote": "Development build of 0.5.2 on feat/load-fast (commit 9072d3f; smollm2-360m on 739438d, identical loader). Script did not record entry sha256 and left 0.5.1-rc.2 in its versions field; ours and wllama read from a local HTTP server on the PC while WebLLM and Transformers.js read from Chrome cache. Transformers.js Qwen3-0.6B used the older Qwen3-0.6B-ONNX repo and is excluded from public claims."
+}

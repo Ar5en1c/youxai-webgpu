@@ -1,0 +1,891 @@
+{
+  "script": "scripts/bench-safari-agx-mem.mjs",
+  "entry052Sha256": "1d8278d5ce0e8f67f04b0d87c025089def6ae265a2d9e7a14d94e0328ff469a0",
+  "entryKeepSha256": "9f0e65159194c30a8161588e94f25a2e6c194ab4f848a4cdbbd77ce4daaeea15",
+  "testedAt": "2026-12-26T23:59:39.260Z",
+  "gaugeProof": {
+    "firstLoadRiseMiB": 487.3,
+    "passed": true
+  },
+  "cases": {
+    "v052_smol_dispose_close": {
+      "label": "0+1a. Gauge proof + 0.5.2 SmolLM2 dispose_then_close",
+      "arm": "v052",
+      "modelPath": "/small/SmolLM2-360M-Instruct-Q4_0.gguf",
+      "mode": "dispose_then_close",
+      "cyclesCount": 5,
+      "caseStart": {
+        "inUseMiB": 466.4,
+        "allocMiB": 1044.6
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 466.4,
+            "allocMiB": 1044.6
+          },
+          "afterLoad": {
+            "inUseMiB": 953.7,
+            "allocMiB": 1548.7
+          },
+          "afterDispose": {
+            "inUseMiB": 502.4,
+            "allocMiB": 1395.5
+          },
+          "after5s": {
+            "inUseMiB": 476.6,
+            "allocMiB": 1391.5
+          },
+          "after30s": {
+            "inUseMiB": 543.4,
+            "allocMiB": 1092.5
+          },
+          "riseInUseMiB": 487.3,
+          "left30sVsBeforeMiB": 77,
+          "eventDetail": {
+            "loadMs": 402,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 543.4,
+            "allocMiB": 1092.5
+          },
+          "afterLoad": {
+            "inUseMiB": 926.1,
+            "allocMiB": 1583.1
+          },
+          "afterDispose": {
+            "inUseMiB": 494.4,
+            "allocMiB": 1434.4
+          },
+          "after5s": {
+            "inUseMiB": 453,
+            "allocMiB": 1099.3
+          },
+          "after30s": {
+            "inUseMiB": 148.7,
+            "allocMiB": 1052.2
+          },
+          "riseInUseMiB": 382.7,
+          "left30sVsBeforeMiB": -394.7,
+          "eventDetail": {
+            "loadMs": 330,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 3,
+          "beforeLoad": {
+            "inUseMiB": 148.7,
+            "allocMiB": 1052.2
+          },
+          "afterLoad": {
+            "inUseMiB": 742.1,
+            "allocMiB": 1532.5
+          },
+          "afterDispose": {
+            "inUseMiB": 112.9,
+            "allocMiB": 1376.4
+          },
+          "after5s": {
+            "inUseMiB": 224.4,
+            "allocMiB": 1385.3
+          },
+          "after30s": {
+            "inUseMiB": 153.7,
+            "allocMiB": 1096.4
+          },
+          "riseInUseMiB": 593.4,
+          "left30sVsBeforeMiB": 5,
+          "eventDetail": {
+            "loadMs": 293,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 4,
+          "beforeLoad": {
+            "inUseMiB": 153.7,
+            "allocMiB": 1096.4
+          },
+          "afterLoad": {
+            "inUseMiB": 1014.8,
+            "allocMiB": 1600.6
+          },
+          "afterDispose": {
+            "inUseMiB": 502.5,
+            "allocMiB": 1448
+          },
+          "after5s": {
+            "inUseMiB": 549.3,
+            "allocMiB": 1631
+          },
+          "after30s": {
+            "inUseMiB": 385.5,
+            "allocMiB": 1098.6
+          },
+          "riseInUseMiB": 861.1,
+          "left30sVsBeforeMiB": 231.8,
+          "eventDetail": {
+            "loadMs": 283,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 5,
+          "beforeLoad": {
+            "inUseMiB": 385.5,
+            "allocMiB": 1098.6
+          },
+          "afterLoad": {
+            "inUseMiB": 911.8,
+            "allocMiB": 1582.3
+          },
+          "afterDispose": {
+            "inUseMiB": 384.7,
+            "allocMiB": 1427.8
+          },
+          "after5s": {
+            "inUseMiB": 461.1,
+            "allocMiB": 1434.4
+          },
+          "after30s": {
+            "inUseMiB": 502.7,
+            "allocMiB": 1159.4
+          },
+          "riseInUseMiB": 526.3,
+          "left30sVsBeforeMiB": 117.2,
+          "eventDetail": {
+            "loadMs": 292,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 466.4,
+        "endAfter30sInUseMiB": 502.7,
+        "medianRiseOnLoadMiB": 526.3,
+        "netLeft30sInUseMiB": 36.3,
+        "leftPerCycleMiB": 7.3,
+        "netLeft30sAllocMiB": 114.8,
+        "firstCycleRiseMiB": 487.3
+      }
+    },
+    "v052_smol_close_no_dispose": {
+      "label": "1b. 0.5.2 SmolLM2 close_no_dispose",
+      "arm": "v052",
+      "modelPath": "/small/SmolLM2-360M-Instruct-Q4_0.gguf",
+      "mode": "close_no_dispose",
+      "cyclesCount": 5,
+      "caseStart": {
+        "inUseMiB": 363,
+        "allocMiB": 1051.5
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 363,
+            "allocMiB": 1051.5
+          },
+          "afterLoad": {
+            "inUseMiB": 820.2,
+            "allocMiB": 1570.5
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 390.8,
+            "allocMiB": 1359.3
+          },
+          "after30s": {
+            "inUseMiB": 603.9,
+            "allocMiB": 1411.1
+          },
+          "riseInUseMiB": 457.2,
+          "left30sVsBeforeMiB": 240.9,
+          "eventDetail": {
+            "loadMs": 317,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 603.9,
+            "allocMiB": 1411.1
+          },
+          "afterLoad": {
+            "inUseMiB": 994,
+            "allocMiB": 1891.3
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 539.7,
+            "allocMiB": 1544
+          },
+          "after30s": {
+            "inUseMiB": 522.2,
+            "allocMiB": 1387.2
+          },
+          "riseInUseMiB": 390.1,
+          "left30sVsBeforeMiB": -81.7,
+          "eventDetail": {
+            "loadMs": 407,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 3,
+          "beforeLoad": {
+            "inUseMiB": 535.7,
+            "allocMiB": 1390.8
+          },
+          "afterLoad": {
+            "inUseMiB": 991.9,
+            "allocMiB": 1882
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 526.3,
+            "allocMiB": 1524
+          },
+          "after30s": {
+            "inUseMiB": 507.2,
+            "allocMiB": 1372.7
+          },
+          "riseInUseMiB": 456.2,
+          "left30sVsBeforeMiB": -28.5,
+          "eventDetail": {
+            "loadMs": 327,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 4,
+          "beforeLoad": {
+            "inUseMiB": 507.2,
+            "allocMiB": 1372.7
+          },
+          "afterLoad": {
+            "inUseMiB": 939,
+            "allocMiB": 1846.8
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 459.4,
+            "allocMiB": 1511.4
+          },
+          "after30s": {
+            "inUseMiB": 600.6,
+            "allocMiB": 1407.3
+          },
+          "riseInUseMiB": 431.8,
+          "left30sVsBeforeMiB": 93.4,
+          "eventDetail": {
+            "loadMs": 442,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        },
+        {
+          "cycle": 5,
+          "beforeLoad": {
+            "inUseMiB": 600.6,
+            "allocMiB": 1407.3
+          },
+          "afterLoad": {
+            "inUseMiB": 957.4,
+            "allocMiB": 1894.4
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 352.8,
+            "allocMiB": 1542.7
+          },
+          "after30s": {
+            "inUseMiB": 150.7,
+            "allocMiB": 1363.8
+          },
+          "riseInUseMiB": 356.8,
+          "left30sVsBeforeMiB": -449.9,
+          "eventDetail": {
+            "loadMs": 315,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 249958144,
+              "kvBytes": 83886080,
+              "activationBytes": 13665744,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 347509968,
+              "peakLiveBytes": 347509968
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 363,
+        "endAfter30sInUseMiB": 150.7,
+        "medianRiseOnLoadMiB": 431.8,
+        "netLeft30sInUseMiB": -212.3,
+        "leftPerCycleMiB": -42.5,
+        "netLeft30sAllocMiB": 312.3,
+        "firstCycleRiseMiB": 457.2
+      }
+    },
+    "webllm_smol_close_no_dispose": {
+      "label": "1c. WebLLM SmolLM2 close_no_dispose",
+      "arm": "webllm",
+      "modelPath": "",
+      "mode": "close_no_dispose",
+      "cyclesCount": 5,
+      "caseStart": {
+        "inUseMiB": 152.2,
+        "allocMiB": 1126.2
+      },
+      "cycles": [],
+      "abortedBy4GbGuard": false,
+      "error": "TypeError: Internal error"
+    },
+    "v052_4b_dispose_close": {
+      "label": "2a. 0.5.2 Qwen3.5-4B dispose_then_close",
+      "arm": "v052",
+      "modelPath": "/big/Qwen3.5-4B-Q4_K_M.gguf",
+      "mode": "dispose_then_close",
+      "cyclesCount": 2,
+      "caseStart": {
+        "inUseMiB": 204.7,
+        "allocMiB": 1037.1
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 204.7,
+            "allocMiB": 1037.1
+          },
+          "afterLoad": {
+            "inUseMiB": 2914.8,
+            "allocMiB": 4122.1
+          },
+          "afterDispose": {
+            "inUseMiB": 155.3,
+            "allocMiB": 3915.9
+          },
+          "after5s": {
+            "inUseMiB": 196.2,
+            "allocMiB": 1144.1
+          },
+          "after30s": {
+            "inUseMiB": 244.6,
+            "allocMiB": 1139.1
+          },
+          "riseInUseMiB": 2710.1,
+          "left30sVsBeforeMiB": 39.9,
+          "eventDetail": {
+            "loadMs": 7020,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 2835255296,
+              "kvBytes": 130547712,
+              "activationBytes": 58468496,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 3024271504,
+              "peakLiveBytes": 3024271504
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 244.6,
+            "allocMiB": 1139.1
+          },
+          "afterLoad": {
+            "inUseMiB": 2915.7,
+            "allocMiB": 4116.7
+          },
+          "afterDispose": {
+            "inUseMiB": 145.1,
+            "allocMiB": 3914.8
+          },
+          "after5s": {
+            "inUseMiB": 215.3,
+            "allocMiB": 1117.1
+          },
+          "after30s": {
+            "inUseMiB": 217,
+            "allocMiB": 1131.6
+          },
+          "riseInUseMiB": 2671.1,
+          "left30sVsBeforeMiB": -27.6,
+          "eventDetail": {
+            "loadMs": 7220,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 2835255296,
+              "kvBytes": 130547712,
+              "activationBytes": 58468496,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 3024271504,
+              "peakLiveBytes": 3024271504
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 204.7,
+        "endAfter30sInUseMiB": 217,
+        "medianRiseOnLoadMiB": 2710.1,
+        "netLeft30sInUseMiB": 12.3,
+        "leftPerCycleMiB": 6.2,
+        "netLeft30sAllocMiB": 94.5,
+        "firstCycleRiseMiB": 2710.1
+      }
+    },
+    "v052_4b_close_no_dispose": {
+      "label": "2b. 0.5.2 Qwen3.5-4B close_no_dispose",
+      "arm": "v052",
+      "modelPath": "/big/Qwen3.5-4B-Q4_K_M.gguf",
+      "mode": "close_no_dispose",
+      "cyclesCount": 2,
+      "caseStart": {
+        "inUseMiB": 200.7,
+        "allocMiB": 1036
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 200.7,
+            "allocMiB": 1036
+          },
+          "afterLoad": {
+            "inUseMiB": 2914.8,
+            "allocMiB": 4111.6
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 196,
+            "allocMiB": 4113.4
+          },
+          "after30s": {
+            "inUseMiB": 153.8,
+            "allocMiB": 1154.4
+          },
+          "riseInUseMiB": 2714.1,
+          "left30sVsBeforeMiB": -46.9,
+          "eventDetail": {
+            "loadMs": 5277,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 2835255296,
+              "kvBytes": 130547712,
+              "activationBytes": 58468496,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 3024271504,
+              "peakLiveBytes": 3024271504
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 153.8,
+            "allocMiB": 1154.4
+          },
+          "afterLoad": {
+            "inUseMiB": 2915.7,
+            "allocMiB": 4172.5
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 214.8,
+            "allocMiB": 4160.5
+          },
+          "after30s": {
+            "inUseMiB": 527,
+            "allocMiB": 1253.5
+          },
+          "riseInUseMiB": 2761.9,
+          "left30sVsBeforeMiB": 373.2,
+          "eventDetail": {
+            "loadMs": 5513,
+            "nt": 8,
+            "tier": "portable-wg-f16",
+            "vram": {
+              "weightBytes": 2835255296,
+              "kvBytes": 130547712,
+              "activationBytes": 58468496,
+              "prefixCacheBytes": 0,
+              "totalLiveBytes": 3024271504,
+              "peakLiveBytes": 3024271504
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 200.7,
+        "endAfter30sInUseMiB": 527,
+        "medianRiseOnLoadMiB": 2761.9,
+        "netLeft30sInUseMiB": 326.3,
+        "leftPerCycleMiB": 163.2,
+        "netLeft30sAllocMiB": 217.5,
+        "firstCycleRiseMiB": 2714.1
+      }
+    },
+    "v052_4b_close_halfway": {
+      "label": "3a. 0.5.2 Qwen3.5-4B close tab halfway",
+      "arm": "v052",
+      "modelPath": "/big/Qwen3.5-4B-Q4_K_M.gguf",
+      "mode": "close_halfway",
+      "cyclesCount": 2,
+      "caseStart": {
+        "inUseMiB": 472,
+        "allocMiB": 1065.2
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 472,
+            "allocMiB": 1065.2
+          },
+          "afterLoad": {
+            "inUseMiB": 401,
+            "allocMiB": 2303.1
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 438.1,
+            "allocMiB": 2310.6
+          },
+          "after30s": {
+            "inUseMiB": 525.8,
+            "allocMiB": 2370.3
+          },
+          "riseInUseMiB": -71,
+          "left30sVsBeforeMiB": 53.8,
+          "eventDetail": {
+            "ev": "halfway",
+            "data": {
+              "loaded": 1260533760,
+              "total": 2823999488
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 525.8,
+            "allocMiB": 2370.3
+          },
+          "afterLoad": {
+            "inUseMiB": 490,
+            "allocMiB": 3660.1
+          },
+          "afterDispose": null,
+          "after5s": {
+            "inUseMiB": 421.7,
+            "allocMiB": 2367
+          },
+          "after30s": {
+            "inUseMiB": 443.5,
+            "allocMiB": 2374.2
+          },
+          "riseInUseMiB": -35.8,
+          "left30sVsBeforeMiB": -82.3,
+          "eventDetail": {
+            "ev": "halfway",
+            "data": {
+              "loaded": 1260533760,
+              "total": 2823999488
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 472,
+        "endAfter30sInUseMiB": 443.5,
+        "medianRiseOnLoadMiB": -35.8,
+        "netLeft30sInUseMiB": -28.5,
+        "leftPerCycleMiB": -14.3,
+        "netLeft30sAllocMiB": 1309,
+        "firstCycleRiseMiB": -71
+      }
+    },
+    "v052_4b_abort_halfway": {
+      "label": "3b. 0.5.2 Qwen3.5-4B abort halfway",
+      "arm": "v052",
+      "modelPath": "/big/Qwen3.5-4B-Q4_K_M.gguf",
+      "mode": "abort_halfway",
+      "cyclesCount": 2,
+      "caseStart": {
+        "inUseMiB": 419.9,
+        "allocMiB": 1035.8
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 419.9,
+            "allocMiB": 1035.8
+          },
+          "afterLoad": {
+            "inUseMiB": 415.6,
+            "allocMiB": 2262.2
+          },
+          "afterDispose": {
+            "inUseMiB": 414.4,
+            "allocMiB": 2298.5
+          },
+          "after5s": {
+            "inUseMiB": 382.8,
+            "allocMiB": 1105.5
+          },
+          "after30s": {
+            "inUseMiB": 432.9,
+            "allocMiB": 1118.8
+          },
+          "riseInUseMiB": -4.3,
+          "left30sVsBeforeMiB": 13,
+          "eventDetail": {
+            "ev": "failed",
+            "data": {
+              "code": 20,
+              "error": "[20] AbortError: Fetch is aborted"
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 432.9,
+            "allocMiB": 1118.8
+          },
+          "afterLoad": {
+            "inUseMiB": 435.2,
+            "allocMiB": 2328.7
+          },
+          "afterDispose": {
+            "inUseMiB": 406.4,
+            "allocMiB": 2364.8
+          },
+          "after5s": {
+            "inUseMiB": 512.3,
+            "allocMiB": 1118.5
+          },
+          "after30s": {
+            "inUseMiB": 448.7,
+            "allocMiB": 1092.4
+          },
+          "riseInUseMiB": 2.3,
+          "left30sVsBeforeMiB": 15.8,
+          "eventDetail": {
+            "ev": "failed",
+            "data": {
+              "code": null,
+              "error": "Error: intentional-mid-4b-abort"
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 419.9,
+        "endAfter30sInUseMiB": 448.7,
+        "medianRiseOnLoadMiB": 2.3,
+        "netLeft30sInUseMiB": 28.8,
+        "leftPerCycleMiB": 14.4,
+        "netLeft30sAllocMiB": 56.6,
+        "firstCycleRiseMiB": -4.3
+      }
+    },
+    "keep_model_4b_quota_mid_load": {
+      "label": "3c. feat/keep-model Qwen3.5-4B mid-load STORAGE_QUOTA",
+      "arm": "keep_model",
+      "modelPath": "/big/Qwen3.5-4B-Q4_K_M.gguf",
+      "mode": "quota_mid_load",
+      "cyclesCount": 2,
+      "caseStart": {
+        "inUseMiB": 449.8,
+        "allocMiB": 1040.5
+      },
+      "cycles": [
+        {
+          "cycle": 1,
+          "beforeLoad": {
+            "inUseMiB": 449.8,
+            "allocMiB": 1040.5
+          },
+          "afterLoad": {
+            "inUseMiB": 437.5,
+            "allocMiB": 2354.5
+          },
+          "afterDispose": {
+            "inUseMiB": 437.5,
+            "allocMiB": 2370.7
+          },
+          "after5s": {
+            "inUseMiB": 436.5,
+            "allocMiB": 1094.3
+          },
+          "after30s": {
+            "inUseMiB": 452,
+            "allocMiB": 1120.2
+          },
+          "riseInUseMiB": -12.3,
+          "left30sVsBeforeMiB": 2.2,
+          "eventDetail": {
+            "ev": "failed",
+            "data": {
+              "code": "STORAGE_QUOTA",
+              "error": "[STORAGE_QUOTA] EngineError: This browser does not have enough free storage quota to save this model. Delete an older cached model with deleteCachedModel(), free disk space, or load with cache: \"none\"."
+            }
+          }
+        },
+        {
+          "cycle": 2,
+          "beforeLoad": {
+            "inUseMiB": 452,
+            "allocMiB": 1120.2
+          },
+          "afterLoad": {
+            "inUseMiB": 388.8,
+            "allocMiB": 2339.3
+          },
+          "afterDispose": {
+            "inUseMiB": 436.9,
+            "allocMiB": 2437.2
+          },
+          "after5s": {
+            "inUseMiB": 452.3,
+            "allocMiB": 1120.7
+          },
+          "after30s": {
+            "inUseMiB": 477.1,
+            "allocMiB": 1163.6
+          },
+          "riseInUseMiB": -63.2,
+          "left30sVsBeforeMiB": 25.1,
+          "eventDetail": {
+            "ev": "failed",
+            "data": {
+              "code": "STORAGE_QUOTA",
+              "error": "[STORAGE_QUOTA] EngineError: This browser does not have enough free storage quota to save this model. Delete an older cached model with deleteCachedModel(), free disk space, or load with cache: \"none\"."
+            }
+          }
+        }
+      ],
+      "abortedBy4GbGuard": false,
+      "error": null,
+      "summary": {
+        "caseStartInUseMiB": 449.8,
+        "endAfter30sInUseMiB": 477.1,
+        "medianRiseOnLoadMiB": -12.3,
+        "netLeft30sInUseMiB": 27.3,
+        "leftPerCycleMiB": 13.7,
+        "netLeft30sAllocMiB": 123.1,
+        "firstCycleRiseMiB": -12.3
+      }
+    }
+  }
+}

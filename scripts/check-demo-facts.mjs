@@ -53,6 +53,7 @@ export async function loadReceipts() {
     gemmaTrain: readJson(join(driftDir, 'gemma4-e2b-w13b-train-v8k.json')),
     gemmaLive: readJson(join(driftDir, 'gemma4-e2b-w13b-m1-live-webgpu.json')),
     readmeText: readFileSync(join(root, 'README.md'), 'utf8'),
+    detailsText: readFileSync(join(root, 'docs/DETAILS.md'), 'utf8'),
     gpuProbeSrc: readFileSync(join(demo, 'gpuProbe.ts'), 'utf8'),
   };
 }
@@ -63,8 +64,9 @@ export function checkFacts(factsModule, receipts) {
   const { FACTS, REST_ROW, DRIFT, RECOVERY, MATRIX } = factsModule;
   const {
     shootFull, rtxShootFull, rtxShootRaw, rtxProbe, rtxProbeRaw, board, mx, mxRaw, pkg, modelConfig, stageProfile, compactTok,
-    qwenShipDrift, qwenOldDrift, gemmaDrift, gemmaTrain, gemmaLive, readmeText, gpuProbeSrc, mtp, mtpRaw, rtxMtp, rtxMtpRaw,
+    qwenShipDrift, qwenOldDrift, gemmaDrift, gemmaTrain, gemmaLive, readmeText, detailsText, gpuProbeSrc, mtp, mtpRaw, rtxMtp, rtxMtpRaw,
   } = receipts;
+  const docText = detailsText ?? readmeText;
 
   const shoot = shootFull.summary;
   const shootCfg = shootFull.config;
@@ -203,7 +205,7 @@ export function checkFacts(factsModule, receipts) {
     String(RT.perPrompt.math.tokPerSec.toFixed(2)),
     `${rtxProbe.streamGBs} GB/s`,
   ]) {
-    if (!readmeText.includes(needle)) fail.push(`README.md missing RTX 5070 receipt value "${needle}"`);
+    if (!docText.includes(needle)) fail.push(`docs/DETAILS.md missing RTX 5070 receipt value "${needle}"`);
   }
 
   // ------------------------------------------------------------------ 2. Wave 0 shootout (20 facts)
@@ -354,7 +356,7 @@ export function checkFacts(factsModule, receipts) {
     }
     if (rtxRow && rtxRow.drafter !== 'mtp') fail.push(`scoreboard RTX drafter ${rtxRow.drafter}, its receipt is native MTP`);
     for (const r of board.rows) if (!['mtp', 'eagl1'].includes(r.drafter)) fail.push(`scoreboard row ${r.id} has no drafter label`);
-    for (const needle of [String(T.meanTokPerSec), String(EA.meanTokPerSec), mtp.config.mtpSha256]) if (!readmeText.includes(needle)) fail.push(`README.md missing MTP receipt value "${needle}"`);
+    for (const needle of [String(T.meanTokPerSec), String(EA.meanTokPerSec), mtp.config.mtpSha256]) if (!docText.includes(needle)) fail.push(`docs/DETAILS.md missing MTP receipt value "${needle}"`);
     for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
       ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {
       if (re.test(mtpRaw)) fail.push(`MTP receipt leaks ${name}`);
@@ -369,15 +371,15 @@ export function checkFacts(factsModule, receipts) {
   // and 8-column saved projection buffer (18 layers * 8 cols * 8224 * 4 B = 4.737 MB -> 4.7 MB).
   const geomSideMB = Number(((18 * 16 * 128 * 128 * 4) / 1e6).toFixed(1));
   const geomProjMB = Number(((18 * 8 * 8224 * 4) / 1e6).toFixed(1));
-  const readmeSide = /an\s+([\d.]+)\s+MB\s+side buffer/.exec(readmeText);
-  const readmeProj = /a\s+([\d.]+)\s+MB\s+projection buffer/.exec(readmeText);
-  const readmeCommit = /\(([\d.]+)\s+ms\s+to commit a full accept/.exec(readmeText);
-  const readmeReplay = /([\d.]+\s+to\s+[\d.]+)\s+ms\s+to replay a partial one/.exec(readmeText);
+  const readmeSide = /an\s+([\d.]+)\s+MB\s+side buffer/.exec(docText);
+  const readmeProj = /a\s+([\d.]+)\s+MB\s+projection buffer/.exec(docText);
+  const readmeCommit = /\(([\d.]+)\s+ms\s+to commit a full accept/.exec(docText);
+  const readmeReplay = /([\d.]+\s+to\s+[\d.]+)\s+ms\s+to replay a partial one/.exec(docText);
   if (!readmeSide || Number(readmeSide[1]) !== geomSideMB) {
-    fail.push(`README side buffer (${readmeSide?.[1]}) disagrees with DeltaNet geometry (${geomSideMB} MB)`);
+    fail.push(`docs/DETAILS.md side buffer (${readmeSide?.[1]}) disagrees with DeltaNet geometry (${geomSideMB} MB)`);
   }
   if (!readmeProj || Number(readmeProj[1]) !== geomProjMB) {
-    fail.push(`README projection buffer (${readmeProj?.[1]}) disagrees with DeltaNet geometry (${geomProjMB} MB)`);
+    fail.push(`docs/DETAILS.md projection buffer (${readmeProj?.[1]}) disagrees with DeltaNet geometry (${geomProjMB} MB)`);
   }
   same('stage.side', geomSideMB);
   same('stage.proj', geomProjMB);
@@ -531,6 +533,26 @@ export function checkFacts(factsModule, receipts) {
   for (const [name, re] of [['home path', /\/Users\/|\/home\/|[A-Z]:\\\\/], ['lab path', /lab-results|purrview|scratchpad|worktree/i], ['build path', /\/mnt\//],
     ['local URL', /127\.0\.0\.1|localhost|https?:\/\//], ['email', /[\w.+-]+@[\w-]+\.[\w.]+/], ['em or en dash', /[\u2013\u2014]/]]) {
     if (re.test(mxRaw)) fail.push(`multi-model receipt leaks ${name}`);
+  }
+
+  // ------------------------------------------------------------------ 6b. Short README speed table must match docs/DETAILS.md
+  if (detailsText && readmeText) {
+    const tableLines = readmeText.split('\n').filter((l) => /^\|[^|]+\|[^|]+\|[^|]+\|[^|]+\|[^|]+\|[^|]+\|\s*$/.test(l));
+    const dataRows = tableLines.slice(2);
+    if (dataRows.length === 0) {
+      fail.push('README.md speed table not found for DETAILS.md cross-check');
+    }
+    for (const row of dataRows) {
+      const cells = row.split('|').slice(1, -1).map((c) => c.trim());
+      for (const cell of cells.slice(2)) {
+        if (!cell) continue;
+        // Strip leading "about " so e.g. "about 43" matches "about 9 and 43" in DETAILS.md while verifying exact numbers/ranges.
+        const core = cell.replace(/^about\s+/i, '');
+        if (!detailsText.includes(core)) {
+          fail.push(`README.md speed table value "${cell}" (core "${core}") is missing from docs/DETAILS.md`);
+        }
+      }
+    }
   }
 
   // ------------------------------------------------------------------ 7. Completeness invariant (0 blind spots)

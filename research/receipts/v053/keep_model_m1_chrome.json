@@ -1,0 +1,236 @@
+{
+  "script": "scripts/bench-opfs-cache-m1.mjs",
+  "entrySha256": "8c603cae3b71f75adb663a5f56bc3e329c9c525fb2108a41fac5c8b6aa483109",
+  "testedAt": "2026-12-25T00:24:36.966Z",
+  "smollm2": {
+    "firstVisitNone": {
+      "loadMs": 17232.2,
+      "coldFirstTokMs": 74.3,
+      "netBytes": 233058048,
+      "gpuErrors": 0
+    },
+    "firstVisitOpfsTee": {
+      "loadMs": 17253.6,
+      "coldFirstTokMs": 50.8,
+      "netBytes": 232861440,
+      "modelCache": "miss-cached",
+      "exact": true,
+      "gpuErrors": 0
+    },
+    "secondVisitGetFile": {
+      "medLoadMs": 283.5,
+      "medTotalMs": 332.5,
+      "runs": [
+        {
+          "loadMs": 283.5,
+          "coldFirstTokMs": 49,
+          "totalMs": 332.5,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 280.7,
+          "coldFirstTokMs": 49.4,
+          "totalMs": 330.1,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 286.7,
+          "coldFirstTokMs": 49.5,
+          "totalMs": 336.2,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        }
+      ]
+    },
+    "secondVisitWorker": {
+      "medLoadMs": 218.5,
+      "medTotalMs": 267.5,
+      "runs": [
+        {
+          "loadMs": 218.5,
+          "coldFirstTokMs": 49,
+          "totalMs": 267.5,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 215.8,
+          "coldFirstTokMs": 48.6,
+          "totalMs": 264.4,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 222.4,
+          "coldFirstTokMs": 50.7,
+          "totalMs": 273.1,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        }
+      ]
+    }
+  },
+  "qwen35_4b": {
+    "localCacheNone": {
+      "loadMs": 6162.6,
+      "coldFirstTokMs": 778.2,
+      "gpuErrors": 0
+    },
+    "firstVisitThrottled300Tee": {
+      "loadMs": 28296.4,
+      "coldFirstTokMs": 993.2,
+      "netBytes": 2881218560,
+      "modelCache": "miss-cached",
+      "exact": true,
+      "gpuErrors": 0
+    },
+    "secondVisitGetFile": {
+      "medLoadMs": 1884.5,
+      "medTotalMs": 2208.3,
+      "medPeakRssMiB": 0,
+      "runs": [
+        {
+          "loadMs": 6027.1,
+          "coldFirstTokMs": 648.5,
+          "totalMs": 6675.6,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 1861,
+          "coldFirstTokMs": 347.3,
+          "totalMs": 2208.3,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 1884.5,
+          "coldFirstTokMs": 305.6,
+          "totalMs": 2190.1,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        }
+      ]
+    },
+    "secondVisitWorker": {
+      "medLoadMs": 1208.5,
+      "medTotalMs": 1501.3,
+      "medPeakRssMiB": 0,
+      "runs": [
+        {
+          "loadMs": 1256.1,
+          "coldFirstTokMs": 298.7,
+          "totalMs": 1554.8,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 1162.1,
+          "coldFirstTokMs": 285.3,
+          "totalMs": 1447.4,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        },
+        {
+          "loadMs": 1208.5,
+          "coldFirstTokMs": 292.8,
+          "totalMs": 1501.3,
+          "peakRendererMiB": 0,
+          "netBytes": 0,
+          "netReqs": 0,
+          "modelCache": "hit",
+          "exact": true,
+          "gpuErrors": 0
+        }
+      ]
+    }
+  },
+  "resume": {
+    "abort": {
+      "aborted": true,
+      "lastLoaded": 105354240,
+      "err": "intentional-mid-abort"
+    },
+    "midEntry": {
+      "id": "04c65bed918c262d6f76a66c1f68a4a2",
+      "url": "http://127.0.0.1:49169/fast/small/SmolLM2-360M-Instruct-Q4_0.gguf",
+      "revision": "resume-test",
+      "etag": "\"229733280-1797906969261\"",
+      "lastModified": null,
+      "size": 229733280,
+      "sha256": null,
+      "complete": false,
+      "bytesStored": 136004768,
+      "updatedAt": 1798158314789,
+      "completedAt": null
+    },
+    "resumed": {
+      "loadMs": 447.9,
+      "modelCache": "partial-resumed",
+      "fetchedBytes": 153902592,
+      "fileBytes": 229733280,
+      "gpuErrors": 0
+    }
+  },
+  "twoTabs": {
+    "tab1": {
+      "loadMs": 3152.6,
+      "modelCache": "miss-cached",
+      "gpuErrors": 0
+    },
+    "tab2": {
+      "loadMs": 3298.7,
+      "modelCache": "hit",
+      "exactVsTab1": true,
+      "gpuErrors": 0
+    },
+    "totalNetBytes": 235286272,
+    "fileBytes": 229733280
+  },
+  "management": {
+    "countBeforeDelete": 1,
+    "deleted": 1,
+    "countAfterDelete": 0
+  },
+  "pageErrors": 0
+}

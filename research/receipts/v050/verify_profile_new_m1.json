@@ -1,0 +1,1118 @@
+{
+ "when": "2026-12-23T22:35:52.212Z",
+ "loadavg": [
+  3.33203125,
+  2.90625,
+  3.1513671875
+ ],
+ "chrome": "159.0.8154.113",
+ "tier": "fast-sg32-f16",
+ "maxWg": 32768,
+ "B": {
+  "2": {
+   "K": 1,
+   "passMs": {
+    "step": 25.327,
+    "verify": 27.807,
+    "sync": 2.35,
+    "chain": 2.276,
+    "tail": 2.207
+   },
+   "raw": {
+    "step": [
+     25.275698,
+     25.216865,
+     26.315641,
+     25.798106,
+     25.327446
+    ],
+    "verify": [
+     28.019738,
+     27.316918,
+     27.807409,
+     28.491857,
+     27.785035
+    ],
+    "sync": [
+     2.229549,
+     2.287465,
+     2.518045,
+     2.350339,
+     2.375798
+    ],
+    "chain": [
+     2.371547,
+     2.210176,
+     2.275799,
+     2.291632,
+     2.212966
+    ],
+    "tail": [
+     2.135508,
+     2.215341,
+     1.810973,
+     2.338714,
+     2.207008
+    ]
+   },
+   "dispatches": {
+    "step": 511,
+    "verify": 527,
+    "sync": 24,
+    "chain": 24,
+    "tail": 74
+   },
+   "byKernel": {
+    "step": {
+     "ggml-PTQ1_0-q2mc-swiglu-c1-r2k32w128-o16-sg": {
+      "ms": 8.257,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 8.184,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-add-c1-r4k32w128-sg": {
+      "ms": 6.271,
+      "n": 64
+     },
+     "delta-rec": {
+      "ms": 1.25,
+      "n": 24
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.725,
+      "n": 105
+     },
+     "ggml-F32-store-c1-x16-sg": {
+      "ms": 0.492,
+      "n": 48
+     },
+     "cast-f16-norm": {
+      "ms": 0.438,
+      "n": 65
+     },
+     "a256-decode-u4": {
+      "ms": 0.366,
+      "n": 8
+     },
+     "delta-prep": {
+      "ms": 0.306,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.185,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.119,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.052,
+      "n": 8
+     },
+     "a256-merge": {
+      "ms": 0.032,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.023,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "verify": {
+     "ggml-PTQ1_0-q2mc-store-c2-r4k32w128-sg": {
+      "ms": 8.622,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c2-r4k32w128-o16-sg": {
+      "ms": 8.115,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c2-r4k32w128-sg": {
+      "ms": 6.343,
+      "n": 64
+     },
+     "delta-rec-split": {
+      "ms": 1.92,
+      "n": 24
+     },
+     "a256-decode-u4": {
+      "ms": 0.869,
+      "n": 16
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.741,
+      "n": 105
+     },
+     "ggml-F32-store-c2-x16-sg": {
+      "ms": 0.497,
+      "n": 48
+     },
+     "cast-f16-norm": {
+      "ms": 0.443,
+      "n": 65
+     },
+     "delta-prep": {
+      "ms": 0.312,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.191,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.14,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.06,
+      "n": 8
+     },
+     "a256-merge": {
+      "ms": 0.059,
+      "n": 16
+     },
+     "argmax-partial": {
+      "ms": 0.041,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "chain": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 0.777,
+      "n": 1
+     },
+     "ggml-Q4_0-swiglu-c1-x16-o16-sg": {
+      "ms": 0.508,
+      "n": 1
+     },
+     "ggml-Q4_0-q4mc-store-c2": {
+      "ms": 0.478,
+      "n": 4
+     },
+     "ggml-Q4_0-add-c1-x16-sg": {
+      "ms": 0.398,
+      "n": 2
+     },
+     "a256-decode-u4": {
+      "ms": 0.065,
+      "n": 1
+     },
+     "cast-f16-norm": {
+      "ms": 0.021,
+      "n": 3
+     },
+     "mtp-fuse": {
+      "ms": 0.012,
+      "n": 1
+     },
+     "argmax-partial": {
+      "ms": 0.011,
+      "n": 1
+     },
+     "a256-prologue": {
+      "ms": 0.008,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.006,
+      "n": 1
+     },
+     "a256-merge": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "mtp-pickcol-h2560-q4096": {
+      "ms": 0.004,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     },
+     "mtp-map": {
+      "ms": 0.003,
+      "n": 1
+     },
+     "mtp-pos-k1-p1": {
+      "ms": 0.003,
+      "n": 1
+     },
+     "eagle-feat": {
+      "ms": 0.003,
+      "n": 1
+     }
+    }
+   }
+  },
+  "3": {
+   "K": 2,
+   "passMs": {
+    "step": 25.749,
+    "verify": 34.939,
+    "sync": 2.278,
+    "chain": 4.578,
+    "tail": 2.226
+   },
+   "raw": {
+    "step": [
+     25.665899,
+     25.868146,
+     25.284948,
+     25.748565,
+     25.813315
+    ],
+    "verify": [
+     34.938884,
+     35.403543,
+     34.912968,
+     34.810928,
+     35.389627
+    ],
+    "sync": [
+     2.231008,
+     2.330589,
+     2.271299,
+     2.277924,
+     2.397047
+    ],
+    "chain": [
+     4.578055,
+     5.038173,
+     4.466432,
+     4.473557,
+     4.785427
+    ],
+    "tail": [
+     2.219466,
+     2.423046,
+     2.317381,
+     2.225507,
+     2.1808
+    ]
+   },
+   "dispatches": {
+    "step": 511,
+    "verify": 543,
+    "sync": 24,
+    "chain": 46,
+    "tail": 74
+   },
+   "byKernel": {
+    "step": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 8.514,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c1-r2k32w128-o16-sg": {
+      "ms": 8.391,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c1-r4k32w128-sg": {
+      "ms": 6.457,
+      "n": 64
+     },
+     "delta-rec": {
+      "ms": 1.275,
+      "n": 24
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.716,
+      "n": 105
+     },
+     "ggml-F32-store-c1-x16-sg": {
+      "ms": 0.501,
+      "n": 48
+     },
+     "cast-f16-norm": {
+      "ms": 0.432,
+      "n": 65
+     },
+     "a256-decode-u4": {
+      "ms": 0.37,
+      "n": 8
+     },
+     "delta-prep": {
+      "ms": 0.308,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.182,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.117,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.051,
+      "n": 8
+     },
+     "a256-merge": {
+      "ms": 0.031,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.024,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "verify": {
+     "ggml-PTQ1_0-q2mc-store-c3-r4k32w128-sg": {
+      "ms": 11.054,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c3-r4k32w128-o16-sg": {
+      "ms": 10.994,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c3-r4k32w128-sg": {
+      "ms": 7.844,
+      "n": 64
+     },
+     "delta-rec-split": {
+      "ms": 2.197,
+      "n": 24
+     },
+     "a256-decode-u4": {
+      "ms": 1.242,
+      "n": 24
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.745,
+      "n": 105
+     },
+     "ggml-F32-store-c3-x16-sg": {
+      "ms": 0.556,
+      "n": 48
+     },
+     "delta-prep": {
+      "ms": 0.437,
+      "n": 24
+     },
+     "cast-f16-norm": {
+      "ms": 0.431,
+      "n": 65
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.194,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.161,
+      "n": 24
+     },
+     "a256-merge": {
+      "ms": 0.092,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.069,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.069,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "chain": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 1.626,
+      "n": 2
+     },
+     "ggml-Q4_0-swiglu-c1-x16-o16-sg": {
+      "ms": 1.03,
+      "n": 2
+     },
+     "ggml-Q4_0-add-c1-x16-sg": {
+      "ms": 0.778,
+      "n": 4
+     },
+     "ggml-Q4_0-q4mc-store-c3": {
+      "ms": 0.52,
+      "n": 4
+     },
+     "ggml-Q4_0-store-c1-x16-sg": {
+      "ms": 0.472,
+      "n": 4
+     },
+     "a256-decode-u4": {
+      "ms": 0.131,
+      "n": 2
+     },
+     "cast-f16-norm": {
+      "ms": 0.041,
+      "n": 6
+     },
+     "mtp-fuse": {
+      "ms": 0.023,
+      "n": 2
+     },
+     "argmax-partial": {
+      "ms": 0.022,
+      "n": 2
+     },
+     "a256-prologue": {
+      "ms": 0.015,
+      "n": 2
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.014,
+      "n": 2
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.014,
+      "n": 2
+     },
+     "argmax-final": {
+      "ms": 0.011,
+      "n": 2
+     },
+     "a256-merge": {
+      "ms": 0.009,
+      "n": 2
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.007,
+      "n": 2
+     },
+     "mtp-map": {
+      "ms": 0.006,
+      "n": 2
+     },
+     "eagle-feat": {
+      "ms": 0.005,
+      "n": 2
+     },
+     "mtp-pickcol-h2560-q4096": {
+      "ms": 0.004,
+      "n": 1
+     },
+     "mtp-pos-k2-p1": {
+      "ms": 0.003,
+      "n": 1
+     }
+    }
+   }
+  },
+  "4": {
+   "K": 3,
+   "passMs": {
+    "step": 28.42,
+    "verify": 42.63,
+    "sync": 2.549,
+    "chain": 7.497,
+    "tail": 2.303
+   },
+   "raw": {
+    "step": [
+     29.935918,
+     27.609829,
+     28.29161,
+     28.419941,
+     28.572647
+    ],
+    "verify": [
+     43.103967,
+     42.630057,
+     42.482561,
+     42.386436,
+     43.533044
+    ],
+    "sync": [
+     2.566336,
+     3.092786,
+     2.526504,
+     2.502378,
+     2.549044
+    ],
+    "chain": [
+     8.004753,
+     8.553829,
+     7.496885,
+     7.091809,
+     7.45922
+    ],
+    "tail": [
+     2.716042,
+     2.248591,
+     2.416839,
+     2.251341,
+     2.303048
+    ]
+   },
+   "dispatches": {
+    "step": 511,
+    "verify": 559,
+    "sync": 24,
+    "chain": 68,
+    "tail": 74
+   },
+   "byKernel": {
+    "step": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 9.377,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c1-r2k32w128-o16-sg": {
+      "ms": 9.017,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c1-r4k32w128-sg": {
+      "ms": 7.037,
+      "n": 64
+     },
+     "delta-rec": {
+      "ms": 1.376,
+      "n": 24
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.721,
+      "n": 105
+     },
+     "ggml-F32-store-c1-x16-sg": {
+      "ms": 0.528,
+      "n": 48
+     },
+     "cast-f16-norm": {
+      "ms": 0.436,
+      "n": 65
+     },
+     "a256-decode-u4": {
+      "ms": 0.371,
+      "n": 8
+     },
+     "delta-prep": {
+      "ms": 0.322,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.183,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.121,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.051,
+      "n": 8
+     },
+     "a256-merge": {
+      "ms": 0.031,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.027,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "verify": {
+     "ggml-PTQ1_0-q2mc-store-c4-r8k32w128-sg": {
+      "ms": 13.962,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c4-r4k32w128-o16-sg": {
+      "ms": 12.776,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c4-r8k32w128-sg": {
+      "ms": 9.987,
+      "n": 64
+     },
+     "delta-rec-split": {
+      "ms": 2.577,
+      "n": 24
+     },
+     "a256-decode-u4": {
+      "ms": 1.612,
+      "n": 32
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.789,
+      "n": 105
+     },
+     "ggml-F32-store-c4-x16-sg": {
+      "ms": 0.745,
+      "n": 48
+     },
+     "delta-prep": {
+      "ms": 0.502,
+      "n": 24
+     },
+     "cast-f16-norm": {
+      "ms": 0.44,
+      "n": 65
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.2,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.198,
+      "n": 24
+     },
+     "a256-merge": {
+      "ms": 0.127,
+      "n": 32
+     },
+     "argmax-partial": {
+      "ms": 0.095,
+      "n": 1
+     },
+     "a256-prologue": {
+      "ms": 0.089,
+      "n": 8
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "chain": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 2.729,
+      "n": 3
+     },
+     "ggml-Q4_0-swiglu-c1-x16-o16-sg": {
+      "ms": 1.75,
+      "n": 3
+     },
+     "ggml-Q4_0-add-c1-x16-sg": {
+      "ms": 1.346,
+      "n": 6
+     },
+     "ggml-Q4_0-store-c1-x16-sg": {
+      "ms": 1.013,
+      "n": 8
+     },
+     "ggml-Q4_0-q4mc-store-c4": {
+      "ms": 0.613,
+      "n": 4
+     },
+     "a256-decode-u4": {
+      "ms": 0.199,
+      "n": 3
+     },
+     "cast-f16-norm": {
+      "ms": 0.063,
+      "n": 9
+     },
+     "mtp-fuse": {
+      "ms": 0.035,
+      "n": 3
+     },
+     "argmax-partial": {
+      "ms": 0.035,
+      "n": 3
+     },
+     "a256-prologue": {
+      "ms": 0.024,
+      "n": 3
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.021,
+      "n": 3
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.02,
+      "n": 3
+     },
+     "argmax-final": {
+      "ms": 0.016,
+      "n": 3
+     },
+     "a256-merge": {
+      "ms": 0.014,
+      "n": 3
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.011,
+      "n": 3
+     },
+     "mtp-map": {
+      "ms": 0.008,
+      "n": 3
+     },
+     "eagle-feat": {
+      "ms": 0.008,
+      "n": 3
+     },
+     "mtp-pickcol-h2560-q4096": {
+      "ms": 0.004,
+      "n": 1
+     },
+     "mtp-pos-k3-p1": {
+      "ms": 0.003,
+      "n": 1
+     }
+    }
+   }
+  },
+  "5": {
+   "K": 4,
+   "passMs": {
+    "step": 27.586,
+    "verify": 51.737,
+    "sync": 2.644,
+    "chain": 10.439,
+    "tail": 2.304
+   },
+   "raw": {
+    "step": [
+     26.911672,
+     29.229638,
+     27.586038,
+     27.16371,
+     28.907976
+    ],
+    "verify": [
+     52.922609,
+     51.736628,
+     50.992556,
+     51.71617,
+     52.111412
+    ],
+    "sync": [
+     2.643918,
+     2.708542,
+     3.000204,
+     2.613419,
+     2.585878
+    ],
+    "chain": [
+     10.438675,
+     10.489548,
+     9.786767,
+     10.117263,
+     10.565506
+    ],
+    "tail": [
+     2.19655,
+     2.371964,
+     2.239633,
+     2.343297,
+     2.304007
+    ]
+   },
+   "dispatches": {
+    "step": 511,
+    "verify": 575,
+    "sync": 24,
+    "chain": 90,
+    "tail": 74
+   },
+   "byKernel": {
+    "step": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 9.602,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c1-r2k32w128-o16-sg": {
+      "ms": 9.423,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c1-r4k32w128-sg": {
+      "ms": 7.299,
+      "n": 64
+     },
+     "delta-rec": {
+      "ms": 1.415,
+      "n": 24
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.724,
+      "n": 105
+     },
+     "ggml-F32-store-c1-x16-sg": {
+      "ms": 0.539,
+      "n": 48
+     },
+     "cast-f16-norm": {
+      "ms": 0.439,
+      "n": 65
+     },
+     "a256-decode-u4": {
+      "ms": 0.374,
+      "n": 8
+     },
+     "delta-prep": {
+      "ms": 0.326,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.184,
+      "n": 24
+     },
+     "delta-gnorm": {
+      "ms": 0.12,
+      "n": 24
+     },
+     "a256-prologue": {
+      "ms": 0.052,
+      "n": 8
+     },
+     "a256-merge": {
+      "ms": 0.031,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.024,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "verify": {
+     "ggml-PTQ1_0-q2mc-store-c5-r6k32w128-sg": {
+      "ms": 16.712,
+      "n": 73
+     },
+     "ggml-PTQ1_0-q2mc-swiglu-c5-r3k32w128-o16-sg": {
+      "ms": 15.836,
+      "n": 32
+     },
+     "ggml-PTQ1_0-q2mc-add-c5-r6k32w128-sg": {
+      "ms": 11.669,
+      "n": 64
+     },
+     "delta-rec-split": {
+      "ms": 2.624,
+      "n": 24
+     },
+     "a256-decode-u4": {
+      "ms": 1.974,
+      "n": 40
+     },
+     "ggml-F32-store-c5-x16-sg": {
+      "ms": 0.868,
+      "n": 48
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.822,
+      "n": 105
+     },
+     "delta-prep": {
+      "ms": 0.575,
+      "n": 24
+     },
+     "cast-f16-norm": {
+      "ms": 0.44,
+      "n": 65
+     },
+     "delta-gnorm": {
+      "ms": 0.225,
+      "n": 24
+     },
+     "wht512-fwd-perm-i16-o16": {
+      "ms": 0.204,
+      "n": 24
+     },
+     "a256-merge": {
+      "ms": 0.152,
+      "n": 40
+     },
+     "a256-prologue": {
+      "ms": 0.103,
+      "n": 8
+     },
+     "argmax-partial": {
+      "ms": 0.103,
+      "n": 1
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.007,
+      "n": 1
+     },
+     "argmax-final": {
+      "ms": 0.005,
+      "n": 1
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.004,
+      "n": 1
+     }
+    },
+    "chain": {
+     "ggml-PTQ1_0-q2mc-store-c1-r4k32w128-sg": {
+      "ms": 3.549,
+      "n": 4
+     },
+     "ggml-Q4_0-swiglu-c1-x16-o16-sg": {
+      "ms": 2.302,
+      "n": 4
+     },
+     "ggml-Q4_0-add-c1-x16-sg": {
+      "ms": 1.713,
+      "n": 8
+     },
+     "ggml-Q4_0-store-c1-x16-sg": {
+      "ms": 1.515,
+      "n": 12
+     },
+     "ggml-Q4_0-q4mc-store-c5": {
+      "ms": 0.638,
+      "n": 4
+     },
+     "a256-decode-u4": {
+      "ms": 0.264,
+      "n": 4
+     },
+     "cast-f16-norm": {
+      "ms": 0.084,
+      "n": 12
+     },
+     "mtp-fuse": {
+      "ms": 0.047,
+      "n": 4
+     },
+     "argmax-partial": {
+      "ms": 0.046,
+      "n": 4
+     },
+     "a256-prologue": {
+      "ms": 0.032,
+      "n": 4
+     },
+     "wht512-inv-i32-o32": {
+      "ms": 0.028,
+      "n": 4
+     },
+     "wht512-fwd-i16-o16": {
+      "ms": 0.027,
+      "n": 4
+     },
+     "argmax-final": {
+      "ms": 0.021,
+      "n": 4
+     },
+     "a256-merge": {
+      "ms": 0.018,
+      "n": 4
+     },
+     "ggml-embed-PTQ1_0": {
+      "ms": 0.015,
+      "n": 4
+     },
+     "mtp-map": {
+      "ms": 0.011,
+      "n": 4
+     },
+     "eagle-feat": {
+      "ms": 0.011,
+      "n": 4
+     },
+     "mtp-pickcol-h2560-q4096": {
+      "ms": 0.004,
+      "n": 1
+     },
+     "mtp-pos-k4-p1": {
+      "ms": 0.003,
+      "n": 1
+     }
+    }
+   }
+  }
+ },
+ "deviceErrors": {
+  "lostReason": null,
+  "errors": []
+ },
+ "vram": {
+  "weightBytes": 1276811264,
+  "kvBytes": 130547712,
+  "activationBytes": 152709072,
+  "prefixCacheBytes": 0,
+  "totalLiveBytes": 1560068048,
+  "peakLiveBytes": 1560068048
+ },
+ "errors": []
+}

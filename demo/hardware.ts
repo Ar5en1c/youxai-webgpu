@@ -34,13 +34,16 @@ export function agent(): { browser: string; os: string; phone: boolean } {
 const NO_WEBGPU_HINT = 'Try desktop Chrome or Edge on Apple Silicon or an NVIDIA GPU. The recorded race and receipts on this page still work.';
 const stripCtrl = (s: string) => s.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim();
 
-/** Name an adapter from its info. Chrome often reports only "nvidia" and "blackwell"; that prints as "NVIDIA (Blackwell)". */
+/** Name an adapter from its info. Chrome often reports only "nvidia" and "blackwell"; Safari reports "apple" / "apple". */
 export function adapterName(info: GPUAdapterInfo | undefined): string {
   const vendorRaw = info?.vendor ? stripCtrl(info.vendor) : '';
   const archRaw = info?.architecture ? stripCtrl(info.architecture) : '';
   const v = vendorRaw ? (VENDOR[vendorRaw.toLowerCase()] ?? cap(vendorRaw)) : '';
   const d = stripCtrl(info?.description || info?.device || '');
-  if (d) return v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d;
+  if (d) {
+    if (v === 'Apple' && d.toLowerCase() === 'apple') return 'Apple GPU';
+    return v && !d.toLowerCase().includes(v.toLowerCase()) ? `${v} ${d}` : d;
+  }
   if (v && archRaw) {
     // Apple reports the family as the architecture ("metal-3"); the chip name isn't exposed.
     return v === 'Apple' ? 'Apple GPU' : `${v} (${cap(archRaw)})`;
@@ -69,10 +72,10 @@ export async function detect(): Promise<HW> {
       sgText: sgKnown ? (sgMin === sgMax ? `sg${sgMin}` : `sg${sgMin}-${sgMax}`) : subgroups ? 'sg' : '',
       maxBufferMiB: Math.floor(Math.min(adapter.limits.maxBufferSize, adapter.limits.maxStorageBufferBindingSize) / 2 ** 20),
     };
-    // Safari and every iOS browser (all WebKit) aren't verified with the hybrid kernels yet.
-    const ua = navigator.userAgent;
-    if (a.os === 'iOS' || (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|Firefox\//.test(ua))) {
-      return { ...out, why: 'Safari and iOS aren\'t supported for Qwen3.5 yet.', hint: SUBGROUP_HINT };
+    // iOS Safari (WebKit mobile) is not verified with the hybrid kernels yet.
+    // Desktop macOS Safari 26+ with WebGPU runs cleanly on the portable-wg-f16 / portable-wg-f32 tiers.
+    if (a.os === 'iOS') {
+      return { ...out, why: 'iOS browsers are not verified for Qwen3.5 yet.', hint: SUBGROUP_HINT };
     }
     if (!out.f16) {
       return { ...out, ok: true, tier: 'portable-wg-f32', why: 'WebGPU is ready (portable f32 kernel tier; no shader-f16).' };

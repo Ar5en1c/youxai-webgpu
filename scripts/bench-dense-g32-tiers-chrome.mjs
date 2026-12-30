@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { build } from 'esbuild';
-import { chromium } from '/Users/kuldeepsingh/MyProjects/localqa/node_modules/playwright/index.mjs';
+import { chromium } from '/Users/you/MyProjects/localqa/node_modules/playwright/index.mjs';
 
 const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

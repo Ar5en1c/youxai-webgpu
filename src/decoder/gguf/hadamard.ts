@@ -150,10 +150,12 @@ export interface HadamardKernelOpts {
   outF32?: boolean;
   /** A block over HADAMARD_STAGE_BLOCK runs as two dispatches (see HADAMARD_STAGE_BLOCK): 'a' then 'b', through an f32 scratch of K floats a row. */
   stage?: 'a' | 'b';
+  /** Subgroup-32 1-barrier fast path for block = 512 (fast-sg32-f16 only; stages h = 1..16 via subgroupShuffleXor, h = 32..256 in registers around 1 barrier). */
+  sg?: boolean;
 }
 
 export function hadamardName(o: HadamardKernelOpts): string {
-  return `wht${o.block}${o.stage ? '-s' + o.stage : ''}-${o.inverse ? 'inv' : 'fwd'}${o.perm ? '-perm' : ''}${o.xf16 && !o.inF32 && o.stage !== 'b' ? '-i16' : '-i32'}${o.xf16 && !o.outF32 && o.stage !== 'a' ? '-o16' : '-o32'}`;
+  return `wht${o.block}${o.stage ? '-s' + o.stage : ''}-${o.inverse ? 'inv' : 'fwd'}${o.perm ? '-perm' : ''}${o.xf16 && !o.inF32 && o.stage !== 'b' ? '-i16' : '-i32'}${o.xf16 && !o.outF32 && o.stage !== 'a' ? '-o16' : '-o32'}${o.sg && o.block === HADAMARD_STAGE_BLOCK && !o.stage ? '-sg' : ''}`;
 }
 
 /**
@@ -166,6 +168,7 @@ export function hadamardWgsl(o: HadamardKernelOpts): string {
   if (!Number.isInteger(o.block) || o.block < 2 || o.block > HADAMARD_MAX_BLOCK || (o.block & (o.block - 1)) !== 0) throw Error(`hadamard: block must be a power of two in [2, ${HADAMARD_MAX_BLOCK}]`);
   if ((hadamardStages(o.block) === 2) !== (o.stage !== undefined)) throw Error(`hadamard: a block of ${o.block} runs ${hadamardStages(o.block) === 2 ? "as stage 'a' then stage 'b'" : 'in one dispatch (no stage)'}`);
   if (o.stage === 'b') return hadamardStageBWgsl(o);
+  if (o.sg && o.block === HADAMARD_STAGE_BLOCK && !o.stage) return hadamard512SgWgsl(o);
   const stageA = o.stage === 'a';
   const N = stageA ? HADAMARD_STAGE_BLOCK : o.block;
   const W = Math.min(256, N / 2);
@@ -220,6 +223,63 @@ export function hadamardWgsl(o: HadamardKernelOpts): string {
   if (o.inverse) L.push('    if (hasSign) { v = v * sg[params.signOff + i]; }');
   L.push(`    dst[row * params.dstStride + i] = ${outT === 'f16' ? 'f16(v)' : 'v'};`);
   L.push('  }');
+  L.push('}');
+  return L.join('\n');
+}
+
+/**
+ * Subgroup-32 1-barrier Walsh-Hadamard transform for block = 512 (workgroup_size 128, 4 warps of 32 lanes, 4 values per thread).
+ * Butterfly stages h = 1, 2, 4, 8, 16 run in-warp via subgroupShuffleXor (exact f32 addition order), h = 32 and 64 in registers,
+ * then one workgroupBarrier() transpose through 2 KiB of shared f32, then h = 128 and 256 in registers, scale, and store.
+ * Bit-for-bit identical to the 10-barrier hadamardWgsl on f32 and f16 inputs/outputs.
+ */
+function hadamard512SgWgsl(o: HadamardKernelOpts): string {
+  const inT = o.xf16 && !o.inF32 ? 'f16' : 'f32', outT = o.xf16 && !o.outF32 ? 'f16' : 'f32';
+  const L: string[] = [];
+  if (inT === 'f16' || outT === 'f16') L.push('enable f16;');
+  L.push('enable subgroups;');
+  L.push('struct P { K: u32, T: u32, xStride: u32, dstStride: u32, signOff: u32, hd: u32, nk: u32, rep: u32 }');
+  L.push(`@group(0) @binding(0) var<storage, read> x: array<${inT}>;`);
+  L.push('@group(0) @binding(1) var<storage, read> sg: array<f32>;');
+  L.push(`@group(0) @binding(2) var<storage, read_write> dst: array<${outT}>;`);
+  L.push('@group(0) @binding(3) var<uniform> params: P;');
+  L.push('var<workgroup> sh: array<f32, 512>;');
+  L.push('@compute @workgroup_size(128)');
+  L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) t: u32) {');
+  L.push('  let blk = wid.x; let row = wid.y; let base = blk * 512u;');
+  L.push('  let hasSign = params.signOff != 0xffffffffu;');
+  L.push('  let w = t >> 5u; let l = t & 31u; let wBase = w * 128u + l;');
+  for (let k = 0; k < 4; k++) {
+    const off = k * 32;
+    if (o.inverse) {
+      L.push(`  var v${k} = f32(x[row * params.xStride + base + wBase + ${off}u]);`);
+    } else if (o.perm) {
+      L.push(`  var v${k}: f32; { let i = base + wBase + ${off}u; var si = i; if (params.hd != 0u) { let h = i % params.hd; let rest = i / params.hd; let r = rest % params.rep; let kk = rest / params.rep; si = h + params.hd * (kk + params.nk * r); } v${k} = f32(x[row * params.xStride + si]); if (hasSign) { v${k} = v${k} * sg[params.signOff + i]; } }`);
+    } else {
+      L.push(`  var v${k} = f32(x[row * params.xStride + base + wBase + ${off}u]); if (hasSign) { v${k} = v${k} * sg[params.signOff + base + wBase + ${off}u]; }`);
+    }
+  }
+  for (const h of [1, 2, 4, 8, 16]) {
+    L.push(`  { let hi = (l & ${h}u) != 0u;`);
+    for (let k = 0; k < 4; k++) L.push(`    { let p = subgroupShuffleXor(v${k}, ${h}u); v${k} = select(v${k} + p, p - v${k}, hi); }`);
+    L.push('  }');
+  }
+  L.push('  { let a0 = v0; let b0 = v1; v0 = a0 + b0; v1 = a0 - b0; let a1 = v2; let b1 = v3; v2 = a1 + b1; v3 = a1 - b1; }');
+  L.push('  { let a0 = v0; let b0 = v2; v0 = a0 + b0; v2 = a0 - b0; let a1 = v1; let b1 = v3; v1 = a1 + b1; v3 = a1 - b1; }');
+  L.push('  sh[wBase] = v0; sh[wBase + 32u] = v1; sh[wBase + 64u] = v2; sh[wBase + 96u] = v3;');
+  L.push('  workgroupBarrier();');
+  L.push('  var u0 = sh[t]; var u1 = sh[t + 128u]; var u2 = sh[t + 256u]; var u3 = sh[t + 384u];');
+  L.push('  { let a0 = u0; let b0 = u1; u0 = a0 + b0; u1 = a0 - b0; let a1 = u2; let b1 = u3; u2 = a1 + b1; u3 = a1 - b1; }');
+  L.push('  { let a0 = u0; let b0 = u2; u0 = a0 + b0; u2 = a0 - b0; let a1 = u1; let b1 = u3; u1 = a1 + b1; u3 = a1 - b1; }');
+  L.push(`  let scale = ${(Math.fround(1 / Math.sqrt(512))).toPrecision(9)};`);
+  for (let k = 0; k < 4; k++) {
+    const off = k * 128;
+    if (o.inverse) {
+      L.push(`  { let i = base + t + ${off}u; var vv = u${k} * scale; if (hasSign) { vv = vv * sg[params.signOff + i]; } dst[row * params.dstStride + i] = ${outT === 'f16' ? 'f16(vv)' : 'vv'}; }`);
+    } else {
+      L.push(`  dst[row * params.dstStride + base + t + ${off}u] = ${outT === 'f16' ? `f16(u${k} * scale)` : `u${k} * scale`};`);
+    }
+  }
   L.push('}');
   return L.join('\n');
 }

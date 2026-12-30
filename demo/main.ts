@@ -58,7 +58,7 @@ function chrome(): void {
 function sourceHref(src: string): string {
   if (src.startsWith('receipts/')) return `./${src}`;
   if (src === 'scoreboard.json' || src.endsWith('.ts')) return `${REPO_URL}/blob/main/demo/${src}`;
-  if (src === 'README.md' || src === 'package.json') return `${REPO_URL}/blob/main/${src}`;
+  if (src === 'docs/DETAILS.md' || src === 'README.md' || src === 'package.json') return `${REPO_URL}/blob/main/${src}`;
   return `${REPO_URL}/blob/main/${src}`;
 }
 function receipts(): void {

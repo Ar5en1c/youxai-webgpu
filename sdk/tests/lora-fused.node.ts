@@ -92,7 +92,7 @@ export async function main(): Promise<number> {
     const up = strip(loraUpWgsl({ f16: true, tm: 1, nd: 1 }));
     assert(/a0 = a0 \+ b \* h\[hb0 \+ j\];/.test(up) && /let d = m\.scale \* a0; y\[at\] = y\[at\] \+ d;/.test(up), 'today\'s B pass order changed: update this test and the epilogue together');
     for (const t of TIERS) for (const type of [GGML.Q2_0, GGML.Q1_0, GGML.Q4_K]) for (const mode of MODES) {
-      const w = strip(ggmlGemvWgsl({ type, C: 1, mode, xf16: t.xf16, out16: t.xf16 && mode === 'swiglu', reduce: t.reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } }));
+      const w = strip(ggmlGemvWgsl({ type, C: 1, mode, xf16: t.xf16, out16: t.xf16 && mode === 'swiglu', reduce: t.reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } })).replace(/\(params\.col0 \+ 0u\)|params\.col0 \+ 0u/g, '0u'); // the word-fold kernel's column 0 (its dispatch may start at a later column)
       assert(/a = a \+ lbw\(m\.bOff \+ j \* m\.rows \+ o\) \* lH\[hb \+ j\];/.test(w) && /y = y \+ m\.scale \* a;/.test(w), `${t.name} ${type} ${mode}: dot order`);
       // the unrolled trip loads b0..b7 / h0..h7 for j .. j + 7, then adds them to a in ascending j, then the tail loop runs the rest of j in order
       const trip = /for \(; j \+ 8u <= m\.r; j = j \+ 8u\) \{([^}]*)\}/.exec(w);
@@ -100,8 +100,8 @@ export async function main(): Promise<number> {
       for (let i = 0; i < 8; i++) assert(trip![1].includes(`let b${i} = lbw(m.bOff + (j + ${i}u) * m.rows + o); let h${i} = lH[hb + j + ${i}u];`), `trip load ${i}`);
       assert(trip![1].includes(Array.from({ length: 8 }, (_, i) => `a = a + b${i} * h${i};`).join(' ')), 'trip adds in ascending j');
       assert(/var j = 0u;\s*for \(; j \+ 8u/.test(w) && /for \(; j < m\.r; j = j \+ 1u\) \{ a = a \+ lbw/.test(w), 'j runs 0 .. r in order');
-      if (mode === 'store') assert(/dst\[s\] = loraDelta\(tA, s, 0u, 0u\);|= loraDelta\(t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(t_a0_0, s, 0u, 0u\);/.test(w), `${type} store`);
-      if (mode === 'add') assert(/dst\[s\] = loraDelta\(dst\[s\] \+ tA, s, 0u, 0u\);|= loraDelta\(dst\[0u \* params\.dstStride \+ params\.dstOff \+ row\] \+ t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(dst\[0u \* params\.dstStride \+ s\] \+ t_a0_0, s, 0u, 0u\);/.test(w), `${type} add: (y + base) then + delta`);
+      if (mode === 'store') assert(/dst\[s\] = loraDelta\((tA|t_a0), s, 0u, 0u\);|= loraDelta\(t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(t_a0_0, s, 0u, 0u\);/.test(w), `${type} store`);
+      if (mode === 'add') assert(/dst\[s\] = loraDelta\(dst\[s\] \+ (tA|t_a0), s, 0u, 0u\);|= loraDelta\(dst\[0u \* params\.dstStride \+ params\.dstOff \+ row\] \+ t_a0, params\.dstOff \+ row, 0u, 0u\);|dst\[0u \* params\.dstStride \+ s\] = loraDelta\(dst\[0u \* params\.dstStride \+ s\] \+ t_a0_0, s, 0u, 0u\);/.test(w), `${type} add: (y + base) then + delta`);
       if (mode === 'swiglu') {
         assert(/let g = loraDelta\((tA|t_a0|t_a0_0), [^;]+, 0u, 0u\); let v = loraDelta\((tU|t_u0|t_u0_0), [^;]+, 1u, 0u\);/.test(w), `${type} swiglu: gate (sel 0) and up (sel 1) deltas first`);
         assert(/g \/ \(1\.0 \+ exp\(-g\)\) \* v/.test(w), `${type} swiglu: silu(g) * u of the corrected values`);

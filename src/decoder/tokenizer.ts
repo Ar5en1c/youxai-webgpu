@@ -22,7 +22,7 @@ interface TokenizerJson {
   added_tokens: { id: number; content: string; special: boolean }[];
   normalizer: { type: string } | null;
   pre_tokenizer: { type: string; pretokenizers?: any[]; pattern?: any };
-  model: { type: string; vocab: Record<string, number>; merges: (string | [string, string])[] };
+  model: { type: string; vocab?: Record<string, number>; tokens?: string[]; merges: (string | [string, string])[] };
 }
 
 function bytesToUnicode(): string[] {
@@ -107,13 +107,25 @@ export class BpeTokenizer {
 
   constructor(json: TokenizerJson, eosIds: number[]) {
     if (json.model.type !== 'BPE') throw Error('tokenizer: only BPE is supported');
-    this.vocab = new Map(Object.entries(json.model.vocab));
-    this.idToToken = [];
-    for (const [t, id] of this.vocab) this.idToToken[id] = t;
-    json.model.merges.forEach((m, i) => {
-      const [a, b] = typeof m === 'string' ? m.split(' ') : m;
-      this.ranks.set(a + ' ' + b, i);
-    });
+    if (json.model.tokens) {
+      const toks = json.model.tokens;
+      this.vocab = new Map();
+      this.idToToken = toks.slice();
+      for (let i = 0; i < toks.length; i++) {
+        const t = toks[i];
+        if (!this.vocab.has(t)) this.vocab.set(t, i);
+      }
+    } else {
+      const entries = Object.entries(json.model.vocab ?? {});
+      this.vocab = new Map(entries);
+      this.idToToken = [];
+      for (const [t, id] of this.vocab) this.idToToken[id] = t;
+    }
+    const merges = json.model.merges;
+    for (let i = 0; i < merges.length; i++) {
+      const m = merges[i];
+      this.ranks.set(typeof m === 'string' ? m : m[0] + ' ' + m[1], i);
+    }
     this.added = [...json.added_tokens].sort((a, b) => b.content.length - a.content.length);
     for (const t of json.added_tokens) { this.addedById.set(t.id, t.content); this.idToToken[t.id] = t.content; }
     this.byteEnc.forEach((c, b) => this.byteDec.set(c, b));

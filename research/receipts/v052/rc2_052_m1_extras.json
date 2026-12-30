@@ -1,0 +1,101 @@
+{
+  "entry": "dist/pkg/decoder/index.js",
+  "results": {
+    "earlyStopRestart": {
+      "smollm2-dense": {
+        "depth2": {
+          "allMatch": true,
+          "info": {
+            "fastNormSg": "verified",
+            "fastLoadProbeMs": "5.9"
+          }
+        },
+        "depth3": {
+          "allMatch": true,
+          "info": {
+            "fastNormSg": "verified",
+            "fastLoadProbeMs": "3.9"
+          }
+        }
+      },
+      "qwen35-08b-hybrid": {
+        "depth2": {
+          "allMatch": true,
+          "info": {
+            "fastNormSg": "verified",
+            "fastLoadProbeMs": "32.0"
+          }
+        },
+        "depth3": {
+          "allMatch": true,
+          "info": {
+            "fastNormSg": "verified",
+            "fastLoadProbeMs": "12.8"
+          }
+        }
+      },
+      "pageErrors": []
+    },
+    "lfm3": {
+      "loadMs": 1563.1,
+      "tier": "fast-sg32-f16",
+      "tokens": 24,
+      "text": "2",
+      "gpuErrors": 0,
+      "fileBytes": 1099630080,
+      "requestedBytes": 1103963648,
+      "byteRatio": 1.0039,
+      "httpRequests": 36,
+      "backwardJumps": 1,
+      "pageErrors": []
+    },
+    "g32": {
+      "embedBits8Error": "weights: embed_bits 8 is not supported, g32 embeddings are 4 bit",
+      "loadMs": 1637.9,
+      "info": {
+        "tier": "fast-sg32-f16",
+        "fastNormSg": "verified",
+        "fastLoadProbeMs": "5.2"
+      },
+      "plainVsDraftedExact": true,
+      "plainToks": [
+        4895,
+        49891,
+        67550,
+        1598,
+        4937,
+        1576,
+        807,
+        525,
+        15695,
+        304,
+        264,
+        3175,
+        11,
+        42690,
+        4938,
+        3550,
+        11,
+        10693,
+        369,
+        11050,
+        821,
+        2615,
+        323,
+        15279,
+        8692,
+        13,
+        4710,
+        14190,
+        11,
+        714,
+        358,
+        1744
+      ],
+      "text": " WebGPU shaders run fast because they are executed in a single, unified memory space, allowing for efficient data access",
+      "exactVs051": true,
+      "pageErrors": []
+    }
+  },
+  "buildNote": "Recorded against 0.5.2-rc.2 dist/pkg/decoder/index.js (sha256 1d8278d5ce0e8f67f04b0d87c025089def6ae265a2d9e7a14d94e0328ff469a0) and 0.5.1 baseline (sha256 ed5c0a03fda89a2159cacb772aa7a6b1f5d92f6376f4ce23a2e0ad1a1a76a7d7); script did not stamp entry hashes automatically and local entry path was normalized on commit."
+}

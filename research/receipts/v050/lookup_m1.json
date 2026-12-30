@@ -1,0 +1,297 @@
+{
+ "script": "scripts/bench-fast-verify-chrome.mjs",
+ "chrome": "159.0.8154.113",
+ "files": {
+  "trunk": {
+   "name": "Ternary-Bonsai-2-4B-PTQ1_0.gguf",
+   "bytes": 949549920,
+   "sha256": "56711263ec9a9ffeaa74a3a0e58dece8127cf9268404746c721113ca76994d60"
+  },
+  "side": {
+   "name": "Ternary-Bonsai-2-4B-MTP-Q4_0.sideload.gguf",
+   "bytes": 67885248,
+   "sha256": "a05b9b9c28051d249d18ca7c7c166f3b25247b75b1a32d85edb8bb154f48cf74"
+  }
+ },
+ "rounds": 2,
+ "maxNewTokens": 128,
+ "arms": [
+  "old0",
+  "oldl",
+  "new0",
+  "newl"
+ ],
+ "oldRev": "e9d56d4c40cc56f7c55af7780e9e1e44c896081e",
+ "deviceLimits": "adapter",
+ "hostStart": {
+  "when": "2026-12-23T22:21:43.114Z",
+  "loadavg": [
+   1.46,
+   2.27,
+   3.78
+  ],
+  "llamaServer": ""
+ },
+ "hostEnd": {
+  "when": "2026-12-23T22:25:02.142Z",
+  "loadavg": [
+   2.89,
+   2.49,
+   3.55
+  ],
+  "llamaServer": ""
+ },
+ "load": {
+  "old": {
+   "ms": 6310.600000023842,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  },
+  "new": {
+   "ms": 5679.899999976158,
+   "tier": "fast-sg32-f16",
+   "vram": {
+    "weightBytes": 1276811264,
+    "kvBytes": 130547712,
+    "activationBytes": 63118160,
+    "prefixCacheBytes": 0,
+    "totalLiveBytes": 1470477136,
+    "peakLiveBytes": 1470477136
+   },
+   "limits": {
+    "wg": 32768,
+    "binding": 4294967292
+   }
+  }
+ },
+ "rows": [
+  {
+   "name": "json-resume",
+   "cat": "json",
+   "promptTokens": 275,
+   "arms": {
+    "old0": {
+     "tps": [
+      38.772706457029464,
+      38.89024987722709
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "oldl": {
+     "tps": [
+      38.5643143455479,
+      37.423385195399504
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      38.116390047993264,
+      38.578371810449575
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    },
+    "newl": {
+     "tps": [
+      39.73841484431535,
+      40.97038518519568
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "8af17a9d4b9fe8d7184a8eebe276cb3f40d5671a79c83f132a78e91002ef3213",
+     "n": 128,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "apply-form",
+   "cat": "apply",
+   "promptTokens": 283,
+   "arms": {
+    "old0": {
+     "tps": [
+      38.003965630073424,
+      37.72811154398195
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true
+    },
+    "oldl": {
+     "tps": [
+      40.00869754294412,
+      39.97219325645072
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      37.598594139889826,
+      37.99925653591096
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true
+    },
+    "newl": {
+     "tps": [
+      41.77071509648127,
+      41.339024938216134
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "045df3486620875824f346b807de11516d6bd9d9d057f580ee77b6fedf8b6d96",
+     "n": 93,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "rag-quote",
+   "cat": "rag",
+   "promptTokens": 245,
+   "arms": {
+    "old0": {
+     "tps": [
+      37.86014462643596,
+      27.170221437304715
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "oldl": {
+     "tps": [
+      54.33896647426565,
+      38.98179550041391
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      33.95124601100341,
+      34.32651379869669
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    },
+    "newl": {
+     "tps": [
+      42.756969384702316,
+      57.44485293881619
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "0bf1606dd0cfc00dedb6b3ecd3bd807b07648a061ee6c99a5a0d448acace3a03",
+     "n": 101,
+     "stable": true
+    }
+   }
+  },
+  {
+   "name": "prose-tech",
+   "cat": "prose",
+   "promptTokens": 29,
+   "arms": {
+    "old0": {
+     "tps": [
+      28.050181111257892,
+      27.44462452728255
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "oldl": {
+     "tps": [
+      26.639258296059726,
+      25.982528284256937
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "new0": {
+     "tps": [
+      31.842342794293245,
+      31.915160957383772
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    },
+    "newl": {
+     "tps": [
+      35.0045478347249,
+      28.529709086824667
+     ],
+     "tau": 1,
+     "acc": 0,
+     "sha": "f8cd29b8e318776f386eab396ed22357eeca22554d101f9a4d198a2d1e207f56",
+     "n": 128,
+     "stable": true
+    }
+   }
+  }
+ ],
+ "wasm": 0,
+ "deviceErrors": {
+  "old": {
+   "lostReason": null,
+   "errors": []
+  },
+  "new": {
+   "lostReason": null,
+   "errors": []
+  }
+ },
+ "consoleErrors": [],
+ "pageErrors": []
+}

@@ -1,0 +1,436 @@
+{
+  "baseRef": "v0.4.0",
+  "baseSha": "7804b31",
+  "headSha": "0d08462",
+  "worktreeClean": true,
+  "llamaServerStart": "",
+  "llamaServerEnd": "",
+  "rounds": 3,
+  "browsers": {
+    "chrome": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "ok": true,
+          "passed": 372,
+          "total": 372,
+          "ms": 2858.6,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 2283.7,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1988.9,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {
+        "smollm2": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "5953",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 137.05,
+          "v050MedianToks": 135.6,
+          "deltaPct": -1.06,
+          "v040MedianTtftMs": 40.9,
+          "v050MedianTtftMs": 41.9,
+          "v050WarmupMaxSubmitMs": 51.9,
+          "v050MaxSubmitMs": 51.9,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 137.05,
+              "v050Toks": 135.6,
+              "v040TtftMs": 49.3,
+              "v050TtftMs": 43.7
+            },
+            {
+              "round": 2,
+              "v040Toks": 136.33,
+              "v050Toks": 136.99,
+              "v040TtftMs": 40.9,
+              "v050TtftMs": 38.3
+            },
+            {
+              "round": 3,
+              "v040Toks": 137.19,
+              "v050Toks": 134.86,
+              "v040TtftMs": 38.8,
+              "v050TtftMs": 41.9
+            }
+          ]
+        },
+        "qwen3": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "3637",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 101.84,
+          "v050MedianToks": 102.61,
+          "deltaPct": 0.76,
+          "v040MedianTtftMs": 48,
+          "v050MedianTtftMs": 44.9,
+          "v050WarmupMaxSubmitMs": 59.3,
+          "v050MaxSubmitMs": 59.3,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 101.84,
+              "v050Toks": 102.61,
+              "v040TtftMs": 48,
+              "v050TtftMs": 45.5
+            },
+            {
+              "round": 2,
+              "v040Toks": 100.39,
+              "v050Toks": 102.63,
+              "v040TtftMs": 46.5,
+              "v050TtftMs": 42.8
+            },
+            {
+              "round": 3,
+              "v040Toks": 101.87,
+              "v050Toks": 101.99,
+              "v040TtftMs": 50,
+              "v050TtftMs": 44.9
+            }
+          ]
+        },
+        "qwen35": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "2618",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 71.83,
+          "v050MedianToks": 72.13,
+          "deltaPct": 0.42,
+          "v040MedianTtftMs": 56.1,
+          "v050MedianTtftMs": 55.3,
+          "v050WarmupMaxSubmitMs": 55.4,
+          "v050MaxSubmitMs": 71.6,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 72.36,
+              "v050Toks": 71.85,
+              "v040TtftMs": 56.1,
+              "v050TtftMs": 59.9
+            },
+            {
+              "round": 2,
+              "v040Toks": 71.83,
+              "v050Toks": 72.33,
+              "v040TtftMs": 59.1,
+              "v050TtftMs": 52.8
+            },
+            {
+              "round": 3,
+              "v040Toks": 71.12,
+              "v050Toks": 72.13,
+              "v040TtftMs": 54.7,
+              "v050TtftMs": 55.3
+            }
+          ]
+        }
+      },
+      "fit08b": {
+        "fast-sg32-f16": {
+          "tier040": "fast-sg32-f16",
+          "tier050": "fast-sg32-f16",
+          "submitTokenLayers": "3115",
+          "v050WarmupMaxSubmitMs": 41.6,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 71.4,
+              "v050MedianMs": 52.1,
+              "deltaPct": 27.03,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 51.3
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 112.9,
+              "v050MedianMs": 112.4,
+              "deltaPct": 0.44,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 109.4
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 318.5,
+              "v050MedianMs": 312.9,
+              "deltaPct": 1.76,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 105.9
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "3059",
+          "v050WarmupMaxSubmitMs": 42.5,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 50.5,
+              "v050MedianMs": 57.8,
+              "deltaPct": -14.46,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 55
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 131.8,
+              "v050MedianMs": 115.9,
+              "deltaPct": 12.06,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 112
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 394.8,
+              "v050MedianMs": 322.4,
+              "deltaPct": 18.34,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 90.6
+            }
+          },
+          "dawnErrors050": []
+        },
+        "portable-wg-f32": {
+          "tier040": "portable-wg-f32",
+          "tier050": "portable-wg-f32",
+          "submitTokenLayers": "2485",
+          "v050WarmupMaxSubmitMs": 57.5,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 70.7,
+              "v050MedianMs": 74.9,
+              "deltaPct": -5.94,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 71.6
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 173.5,
+              "v050MedianMs": 161.6,
+              "deltaPct": 6.86,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 158.4
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 531.2,
+              "v050MedianMs": 475.4,
+              "deltaPct": 10.5,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 108.5
+            }
+          },
+          "dawnErrors050": []
+        }
+      },
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ],
+      "pageErrors": []
+    },
+    "safari": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15",
+      "selfTests": {
+        "fast-sg32-f16": {
+          "skipped": true
+        },
+        "portable-wg-f16": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1597,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        },
+        "portable-wg-f32": {
+          "ok": true,
+          "passed": 357,
+          "total": 357,
+          "ms": 1381,
+          "scope": "all 20 GGML types + 27 mixed pairs"
+        }
+      },
+      "models": {
+        "smollm2": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "4096",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 78.2,
+          "v050MedianToks": 77.64,
+          "deltaPct": -0.72,
+          "v040MedianTtftMs": 59.8,
+          "v050MedianTtftMs": 61,
+          "v050WarmupMaxSubmitMs": 57,
+          "v050MaxSubmitMs": 74,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 77.52,
+              "v050Toks": 77.64,
+              "v040TtftMs": 64.4,
+              "v050TtftMs": 67.6
+            },
+            {
+              "round": 2,
+              "v040Toks": 78.2,
+              "v050Toks": 78.03,
+              "v040TtftMs": 59.8,
+              "v050TtftMs": 56.6
+            },
+            {
+              "round": 3,
+              "v040Toks": 78.24,
+              "v050Toks": 77.56,
+              "v040TtftMs": 55.4,
+              "v050TtftMs": 61
+            }
+          ]
+        },
+        "qwen3": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2953",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 65.92,
+          "v050MedianToks": 65.69,
+          "deltaPct": -0.35,
+          "v040MedianTtftMs": 68.2,
+          "v050MedianTtftMs": 68.4,
+          "v050WarmupMaxSubmitMs": 60,
+          "v050MaxSubmitMs": 109,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 65.92,
+              "v050Toks": 65.92,
+              "v040TtftMs": 71.4,
+              "v050TtftMs": 78.4
+            },
+            {
+              "round": 2,
+              "v040Toks": 65.63,
+              "v050Toks": 65.69,
+              "v040TtftMs": 68.2,
+              "v050TtftMs": 63.2
+            },
+            {
+              "round": 3,
+              "v040Toks": 65.94,
+              "v050Toks": 64.97,
+              "v040TtftMs": 65.8,
+              "v050TtftMs": 68.4
+            }
+          ]
+        },
+        "qwen35": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2075",
+          "exactMatch": "15/15",
+          "exactAll": true,
+          "v040MedianToks": 50.69,
+          "v050MedianToks": 50.64,
+          "deltaPct": -0.1,
+          "v040MedianTtftMs": 80,
+          "v050MedianTtftMs": 80.6,
+          "v050WarmupMaxSubmitMs": 89,
+          "v050MaxSubmitMs": 96,
+          "dawnErrors050": [],
+          "perRound": [
+            {
+              "round": 1,
+              "v040Toks": 50.69,
+              "v050Toks": 50.65,
+              "v040TtftMs": 80,
+              "v050TtftMs": 89.4
+            },
+            {
+              "round": 2,
+              "v040Toks": 50.6,
+              "v050Toks": 50.56,
+              "v040TtftMs": 83,
+              "v050TtftMs": 76.6
+            },
+            {
+              "round": 3,
+              "v040Toks": 50.9,
+              "v050Toks": 50.64,
+              "v040TtftMs": 79,
+              "v050TtftMs": 80.6
+            }
+          ]
+        }
+      },
+      "fit08b": {
+        "portable-wg-f16": {
+          "tier040": "portable-wg-f16",
+          "tier050": "portable-wg-f16",
+          "submitTokenLayers": "2438",
+          "v050WarmupMaxSubmitMs": 81,
+          "prompts": {
+            "short65": {
+              "promptTokens": 65,
+              "v040MedianMs": 72,
+              "v050MedianMs": 76,
+              "deltaPct": -5.56,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 81
+            },
+            "med153": {
+              "promptTokens": 154,
+              "v040MedianMs": 164,
+              "v050MedianMs": 139,
+              "deltaPct": 15.24,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 130
+            },
+            "long400": {
+              "promptTokens": 556,
+              "v040MedianMs": 495,
+              "v050MedianMs": 389,
+              "deltaPct": 21.41,
+              "maxAbsScoreDiff": 0,
+              "v050MaxSubmitMs": 87
+            }
+          },
+          "dawnErrors050": []
+        }
+      }
+    }
+  }
+}
