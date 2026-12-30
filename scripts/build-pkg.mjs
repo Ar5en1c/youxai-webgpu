@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Clean package build: ESM JavaScript plus TypeScript declarations in dist/pkg/ (zero runtime dependencies, no WASM).
 //   npm run build:pkg            (also runs from `npm pack` through the prepack hook)
-// dist/ itself belongs to the Pages site and the bench bundles (vite build, bench/mtp), so the package lives one level down. The source
-// entry points in package.json ("." and "./decoder" -> src/*.ts) are untouched; the built files are the additional "./pkg" and
-// "./pkg/decoder" exports.
+// dist/ itself belongs to the Pages site and the bench bundles (vite build, bench/mtp), so the package lives one level down in dist/pkg/.
+// package.json exports (".", "./decoder", "./pkg", and "./pkg/decoder") all resolve to the built ESM JS and .d.ts files here so raw Node 22
+// and browser bundlers work identically.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';

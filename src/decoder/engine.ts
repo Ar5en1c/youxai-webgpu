@@ -303,8 +303,12 @@ export function createDecoderPrefixCopyBackend<B extends PrefixGpuBuffer>(
 export interface DecoderPrefixRequest {
   /** A label `invalidatePrefixTag` drops as a group. */
   prefixCacheTag?: string;
+  /** Alias for `prefixCacheTag` (matches `PrefixSaveOptions.tag`). */
+  tag?: string;
   /** Never evicted to make room. */
   pinPrefix?: boolean;
+  /** Alias for `pinPrefix` (matches `PrefixSaveOptions.pinned`). */
+  pinned?: boolean;
   /** false skips the automatic snapshot of this prompt. Default true. */
   savePrefix?: boolean;
   /**
@@ -2961,13 +2965,38 @@ export class Qwen3Engine {
     });
   }
 
+  /** Build PrefixSaveOptions from a request, distinguishing explicit saves (warm / pin / tag / savePrefixTokens / savePrefix: true) from implicit auto-saves. */
+  private promptSaveOptions(o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): PrefixSaveOptions {
+    const tag = o.prefixCacheTag ?? o.tag;
+    const pinned = o.pinPrefix ?? o.pinned;
+    const explicit = meta?.explicit === true || o.savePrefix === true || o.savePrefixTokens !== undefined || pinned === true || tag !== undefined;
+    return {
+      tag,
+      pinned,
+      admit: explicit ? 'always' : 'reuse',
+      ...(meta?.warmed ? { warmed: true } : {}),
+      ...(this.activeLora !== null ? { scope: this.activeLora } : {}),
+    };
+  }
+
   /** Before a hybrid prefill: decide whether this prompt's snapshot is taken, and at which position (savePrefixTokens, else the whole prompt). */
-  private planDeltaSnap(ids: readonly number[], o: DecoderPrefixRequest): { at: number; buf: GPUBuffer } | null {
+  private planDeltaSnap(ids: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): { at: number; buf: GPUBuffer } | null {
     this.discardPendingDelta();
     if (!this.prefixCache || o.savePrefix === false) return null;
     const n = o.savePrefixTokens !== undefined ? Math.min(ids.length, Math.max(0, Math.floor(o.savePrefixTokens))) : ids.length;
     // The state at position n exists only if prefill passes through it: n must be ahead of the position this prefill starts from.
     if (n < this.prefixMinTokens || n <= this.pos) return null;
+    const target = n === ids.length ? ids : ids.slice(0, n);
+    const saveOpts = this.promptSaveOptions(o, meta);
+    if (typeof this.prefixCache.canSave === 'function') {
+      const check = this.prefixCache.canSave(target, saveOpts);
+      if (!check.canSave) {
+        if (check.reason === 'scan-protected' && typeof this.prefixCache.recordCandidate === 'function') {
+          this.prefixCache.recordCandidate(target, saveOpts.scope);
+        }
+        return null;
+      }
+    }
     const bytes = hybridSnapshotStateBytes(this.cfg);
     const buf = this.buf('prefix', { label: 'delta-snapshot', size: bytes, usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
     this.pendingDelta = { at: n, buf };
@@ -3457,7 +3486,7 @@ export class Qwen3Engine {
     return p;
   }
 
-  private prefillPromptHybrid(prompt: readonly number[], o: DecoderPrefixRequest): Promise<number> {
+  private prefillPromptHybrid(prompt: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): Promise<number> {
     this.markPos();
     if (this.ropeOff !== 0) { this.reset(); }
     // The caller promises the cache holds the first `position` ids; a recurrent state can only honour that when it sits exactly there.
@@ -3469,9 +3498,9 @@ export class Qwen3Engine {
     if (live === 0) this.resetDeltaState();
     this.restoreBestSnapshot(prompt, live);
     this.lastReusedTokens = this.pos;
-    const snap = this.planDeltaSnap(prompt, o);
+    const snap = this.planDeltaSnap(prompt, o, meta);
     const p = this.prefill(prompt.slice(this.pos) as number[], snap);
-    this.savePromptPrefix(prompt, o);
+    this.savePromptPrefix(prompt, o, meta);
     return p;
   }
 
@@ -3493,13 +3522,14 @@ export class Qwen3Engine {
     return result;
   }
 
-  private savePromptPrefix(ids: readonly number[], o: DecoderPrefixRequest): PrefixSaveResult | null {
+  private savePromptPrefix(ids: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): PrefixSaveResult | null {
     if (o.savePrefix === false) return null;
+    const saveOpts = this.promptSaveOptions(o, meta);
     if (this.hy) {
       // Only the position the prefill passed through (planDeltaSnap) has a recurrent state to go with it.
       const p = this.pendingDelta;
       if (!p) return null;
-      const res = this.saveTokens(p.at === ids.length ? ids : ids.slice(0, p.at), { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+      const res = this.saveTokens(p.at === ids.length ? ids : ids.slice(0, p.at), saveOpts);
       this.finishDeltaSnap(res);
       return res;
     }
@@ -3507,7 +3537,7 @@ export class Qwen3Engine {
     // prompt's prefill has been submitted), so a shared system prompt is stored once, not with every tail.
     const n = o.savePrefixTokens !== undefined ? Math.min(ids.length, Math.max(0, Math.floor(o.savePrefixTokens))) : ids.length;
     if (!(n > 0)) return null; // 0 (or NaN) saves nothing, as Gemma4Mobile's savePrefixTokens does
-    return this.saveTokens(n === ids.length ? ids : ids.slice(0, n), { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+    return this.saveTokens(n === ids.length ? ids : ids.slice(0, n), saveOpts);
   }
 
   /** Before generateIds' prefill: the longest of the live cache's and the prefix cache's reuse of `ids`
@@ -4023,7 +4053,7 @@ export class Qwen3Engine {
 
   /**
    * Most columns of a prompt-lookup verify pass (1 + drafts). 16 on a hybrid GGUF engine on the fast-sg32-f16 tier whose matmul weights are (at least 95% of
-   * the bytes) covered by the fast multi-column kernels (ggmlQ2McWgsl for Q2_0/PQ2_0/PTQ1_0, or ggmlKMcWgsl for Q4_K/Q5_K/Q6_K); 8 everywhere else.
+   * the bytes) covered by the fast multi-column kernels (ggmlQ2McWgsl for Q2_0/PQ2_0/PTQ1_0, or ggmlKMcWgsl for Q4_K/Q5_K/Q6_K/IQ4_XS); 8 everywhere else.
    */
   get verifyCols(): number {
     if (this.vmax === undefined) {
@@ -5240,7 +5270,7 @@ export class Qwen3Engine {
    * Make the live state hold exactly `ids` (rows 0..n-1, the DeltaNet state after them) under the active adapter: already there ('live'), restored from an
    * exact prefix slot ('slot'), or prefilled ('prefill', which also saves the slot unless savePrefix is false). Submits its GPU work; never decodes.
    */
-  private async ensureLive(ids: readonly number[], o: DecoderPrefixRequest): Promise<'live' | 'slot' | 'prefill'> {
+  private async ensureLive(ids: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): Promise<'live' | 'slot' | 'prefill'> {
     const n = ids.length;
     if (n === 0) throw Error('decoder: an empty prefix');
     if (n >= this.maxContext) throw Error(`context ${n} exceeds ${this.maxContext}`);
@@ -5259,25 +5289,30 @@ export class Qwen3Engine {
     }
     // The hybrid prompt prefill trusts the live rows it keeps: keep them only when they are this prefix's and the recurrent state sits right there.
     if (!(k === this.pos && this.deltaPos === this.pos && this.ropeOff === 0 && k < n)) this.reset();
-    await this.prefillPromptHybrid(ids, o);
+    await this.prefillPromptHybrid(ids, o, meta);
     this.mtpTrack.invalidate();
     return 'prefill';
   }
 
   /** Save the live state (exactly `ids`) as a prefix slot of the active adapter, unless one already holds it. Returns the slot id or null. */
-  private saveLiveSlot(ids: readonly number[], o: DecoderPrefixRequest): number | null {
+  private saveLiveSlot(ids: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): number | null {
     if (!this.prefixCache || o.savePrefix === false) return null;
     const have = this.exactSlot(ids);
     if (have !== null) return have;
     const n = ids.length;
     if (n !== this.deltaPos || n !== this.pos || n < this.prefixMinTokens) return null;
     this.discardPendingDelta();
+    const saveOpts = this.promptSaveOptions(o, meta);
+    if (typeof this.prefixCache.canSave === 'function') {
+      const check = this.prefixCache.canSave(ids, saveOpts);
+      if (!check.canSave) return this.exactSlot(ids);
+    }
     const buf = this.buf('prefix', { label: 'delta-snapshot', size: hybridSnapshotStateBytes(this.cfg), usage: GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
     const enc = this.device.createCommandEncoder({ label: 'delta-state save' });
     this.encodeDeltaCopy(enc, buf, false);
     this.device.queue.submit([enc.finish()]);
     this.pendingDelta = { at: n, buf };
-    const res = this.saveTokens(ids, { tag: o.prefixCacheTag, pinned: o.pinPrefix });
+    const res = this.saveTokens(ids, saveOpts);
     this.finishDeltaSnap(res);
     return res && res.saved ? res.slotId : this.exactSlot(ids);
   }
@@ -5292,8 +5327,9 @@ export class Qwen3Engine {
     const t0 = performance.now();
     this.generating = true;
     try {
-      const source = await this.ensureLive(ids, o);
-      const slotId = source === 'prefill' ? this.exactSlot(ids) ?? this.saveLiveSlot(ids, o) : this.saveLiveSlot(ids, o);
+      const warmMeta = { explicit: true, warmed: true };
+      const source = await this.ensureLive(ids, o, warmMeta);
+      const slotId = source === 'prefill' ? this.exactSlot(ids) ?? this.saveLiveSlot(ids, o, warmMeta) : this.saveLiveSlot(ids, o, warmMeta);
       await this.device.queue.onSubmittedWorkDone();
       return { tokens: ids.length, ids, slotId, source, ms: performance.now() - t0 };
     } catch (e) { this.cached.length = 0; throw e; } finally { this.generating = false; }

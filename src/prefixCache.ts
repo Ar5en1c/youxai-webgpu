@@ -141,16 +141,30 @@ export interface PrefixSaveOptions {
    * (and recurrent state) built under one adapter is never reused under another. Absent = the unscoped default every existing cache uses.
    */
   scope?: string;
+  /**
+   * Admission policy when eviction would have to drop a proven-reused or warmed slot:
+   * - 'always' (default): evict probationary (never-reused) slots first, then LRU reused/warmed slots.
+   * - 'reuse': scan-resistant admission for implicit per-request saves. Evicts probationary slots freely,
+   *   but refuses to evict a reused/warmed slot on a first-seen prompt until that prompt is seen again.
+   */
+  admit?: 'always' | 'reuse';
+  /** Mark this slot as explicitly warmed so scan-resistant eviction protects it alongside reused slots. */
+  warmed?: boolean;
 }
 
 export type PrefixSaveResult =
   | { saved: true; slotId: number; tokens: number; bytes: number; evicted: number[]; superseded: number[] }
   /**
    * Not saved. 'covered': an existing slot already holds these tokens as a prefix (`slotId` is it).
-   * 'too-short', 'too-long' (beyond the live cache), 'too-large' (over maxBytes alone) and
-   * 'no-capacity' (pinned slots leave no room) change nothing in the cache.
+   * 'too-short', 'too-long' (beyond the live cache), 'too-large' (over maxBytes alone),
+   * 'no-capacity' (pinned slots leave no room), and 'scan-protected' (first-seen implicit save would
+   * evict a reused or warmed slot) change nothing in the cache.
    */
-  | { saved: false; reason: 'covered' | 'too-short' | 'too-long' | 'too-large' | 'no-capacity'; slotId?: number };
+  | { saved: false; reason: 'covered' | 'too-short' | 'too-long' | 'too-large' | 'no-capacity' | 'scan-protected'; slotId?: number };
+
+export type PrefixCanSaveResult =
+  | { canSave: true; willEvict: number }
+  | { canSave: false; reason: 'covered' | 'too-short' | 'too-long' | 'too-large' | 'no-capacity' | 'scan-protected'; slotId?: number };
 
 export interface PrefixMatchOptions {
   minPrefixTokens?: number;
@@ -179,6 +193,7 @@ export interface PrefixSlotInfo {
   tag: string | undefined;
   pinned: boolean;
   lastUsed: number;
+  hits: number;
 }
 
 export interface PrefixCacheStats {
@@ -204,7 +219,23 @@ interface Slot<B> {
   tag: string | undefined;
   pinned: boolean;
   lastUsed: number;
+  hits: number;
+  warmed: boolean;
   scope: string | undefined;
+}
+
+const GHOST_RING_CAP = 64;
+
+/** Fast deterministic 64-bit token sequence key for the scan-resistance ghost ring. */
+function candidateKey(tokens: readonly number[], scope: string | undefined): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = tokens[i] | 0;
+    h1 = Math.imul(h1 ^ t, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (t + i * 31), 0x85ebca6b) >>> 0;
+  }
+  return `${scope ?? ''}|${tokens.length}|${h1.toString(16)}:${h2.toString(16)}`;
 }
 
 function commonPrefix(a: Int32Array, b: readonly number[]): number {
@@ -231,6 +262,8 @@ export class PrefixKvCache<B> {
   private readonly canCutAt: ((tokens: readonly number[], k: number) => boolean) | undefined;
   private readonly exactSlots: boolean;
   private readonly slots = new Map<number, Slot<B>>();
+  private readonly ghostOrder: string[] = [];
+  private readonly ghostSet = new Set<string>();
   private nextId = 1;
   private tick = 0;
   private bytesUsed = 0;
@@ -289,12 +322,84 @@ export class PrefixKvCache<B> {
       }
     }
     if (!options.peek) {
-      if (best) { this.hits += 1; this.touch(best.slotId); } else this.misses += 1;
+      if (best) {
+        this.hits += 1;
+        const hitSlot = this.slots.get(best.slotId);
+        if (hitSlot) {
+          hitSlot.hits += 1;
+          hitSlot.lastUsed = ++this.tick;
+        }
+      } else this.misses += 1;
     }
     return best;
   }
 
   // -------------------------------------------------------------------------------- save
+
+  /** Record a token sequence as previously seen in the scan-resistance ghost ring without saving it. */
+  recordCandidate(tokens: readonly number[], scope?: string): void {
+    this.assertLive();
+    const key = candidateKey(tokens, scope);
+    if (this.ghostSet.has(key)) return;
+    if (this.ghostOrder.length >= GHOST_RING_CAP) {
+      const oldest = this.ghostOrder.shift();
+      if (oldest !== undefined) this.ghostSet.delete(oldest);
+    }
+    this.ghostOrder.push(key);
+    this.ghostSet.add(key);
+  }
+
+  /** Dry-run admission and eviction check with zero side effects (no stats mutation, no GPU allocation). */
+  canSave(tokens: readonly number[], options: PrefixSaveOptions = {}): PrefixCanSaveResult {
+    this.assertLive();
+    assertTokens(tokens, 'prefix cache canSave');
+    const plan = this.planSave(tokens, options);
+    if (!plan.ok) return { canSave: false, reason: plan.reason, ...(plan.slotId !== undefined ? { slotId: plan.slotId } : {}) };
+    return { canSave: true, willEvict: plan.evictPlan.length };
+  }
+
+  private planSave(tokens: readonly number[], options: PrefixSaveOptions):
+    | { ok: true; need: number; removed: Set<number>; evictPlan: Slot<B>[] }
+    | { ok: false; reason: 'covered' | 'too-short' | 'too-long' | 'too-large' | 'no-capacity' | 'scan-protected'; slotId?: number } {
+    const n = tokens.length;
+    if (n < this.minPrefixTokens) return { ok: false, reason: 'too-short' };
+    if (n > this.layout.maxContext) return { ok: false, reason: 'too-long' };
+    for (const slot of this.slots.values()) {
+      if (slot.scope !== options.scope) continue;
+      if ((this.exactSlots ? slot.tokens.length === n : slot.tokens.length >= n) && commonPrefix(slot.tokens, tokens) === n) {
+        return { ok: false, reason: 'covered', slotId: slot.id };
+      }
+    }
+    const need = prefixSnapshotBytes(this.layout, n);
+    if (need > this.maxBytes) return { ok: false, reason: 'too-large' };
+    const supersede = this.exactSlots ? false : (options.supersede ?? true);
+    const removed = new Set<number>();
+    if (supersede) {
+      for (const slot of this.slots.values()) {
+        if (slot.scope === options.scope && slot.tag === options.tag && slot.pinned === (options.pinned ?? false) && slot.tokens.length < n && commonPrefix(slot.tokens, tokens) === slot.tokens.length) removed.add(slot.id);
+      }
+    }
+    // Scan-resistant 2-tier LRU: evict never-reused (probationary) slots before proven-reused or explicitly warmed slots.
+    const tierOf = (s: Slot<B>) => (s.hits > 0 || s.warmed ? 1 : 0);
+    const lru = [...this.slots.values()]
+      .filter((s) => !s.pinned && !removed.has(s.id))
+      .sort((a, b) => (tierOf(a) - tierOf(b)) || (a.lastUsed - b.lastUsed));
+    const evictPlan: Slot<B>[] = [];
+    let slotCount = this.slots.size - removed.size;
+    let bytes = this.bytesUsed;
+    for (const id of removed) bytes -= this.slots.get(id)!.bytes;
+    while (slotCount >= this.maxSlots || bytes + need > this.maxBytes) {
+      const victim = lru.shift();
+      if (!victim) return { ok: false, reason: 'no-capacity' };
+      evictPlan.push(victim);
+      slotCount -= 1;
+      bytes -= victim.bytes;
+    }
+    if (options.admit === 'reuse' && evictPlan.some((v) => tierOf(v) > 0) && !this.ghostSet.has(candidateKey(tokens, options.scope))) {
+      return { ok: false, reason: 'scan-protected' };
+    }
+    return { ok: true, need, removed, evictPlan };
+  }
 
   /**
    * Snapshot the first `tokens.length` positions of the live KV cache as a new slot. PRECONDITION
@@ -305,39 +410,19 @@ export class PrefixKvCache<B> {
     this.assertLive();
     assertTokens(tokens, 'prefix cache savePrefix');
     const n = tokens.length;
-    if (n < this.minPrefixTokens) return this.reject('too-short');
-    if (n > this.layout.maxContext) return this.reject('too-long');
-    // Already held as (a prefix of) a slot: reuse of it is exact, a second copy would be waste.
-    for (const slot of this.slots.values()) {
-      if (slot.scope !== options.scope) continue;
-      if ((this.exactSlots ? slot.tokens.length === n : slot.tokens.length >= n) && commonPrefix(slot.tokens, tokens) === n) {
-        this.touch(slot.id);
-        return { saved: false, reason: 'covered', slotId: slot.id };
+    const plan = this.planSave(tokens, options);
+    if (!plan.ok) {
+      if (plan.reason === 'covered') {
+        this.touch(plan.slotId!);
+        return { saved: false, reason: 'covered', slotId: plan.slotId };
       }
-    }
-    const need = prefixSnapshotBytes(this.layout, n);
-    if (need > this.maxBytes) return this.reject('too-large');
-    // Plan first, change nothing until the whole save is known to fit.
-    const supersede = this.exactSlots ? false : (options.supersede ?? true);
-    const removed = new Set<number>();
-    if (supersede) {
-      // A slot this one extends, with the same tag and pinning, holds nothing the new slot lacks.
-      for (const slot of this.slots.values()) {
-        if (slot.scope === options.scope && slot.tag === options.tag && slot.pinned === (options.pinned ?? false) && slot.tokens.length < n && commonPrefix(slot.tokens, tokens) === slot.tokens.length) removed.add(slot.id);
+      if (plan.reason === 'scan-protected') {
+        this.recordCandidate(tokens, options.scope);
+        return this.reject('scan-protected');
       }
+      return this.reject(plan.reason);
     }
-    const lru = [...this.slots.values()].filter((s) => !s.pinned && !removed.has(s.id)).sort((a, b) => a.lastUsed - b.lastUsed);
-    const evictPlan: Slot<B>[] = [];
-    let slotCount = this.slots.size - removed.size;
-    let bytes = this.bytesUsed;
-    for (const id of removed) bytes -= this.slots.get(id)!.bytes;
-    while (slotCount >= this.maxSlots || bytes + need > this.maxBytes) {
-      const victim = lru.shift();
-      if (!victim) return this.reject('no-capacity');
-      evictPlan.push(victim);
-      slotCount -= 1;
-      bytes -= victim.bytes;
-    }
+    const { need, removed, evictPlan } = plan;
     // Apply: free what the plan names, then allocate. Peak bytes stay under maxBytes.
     const evicted: number[] = [];
     for (const id of removed) { this.dropSlot(id); this.supersededCount += 1; }
@@ -360,7 +445,7 @@ export class PrefixKvCache<B> {
       throw error;
     }
     this.nextId += 1;
-    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick, scope: options.scope });
+    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick, hits: 0, warmed: options.warmed === true, scope: options.scope });
     this.bytesUsed += need;
     this.saves += 1;
     return { saved: true, slotId: id, tokens: n, bytes: need, evicted, superseded: [...removed] };
@@ -436,19 +521,23 @@ export class PrefixKvCache<B> {
   clear(): void {
     this.assertLive();
     for (const id of [...this.slots.keys()]) { this.dropSlot(id); this.invalidations += 1; }
+    this.ghostOrder.length = 0;
+    this.ghostSet.clear();
   }
 
   /** Drop everything and refuse further use. Idempotent. */
   dispose(): void {
     if (this.disposed) return;
     for (const id of [...this.slots.keys()]) this.dropSlot(id);
+    this.ghostOrder.length = 0;
+    this.ghostSet.clear();
     this.disposed = true;
   }
 
   // -------------------------------------------------------------------------- inspection
 
   slotInfo(): PrefixSlotInfo[] {
-    return [...this.slots.values()].map((s) => ({ slotId: s.id, tokens: s.tokens.length, bytes: s.bytes, tag: s.tag, pinned: s.pinned, lastUsed: s.lastUsed }));
+    return [...this.slots.values()].map((s) => ({ slotId: s.id, tokens: s.tokens.length, bytes: s.bytes, tag: s.tag, pinned: s.pinned, lastUsed: s.lastUsed, hits: s.hits }));
   }
 
   /** The token ids a slot holds. A copy. */
@@ -476,7 +565,7 @@ export class PrefixKvCache<B> {
     if (slot) slot.lastUsed = ++this.tick;
   }
 
-  private reject(reason: 'too-short' | 'too-long' | 'too-large' | 'no-capacity'): PrefixSaveResult {
+  private reject(reason: 'too-short' | 'too-long' | 'too-large' | 'no-capacity' | 'scan-protected'): PrefixSaveResult {
     this.rejected += 1;
     return { saved: false, reason };
   }

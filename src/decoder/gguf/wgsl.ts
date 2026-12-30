@@ -824,8 +824,8 @@ export function ggmlQ4FastWgsl(o: GgmlGemvOpts, g: { R: number; wg: number } = Q
   return L.join('\n');
 }
 
-/** K-quant types covered by the coalesced warp-per-block multi-column GEMV (ggmlKMcWgsl): 256 weights and 32 qs/ql words per block. */
-export const isKMcGpuType = (t: number): boolean => t === GGML.Q4_K || t === GGML.Q5_K || t === GGML.Q6_K;
+/** K-quant and IQ4_XS types covered by the coalesced warp-per-block multi-column GEMV (ggmlKMcWgsl): 256 weights and 32 qs/ql words per block. */
+export const isKMcGpuType = (t: number): boolean => t === GGML.Q4_K || t === GGML.Q5_K || t === GGML.Q6_K || t === GGML.IQ4_XS;
 
 /** Geometry of the 16-lane-per-block (2 super-blocks per warp) Q4_K / Q5_K single-column decode kernel (ggmlK1Wgsl). */
 export const K1_GEOM = { R: 2, wg: 128 } as const;
@@ -926,17 +926,18 @@ export function kMcGeom(mode: GgmlMode, C: number): Q2McGeom {
 }
 
 export function kMcEligible(o: GgmlGemvOpts): boolean {
-  return o.fastK !== false && isKMcGpuType(o.type) && o.reduce === 'subgroup' && o.xf16 && ((o.C >= 2 && o.C <= GGML_GEMV_MAX_C) || (o.C === 1 && o.type === GGML.Q6_K)) && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === o.type);
+  return o.fastK !== false && isKMcGpuType(o.type) && o.reduce === 'subgroup' && o.xf16 && ((o.C >= 2 && o.C <= GGML_GEMV_MAX_C) || (o.C === 1 && (o.type === GGML.Q6_K || o.type === GGML.IQ4_XS))) && (o.mode !== 'swiglu' || o.type2 === undefined || o.type2 === o.type);
 }
 
 /**
- * Coalesced warp-per-block multi-row, multi-column verify GEMV for Q4_K, Q5_K, and Q6_K on fast-sg32-f16 (C = 2..GGML_GEMV_MAX_C, split by q2McGroups).
+ * Coalesced warp-per-block multi-row, multi-column verify GEMV for Q4_K, Q5_K, Q6_K, and IQ4_XS on fast-sg32-f16 (C = 2..GGML_GEMV_MAX_C, split by q2McGroups;
+ * also C = 1 for Q6_K and IQ4_XS so decode and verify share the same coalesced 128-byte reads and exact accumulation order).
  * All 32 lanes of a subgroup cooperate on one 256-weight block at a time: lane `kl` (0..31) reads `qs` / `ql` word `kl` in a single 128-byte coalesced
  * transaction and decodes both its low-nibble and high-nibble 4-weight vectors once for all C columns, while sharing the C activation vectors across R
- * output rows. C = 1 stays on ggmlGemvGenericWgsl so plain decode pays zero overhead on Apple M1 while C >= 2 verify passes run 2.3x to 2.9x faster.
+ * output rows. For IQ4_XS, the 16-entry codebook sits in 64 bytes of workgroup memory to avoid Apple Silicon private-array spills.
  */
 export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C)): string {
-  if (!isKMcGpuType(o.type)) throw Error('ggml k mc gemv: Q4_K / Q5_K / Q6_K only');
+  if (!isKMcGpuType(o.type)) throw Error('ggml k mc gemv: Q4_K / Q5_K / Q6_K / IQ4_XS only');
   if (o.mode === 'swiglu' && o.type2 !== undefined && o.type2 !== o.type) throw Error('ggml k mc gemv: swiglu requires the same type for both matrices');
   if (o.reduce !== 'subgroup' || !o.xf16) throw Error('ggml k mc gemv: the fast-sg32-f16 tier only (subgroups and shader-f16)');
   if (o.C < 1 || o.C > GGML_GEMV_MAX_C) throw Error(`ggml k mc gemv: C 1..${GGML_GEMV_MAX_C}`);
@@ -957,8 +958,13 @@ export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C))
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
   if (o.lora) L.push(ggmlLoraDecls(o, b));
+  if (o.type === GGML.IQ4_XS) L.push('var<workgroup> KV: array<f32, 16>;');
   L.push(`@compute @workgroup_size(${wg})`);
   L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lid: u32) {');
+  if (o.type === GGML.IQ4_XS) {
+    L.push(`  if (lid == 0u) { KV = array<f32, 16>(${KVALUES_IQ4NL.map((v) => `${v}.0`).join(', ')}); }`);
+    L.push('  workgroupBarrier();');
+  }
   L.push('  let kl = lid & 31u;');
   L.push(`  let row0 = ((wid.x + nwg.x * wid.y) * ${wg / KL}u + lid / 32u) * ${R}u;`);
   L.push('  let nB = params.units >> 3u;');
@@ -969,6 +975,9 @@ export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C))
     L.push('  let is0 = 2u * j0 + (kw >> 2u); let is1 = 2u * j1 + (kw >> 2u);');
     L.push('  let hs0 = 2u * kq; let hs1 = hs0 + 4u;');
     L.push('  let xoff0 = j0 * 8u + kw; let xoff1 = j1 * 8u + kw;');
+  } else if (o.type === GGML.IQ4_XS) {
+    L.push('  let j = kl >> 2u; let kw = kl & 3u;');
+    L.push('  let xoff0 = j * 8u + kw; let xoff1 = xoff0 + 4u;');
   } else {
     L.push('  let kg = kl >> 3u; let kw = kl & 7u;');
     L.push('  let j0 = 2u * kg; let j1 = j0 + 1u;');
@@ -990,6 +999,15 @@ export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C))
       L.push(`      let s1 = f32(bitcast<i32>(((${wbuf}[bo + 48u + (is1 >> 2u)] >> ((is1 & 3u) * 8u)) & 255u) << 24u) >> 24u) * d;`);
       L.push('      let w0 = (vec4<f32>(((vec4<u32>(lw) >> sh4) & vec4<u32>(15u)) | (((vec4<u32>(hw >> hs0) >> sh4) & vec4<u32>(3u)) << vec4<u32>(4u))) - vec4<f32>(32.0)) * s0;');
       L.push('      let w1 = (vec4<f32>(((vec4<u32>(lw >> 4u) >> sh4) & vec4<u32>(15u)) | (((vec4<u32>(hw >> hs1) >> sh4) & vec4<u32>(3u)) << vec4<u32>(4u))) - vec4<f32>(32.0)) * s1;');
+      L.push('      ' + cols.map((c) => `${a}${r}_${c} = ${a}${r}_${c} + dot(w0, vec4<f32>(x0_${c})) + dot(w1, vec4<f32>(x1_${c}));`).join(' ') + ' }');
+    } else if (o.type === GGML.IQ4_XS) {
+      L.push(`    { let bo = ${rb}${r} + bOff; let w0h = ${wbuf}[bo]; let sl = ${wbuf}[bo + 1u]; let wd = ${wbuf}[bo + 2u + kl];`);
+      L.push('      let ls = ((sl >> (4u * j)) & 15u) | ((((w0h >> 16u) >> (2u * j)) & 3u) << 4u);');
+      L.push('      let sc = unpack2x16float(w0h).x * f32(i32(ls) - 32);');
+      L.push('      let n0 = (vec4<u32>(wd) >> sh4) & vec4<u32>(15u);');
+      L.push('      let n1 = (vec4<u32>(wd >> 4u) >> sh4) & vec4<u32>(15u);');
+      L.push('      let w0 = vec4<f32>(KV[n0.x], KV[n0.y], KV[n0.z], KV[n0.w]) * sc;');
+      L.push('      let w1 = vec4<f32>(KV[n1.x], KV[n1.y], KV[n1.z], KV[n1.w]) * sc;');
       L.push('      ' + cols.map((c) => `${a}${r}_${c} = ${a}${r}_${c} + dot(w0, vec4<f32>(x0_${c})) + dot(w1, vec4<f32>(x1_${c}));`).join(' ') + ' }');
     } else {
       L.push(`    { let bo = ${rb}${r} + bOff; let dd = unpack2x16float(${wbuf}[bo]);`);

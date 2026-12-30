@@ -186,7 +186,7 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
   }
   // v0.5.1: coalesced K-quant multi-column GEMV (ggmlKMcWgsl) across every decode/verify width C = 2, 3, 5, 6, 7, 8, 16 and grouped col0 > 0
   if (o.reduce === 'subgroup' && o.xf16) {
-    const kmcTypes = [GGML.Q4_K, GGML.Q5_K, GGML.Q6_K].filter((t) => types.includes(t));
+    const kmcTypes = [GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS].filter((t) => types.includes(t));
     for (const type of kmcTypes) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
       for (const C of [2, 3, 5, 6, 7, 8, 16]) await matmulCase('gemv', type, type, C, mode);
       grouped = true;

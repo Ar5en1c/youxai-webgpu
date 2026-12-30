@@ -52,6 +52,7 @@ const AJV_FREE = new Set([
   'any-gpu-resilience',
   'fast-verify-mtp',
   'opfs-model-cache',
+  'v054-mtp-prefix-exports',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {
