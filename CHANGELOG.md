@@ -2,16 +2,22 @@
 
 ## [0.5.4] - 2026-12-30
 
-Local release candidate on `feat/0.5.4-occ4b-mtp-and-fixes` from `v0.5.3` (`c882e12`).
+Faster `IQ4_XS` decoding, package imports that work under Node 22, and prefix cache controls for pages that change.
+
+Speed
+- `IQ4_XS` GGUFs can now use their bundled MTP draft layer. On `OCC-4B-IQ4_XS` in Apple M1 Chrome, total tokens over total decode time went from `11.89 tok/s` (`0.5.3`, plain decode) to `24.39 tok/s` with MTP on auto (`2.05x`) and `25.77 tok/s` at `draft: 2` (`2.17x`). Plain decode without MTP went to `14.44 tok/s` (`+21.5%`), so part of the gain is the new kernel. Greedy output matched `0.5.3` on `6/6` prompts.
+- Limits on those numbers: one run per setting, one M1, and measured before the last prefix cache fixes, which did not change any kernel. Only the `0.5.4` engine had the prefix cache on. Median time to first token on plain decode went up, from `494.1` to `542.4 ms`.
 
 Added
-- Coalesced `IQ4_XS` multi-column GEMV kernel (`ggmlKMcWgsl` for `C = 1..16` on `fast-sg32-f16`, with a 64-byte `var<workgroup>` codebook table avoiding private-array spills on Apple Silicon) and `verifyCols = 16` eligibility for `IQ4_XS` + K-quant hybrid GGUFs (`src/decoder/gguf/wgsl.ts`, `src/decoder/gguf/selftest.ts`, `src/decoder/engine.ts`). Unblocks bundled `qwen35` `nextn_predict_layers: 1` MTP drafting on `IQ4_XS` GGUFs such as `occ-ai/OCC-4B-GGUF` (`OCC-4B-IQ4_XS.gguf`), verified on Apple M1 Chrome WebGPU at `2.05x` token-weighted (`2.20x` unweighted) decode speedup (`11.89 -> 24.39 tok/s` weighted, `11.63 -> 25.61 tok/s` unweighted; `2.17x` weighted / `2.31x` unweighted at `draft: 2`) with `6/6` (`100%`) SHA-256 bit-exact greedy parity and `0` WASM / GPU / console errors.
-- `PrefixKvCache.canSave()`, `PrefixKvCache.updateSlot()`, and opt-in scan-resistant admission (`PrefixKvCacheOptions.admit: 'reuse'`, default `'always'` plain LRU matching `0.5.3` so multi-turn and interleaved chats keep full prompt reuse) in `src/prefixCache.ts`.
-- `tag` and `pinned` option aliases on `DecoderPrefixRequest` (matching `PrefixSaveOptions`), in-place pin/tag upgrades when `warm()` hits an existing slot, and `planDeltaSnap()` pre-checking `canSave()` before allocating temporary `delta-snapshot` GPU buffers (`src/decoder/engine.ts`).
+- A coalesced `IQ4_XS` multi-column kernel for `fast-sg32-f16`, with `verifyCols = 16` for `IQ4_XS` and K-quant hybrid GGUFs.
+- `pinned: true` and `tag` on decoder prefix requests, and `PrefixKvCache.canSave()` and `updateSlot()`. A `warm()` that hits an existing slot now applies `pinned` and `tag`.
+- `PrefixKvCacheOptions.admit: 'reuse'`, a scan-resistant admission policy.
+
+`pinned: true` and `admit: 'reuse'` are for pages that change, such as scanning many pages against a fixed schema. You have to opt in. The default stays plain LRU, as in `0.5.3`, so unpinned warmed prompts can still be pushed out by many one-off pages. Don't use `admit: 'reuse'` for multi-turn chat: it loses most prompt reuse there.
 
 Fixed
-- `package.json` `main`, `types`, `exports["."]`, and `exports["./decoder"]` now point to built ESM JS and `.d.ts` files under `./dist/pkg/` instead of `./src/*.ts`, fixing plain `import('youxai-webgpu')` and `import('youxai-webgpu/decoder')` inside `node_modules/` under Node 22 (`v22.23.1` empty-folder tarball import verified).
-- Dense prefix cache (`exactSlots: false`) superseding a shorter warmed/hit prefix now inherits its protection (`warmed` and `hits`) onto the extending slot.
+- `main`, `types` and `exports` now point to the built ESM and `.d.ts` files in `dist/pkg/`, so `import('youxai-webgpu')` and `import('youxai-webgpu/decoder')` work from `node_modules` under Node 22.
+- In the dense prefix cache, a longer slot that replaces a warmed or reused one keeps its protection.
 
 ## [0.5.3] - 2026-12-26
 
