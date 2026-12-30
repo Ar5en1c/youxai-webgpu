@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Offline verification for youxai-webgpu 0.5.4 fixes:
-//   1. IQ4_XS coalesced K-quant multi-column kernel (ggmlKMcWgsl C = 1..16) + verifyCols = 16 unlocking bundled GGUF MTP (OCC-4B shape);
-//   2. Scan-resistant prefixCache eviction & zero-allocation planDeltaSnap pre-check on diverse per-page prompts (maxSlots = 4);
-//   3. Node 22 package.json exports pointing cleanly to built dist/pkg ESM JS + .d.ts.
+//   1. IQ4_XS coalesced K-quant multi-column kernel (ggmlKMcWgsl C = 1..16) + verifyCols = 16 enabling bundled GGUF MTP (OCC-4B shape);
+//   2. prefixCache: 0.5.3-exact default LRU on multi-turn & interleaved chats, importPrefix/exportPrefix saveLiveSlot admission,
+//      warm({ tag, pinned }) in-place upgrade, dense-cache supersede protection, zero-allocation planDeltaSnap pre-check on pinned caches,
+//      and opt-in scan-resistant admit: 'reuse' for unpinned warmed schemas under dynamic per-page scans;
+//   3. Node 22 package.json exports pointing cleanly to built dist/pkg ESM JS + .d.ts (version 0.5.4).
 import fs from 'node:fs';
 import path from 'node:path';
 import { Qwen3Engine } from '../../src/decoder/engine';
@@ -19,6 +21,7 @@ async function check(name: string, fn: () => void | Promise<void>): Promise<void
 const HERE = process.env.SDK_TEST_DIR ?? path.dirname(new URL(import.meta.url).pathname);
 const REPO = path.join(HERE, '../..');
 const strip = (w: string) => w.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+const P = (base: number, n = 16) => Array.from({ length: n }, (_, i) => base + i);
 
 interface MockBuf { label: string; size: number; data: Uint8Array; destroyed?: boolean; destroy(): void }
 function mockEngine(cfg: any, opts: Record<string, unknown> = {}): { e: any; bufs: MockBuf[] } {
@@ -27,7 +30,7 @@ function mockEngine(cfg: any, opts: Record<string, unknown> = {}): { e: any; buf
   const device = {
     limits: { maxComputeWorkgroupStorageSize: 32768, maxStorageBufferBindingSize: 1 << 28, maxBufferSize: 1 << 28, minStorageBufferOffsetAlignment: 256 },
     createBuffer: (d: { label?: string; size: number }) => { const b: MockBuf = { label: d.label ?? '', size: d.size, data: new Uint8Array(d.size), destroy() { this.destroyed = true; } }; bufs.push(b); return b; },
-    createCommandEncoder: () => ({ copyBufferToBuffer() {}, beginComputePass() { return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }; }, finish() { return {}; } }),
+    createCommandEncoder: () => ({ copyBufferToBuffer() {}, clearBuffer() {}, beginComputePass() { return { setPipeline() {}, setBindGroup() {}, dispatchWorkgroups() {}, end() {} }; }, finish() { return {}; } }),
     queue: {
       writeBuffer: (b: MockBuf, off: number, data: ArrayBufferView | ArrayBuffer) => {
         const u8 = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
@@ -39,7 +42,7 @@ function mockEngine(cfg: any, opts: Record<string, unknown> = {}): { e: any; buf
   };
   const e: any = Object.create(Qwen3Engine.prototype);
   Object.assign(e, {
-    device, opts, maxContext: 256, maxCols: 16, hasF16: true, reduce: 'subgroup', fastK: true, fastBlk: true,
+    device, opts, maxContext: 4096, maxCols: 16, hasF16: true, reduce: 'subgroup', fastK: true, fastBlk: true,
     adapterInfo: { vendor: 'apple', device: 'apple m1', tier: 'fast-sg32-f16', architecture: 'metal-3', description: '' },
     vram: { add() {}, sub() {} }, cfg, layers: [], hl: [], ggml: new Map(), bytesLoaded: 0, featBuf: null,
     mtp: null, mtpDrafter: null, mtpSnaps: new Map(), deltaSnaps: new Map(), pendingMtp: null, pendingDelta: null,
@@ -120,6 +123,28 @@ function mkPrefixBackend() {
   return { backend, stats: () => ({ allocs, destroys, live: live.size }) };
 }
 
+async function mkHybridPrefixEngine(slots: number, admit?: 'always' | 'reuse') {
+  const model = await loadGgufModel(tinyOcc4bIq4xsGguf());
+  const pcOpts = { maxSlots: slots, maxBytes: 128 * 1024 * 1024, minPrefixTokens: 4, ...(admit ? { admit } : {}) };
+  const { e, bufs } = mockEngine(model.cfg, { prefixCache: pcOpts });
+  await e.loadGgufWeights(model);
+  e.initHybridPrefixCache(pcOpts);
+  e.prefill = async (rest: number[]) => {
+    e.cached = e.cached.slice(0, e.pos).concat(rest);
+    e.pos += rest.length;
+    e.deltaPos = e.pos;
+    return 0;
+  };
+  return { e, bufs };
+}
+
+async function runTurn(e: any, ids: number[], o: any = {}) {
+  e.lastReusedTokens = e.reusePrompt(ids);
+  e.planDeltaSnap(ids, o);
+  await e.prefill(ids.slice(e.pos));
+  e.savePromptPrefix(ids, o);
+}
+
 export async function main(): Promise<number> {
   console.log('v054-mtp-prefix-exports');
 
@@ -137,14 +162,11 @@ export async function main(): Promise<number> {
         assert(wgsl.includes('wq[bo + 2u + kl]'), 'coalesced 32-lane qs read');
         assert(wgsl.includes('workgroupBarrier();'), 'uniform workgroupBarrier before loop');
       }
-      // Portable tiers and fastK: false stay off kMc
       assert(!kMcEligible({ type: GGML.IQ4_XS, C: 2, mode, xf16: true, reduce: 'workgroup' }), 'workgroup tier excluded');
       assert(!kMcEligible({ type: GGML.IQ4_XS, C: 2, mode, xf16: false, reduce: 'workgroup' }), 'f32 tier excluded');
       assert(!kMcEligible({ type: GGML.IQ4_XS, C: 2, mode, xf16: true, reduce: 'subgroup', fastK: false }), 'fastK false excluded');
     }
-    // Mixed swiglu stays off kMc
     assert(!kMcEligible({ type: GGML.IQ4_XS, type2: GGML.Q5_K, C: 2, mode: 'swiglu', xf16: true, reduce: 'subgroup' }), 'mixed swiglu excluded');
-    // LoRA epilogue generates cleanly
     const loraWgsl = strip(ggmlKMcWgsl({ type: GGML.IQ4_XS, C: 2, mode: 'store', xf16: true, reduce: 'subgroup', lora: { nd: 1 } }));
     assert(loraWgsl.includes('loraDelta('), 'LoRA epilogue supported on IQ4_XS kMc');
   });
@@ -156,113 +178,138 @@ export async function main(): Promise<number> {
     await e.loadGgufWeights(model);
     assert(e.mtp && e.mtp.gguf && e.mtpDrafter, 'bundled IQ4_XS MTP loaded');
     assert(e.verifyCols === 16, `expected verifyCols 16 for IQ4_XS+Q5_K+Q6_K OCC-4B mix, got ${e.verifyCols}`);
-    assert(e.useGgmlBlk(GGML.IQ4_XS) === false, 'IQ4_XS stays on gemm.ts prefill (empirically faster TTFT on M1 than gemmBlk)');
-    // Verify MTP eh_proj bytes match the IQ4_XS tensor directly
+    assert(e.useGgmlBlk(GGML.IQ4_XS) === false, 'IQ4_XS stays on gemm.ts prefill');
     const ehT = model.file.tensors.get('blk.4.nextn.eh_proj.weight')!;
     const ehWant = repackForGpu(ehT.type, await model.readRaw(ehT));
     const ehEntry = e.ggml.get(e.mtp.fc[0]);
     assert(ehEntry.m.type === GGML.IQ4_XS && Buffer.compare(Buffer.from(ehEntry.m.buf.data.subarray(0, ehWant.length)), Buffer.from(ehWant)) === 0, 'blk.4.nextn.eh_proj IQ4_XS bytes exact');
-    // When fastK is disabled (selftest fallback), verifyCols cleanly drops to 8
     e.fastK = false; e.vmax = undefined;
     assert(e.verifyCols === 8, `expected verifyCols 8 when fastK=false, got ${e.verifyCols}`);
   });
 
-  await check('prefixCache no-thrash: 4 warmed unpinned prefixes survive 40 diverse per-page prompts on maxSlots=4 with 0 evictions & 100% hits', () => {
-    const layout = createPrefixKvLayout(512, [64, 64]);
-    const bk = mkPrefixBackend();
-    const pc = new PrefixKvCache(layout, bk.backend, { maxSlots: 4, maxBytes: 16 * 1024 * 1024, minPrefixTokens: 4, exactSlots: true });
-    const schemas = [0, 1, 2, 3].map((s) => Array.from({ length: 16 }, (_, i) => 100 + s * 32 + i));
-    const warmedIds = schemas.map((toks, i) => {
-      const r = pc.savePrefix(toks, undefined, { tag: `sys_${i}`, warmed: true });
-      assert(r.saved, `warm schema ${i}`);
-      return r.slotId;
-    });
-    const allocsAfterWarm = bk.stats().allocs;
-    let pageHits = 0;
-    for (let p = 0; p < 40; p++) {
-      const s = p % 4;
-      const pagePrompt = schemas[s].concat(Array.from({ length: 24 }, (_, k) => 1000 + p * 64 + k));
-      const m = pc.matchPrefix(pagePrompt, { leaveTokens: 1 });
-      assert(m !== null && m.slotId === warmedIds[s] && m.reuseTokens === 16, `page ${p} must hit schema ${s}`);
-      pageHits++;
-      // Implicit auto-save without savePrefix: false
-      const dry = pc.canSave(pagePrompt, { admit: 'reuse' });
-      assert(!dry.canSave && dry.reason === 'scan-protected', `page ${p} canSave must report scan-protected`);
-      const res = pc.savePrefix(pagePrompt, undefined, { admit: 'reuse' });
-      assert(!res.saved && res.reason === 'scan-protected', `page ${p} implicit save must not evict warmed slot`);
+  await check('prefixCache P0 regression guard: default LRU preserves 100% reuse across all 5 multi-turn & interleaved chat scenarios', async () => {
+    const genUnmatchedReply = (e: any, n: number, t: number) => {
+      e.cached = e.cached.slice(0, e.pos).concat(P(3000000 + t * 1000, n));
+      e.pos += n;
+      e.deltaPos = e.pos;
+    };
+    // Rows 2..5: 1 chat and 2 interleaved chats on maxSlots 3 and 4
+    for (const [chats, slots, want] of [[1, 3, 4180], [1, 4, 4180], [2, 3, 8360], [2, 4, 8360]] as const) {
+      const { e, bufs } = await mkHybridPrefixEngine(slots);
+      const h = Array.from({ length: chats }, (_, c) => P(100000 * (c + 1), 40));
+      let total = 0;
+      for (let t = 0; t < 20; t++) for (let c = 0; c < chats; c++) {
+        if (t) h[c] = h[c].concat(P(100000 * (c + 1) + 1000 + t * 100, 20));
+        await runTurn(e, h[c]);
+        total += e.lastReusedTokens;
+        genUnmatchedReply(e, 8, t * 10 + c);
+      }
+      assert(total === want, `chats=${chats} maxSlots=${slots}: expected ${want}, got ${total}`);
+      const live = bufs.filter((b) => b.label === 'delta-snapshot' && !b.destroyed).length;
+      assert(live === e.deltaSnaps.size, `live delta buffers ${live} != deltaSnaps ${e.deltaSnaps.size}`);
     }
-    const st = pc.stats();
-    assert(pageHits === 40 && st.hits === 40 && st.misses === 0, `expected 40/40 hits, got ${st.hits}/${st.misses}`);
-    assert(st.evictions === 0 && st.slotCount === 4, `expected 0 evictions and 4 slots, got evictions=${st.evictions} slots=${st.slotCount}`);
-    assert(bk.stats().allocs === allocsAfterWarm, 'zero GPU buffer allocations during scan-protected pages');
-    assert(pc.slotInfo().every((s) => s.hits === 10), 'each warmed slot tracks 10 hits');
+    // Row 1: 3 warmed unpinned system prompts, then 20-turn chat starting from system prompt 0
+    {
+      const { e } = await mkHybridPrefixEngine(3);
+      for (let s = 0; s < 3; s++) await e.warm(P(1000 + s * 100), {});
+      let h = P(1000, 16).concat(P(400000, 24)), total = 0;
+      for (let t = 0; t < 20; t++) {
+        if (t) h = h.concat(P(400000 + 1000 + t * 100, 20));
+        await runTurn(e, h);
+        total += e.lastReusedTokens;
+        genUnmatchedReply(e, 8, 500 + t);
+      }
+      assert(total === 4196, `warmed+chat: expected 4196, got ${total}`);
+    }
   });
 
-  await check('prefixCache scan-resistant 2-tier LRU: 3 reused prefixes stay resident while slot 4 absorbs 30 diverse pages; repeated new prefix promotes via ghost ring', () => {
+  await check('prefixCache P1-1 & P2-2: saveLiveSlot (importPrefix/exportPrefix) always admits; warm({ pinned, tag }) upgrades existing slot in place', async () => {
+    for (const admit of ['always', 'reuse'] as const) {
+      const { e } = await mkHybridPrefixEngine(3, admit);
+      for (let s = 0; s < 3; s++) await e.warm(P(1000 + s * 100), {});
+      const ids: (number | null)[] = [];
+      for (let i = 0; i < 3; i++) {
+        e.reset(); e.cached = P(8000); e.pos = 16; e.deltaPos = 16;
+        ids.push(e.saveLiveSlot(P(8000), {}));
+      }
+      assert(ids[0] !== null && ids[0] === ids[1] && ids[1] === ids[2], `admit=${admit}: saveLiveSlot must admit & reuse slot, got ${JSON.stringify(ids)}`);
+    }
+    // P2-2: warm(S, { pinned: true, tag: 'sys' }) after an implicit save of S updates pinned & tag in place
+    const { e } = await mkHybridPrefixEngine(3);
+    const S = P(5000, 24);
+    await runTurn(e, S);
+    e.reset();
+    const w = await e.warm(S, { pinned: true, tag: 'sys' });
+    const info = e.prefixCache.slotInfo().find((x: any) => x.slotId === w.slotId);
+    assert(info && info.pinned === true && info.tag === 'sys', `warm must upgrade existing slot in place, got ${JSON.stringify(info)}`);
+    for (let i = 0; i < 6; i++) { e.reset(); await runTurn(e, P(70000 + i * 100, 24)); }
+    e.reset(); await runTurn(e, S.concat(P(9, 4)), { savePrefix: false });
+    assert(e.lastReusedTokens === S.length, `pinned warmed slot must survive 6 one-shot prompts, got ${e.lastReusedTokens}/${S.length}`);
+  });
+
+  await check('prefixCache P1-2: dense cache supersede preserves warmed/hit protection against unrelated scans', () => {
     const layout = createPrefixKvLayout(512, [64]);
     const bk = mkPrefixBackend();
-    const pc = new PrefixKvCache(layout, bk.backend, { maxSlots: 4, maxBytes: 16 * 1024 * 1024, minPrefixTokens: 4, exactSlots: true });
-    const shared = [0, 1, 2].map((s) => Array.from({ length: 12 }, (_, i) => 50 + s * 20 + i));
-    const sharedIds = shared.map((toks) => {
-      const r = pc.savePrefix(toks);
-      assert(r.saved, 'save shared');
-      // One reuse hit promotes into Tier 1 (protected)
-      const m = pc.matchPrefix(toks.concat([999]), { leaveTokens: 1 });
-      assert(m !== null && m.slotId === r.slotId, 'promote shared');
-      return r.slotId;
-    });
-    // 30 unique one-shot pages with default admit ('always') still only churn slot 4 (Tier 0)
-    for (let p = 0; p < 30; p++) {
-      const page = Array.from({ length: 16 }, (_, i) => 2000 + p * 32 + i);
-      const r = pc.savePrefix(page);
-      assert(r.saved, `probationary save ${p}`);
-      const liveIds = new Set(pc.slotInfo().map((s) => s.slotId));
-      for (const sid of sharedIds) assert(liveIds.has(sid), `shared slot ${sid} evicted at page ${p}`);
-    }
-    // Promote slot 4 too so all 4 slots are Tier 1, then verify a genuinely repeated new prefix S5 promotes on 2nd sighting
-    const slot4 = pc.slotInfo().find((s) => !sharedIds.includes(s.slotId))!;
-    const slot4Toks = pc.slotTokens(slot4.slotId)!;
-    assert(pc.matchPrefix(slot4Toks.concat([999]), { leaveTokens: 1 }) !== null, 'promote slot 4');
-    const s5 = Array.from({ length: 14 }, (_, i) => 9000 + i);
-    const first = pc.savePrefix(s5, undefined, { admit: 'reuse' });
-    assert(!first.saved && first.reason === 'scan-protected', 'first sighting of S5 blocked from evicting protected set');
-    const second = pc.savePrefix(s5, undefined, { admit: 'reuse' });
-    assert(second.saved && second.evicted.length === 1 && second.evicted[0] === sharedIds[0], 'second sighting of S5 admitted via ghost ring, evicting oldest LRU protected slot');
+    const pc = new PrefixKvCache(layout, bk.backend, { maxSlots: 2, maxBytes: 16 * 1024 * 1024, minPrefixTokens: 4, exactSlots: false, admit: 'reuse' });
+    const S = P(100, 32);
+    const w = pc.savePrefix(S, undefined, { warmed: true });
+    assert(w.saved, 'warm S');
+    const filler = pc.savePrefix(P(500, 32), undefined, { warmed: true });
+    assert(filler.saved, 'warm filler');
+    // Implicit save of S + question supersedes S and must inherit warmed=true
+    const ext = pc.savePrefix(S.concat(P(900, 16)), undefined, { admit: 'reuse' });
+    assert(ext.saved && ext.superseded.includes(w.slotId), 'S superseded by S+question');
+    // An unrelated one-shot request must NOT evict the superseded S+question slot
+    const un = pc.savePrefix(P(9000, 32), undefined, { admit: 'reuse' });
+    assert(!un.saved && un.reason === 'scan-protected', `unrelated scan must be scan-protected, got ${JSON.stringify(un)}`);
+    const m = pc.matchPrefix(S.concat(P(1200, 16)), { leaveTokens: 1 });
+    assert(m !== null && m.reuseTokens === 32, `reuse of S must remain 32 tokens, got ${m?.reuseTokens}`);
   });
 
-  await check('Qwen3Engine planDeltaSnap + warm({ tag, pinned }): zero wasted GPU delta-snapshot allocations on diverse dynamic pages', async () => {
-    const model = await loadGgufModel(tinyOcc4bIq4xsGguf());
-    const { e, bufs } = mockEngine(model.cfg, { prefixCache: { maxSlots: 4, maxBytes: 128 * 1024 * 1024, minPrefixTokens: 4 } });
-    await e.loadGgufWeights(model);
-    e.initHybridPrefixCache({ maxSlots: 4, maxBytes: 128 * 1024 * 1024, minPrefixTokens: 4 });
-    // Warm 4 slots via prefixCache directly + verify tag/pinned alias mapping in promptSaveOptions
-    const optAlias = e.promptSaveOptions({ tag: 'sys_billing', pinned: true });
-    assert(optAlias.tag === 'sys_billing' && optAlias.pinned === true && optAlias.admit === 'always', 'tag and pinned aliases respected');
-    const optImplicit = e.promptSaveOptions({});
-    assert(optImplicit.admit === 'reuse' && !optImplicit.pinned, 'implicit save uses scan-resistant reuse admission');
-    for (let i = 0; i < 4; i++) {
-      const toks = Array.from({ length: 16 }, (_, k) => 10 + i * 32 + k);
-      const r = e.prefixCache.savePrefix(toks, undefined, { tag: `sys_${i}`, warmed: true });
-      assert(r.saved, `seed slot ${i}`);
-      e.deltaSnaps.set(r.slotId, e.device.createBuffer({ label: 'delta-snapshot', size: 64 }));
+  await check('prefixCache dynamic-page no-thrash: pinned default LRU AND opt-in admit="reuse" both keep 4 warmed schemas with 0 evictions & 0 wasted GPU delta allocs', async () => {
+    // Mode A: default LRU + warm(sys_i, { tag, pinned: true }) -> 0 evictions, 0 wasted GPU delta-snapshot allocs
+    {
+      const { e, bufs } = await mkHybridPrefixEngine(4);
+      const schemas = [0, 1, 2, 3].map((s) => P(100 + s * 32, 16));
+      for (let i = 0; i < 4; i++) await e.warm(schemas[i], { tag: `sys_${i}`, pinned: true });
+      const allocsAfterWarm = bufs.filter((b) => b.label === 'delta-snapshot').length;
+      for (let p = 0; p < 20; p++) {
+        e.reset();
+        const pagePrompt = schemas[p % 4].concat(P(5000 + p * 64, 24));
+        await runTurn(e, pagePrompt); // NO savePrefix: false
+        assert(e.lastReusedTokens === 16, `pinned mode page ${p} must reuse 16 tokens`);
+      }
+      const allocsAfterPages = bufs.filter((b) => b.label === 'delta-snapshot').length;
+      assert(allocsAfterPages === allocsAfterWarm, `expected 0 wasted delta-snapshot allocs, got ${allocsAfterPages - allocsAfterWarm}`);
+      assert(e.prefixCacheStats()!.evictions === 0 && e.prefixCacheStats()!.hits === 20, '0 evictions, 20/20 hits');
     }
-    const deltaAllocsBefore = bufs.filter((b) => b.label === 'delta-snapshot').length;
-    for (let p = 0; p < 12; p++) {
-      const dynamicPage = Array.from({ length: 40 }, (_, k) => 5000 + p * 64 + k);
-      const snap = e.planDeltaSnap(dynamicPage, {});
-      assert(snap === null, `dynamic page ${p} must skip delta-snapshot allocation when cache holds 4 warmed slots`);
+    // Mode B: opt-in admit: 'reuse' + unpinned warm(sys_i) -> 0 evictions, 0 wasted GPU delta-snapshot allocs, working-set shift promotes on 2nd sighting
+    {
+      const { e, bufs } = await mkHybridPrefixEngine(4, 'reuse');
+      const schemas = [0, 1, 2, 3].map((s) => P(100 + s * 32, 16));
+      for (let i = 0; i < 4; i++) await e.warm(schemas[i], { tag: `sys_${i}` });
+      const allocsAfterWarm = bufs.filter((b) => b.label === 'delta-snapshot').length;
+      for (let p = 0; p < 20; p++) {
+        e.reset();
+        const pagePrompt = schemas[p % 4].concat(P(5000 + p * 64, 24));
+        await runTurn(e, pagePrompt); // NO savePrefix: false
+        assert(e.lastReusedTokens === 16, `reuse mode page ${p} must reuse 16 tokens`);
+      }
+      const allocsAfterPages = bufs.filter((b) => b.label === 'delta-snapshot').length;
+      assert(allocsAfterPages === allocsAfterWarm, `expected 0 wasted delta-snapshot allocs in reuse mode, got ${allocsAfterPages - allocsAfterWarm}`);
+      assert(e.prefixCacheStats()!.evictions === 0 && e.prefixCacheStats()!.hits === 20, '0 evictions, 20/20 hits');
+      // Second sighting of a repeating prompt (p = 3 used schemas[3]) promotes via ghost ring
+      const repeated = schemas[3].concat(P(5000 + 3 * 64, 24));
+      e.reset();
+      const snap = e.planDeltaSnap(repeated, {});
+      assert(snap !== null && snap.at === repeated.length, 'repeated prompt promotes on 2nd sighting');
+      e.discardPendingDelta();
     }
-    const deltaAllocsAfter = bufs.filter((b) => b.label === 'delta-snapshot').length;
-    assert(deltaAllocsAfter === deltaAllocsBefore, `expected 0 wasted delta-snapshot allocs, got ${deltaAllocsAfter - deltaAllocsBefore}`);
-    // Second sighting of the SAME prompt hits the ghost ring and allocates cleanly
-    const repeated = Array.from({ length: 40 }, (_, k) => 5000 + 3 * 64 + k);
-    const snap2 = e.planDeltaSnap(repeated, {});
-    assert(snap2 !== null && snap2.at === 40, 'repeated prompt passes ghost check and plans snapshot');
-    e.discardPendingDelta();
   });
 
-  await check('package.json Node 22 exports: "." and "./decoder" resolve to built dist/pkg JS + .d.ts (never ./src/*.ts)', () => {
+  await check('package.json Node 22 exports & version 0.5.4: "." and "./decoder" resolve to built dist/pkg JS + .d.ts (never ./src/*.ts)', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+    assert(pkg.version === '0.5.4', `expected version 0.5.4, got ${pkg.version}`);
     assert(pkg.main === './dist/pkg/index.js', `main=${pkg.main}`);
     assert(pkg.types === './dist/pkg/index.d.ts', `types=${pkg.types}`);
     assert(pkg.exports['.'].default === './dist/pkg/index.js' && pkg.exports['.'].import === './dist/pkg/index.js' && pkg.exports['.'].types === './dist/pkg/index.d.ts', 'root export');

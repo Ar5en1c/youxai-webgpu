@@ -2965,15 +2965,16 @@ export class Qwen3Engine {
     });
   }
 
-  /** Build PrefixSaveOptions from a request, distinguishing explicit saves (warm / pin / tag / savePrefixTokens / savePrefix: true) from implicit auto-saves. */
+  /** Build PrefixSaveOptions from a request, honoring cache-level defaultAdmit ('always' plain LRU by default, or opt-in 'reuse') while explicit operations always admit. */
   private promptSaveOptions(o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): PrefixSaveOptions {
     const tag = o.prefixCacheTag ?? o.tag;
     const pinned = o.pinPrefix ?? o.pinned;
     const explicit = meta?.explicit === true || o.savePrefix === true || o.savePrefixTokens !== undefined || pinned === true || tag !== undefined;
+    const cacheDefault = this.prefixCache?.defaultAdmit ?? 'always';
     return {
       tag,
       pinned,
-      admit: explicit ? 'always' : 'reuse',
+      admit: explicit ? 'always' : cacheDefault,
       ...(meta?.warmed ? { warmed: true } : {}),
       ...(this.activeLora !== null ? { scope: this.activeLora } : {}),
     };
@@ -5298,11 +5299,23 @@ export class Qwen3Engine {
   private saveLiveSlot(ids: readonly number[], o: DecoderPrefixRequest, meta?: { explicit?: boolean; warmed?: boolean }): number | null {
     if (!this.prefixCache || o.savePrefix === false) return null;
     const have = this.exactSlot(ids);
-    if (have !== null) return have;
+    const tag = o.prefixCacheTag ?? o.tag;
+    const pinned = o.pinPrefix ?? o.pinned;
+    if (have !== null) {
+      if ((pinned !== undefined || tag !== undefined || meta?.warmed) && typeof this.prefixCache.updateSlot === 'function') {
+        this.prefixCache.updateSlot(have, {
+          ...(pinned !== undefined ? { pinned } : {}),
+          ...(tag !== undefined ? { tag } : {}),
+          ...(meta?.warmed ? { warmed: true } : {}),
+        });
+      }
+      return have;
+    }
     const n = ids.length;
     if (n !== this.deltaPos || n !== this.pos || n < this.prefixMinTokens) return null;
     this.discardPendingDelta();
-    const saveOpts = this.promptSaveOptions(o, meta);
+    // saveLiveSlot is called by explicit state operations (warm, importPrefix, exportPrefix): always admit when space or unpinned LRU exists.
+    const saveOpts = this.promptSaveOptions(o, { ...meta, explicit: true });
     if (typeof this.prefixCache.canSave === 'function') {
       const check = this.prefixCache.canSave(ids, saveOpts);
       if (!check.canSave) return this.exactSlot(ids);

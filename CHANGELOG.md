@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.4] - 2026-12-30
+
+Local release candidate on `feat/0.5.4-occ4b-mtp-and-fixes` from `v0.5.3` (`c882e12`).
+
+Added
+- Coalesced `IQ4_XS` multi-column GEMV kernel (`ggmlKMcWgsl` for `C = 1..16` on `fast-sg32-f16`, with a 64-byte `var<workgroup>` codebook table avoiding private-array spills on Apple Silicon) and `verifyCols = 16` eligibility for `IQ4_XS` + K-quant hybrid GGUFs (`src/decoder/gguf/wgsl.ts`, `src/decoder/gguf/selftest.ts`, `src/decoder/engine.ts`). Unblocks bundled `qwen35` `nextn_predict_layers: 1` MTP drafting on `IQ4_XS` GGUFs such as `occ-ai/OCC-4B-GGUF` (`OCC-4B-IQ4_XS.gguf`), verified on Apple M1 Chrome WebGPU at `2.05x` token-weighted (`2.20x` unweighted) decode speedup (`11.89 -> 24.39 tok/s` weighted, `11.63 -> 25.61 tok/s` unweighted; `2.17x` weighted / `2.31x` unweighted at `draft: 2`) with `6/6` (`100%`) SHA-256 bit-exact greedy parity and `0` WASM / GPU / console errors.
+- `PrefixKvCache.canSave()`, `PrefixKvCache.updateSlot()`, and opt-in scan-resistant admission (`PrefixKvCacheOptions.admit: 'reuse'`, default `'always'` plain LRU matching `0.5.3` so multi-turn and interleaved chats keep full prompt reuse) in `src/prefixCache.ts`.
+- `tag` and `pinned` option aliases on `DecoderPrefixRequest` (matching `PrefixSaveOptions`), in-place pin/tag upgrades when `warm()` hits an existing slot, and `planDeltaSnap()` pre-checking `canSave()` before allocating temporary `delta-snapshot` GPU buffers (`src/decoder/engine.ts`).
+
+Fixed
+- `package.json` `main`, `types`, `exports["."]`, and `exports["./decoder"]` now point to built ESM JS and `.d.ts` files under `./dist/pkg/` instead of `./src/*.ts`, fixing plain `import('youxai-webgpu')` and `import('youxai-webgpu/decoder')` inside `node_modules/` under Node 22 (`v22.23.1` empty-folder tarball import verified).
+- Dense prefix cache (`exactSlots: false`) superseding a shorter warmed/hit prefix now inherits its protection (`warmed` and `hits`) onto the extending slot.
+
 ## [0.5.3] - 2026-12-26
 
 Final release build on `release/0.5.3-final` from `0.5.3-rc.5` (`6b8e4f1`) with zero changes under `src/` (`dist/pkg/index.js` sha256 `c4515b51d432ee1dd8a11d189b783f8f6cb5cff569680e275870f7861e611968`, `dist/pkg/decoder/index.js` sha256 `c84c30f4151d3ecf038208b4c856347a73b434a8447c2504543c8140348ff162`, identical to `0.5.3-rc.5`).

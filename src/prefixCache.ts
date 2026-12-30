@@ -127,6 +127,12 @@ export interface PrefixKvCacheOptions {
    * save. Default false: every existing cache behaves exactly as before.
    */
   exactSlots?: boolean;
+  /**
+   * Default admission / eviction policy for saves that omit `PrefixSaveOptions.admit`:
+   * - 'always' (default): plain LRU eviction among unpinned slots (identical to 0.5.3; preserves full multi-turn and interleaved chat reuse).
+   * - 'reuse': opt-in 2-tier scan-resistant LRU + 64-entry ghost ring for workloads with fixed warmed schemas and one-shot dynamic pages.
+   */
+  admit?: 'always' | 'reuse';
 }
 
 export interface PrefixSaveOptions {
@@ -255,6 +261,7 @@ export class PrefixKvCache<B> {
   readonly layout: PrefixKvLayout;
   readonly maxSlots: number;
   readonly maxBytes: number;
+  readonly defaultAdmit: 'always' | 'reuse';
   private readonly backend: PrefixKvCopyBackend<B>;
   private readonly minPrefixTokens: number;
   private readonly allowPartialPrefix: boolean;
@@ -287,6 +294,7 @@ export class PrefixKvCache<B> {
     this.leaveTokens = options.leaveTokens ?? 1;
     this.canCutAt = options.canCutAt;
     this.exactSlots = options.exactSlots === true;
+    this.defaultAdmit = options.admit === 'reuse' ? 'reuse' : 'always';
     if (!Number.isInteger(this.maxSlots) || this.maxSlots < 1) throw new Error(`prefix cache: maxSlots must be a positive integer, got ${this.maxSlots}`);
     if (!Number.isInteger(this.maxBytes) || this.maxBytes < 1) throw new Error(`prefix cache: maxBytes must be a positive integer, got ${this.maxBytes}`);
     if (!Number.isInteger(this.minPrefixTokens) || this.minPrefixTokens < 1) throw new Error(`prefix cache: minPrefixTokens must be a positive integer, got ${this.minPrefixTokens}`);
@@ -379,11 +387,14 @@ export class PrefixKvCache<B> {
         if (slot.scope === options.scope && slot.tag === options.tag && slot.pinned === (options.pinned ?? false) && slot.tokens.length < n && commonPrefix(slot.tokens, tokens) === slot.tokens.length) removed.add(slot.id);
       }
     }
-    // Scan-resistant 2-tier LRU: evict never-reused (probationary) slots before proven-reused or explicitly warmed slots.
+    // Default ('always'): plain LRU among unpinned slots (identical to 0.5.3, preserves multi-turn and interleaved chat reuse).
+    // Opt-in ('reuse'): 2-tier scan-resistant LRU (probationary unhit slots before reused/warmed slots) plus ghost-ring admission gate.
+    const effectiveAdmit = options.admit ?? this.defaultAdmit;
+    const useScanTiers = effectiveAdmit === 'reuse' || this.defaultAdmit === 'reuse';
     const tierOf = (s: Slot<B>) => (s.hits > 0 || s.warmed ? 1 : 0);
     const lru = [...this.slots.values()]
       .filter((s) => !s.pinned && !removed.has(s.id))
-      .sort((a, b) => (tierOf(a) - tierOf(b)) || (a.lastUsed - b.lastUsed));
+      .sort((a, b) => (useScanTiers ? (tierOf(a) - tierOf(b)) : 0) || (a.lastUsed - b.lastUsed));
     const evictPlan: Slot<B>[] = [];
     let slotCount = this.slots.size - removed.size;
     let bytes = this.bytesUsed;
@@ -395,7 +406,7 @@ export class PrefixKvCache<B> {
       slotCount -= 1;
       bytes -= victim.bytes;
     }
-    if (options.admit === 'reuse' && evictPlan.some((v) => tierOf(v) > 0) && !this.ghostSet.has(candidateKey(tokens, options.scope))) {
+    if (effectiveAdmit === 'reuse' && evictPlan.some((v) => tierOf(v) > 0) && !this.ghostSet.has(candidateKey(tokens, options.scope))) {
       return { ok: false, reason: 'scan-protected' };
     }
     return { ok: true, need, removed, evictPlan };
@@ -423,6 +434,16 @@ export class PrefixKvCache<B> {
       return this.reject(plan.reason);
     }
     const { need, removed, evictPlan } = plan;
+    // When a longer prefix supersedes shorter prefix slot(s) in a dense cache, inherit protection (warmed / hits) so extending a warmed prompt never downgrades it.
+    let inheritedWarmed = options.warmed === true;
+    let inheritedHits = 0;
+    for (const id of removed) {
+      const old = this.slots.get(id);
+      if (old) {
+        if (old.warmed) inheritedWarmed = true;
+        if (old.hits > inheritedHits) inheritedHits = old.hits;
+      }
+    }
     // Apply: free what the plan names, then allocate. Peak bytes stay under maxBytes.
     const evicted: number[] = [];
     for (const id of removed) { this.dropSlot(id); this.supersededCount += 1; }
@@ -445,7 +466,7 @@ export class PrefixKvCache<B> {
       throw error;
     }
     this.nextId += 1;
-    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick, hits: 0, warmed: options.warmed === true, scope: options.scope });
+    this.slots.set(id, { id, tokens: Int32Array.from(tokens), buffers, bytes: need, tag: options.tag, pinned: options.pinned ?? false, lastUsed: ++this.tick, hits: inheritedHits, warmed: inheritedWarmed, scope: options.scope });
     this.bytesUsed += need;
     this.saves += 1;
     return { saved: true, slotId: id, tokens: n, bytes: need, evicted, superseded: [...removed] };
@@ -515,6 +536,18 @@ export class PrefixKvCache<B> {
     const slot = this.slots.get(slotId);
     if (!slot) throw new Error(`prefix cache: no slot ${slotId}`);
     slot.pinned = pinned;
+  }
+
+  /** Update metadata (pinned, tag, warmed) on an existing slot in place. Returns false when no such slot exists. */
+  updateSlot(slotId: number, patch: { pinned?: boolean; tag?: string; warmed?: boolean }): boolean {
+    this.assertLive();
+    const slot = this.slots.get(slotId);
+    if (!slot) return false;
+    if (patch.pinned !== undefined) slot.pinned = patch.pinned;
+    if (patch.tag !== undefined) slot.tag = patch.tag;
+    if (patch.warmed !== undefined) slot.warmed = patch.warmed;
+    slot.lastUsed = ++this.tick;
+    return true;
   }
 
   /** Drop everything, pinned or not. The cache stays usable. */
