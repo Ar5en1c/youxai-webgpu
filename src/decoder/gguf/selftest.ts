@@ -4,17 +4,18 @@
 // mixed-type gate | up swiglu pairs and the embedding kernels, and compared with the CPU reference dequantizer
 // (dequant.ts, ggml loop order) accumulated in f64. Used by the live Chrome verification on all three tiers.
 import { GGML } from './reader';
-import { dequantTensor, f32ToF16, f16ToF32, repackForGpu, GPU_QUANTS } from './dequant';
-import { q2McEligible, q2McGroups, q2SplitKEligible, f32FastEligible, q4FastEligible, k1Eligible, kMcEligible, isKMcGpuType, ggmlGemvWgsl, ggmlGemvName, ggmlQ4McWgsl, Q4_MC, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './wgsl';
+import { dequantTensor, f32ToF16, f16ToF32, gpuQuant, repackForGpu, GPU_QUANTS } from './dequant';
+import { q2McEligible, q2McGroups, q2SplitKEligible, f32FastEligible, q4FastEligible, k1Eligible, kMcEligible, isKMcGpuType, isTwoBitGpuType, ggmlGemvWgsl, ggmlGemvName, ggmlQ4McWgsl, Q4_MC, ggmlGemvGrid, ggmlGemvRowTile, ggmlGemvParams, ggmlEmbedWgsl, ggmlEmbedParams, type GgmlGemvOpts, type GgmlMode } from './wgsl';
 import { ggmlGemmWgsl, ggmlGemmGrid } from './gemm';
 import { ggmlBlkWgsl, ggmlBlkName, ggmlBlkGrid, ggmlBlkPlan, ggmlBlkSharedBytes, GGML_BLK_FULL, GGML_BLK_SHORT, type GgmlBlkOpts } from './gemmBlk';
 import { hadamardWgsl, hadamardName, hadamardParams, hadamardGrid, hadamardStages, hadamardForwardRef, hadamardInverseRef, type GdnPerm, type HadamardKernelOpts } from './hadamard';
 import { CAST_F16_WGSL } from '../kernels/gemm';
+import { draftRowsChunks, draftRowsCutWgsl, draftRowsHistWgsl, draftRowsReference, draftRowsScratch, draftRowsWriteWgsl, type DraftRowsConfig } from '../kernels/draftRows';
 
 export interface SelfTestRow { type: string; mode: string; C: number; maxRel: number; ok: boolean; /** up matrix type when it differs from `type` (mixed gate / up). */ type2?: string;
   /** 'gemv' | 'gemm' | 'embed' | 'wht' | 'gemv-family' (column c of a C-column GEMV == the 1-column GEMV of column c, bit for bit) | 'gemm-short' (32 x 64 tile == 64 x 64 tile, bit for bit) */
   kernel?: string;
-  /** gemv-family / gemm-short: outputs whose f32 bits differ (0 required). */
+  /** gemv-family / gemm-short / gemv-map: outputs whose f32 bits differ; draft-rows: wrong ids (0 required). */
   bitDiff?: number }
 
 /** xorshift32 so a run is reproducible. */
@@ -928,4 +929,70 @@ export async function runFastGgmlSelfTest(
     for (const b of live) { try { b.destroy(); } catch { /* ignore */ } }
   }
   return makeResult(ok, reason, checked, worstRel);
+}
+
+/**
+ * Guided MTP draft rows (kernels/draftRows.ts) on this device: the three selection kernels against draftRowsReference, id for id, and the row-mapped GEMV against
+ * the direct one, bit for bit, over rows in any order and through a row slice's wrapping rowOff0. `bitDiff` counts wrong ids or bits; `ok` needs 0.
+ */
+export async function verifyDraftRows(device: GPUDevice, o: { xf16: boolean; reduce: 'subgroup' | 'workgroup'; types?: number[] }): Promise<SelfTestRow[]> {
+  const out: SelfTestRow[] = [], live: GPUBuffer[] = [], U = GPUBufferUsage;
+  const mk = (data: ArrayBufferView | number, usage: number = U.STORAGE): GPUBuffer => {
+    const size = Math.max(16, Math.ceil((typeof data === 'number' ? data : data.byteLength) / 16) * 16), b = device.createBuffer({ size, usage: usage | U.COPY_DST | U.COPY_SRC });
+    if (typeof data !== 'number') { const p = new Uint8Array(size); p.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength)); device.queue.writeBuffer(b, 0, p); }
+    live.push(b); return b;
+  };
+  const read = async (b: GPUBuffer, words: number): Promise<Uint32Array> => {
+    const rb = device.createBuffer({ size: words * 4, usage: U.MAP_READ | U.COPY_DST }), e = device.createCommandEncoder();
+    e.copyBufferToBuffer(b, 0, rb, 0, words * 4); device.queue.submit([e.finish()]); await rb.mapAsync(GPUMapMode.READ);
+    const u = new Uint32Array(rb.getMappedRange().slice(0)); rb.destroy(); return u;
+  };
+  const run = (steps: [string, GPUBuffer[], [number, number, number]][]) => {
+    const e = device.createCommandEncoder(), pass = e.beginComputePass();
+    for (const [code, bufs, grid] of steps) {
+      const p = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
+      pass.setPipeline(p); pass.setBindGroup(0, device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: bufs.map((buffer, binding) => ({ binding, resource: { buffer } })) })); pass.dispatchWorkgroups(...grid);
+    }
+    pass.end(); device.queue.submit([e.finish()]);
+  };
+  const r = rng(27), gauss = () => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(6.283185 * r());
+  const cases: [string, DraftRowsConfig, () => number][] = [
+    ['normal', { vocab: 10000, rows: 1024, core: 256, eos: [9000, 9001] }, () => 3 * gauss()],
+    ['ties', { vocab: 10000, rows: 3000, core: 100, eos: [5] }, () => -Math.floor(r() * 5) / 4],
+    ['flat', { vocab: 8192, rows: 4096, core: 0, eos: [] }, () => 1.5],
+    ['far tail', { vocab: 5000, rows: 4996, core: 1000, eos: [1, 2, 3, 4999] }, () => -60 * r()],
+    ['248,320 ids', { vocab: 248320, rows: 12288, core: 4096, eos: [248044, 248046] }, () => 2.5 * gauss()],
+  ];
+  for (const [mode, c, draw] of cases) {
+    // three columns: the kernels must read column st[feat] only; the best id is an ordinary token, end ids sit just under it
+    const l = Float32Array.from({ length: 3 * c.vocab }, draw), feat = 1, last = c.vocab - 77, col = l.subarray(feat * c.vocab, (feat + 1) * c.vocab);
+    let top = -Infinity; for (const v of col) if (v > top) top = v;
+    col[last] = top + 0.5; for (const e of c.eos) col[e] = top + 0.25;
+    const st = new Uint32Array(8); st[4] = feat; st[2] = last;
+    const sz = draftRowsScratch(c), lb = mk(l), sb = mk(st), hb = mk(sz.hist), pb = mk(sz.plan), rb = mk(c.rows * 4 + 16), n = draftRowsChunks(c);
+    run([[draftRowsHistWgsl(c, 4, 2), [lb, sb, hb], [n, 1, 1]], [draftRowsCutWgsl(c), [hb, pb], [1, 1, 1]], [draftRowsWriteWgsl(c, 4, 2), [lb, sb, pb, rb], [n, 1, 1]]]);
+    const got = await read(rb, c.rows + 4), want = draftRowsReference(col, last, c);
+    let bad = 0; for (let i = 0; i < c.rows; i++) if (got[i] !== want[i]) bad++;
+    for (let i = c.rows; i < c.rows + 4; i++) if (got[i] !== 0) bad++; // nothing past the table
+    out.push({ kernel: 'draft-rows', type: '-', mode, C: 1, maxRel: 0, ok: bad === 0, bitDiff: bad });
+  }
+  const R = 97, K = 768, slice0 = 64;
+  for (const type of o.types ?? [GGML.PQ2_0, GGML.Q4_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS, GGML.Q8_0, GGML.F16]) for (const wide of isTwoBitGpuType(type) && o.reduce === 'subgroup' ? [false, true] : [false]) {
+    const x = Float32Array.from({ length: K }, () => (r() - 0.5) * 2), w = repackForGpu(type, randomBlocks(type, R * K, 500 + type)), rowWords = w.length / R / 4;
+    const go: GgmlGemvOpts = { type, C: 1, mode: 'store', xf16: o.xf16, reduce: o.reduce, q2FastC1: wide }, grid = (n: number, m: GgmlGemvOpts) => ggmlGemvGrid(Math.ceil(n / ggmlGemvRowTile(m)));
+    const wb = mk(w), xb = mk(o.xf16 ? new Uint16Array(Array.from(x, (v) => f32ToF16(v))) : x), all = mk(R * 4), par = (rows: number, dstOff: number, rowOff0: number) => mk(new Uint8Array(ggmlGemvParams({ rows, K, type, xStride: K, dstStride: rows, dstOff, rowOff0 })), U.UNIFORM);
+    run([[ggmlGemvWgsl(go), [wb, xb, all, par(R, 0, 0)], grid(R, go)]]);
+    const ids = Uint32Array.from({ length: R }, (_, i) => (i * 41 + 7) % R), full = await read(all, R);
+    // the whole map in one dispatch, then the rows >= slice0 again through a buffer that starts at row slice0 (rowOff0 = -slice0)
+    const hi = Uint32Array.from({ length: 20 }, (_, i) => slice0 + ((i * 7) % (R - slice0))), mb = mk(Uint32Array.from([...ids, ...hi])), go2 = { ...go, rowMap: true }, ws = mk(w.subarray(slice0 * rowWords * 4));
+    const both = mk((R + 24) * 4);
+    run([[ggmlGemvWgsl(go2), [wb, xb, both, par(R, 0, 0), mb], grid(R, go2)], [ggmlGemvWgsl(go2), [ws, xb, both, par(20, R, (-slice0) >>> 0), mb], grid(20, go2)]]);
+    const got = await read(both, R + 24); let bad = 0;
+    for (let i = 0; i < R; i++) if (got[i] !== full[ids[i]]) bad++;
+    for (let i = 0; i < 20; i++) if (got[R + i] !== full[hi[i]]) bad++;
+    for (let i = R + 20; i < R + 24; i++) if (got[i] !== 0) bad++;
+    out.push({ kernel: 'gemv-map', type: gpuQuant(type).name, mode: wide ? 'store wide' : 'store', C: 1, maxRel: 0, ok: bad === 0, bitDiff: bad });
+  }
+  for (const b of live) b.destroy();
+  return out;
 }

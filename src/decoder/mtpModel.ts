@@ -189,6 +189,11 @@ export class MtpRowTracker {
 export const MTP_AUTO_MAX = 3;
 /** GPU time of a K = 1, 2, 3 round (draft, verify, accept, roll back) in plain decode steps: Ternary-Bonsai-2-4B, M1 Chrome, 12 prompts x 3 rounds (research/receipts/v050). */
 export const MTP_ROUND_COST: readonly number[] = [1.30, 1.64, 2.03];
+/**
+ * The same rounds on a K-quant or IQ4_XS trunk: a plain step there waits on memory, and the extra verify columns share its weight reads. OCC-4B-IQ4_XS, M1 Chrome,
+ * guided draft rows: 54.2, 59.7 and 69.8 ms of GPU time against a 45.7 ms step.
+ */
+export const MTP_ROUND_COST_APPLE_K: readonly number[] = [1.19, 1.31, 1.53];
 /** Automatic draft cap on NVIDIA GPUs calibrated on RTX 5070 (Qwen3.5-4B-Q4_K_M, K = 1..4 sweep); explicit `draft` up to 4 stays available. */
 export const MTP_AUTO_MAX_NVIDIA = 4;
 /** Measured GPU time of a K = 1, 2, 3, 4 round in plain decode steps on NVIDIA RTX 5070 (Qwen3.5-4B-Q4_K_M: 10.52, 12.46, 13.83, 16.38 ms vs 6.845 ms plain). */
@@ -201,6 +206,8 @@ export interface MtpDeviceProfile {
   maxAuto: number;
   /** Round cost table (length `maxAuto`) in plain decode steps. */
   roundCost: readonly number[];
+  /** Accepted share of drafted tokens under which drafting is not worth it, a little above break-even (cost[K] - 1) / K. Absent: the engine's 0.35. */
+  minAcc?: number;
 }
 
 /** True when adapter vendor/device strings identify an NVIDIA GPU. */
@@ -215,11 +222,13 @@ export function isAppleAdapter(vendor = '', device = ''): boolean {
   return /\bapple\b/.test(v);
 }
 
-/** Pick the MTP draft profile from adapter vendor/device: K = 2 (auto 1..3) on Apple M1 and general GPUs; K = 2 (auto 1..4, RTX 5070 calibrated) on NVIDIA GPUs. Explicit `draft` (1..4) always stays fixed. */
-export function mtpDeviceProfile(vendor = '', device = ''): MtpDeviceProfile {
+/** Pick the MTP draft profile from adapter vendor/device: K = 2 (auto 1..3) on Apple M1 and general GPUs; K = 2 (auto 1..4, RTX 5070 calibrated) on NVIDIA GPUs. Explicit `draft` (1..4) always stays fixed.
+ *  `kQuant`: the trunk's weights are K-quants or IQ4_XS (their own costs on Apple; the NVIDIA table was measured on one). */
+export function mtpDeviceProfile(vendor = '', device = '', kQuant = false): MtpDeviceProfile {
   if (isNvidiaAdapter(vendor, device)) {
     return { defaultDraft: 2, maxAuto: MTP_AUTO_MAX_NVIDIA, roundCost: MTP_ROUND_COST_NVIDIA };
   }
+  if (kQuant && isAppleAdapter(vendor, device)) return { defaultDraft: 2, maxAuto: MTP_AUTO_MAX, roundCost: MTP_ROUND_COST_APPLE_K, minAcc: 0.2 };
   return { defaultDraft: 2, maxAuto: MTP_AUTO_MAX, roundCost: MTP_ROUND_COST };
 }
 /**

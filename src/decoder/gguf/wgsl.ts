@@ -48,6 +48,12 @@ export interface GgmlGemvOpts {
    * kernel reads at most 6 storage buffers. Omitted (the default): the kernel text is exactly the one without LoRA.
    */
   lora?: { nd: 1 | 2 };
+  /**
+   * Row map (the script-aware MTP draft head, ../draftRows.ts): output row r reads matrix row rowIds[dstOff + r] + rowOff0, a u32 table bound right after
+   * params, so a GEMV over any chosen rows reads them where they are and no weight is copied. rowOff0 is a wrapping u32: -row0 for a row slice that starts at
+   * row0. Store mode, one matrix, C = 1, no LoRA. A row's arithmetic is the same kernel's, so its value is bit-identical to the unmapped one.
+   */
+  rowMap?: boolean;
 }
 
 /** Most activation columns one GGUF GEMV dispatch takes (a verify pass of up to 15 drafts; the Q2 word-fold family runs every C up to this). */
@@ -98,6 +104,16 @@ fn loraDelta(v: f32, s: u32, sel: u32, c: u32) -> f32 {
   }
   return y;
 }`;
+}
+
+/** First word of the matrix row behind the output row expression `r`: the row itself, or the one the row map names for it. */
+function rowBase(o: GgmlGemvOpts, r: string, off = 'rowOff0', rw = 'rowWords'): string {
+  return `(${o.rowMap ? `rowIds[params.dstOff + ${r}]` : r} + params.${off}) * params.${rw}`;
+}
+/** Declarations after params: the fused LoRA epilogue's bindings, or the row map. */
+function gemvExtraDecls(o: GgmlGemvOpts, first: number): string[] {
+  if (o.lora) return [ggmlLoraDecls(o, first)];
+  return o.rowMap ? [`@group(0) @binding(${first}) var<storage, read> rowIds: array<u32>;`] : [];
 }
 
 /** WGSL functions `uScale<sfx>(ub, j) -> vec3<f32>` and `uCodes<sfx>(ub, j, w) -> vec4<f32>` over the u32 array `buf`, plus `unitWord(u)` / `unitSub(u)`. */
@@ -244,6 +260,7 @@ fn unitSub${sfx}(u: u32) -> u32 { return ${upb > 1 ? `u & ${upb - 1}u` : '0u'}; 
 }
 
 export function ggmlGemvName(o: GgmlGemvOpts): string {
+  if (o.rowMap) return `${ggmlGemvName({ ...o, rowMap: undefined })}-map`;
   const lo = o.lora ? `-lora${o.lora.nd}` : '';
   if (f32FastEligible(o)) return `ggml-F32-f32f-${o.mode}-w128-sg`;
   if (q2SplitKEligible(o)) { const g = q2SplitKGeom(o); return `ggml-${gpuQuant(o.type).name}-q2sk-${o.mode}-r${g.R}w${g.wg}-sg`; }
@@ -260,6 +277,7 @@ export function ggmlGemvName(o: GgmlGemvOpts): string {
 export function ggmlGemvWgsl(o: GgmlGemvOpts): string {
   const { C, mode } = o;
   if (C < 1 || C > GGML_GEMV_MAX_C) throw Error(`ggml gemv: C 1..${GGML_GEMV_MAX_C}`);
+  if (o.rowMap && (C !== 1 || mode !== 'store' || o.lora || o.q2SplitK || o.fastF32)) throw Error('ggml gemv: a row map is the C = 1 store GEMV of one matrix, without LoRA, split-K or the F32 kernel');
   if (f32FastEligible(o)) return ggmlF32FastWgsl(o);
   if (q2SplitKEligible(o)) return ggmlQ2SplitKWgsl(o);
   if (q2McEligible(o)) return ggmlQ2McWgsl(o, q2McGeom(o.mode, o.C, !!o.q2FastC1));
@@ -290,7 +308,7 @@ export function ggmlGemvGenericWgsl(o: GgmlGemvOpts): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push(typeFns(o.type, '', 'wq'));
   if (sw) L.push(typeFns(o.type2 ?? o.type, 'U', 'wq2'));
@@ -298,7 +316,7 @@ export function ggmlGemvGenericWgsl(o: GgmlGemvOpts): string {
   L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lane: u32) {');
   L.push('  let row = wid.x + nwg.x * wid.y;');
   L.push('  let rr = min(row, params.rows - 1u);');
-  L.push('  let rb = (rr + params.rowOff0) * params.rowWords;');
+  L.push(`  let rb = ${rowBase(o, 'rr')};`);
   if (sw) L.push('  let rbU = (rr + params.rowOff1) * params.rowWords2;');
   for (const c of cols) { L.push(`  var a${c} = 0.0;`); if (sw) L.push(`  var u${c} = 0.0;`); }
   L.push('  for (var u = lane; u < params.units; u = u + 32u) {');
@@ -423,7 +441,7 @@ export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push('var<workgroup> SG: array<vec4<f32>, 16>;');
   L.push('@compute @workgroup_size(32)');
@@ -434,7 +452,7 @@ export function ggmlQ1GemvWgsl(o: GgmlGemvOpts, v: Q1FastVariant): string {
   L.push(`  let row0 = (wid.x + nwg.x * wid.y) * ${R}u;`);
   for (const k of ks) {
     L.push(`  let r${k} = row0 + ${k}u;`);
-    L.push(`  let rb${k} = (min(r${k}, params.rows - 1u) + params.rowOff0) * params.rowWords;`);
+    L.push(`  let rb${k} = ${rowBase(o, `min(r${k}, params.rows - 1u)`)};`);
     if (sw) L.push(`  let rc${k} = (min(r${k}, params.rows - 1u) + params.rowOff1) * params.rowWords2;`);
     L.push(`  var a${k} = 0.0;`);
     if (sw) L.push(`  var u${k} = 0.0;`);
@@ -519,7 +537,7 @@ export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<${o.xf16 ? 'vec4<f16>' : 'vec4<f32>'}>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   if (o.reduce === 'workgroup') L.push(`var<workgroup> red: array<f32, ${32 * NV}>;`);
   L.push('var<workgroup> TB: array<vec4<f32>, 256>;');
   L.push('@compute @workgroup_size(32)');
@@ -530,7 +548,7 @@ export function ggmlQ2GemvWgsl(o: GgmlGemvOpts, v: Q2FastVariant): string {
   L.push(`  let row0 = (wid.x + nwg.x * wid.y) * ${R}u;`);
   for (const k of ks) {
     L.push(`  let r${k} = row0 + ${k}u;`);
-    L.push(`  let rb${k} = (min(r${k}, params.rows - 1u) + params.rowOff0) * params.rowWords;`);
+    L.push(`  let rb${k} = ${rowBase(o, `min(r${k}, params.rows - 1u)`)};`);
     if (sw) L.push(`  let rc${k} = (min(r${k}, params.rows - 1u) + params.rowOff1) * params.rowWords2;`);
     L.push(`  var a${k} = 0.0;`);
     if (sw) L.push(`  var u${k} = 0.0;`);
@@ -704,13 +722,13 @@ export function ggmlQ2McWgsl(o: GgmlGemvOpts, g: Q2McGeom = q2McGeom(o.mode, o.C
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<vec4<f16>>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   L.push(`@compute @workgroup_size(${wg})`);
   L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lid: u32) {');
   L.push(`  let kl = lid & ${KL - 1}u;`);
   L.push(`  let row0 = ((wid.x + nwg.x * wid.y) * ${wg / KL}u + lid / ${KL}u) * ${R}u;`);
   L.push('  let nW = params.units * 2u;');
-  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = (min(row0 + ${r}u, params.rows - 1u) + params.${off}) * params.${rw};`);
+  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = ${rowBase(o, `min(row0 + ${r}u, params.rows - 1u)`, off, rw)};`);
   for (const r of rows) for (const c of cols) for (const [a] of mats) L.push(`  var ${a}${r}_${c} = 0.0;`);
   const wShift = Math.log2(WB);
   L.push(`  for (var wi = kl; wi < nW; wi = wi + ${KL}u) {`);
@@ -786,13 +804,13 @@ export function ggmlQ4FastWgsl(o: GgmlGemvOpts, g: { R: number; wg: number } = Q
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<vec4<f16>>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   L.push(`@compute @workgroup_size(${wg})`);
   L.push('fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(num_workgroups) nwg: vec3<u32>, @builtin(local_invocation_index) lid: u32) {');
   L.push('  let kl = lid & 31u;');
   L.push(`  let row0 = ((wid.x + nwg.x * wid.y) * ${wg / 32}u + (lid >> 5u)) * ${R}u;`);
   L.push('  let sh4 = vec4<u32>(0u, 8u, 16u, 24u);');
-  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = (min(row0 + ${r}u, params.rows - 1u) + params.${off}) * params.${rw};`);
+  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = ${rowBase(o, `min(row0 + ${r}u, params.rows - 1u)`, off, rw)};`);
   for (const r of rows) for (const [a] of mats) L.push(`  var ${a}${r} = 0.0;`);
   L.push('  for (var wi = kl; wi < params.units * 4u; wi = wi + 32u) {');
   L.push('    let bl = wi >> 2u; let m = wi & 3u; let bo = bl * 5u;');
@@ -867,7 +885,7 @@ export function ggmlK1Wgsl(o: GgmlGemvOpts, g: { R: number; wg: number } = k1Geo
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<vec4<f16>>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   if (!isQ5) {
     L.push('fn hm4(u: u32) -> vec4<f32> {');
     L.push('  let e = bitcast<vec2<f16>>((u & 0x000f000fu) | 0x64006400u) - vec2<f16>(1024.0h);');
@@ -889,7 +907,7 @@ export function ggmlK1Wgsl(o: GgmlGemvOpts, g: { R: number; wg: number } = k1Geo
   L.push('  let p = hl >> 3u; let kw = hl & 7u; let b0 = p * 16u;');
   L.push('  let j0 = p * 2u; let j1 = j0 + 1u; let j2 = j0 + 4u; let j3 = j2 + 1u;');
   L.push('  let xo0 = j0 * 8u + kw; let xo1 = j1 * 8u + kw; let xo2 = j2 * 8u + kw; let xo3 = j3 * 8u + kw;');
-  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = (min(row0 + ${r}u, params.rows - 1u) + params.${off}) * params.${rw};`);
+  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = ${rowBase(o, `min(row0 + ${r}u, params.rows - 1u)`, off, rw)};`);
   for (const r of rows) for (const [a] of mats) L.push(`  var ${a}${r} = 0.0;`);
   L.push('  for (var blk = half; blk < nB; blk = blk + 2u) {');
   L.push(`    let bOff = blk * ${BW}u; let xb = blk * 64u;`);
@@ -983,7 +1001,7 @@ export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C, 
   L.push(`@group(0) @binding(${b++}) var<storage, read> x: array<vec4<f16>>;`);
   L.push(`@group(0) @binding(${b++}) var<storage, read_write> dst: array<${o.out16 ? 'f16' : 'f32'}>;`);
   L.push(`@group(0) @binding(${b++}) var<uniform> params: P;`);
-  if (o.lora) L.push(ggmlLoraDecls(o, b));
+  L.push(...gemvExtraDecls(o, b));
   if (isIQ4) {
     L.push('var<workgroup> K16: array<f16, 16>;');
     L.push('var<workgroup> KV2: array<u32, 256>;');
@@ -1031,7 +1049,7 @@ export function ggmlKMcWgsl(o: GgmlGemvOpts, g: Q2McGeom = kMcGeom(o.mode, o.C, 
     L.push('  let j0 = p * 2u; let j1 = j0 + 1u; let j2 = j0 + 4u; let j3 = j2 + 1u;');
     L.push('  let xo0 = j0 * 8u + kw; let xo1 = j1 * 8u + kw; let xo2 = j2 * 8u + kw; let xo3 = j3 * 8u + kw;');
   }
-  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = (min(row0 + ${r}u, params.rows - 1u) + params.${off}) * params.${rw};`);
+  for (const r of rows) for (const [, , rb, off, rw] of mats) L.push(`  let ${rb}${r} = ${rowBase(o, `min(row0 + ${r}u, params.rows - 1u)`, off, rw)};`);
   for (const r of rows) for (const c of cols) for (const [a] of mats) L.push(`  var ${a}${r}_${c} = 0.0;`);
   L.push('  for (var blk = half; blk < nB; blk = blk + 2u) {');
   L.push(`    let bOff = blk * ${BW}u; let xb = blk * 64u;`);

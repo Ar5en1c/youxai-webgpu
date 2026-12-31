@@ -285,7 +285,7 @@ export async function main(): Promise<number> {
     const gvBody = gv.slice(0, gvEnd);
     assert(!/gs && gg/.test(gvBody) && !/this\.gemvGgml\(/.test(gvBody), 'decode does not route an adapter site to the fused GEMV');
     assert(/this\.gateUpSplit\(pass, ad, site, w, x, dst, rows, K, C, out16, false\); return; \}\s+this\.gemvBase\(pass, role, mode, w, x, dst, rows, K, C, out16\);\s+this\.loraAdd\(pass, ad, site, x, dst, rows, K, C\);/.test(gvBody), 'decode: split SwiGLU or base GEMV then the two-pass loraAdd');
-    const gg = body('  private gemvGgml(pass', 3200);
+    const gg = body('  private gemvGgml(pass', 3600);
     assert(/if \(lora\) ent\.push\(lora\.B, this\.loraScratch!\.h, lora\.ltab\);/.test(gg), 'fused bindings: B, h, table');
     assert(/lora: \{ nd: m === 'swiglu' \? 2 : 1 \}/.test(gg), 'nd follows the mode of each dispatch');
     const gm = body('  private gemm(pass');

@@ -58,6 +58,7 @@ import {
   type FieldSpec, type GenerateFieldsResult,
 } from './generateMany';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from './kernels/mtp';
+import { draftRowsHistWgsl, draftRowsCutWgsl, draftRowsWriteWgsl, draftRowsChunks, draftRowsScratch, type DraftRowsConfig } from './kernels/draftRows';
 import { decodeMtpModel, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker, MtpAutoDraft, mtpDeviceProfile, isAppleAdapter, isNvidiaAdapter, MTP_DEFAULT_HOT } from './mtpModel';
 import {
   resolveKvQuant, resolveKvQuantGroup, resolveKvQuantF16Layers, normalizeKvQuantF16Layers, decoderLayerKvGroups, decoderKvHeadRowBytes, KV_Q8_GROUP,
@@ -487,16 +488,22 @@ export interface EngineOptions {
    */
   ggufMtp?: boolean;
   /**
-   * Draft vocabulary of the GGUF MTP head: its argmax runs over the first `ggufMtpHot` rows of the tied output table (a multiple of 256, or the
-   * whole vocabulary; BPE ids are roughly in merge order, so a prefix holds the frequent tokens). Defaults to GGUF_MTP_HOT (65,536) for lighter
-   * tied heads (< 4 bpw, e.g. PQ2_0 on Ternary-Bonsai-2-4B) and GGUF_MTP_HOT_HEAVY (32,768) for heavier tied heads (>= 4 bpw, e.g. Q6_K on
-   * OCC-4B-IQ4_XS), or the whole vocabulary when smaller. A draft outside the prefix is never proposed; every emitted token is still the trunk's
-   * own argmax, so this changes speed only.
+   * How many rows of the tied output table the GGUF MTP head scores per draft (a multiple of 256, or the whole vocabulary); `ggufMtpRows` says which.
+   * Defaults to GGUF_MTP_GUIDED (12,288) for guided rows, and for a prefix to GGUF_MTP_HOT (65,536) on lighter tied heads (< 4 bpw, e.g. PQ2_0 on
+   * Ternary-Bonsai-2-4B) or GGUF_MTP_HOT_HEAVY (32,768) on heavier ones (>= 4 bpw, e.g. Q6_K on OCC-4B-IQ4_XS); the whole vocabulary when smaller. A token
+   * outside the rows is never drafted; every emitted token is still the trunk's own argmax, so this changes speed only.
    */
   ggufMtpHot?: number;
   /**
+   * v0.5.6: which rows the GGUF MTP head scores. 'guided' (default for tied heads of 4 bpw and up): picked on the GPU every round from the trunk's own logits at the
+   * last kept token plus a small core of common ids, so drafts follow the text into any language or script (kernels/draftRows.ts). 'prefix': the first `ggufMtpHot`
+   * ids, as in 0.5.5 (also what a table split over several buffers uses).
+   */
+  ggufMtpRows?: 'guided' | 'prefix';
+  /**
    * Wave 2B: the accepted share of drafted tokens below which drafter 'mtp' on a GGUF MTP layer stops drafting for the active adapter (or the base model)
-   * at that draft count and decodes plain, re-probing every GGUF_MTP_REPROBE requests. Default GGUF_MTP_MIN_ACC (0.35).
+   * at that draft count and decodes plain, re-probing every GGUF_MTP_REPROBE requests. Default GGUF_MTP_MIN_ACC (0.35), or 0.2 for a K-quant or IQ4_XS trunk on
+   * Apple GPUs, where a round costs less and drafting pays from about 0.18 (mtpDeviceProfile).
    */
   ggufMtpMinAcc?: number;
   /**
@@ -562,6 +569,8 @@ interface MtpState {
   /** Wave 2B, an MTP layer loaded from the GGUF itself: its matrices are GGML entries (this.ggml), and the draft head is the tied output table,
    *  either whole ('full', headGemv with its row slices) or its first hotN rows (one GGML GEMV). Absent for an attachMtp() head (g32). */
   gguf?: { head: 'full' | GgmlEntry; keys: GPUBuffer[] };
+  /** GGUF guided rows (kernels/draftRows.ts): hotRows is rewritten on the GPU at the start of every round; ids 0..core-1 are always in it. */
+  guide?: { core: number; hist: GPUBuffer; plan: GPUBuffer };
 }
 
 /** A prefix snapshot's MTP half: MTP K / V rows 0..at-1 (head-major, K then V) and the boundary row H_{at-1}. */
@@ -614,9 +623,11 @@ const GGUF_MTP_HOT = 65536;
  * Acceptance trade-off vs 65,536 rows: Auto 67.7% -> 67.6% (-0.1%), K=2 67.3% -> 65.9% on the 6-prompt suite and 52.3% -> 47.8% on English+Rust.
  */
 const GGUF_MTP_HOT_HEAVY = 32768;
+/** Guided rows (EngineOptions.ggufMtpRows): ids per round, and how many of them are the fixed low-id core (at most a third of the rows). */
+const GGUF_MTP_GUIDED = 12288, GGUF_MTP_CORE = 4096;
 /**
  * Acceptance gate. A round of K drafts with accepted share a yields 1 + K a tokens for MTP_ROUND_COST plain steps (2.5 at K = 4), so drafting loses below a
- * share of 0.30, 0.32, 0.34 and 0.375 at K = 1..4. A GGUF MTP request that drafted at least GGUF_MTP_GATE_MIN_DRAFTS tokens records its accepted share per adapter
+ * share of 0.30, 0.32, 0.34 and 0.375 at K = 1..4 (a 2-bit trunk; a K-quant trunk on Apple breaks even near 0.18 and has its own bar, mtpDeviceProfile). A GGUF MTP request that drafted at least GGUF_MTP_GATE_MIN_DRAFTS tokens records its accepted share per adapter
  * (the base model is '') and draft count; while the last recorded share is under the bar, the next GGUF_MTP_REPROBE requests on that adapter and count decode
  * plain (lastMtpGated) and the one after drafts again to measure afresh. The suite's lowest shares: 0.64 at K = 1, 0.36 at K = 3 (1.04x plain), 0.29 at K = 4 (0.83x,
  * gated), all on prose-story.
@@ -1875,10 +1886,11 @@ export class Qwen3Engine {
     if (qn.length !== c.headDim || kn.length !== c.headDim) throw Error(`gguf: ${p}attn_q_norm / attn_k_norm are not head_dim ${c.headDim} long`);
     const both = new Float32Array(2 * c.headDim); both.set(qn, 0); both.set(kn, c.headDim);
     const qkNorm = h.upload(p + 'qk_norm', new Uint8Array(both.buffer)); keys.push(qkNorm);
-    // The draft head: the tied output table, whole (headGemv, row slices included) or its first hotN rows (inside the first slice, one GEMV).
-    const embQ = gpuQuant(emb.type);
-    const defaultHot = (embQ.gpuWords * 4) / embQ.blockElems >= 0.5 ? GGUF_MTP_HOT_HEAVY : GGUF_MTP_HOT;
-    const hotN = this.opts.ggufMtpHot ?? Math.min(c.vocab, defaultHot);
+    // The draft head: the tied output table, whole (headGemv, row slices included) or hotN of its rows in one GEMV: rows the trunk's logits pick every round
+    // ('guided', through the hot_rows map; the table must be one buffer), or the first hotN (inside the first slice).
+    const embQ = gpuQuant(emb.type), heavy = (embQ.gpuWords * 4) / embQ.blockElems >= 0.5;
+    const wantGuided = (this.opts.ggufMtpRows ?? (heavy ? 'guided' : 'prefix')) === 'guided' && !emb.slices;
+    const hotN = this.opts.ggufMtpHot ?? Math.min(c.vocab, wantGuided ? GGUF_MTP_GUIDED : heavy ? GGUF_MTP_HOT_HEAVY : GGUF_MTP_HOT);
     if (!Number.isInteger(hotN) || hotN < 256 || hotN > c.vocab || (hotN !== c.vocab && hotN % 256 !== 0)) throw Error(`gguf: ggufMtpHot ${hotN} is not a multiple of 256 in 256..${c.vocab}`);
     let head: 'full' | GgmlEntry = 'full';
     if (hotN < c.vocab) {
@@ -1895,12 +1907,17 @@ export class Qwen3Engine {
     };
     const hotRows = mk('mtp.hot_rows', hotN * 4, 'weight');
     this.device.queue.writeBuffer(hotRows, 0, Int32Array.from({ length: hotN }, (_, i) => i));
+    let guide: MtpState['guide'];
+    if (wantGuided && hotN <= c.vocab - 4) { // room for the end ids (at most 4), which are never drafted
+      const sz = draftRowsScratch({ vocab: c.vocab, rows: hotN, core: 0, eos: [] });
+      guide = { core: Math.min(GGUF_MTP_CORE, Math.floor(hotN / 3)), hist: mk('mtp.rows_hist', sz.hist), plan: mk('mtp.rows_plan', sz.plan) };
+    }
     let weightBytes = 0;
     for (const b of keys) weightBytes += b.size;
     this.mtp = {
       fc, qkv, o, gateUp, down, inNorm, postNorm, qkNorm, norm, ne, nh,
       hot: this.head, hotRows, hotN, ...this.mtpBuffers(mk, hotN),
-      owned, weightBytes, fileBytes, gguf: { head, keys },
+      owned, weightBytes, fileBytes, gguf: { head, keys }, guide,
     };
     this.mtpDrafter = this.makeMtpDrafter();
     if (!this.featBuf) this.featBuf = this.buf('activation', { label: 'eagle-features', size: PREFILL_GEMV_COLS * H * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
@@ -1918,12 +1935,24 @@ export class Qwen3Engine {
     };
   }
 
-  /** The MTP draft head over x16 (one column) into mtp.logits: the attachMtp() hot head, or the GGUF layer's tied table (whole or its prefix). */
+  /**
+   * Guided draft rows: rewrite mtp.hot_rows from the trunk's logits at the last kept column (the verify pass of the round before, or the prefill's column
+   * that generateIds copied there). Three dispatches at the start of every round (kernels/draftRows.ts).
+   */
+  private encodeDraftRows(g: GresState) {
+    const m = this.mtp!, q = m.guide!, l = this.vfy!.logits, c: DraftRowsConfig = { vocab: this.cfg.vocab, rows: m.hotN, core: q.core, eos: g.cfg.eos };
+    const tag = `v${c.vocab}-n${c.rows}-c${c.core}-e${c.eos.join('.')}`, n = draftRowsChunks(c);
+    this.dispatch(null, this.pipe(`draft-rows-hist-${tag}`, () => draftRowsHistWgsl(c, SPEC.FEAT, SPEC.LAST)), [l, g.spec, q.hist], [n, 1, 1]);
+    this.dispatch(null, this.pipe(`draft-rows-cut-${tag}`, () => draftRowsCutWgsl(c)), [q.hist, q.plan], [1, 1, 1]);
+    this.dispatch(null, this.pipe(`draft-rows-write-${tag}`, () => draftRowsWriteWgsl(c, SPEC.FEAT, SPEC.LAST)), [l, g.spec, q.plan, m.hotRows], [n, 1, 1]);
+  }
+
+  /** The MTP draft head over x16 (one column) into mtp.logits: the attachMtp() hot head, or the GGUF layer's tied table (whole, guided rows or its prefix). */
   private encodeMtpDraftHead(pass: GPUComputePassEncoder | null) {
     const m = this.mtp!, gg = m.gguf, H = this.cfg.hidden;
     if (!gg) this.gemv(pass, 'head', 'store', m.hot, { buffer: this.bufs.x16 }, { buffer: m.logits }, m.hotN, H, 1);
     else if (gg.head === 'full') this.headGemv(pass, m.logits, 1);
-    else this.gemvGgml(pass, gg.head, 'store', { buffer: this.bufs.x16 }, { buffer: m.logits }, m.hotN, H, 1, false);
+    else this.gemvGgml(pass, gg.head, 'store', { buffer: this.bufs.x16 }, { buffer: m.logits }, m.hotN, H, 1, false, undefined, undefined, undefined, m.guide && m.hotRows);
   }
 
   /** Rotate the T rows of K activations of `x` into the `xrot` scratch (sign vector, GDN head permutation, blockwise Walsh-Hadamard) for a folded weight. */
@@ -1966,8 +1995,9 @@ export class Qwen3Engine {
 
   /** One GEMV over GGUF weights (gguf/wgsl.ts): the same roles and modes as the g32 `gemv`. */
   private gemvGgml(pass: GPUComputePassEncoder | null, g: GgmlEntry, mode: GemvMode, x: GPUBufferBinding, dst: GPUBufferBinding, rows: number, K: number, C: number, out16: boolean, part?: 'gate' | 'up', dstStride?: number,
-    lora?: LoraGpuSite) {
+    lora?: LoraGpuSite, rowMap?: GPUBuffer) {
     // `lora`: the active adapter's site of this matrix; its h (A x) is already in the LoRA scratch, and every dispatch below adds B h in its epilogue (GgmlGemvOpts.lora).
+    // `rowMap`: the matrix row of every output row (GgmlGemvOpts.rowMap; one matrix, store, C = 1).
     const base = (type: number, m: GgmlMode, o16: boolean, type2?: number): GgmlGemvOpts => ({ ...this.ggmlGemvOpts(type, m, C, o16, type2), ...(lora ? { lora: { nd: m === 'swiglu' ? 2 : 1 } as const } : {}) });
     // Hadamard-folded weights read the rotated activations; one rotation serves every folded matrix of this call (an unfolded part reads `x`).
     let xr: GPUBufferBinding | null = null;
@@ -1975,6 +2005,7 @@ export class Qwen3Engine {
       // gate and up may be stored in different GGML types (a Q4_K gate with a Q6_K or F16 up); the up matrix then has its own row stride.
       const o = base(m.type, mode2, o16, up && up.m.type !== m.type ? up.m.type : undefined);
       this.applyFastQ2(o, m.type, mode2, rowsN, m.K, C, lora);
+      if (rowMap) { o.rowMap = true; o.q2SplitK = o.fastF32 = undefined; }
       if (up && !m.rot !== !up.m.rot) throw Error('decoder: a gate | up pair is either both Hadamard-folded or neither');
       const xin = m.rot ? (xr ??= this.rotateInput(pass, x, K, C, m.rot)) : x;
       const u = this.uniform(ggmlGemvParams({ rows: rowsN, K: m.K, type: m.type, type2: o.type2, xStride: K, dstStride: dstStride ?? rows, dstOff, rowOff0: up ? up.r0 : r0, rowOff1: up ? up.r1 : 0 }));
@@ -1994,6 +2025,7 @@ export class Qwen3Engine {
       }
       const ent: (GPUBuffer | GPUBufferBinding)[] = up ? [m.buf, up.m.buf, xin, dst, u] : [m.buf, xin, dst, u];
       if (lora) ent.push(lora.B, this.loraScratch!.h, lora.ltab);
+      if (rowMap) ent.push(rowMap);
       this.dispatch(pass, this.pipe(ggmlGemvName(o), () => ggmlGemvWgsl(o)), ent, ggmlGemvGrid(Math.ceil(rowsN / ggmlGemvRowTile(o))));
     };
     if (g.kind === 'mat') {
@@ -3870,9 +3902,16 @@ export class Qwen3Engine {
    */
   get mtpDefaultDraft(): number | null { return this.mtp?.gguf ? mtpDeviceProfile(this.adapterInfo.vendor, this.adapterInfo.device).defaultDraft : null; }
 
-  /** The attached MTP head: hot head rows and bytes (null when none is attached). */
-  get mtpHead(): { hotN: number; fileBytes: number; weightBytes: number; source: 'gguf' | 'file' } | null {
-    return this.mtp ? { hotN: this.mtp.hotN, fileBytes: this.mtp.fileBytes, weightBytes: this.mtp.weightBytes, source: this.mtp.gguf ? 'gguf' : 'file' } : null;
+  /** The draft profile of this engine: the device, and whether the trunk's matrices are K-quants or IQ4_XS (a verify column costs less next to a plain step). */
+  private mtpProfile() {
+    const down = this.hl[0]?.down, g = down && this.ggml.get(down[0]);
+    return mtpDeviceProfile(this.adapterInfo.vendor, this.adapterInfo.device, g?.kind === 'mat' && isKMcGpuType(g.m.type));
+  }
+
+  /** The attached MTP head: how many rows it scores and how they are picked ('hot': the ranking of an attachMtp() file), and its bytes (null when none is attached). */
+  get mtpHead(): { hotN: number; rows: 'guided' | 'prefix' | 'full' | 'hot'; fileBytes: number; weightBytes: number; source: 'gguf' | 'file' } | null {
+    const m = this.mtp;
+    return m ? { hotN: m.hotN, rows: !m.gguf ? 'hot' : m.gguf.head === 'full' ? 'full' : m.guide ? 'guided' : 'prefix', fileBytes: m.fileBytes, weightBytes: m.weightBytes, source: m.gguf ? 'gguf' : 'file' } : null;
   }
 
   /** The GPU-resident face of the MTP head: what ensureGres / encodeGresRound call on a drafter (the Wave 14A loop, unchanged). */
@@ -3958,6 +3997,7 @@ export class Qwen3Engine {
     const saved = this.rec;
     this.rec = [];
     try {
+      if (m.guide) this.encodeDraftRows(g);
       this.dispatch(null, this.pipe(`mtp-pos-k${K}${CS === K + 1 ? '' : `s${CS}`}${pickOnly ? '-p1' : ''}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT, pickOnly, CS)), [g.spec, dyn], [1, 1, 1]);
       // Sync pass: tokens = the last verify's argmaxes (B.ids), hiddens = its final-norm rows (featBuf); only the first k = FEAT + 1 columns are real.
       layer(CS, { buffer: B.ids }, { buffer: this.featBuf! }, 0, 1, true, 0);
@@ -4634,7 +4674,7 @@ export class Qwen3Engine {
     if (draft > 0 && o.drafter === 'mtp' && this.mtp?.gguf) {
       const g = this.mtpAccGate.get(mtpGateKey);
       if (this.verifyCols <= PREFILL_GEMV_COLS) { draft = 0; this.lastMtpGated = true; }
-      else if (g && g.rate < (this.opts.ggufMtpMinAcc ?? GGUF_MTP_MIN_ACC)) {
+      else if (g && g.rate < (this.opts.ggufMtpMinAcc ?? this.mtpProfile().minAcc ?? GGUF_MTP_MIN_ACC)) {
         if (g.gated < GGUF_MTP_REPROBE) { g.gated++; draft = 0; this.lastMtpGated = true; } else g.gated = 0;
       }
     }
@@ -4794,7 +4834,7 @@ export class Qwen3Engine {
             // Depth 2 queues the next batch before reading the current one, so the GPU never waits for the host; a batch queued past the
             // end token or past maxNewTokens is drained after the last token is returned.
             // mtpAuto: one recorded round per draft count 1..autoMax (per-device profile: 1..3 on Apple M1/general GPUs, 1..2 on NVIDIA until calibrated), all with the widest sync pass; each batch runs the K live acceptance favours.
-            const mtpProf = mtpAuto ? mtpDeviceProfile(this.adapterInfo.vendor, this.adapterInfo.device) : null;
+            const mtpProf = mtpAuto ? this.mtpProfile() : null;
             const auto = mtpProf ? new MtpAutoDraft(mtpProf.roundCost, 0.92, 4, mtpProf.defaultDraft) : null, autoMax = mtpProf ? mtpProf.maxAuto : 0, wide = auto ? autoMax + 1 : K + 1;
             const gs = auto ? Array.from({ length: autoMax }, (_, i) => this.ensureGres(neural!, i + 1, wide)) : [this.ensureGres(neural, K)];
             let g = auto ? gs[auto.next() - 1] : gs[0];
@@ -4813,6 +4853,8 @@ export class Qwen3Engine {
             const parGen = this.convPar;
             let posUpper = this.pos, parNext = this.convPar, expectTok = 0, liveRounds = 0, liveTotal = 0, noopTotal = 0;
             const perRound = () => (liveRounds ? Math.max(1, st.tokens / liveRounds) : 1.5);
+            // Guided draft rows read the logits of the last kept column (FEAT); before the first round that is the prefill's last column.
+            let seedRows = useMtp && !!this.mtp!.guide;
             const submit = (R: number) => {
               const t0 = performance.now(), prev = g;
               if (auto) g = gs[auto.next() - 1];
@@ -4827,6 +4869,7 @@ export class Qwen3Engine {
               const e = this.device.createCommandEncoder({ label: 'spec-batch' });
               // another K continues from the last batch's control block (all but the out count and round counter, written above)
               if (prev !== g) { e.copyBufferToBuffer(prev.spec, 0, g.spec, 0, SPEC.OUTN * 4); e.copyBufferToBuffer(prev.spec, SPEC.EOS * 4, g.spec, SPEC.EOS * 4, 4); }
+              if (seedRows) { e.copyBufferToBuffer(this.bufs.logits, 0, this.vfy!.logits, 0, this.cfg.vocab * 4); seedRows = false; }
               const pass = e.beginComputePass({ label: 'spec-batch' });
               for (let r = 0; r < R; r++) this.encodeGresRound(pass, g, parNext ^ (r & 1));
               pass.end();

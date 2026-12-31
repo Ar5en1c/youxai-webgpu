@@ -48,7 +48,7 @@ export {
 // Native Qwen3.5 MTP head (src/decoder/mtpModel.ts): validate a file, attach it with Qwen3Engine.attachMtp(), generate with drafter 'mtp'.
 export {
   decodeMtpModel, isMtpSafetensors, mtpExpectedTensors, mtpChunkRows, mtpRowPasses, mtpTailNeeded, MtpRowTracker,
-  MtpAutoDraft, mtpDeviceProfile, isNvidiaAdapter, isAppleAdapter, MTP_AUTO_MAX, MTP_ROUND_COST, MTP_AUTO_MAX_NVIDIA, MTP_ROUND_COST_NVIDIA,
+  MtpAutoDraft, mtpDeviceProfile, isNvidiaAdapter, isAppleAdapter, MTP_AUTO_MAX, MTP_ROUND_COST, MTP_ROUND_COST_APPLE_K, MTP_AUTO_MAX_NVIDIA, MTP_ROUND_COST_NVIDIA,
   MTP_ARCH, MTP_FORMAT, MTP_DEFAULT_HOT,
   type MtpModel, type MtpShape, type MtpTensorInfo, type MtpDeviceProfile,
 } from './mtpModel';
@@ -102,7 +102,7 @@ export { dequantTensor, repackForGpu, gpuQuant, GPU_QUANTS, SUPPORTED_GGML_TYPES
 export { ggmlGemvWgsl, ggmlGemvGenericWgsl, ggmlQ1GemvWgsl, ggmlQ2GemvWgsl, ggmlQ2McWgsl, ggmlQ4FastWgsl, ggmlK1Wgsl, ggmlKMcWgsl, q2McGeom, q2McGroups, Q2_MC_GROUP, q2McEligible, Q2_MC_KL, Q4_FAST_GEOM, q4FastEligible, K1_GEOM, k1Eligible, kMcGeom, kMcEligible, isKMcGpuType, GGML_GEMV_MAX_C, Q2_FAST, ggmlGemvRowTile, ggmlGemvGrid, ggmlGemvParams, ggmlEmbedWgsl, ggmlGemvName, type GgmlGemvOpts, type Q1FastVariant, type Q2FastVariant, type Q2McGeom } from './gguf/wgsl';
 export { ggmlGemmWgsl, ggmlGemmName, ggmlGemmGrid, ggmlGemmTile, ggmlGemmShort, GGML_GEMM_SHORT_T, type GgmlGemmOpts } from './gguf/gemm';
 export { ggmlBlkWgsl, ggmlBlkName, ggmlBlkGrid, ggmlBlkPlan, GGML_BLK_FULL, GGML_BLK_SHORT, ggmlBlkTile, ggmlBlkSharedBytes, type GgmlBlkOpts, type GgmlBlkGeom } from './gguf/gemmBlk';
-export { verifyGgmlKernels, runFastGgmlSelfTest, randomBlocks, type SelfTestRow, type FastGgmlCase, type FastGgmlBlkCase, type FastGgmlSelfTestResult } from './gguf/selftest';
+export { verifyGgmlKernels, verifyDraftRows, runFastGgmlSelfTest, randomBlocks, type SelfTestRow, type FastGgmlCase, type FastGgmlBlkCase, type FastGgmlSelfTestResult } from './gguf/selftest';
 export { readHadamardMeta, hadamardWgsl, hadamardParams, hadamardGrid, hadamardName, hadamardStages, HADAMARD_MAX_BLOCK, HADAMARD_STAGE_BLOCK, hadamardForwardRef, hadamardInverseRef, whtBlocksInPlace, signOffset, gdnPermSource, type HadamardMeta, type GdnPerm } from './gguf/hadamard';
 
 // Liquid LFM3 (src/decoder/lfm3): LFM3-Omni's text trunk and the d1 decision model, from their GGUFs.

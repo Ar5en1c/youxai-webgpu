@@ -8,6 +8,9 @@ import type { GgufFile } from './reader';
 
 const CONTRACTIONS = "(?i:'s|'t|'re|'ve|'m|'ll|'d)";
 const QWEN2 = `${CONTRACTIONS}|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
+// Qwen3.5's own split (tokenizer.json of Qwen/Qwen3.5-* and occ-ai/OCC-4B, llama.cpp's LLAMA_VOCAB_PRE_TYPE_QWEN35): Qwen2's with combining marks (\p{M})
+// inside words. Qwen2's \p{L}+ cuts a Hindi, Thai, Bengali or pointed Arabic word at every vowel sign, so the model reads ids it never trained on.
+const QWEN35 = `${CONTRACTIONS}|[^\\r\\n\\p{L}\\p{N}]?[\\p{L}\\p{M}]+|\\p{N}| ?[^\\s\\p{L}\\p{M}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
 const LLAMA3 = `${CONTRACTIONS}|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
 const GPT4O = `[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]*[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]+${CONTRACTIONS}?|[^\\r\\n\\p{L}\\p{N}]?[\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}\\p{M}]+[\\p{Ll}\\p{Lm}\\p{Lo}\\p{M}]*${CONTRACTIONS}?|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n/]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+`;
 
@@ -16,7 +19,8 @@ export function preTokenizerFor(pre: string): { type: string; pretokenizers?: un
   const byte = { type: 'ByteLevel', add_prefix_space: false, use_regex: false };
   const split = (re: string) => ({ type: 'Sequence', pretokenizers: [{ type: 'Split', pattern: { Regex: re }, behavior: 'Isolated' }, byte] });
   switch (pre) {
-    case 'qwen2': case 'qwen35': case 'deepseek-r1-qwen': return split(QWEN2);
+    case 'qwen2': case 'deepseek-r1-qwen': return split(QWEN2);
+    case 'qwen35': return split(QWEN35);
     case 'llama-bpe': case 'llama3': case 'lfm2': return split(LLAMA3); // lfm2 is LFM2 and LFM3: llama.cpp maps it to the Llama 3 split
     case 'gpt-4o': case 'smaug-bpe': return split(GPT4O);
     // SmolLM2: individual digits, then the GPT-2 split (the model's tokenizer.json: Digits + ByteLevel use_regex).
@@ -43,7 +47,8 @@ export function ggufTokenizer(file: GgufFile): BpeTokenizer {
     }
   }
   const pre = String(kv.get('tokenizer.ggml.pre') ?? '');
-  const json = { added_tokens: added, normalizer: null, pre_tokenizer: preTokenizerFor(pre), model: { type: 'BPE', tokens: toks, merges: merges as string[] } };
+  // Qwen3.5's tokenizer.json composes text first (NFC): a decomposed Vietnamese or Korean syllable, or a one code point nukta letter (U+095B), is another id sequence without it.
+  const json = { added_tokens: added, normalizer: pre === 'qwen35' ? { type: 'NFC' } : null, pre_tokenizer: preTokenizerFor(pre), model: { type: 'BPE', tokens: toks, merges: merges as string[] } };
   const eos = new Set<number>();
   for (const k of ['tokenizer.ggml.eos_token_id', 'tokenizer.ggml.eot_token_id', 'tokenizer.ggml.eom_token_id']) { const e = kv.get(k); if (typeof e === 'number') eos.add(e); }
   for (const t of ['<|im_end|>', '<|endoftext|>', '<|eot_id|>', '<|end|>']) { const a = added.find((x) => x.content === t); if (a) eos.add(a.id); }

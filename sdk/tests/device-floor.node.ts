@@ -32,6 +32,7 @@ import { deltaPrepWgsl, deltaRecWgsl, deltaGnormWgsl, deltaChunkPrepWgsl, deltaC
 import { COPY_ROW_WGSL, EMBED_WGSL, prologueWgsl, ARGMAX_PARTIAL_WGSL, ARGMAX_FINAL_WGSL, REP_PENALTY_WGSL } from '../../src/decoder/kernels/misc';
 import { attnImportanceWgsl, gatherRowsWgsl, LOGIT_MASK_WGSL } from '../../src/decoder/kernels/prune';
 import { mtpFuseWgsl, MTP_GATHER_WGSL, MTP_MAP_WGSL, mtpPickWgsl, mtpPickColWgsl, mtpPosWgsl } from '../../src/decoder/kernels/mtp';
+import { draftRowsHistWgsl, draftRowsCutWgsl, draftRowsWriteWgsl } from '../../src/decoder/kernels/draftRows';
 import { SPEC, specBeginWgsl, specIdsWgsl, specAcceptWgsl, specCommitWgsl } from '../../src/decoder/kernels/specResident';
 import { loraDownWgsl, loraUpWgsl, loraSiluMulWgsl, loraTm, loraRj } from '../../src/decoder/lora';
 import { EAGLE_WGSL_KERNELS } from '../../src/neuralDraft';
@@ -135,6 +136,11 @@ function buildAll(names: Set<string>): Built[] {
   for (let K = 1; K <= 7; K++) add('mtpPosWgsl', `K${K}`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT));
   // Wave 2B, the GGUF MTP layer's sync pass: the kept column alone runs attention, o and the MLP
   for (let K = 1; K <= 7; K++) add('mtpPosWgsl', `K${K}-pick`, () => mtpPosWgsl(K, SPEC.POS, SPEC.FEAT, true));
+  // guided MTP draft rows: up to a million ids, every number of end ids
+  for (const [vocab, rows] of [[65_536, 12_288], [151_936, 12_288], [248_320, 12_288], [248_320, 65_536], [1_048_576, 12_288]]) for (let n = 0; n <= 4; n++) {
+    const c = { vocab, rows, core: 4096, eos: Array.from({ length: n }, (_, i) => vocab - 9 * (i + 1)) }, N = `v${vocab} n${rows} e${n}`;
+    add('draftRowsHistWgsl', N, () => draftRowsHistWgsl(c, SPEC.FEAT, SPEC.LAST)); add('draftRowsCutWgsl', N, () => draftRowsCutWgsl(c)); add('draftRowsWriteWgsl', N, () => draftRowsWriteWgsl(c, SPEC.FEAT, SPEC.LAST));
+  }
   for (const [H, qd] of [[1024, 2048], [2048, 2048], [2560, 4096], [4096, 4096]]) add('mtpPickColWgsl', `H${H}-q${qd}`, () => mtpPickColWgsl(H, qd, SPEC.FEAT));
   for (let K = 1; K <= 7; K++) for (const hidden of [1024, 2048, 2560]) {
     const cfg = { C: K + 1, K, vocab: 248_320, eos: [248_044, 248_046], hidden };
@@ -157,6 +163,9 @@ function buildAll(names: Set<string>): Built[] {
           () => ggmlGemvWgsl({ type, type2, C, mode, xf16: f16, out16: f16 && mode === 'swiglu', reduce, lora: { nd: mode === 'swiglu' ? 2 : 1 } }));
       }
     }
+    // the row-mapped draft head: one more storage buffer than the plain store GEMV, every type; the 2-bit types also with their wide C = 1 kernel
+    for (const type of TYPES) for (const q2FastC1 of isTwoBitGpuType(type) ? [false, true] : [false]) add('ggmlGemvWgsl', `${T} ${GPU_QUANTS[type].name} C1 store map${q2FastC1 ? ' wide' : ''}`,
+      () => ggmlGemvWgsl({ type, C: 1, mode: 'store', xf16: f16, reduce, q2FastC1, rowMap: true }));
     if (reduce === 'subgroup') for (let C = 2; C <= 8; C++) for (const mode of ['store', 'add'] as const) add('ggmlQ4McWgsl', `${T} C${C} ${mode}`, () => ggmlQ4McWgsl({ C, mode }));
     // the Q2 word-fold multi-column family by name (fast-sg32-f16 only: subgroups and f16), with and without the fused LoRA epilogue
     if (reduce === 'subgroup') for (const type of TYPES.filter(isTwoBitGpuType)) for (let C = 1; C <= GGML_GEMV_MAX_C; C++) for (const mode of MODES) for (const lora of [false, true]) {
