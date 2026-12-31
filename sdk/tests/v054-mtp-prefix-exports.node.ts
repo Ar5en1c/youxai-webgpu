@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Qwen3Engine } from '../../src/decoder/engine';
 import { GGML, loadGgufModel, randomBlocks, repackForGpu } from '../../src/decoder';
-import { isKMcGpuType, kMcEligible, ggmlKMcWgsl, ggmlGemvName, ggmlGemvRowTile, type GgmlGemvOpts } from '../../src/decoder/gguf/wgsl';
+import { isKMcGpuType, kMcEligible, ggmlK1Wgsl, ggmlKMcWgsl, ggmlGemvName, ggmlGemvRowTile, type GgmlGemvOpts } from '../../src/decoder/gguf/wgsl';
 import { PrefixKvCache, createPrefixKvLayout, type PrefixKvCopyBackend } from '../../src/prefixCache';
 import { writeGguf, f32Bytes, tinyVocab, type KV } from './fixtures/gguf-writer';
 
@@ -157,9 +157,9 @@ export async function main(): Promise<number> {
         assert(ggmlGemvName(o).includes('IQ4_XS-kmc-'), `name ${ggmlGemvName(o)}`);
         assert(ggmlGemvRowTile(o) >= 2, `rowTile ${ggmlGemvRowTile(o)}`);
         const wgsl = strip(ggmlKMcWgsl(o));
-        assert(wgsl.includes('var<workgroup> KV: array<f32, 16>;'), 'workgroup KV table');
+        assert(wgsl.includes('var<workgroup> KV2: array<u32, 256>;'), 'workgroup KV2 packed byte-pair table');
         assert(!wgsl.includes('var<private>'), 'no private array spill');
-        assert(wgsl.includes('wq[bo + 2u + kl]'), 'coalesced 32-lane qs read');
+        assert(wgsl.includes('wq[bo + 2u + hl]') && wgsl.includes('wq[bo + 18u + hl]'), 'unit-stride coalesced qs read');
         assert(wgsl.includes('workgroupBarrier();'), 'uniform workgroupBarrier before loop');
       }
       assert(!kMcEligible({ type: GGML.IQ4_XS, C: 2, mode, xf16: true, reduce: 'workgroup' }), 'workgroup tier excluded');
@@ -315,6 +315,22 @@ export async function main(): Promise<number> {
     assert(pkg.exports['.'].default === './dist/pkg/index.js' && pkg.exports['.'].import === './dist/pkg/index.js' && pkg.exports['.'].types === './dist/pkg/index.d.ts', 'root export');
     assert(pkg.exports['./decoder'].default === './dist/pkg/decoder/index.js' && pkg.exports['./decoder'].import === './dist/pkg/decoder/index.js' && pkg.exports['./decoder'].types === './dist/pkg/decoder/index.d.ts', 'decoder export');
     assert(pkg.exports['./pkg'].default === './dist/pkg/index.js' && pkg.exports['./pkg/decoder'].default === './dist/pkg/decoder/index.js', 'legacy ./pkg exports preserved');
+  });
+
+  await check('roofline 0.5.5 kernels & graph: unit-stride 16L hm4/hm5/hm6/KV2 exact-f32 dot and per-layer fuseGgufQkv()', async () => {
+    const q4 = strip(ggmlK1Wgsl({ type: GGML.Q4_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
+    assert(q4.includes('fn hm4(') && q4.includes('wq[bo + 4u + hl]') && q4.includes('wq[bo + 20u + hl]') && !q4.includes('hiG'), 'Q4_K unit-stride branch-free hm4');
+    const q5 = strip(ggmlK1Wgsl({ type: GGML.Q5_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
+    assert(q5.includes('fn hm5(') && q5.includes('wq[bo + 12u + hl]') && q5.includes('wq[bo + 28u + hl]') && q5.includes('wq[bo + 4u + kw]'), 'Q5_K unit-stride single-qh hm5');
+    const q6 = strip(ggmlKMcWgsl({ type: GGML.Q6_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
+    assert(q6.includes('fn hm6(') && q6.includes('wq[bo + hl]') && q6.includes('wq[bo + 16u + hl]'), 'Q6_K unit-stride hm6');
+    const model = await loadGgufModel(tinyOcc4bIq4xsGguf());
+    const { e } = mockEngine(model.cfg);
+    await e.loadGgufWeights(model);
+    const beforeParts = e.hl.reduce((a: number, l: any) => a + e.ggml.get(l.kind === 'delta' ? l.proj[0] : l.qkv[0]).parts.length, 0);
+    e.fuseGgufQkv();
+    const afterParts = e.hl.reduce((a: number, l: any) => a + e.ggml.get(l.kind === 'delta' ? l.proj[0] : l.qkv[0]).parts.length, 0);
+    assert(afterParts < beforeParts, `fuseGgufQkv must reduce qkv3 dispatches (${beforeParts} -> ${afterParts})`);
   });
 
   console.log(`\nv054-mtp-prefix-exports: ${passed} passed, ${failed} failed`);

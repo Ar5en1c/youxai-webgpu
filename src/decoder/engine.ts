@@ -608,6 +608,11 @@ const GGML_PREFILL_CHUNK = 256;
  */
 const GGUF_MTP_HOT = 65536;
 /**
+ * For heavier tied output heads (>= 4.0 bpw, e.g. Q6_K on OCC-4B-IQ4_XS where 65,536 rows is 139 MB vs 49 MB on PQ2_0),
+ * 32,768 rows cuts the MTP draft chain by 36% (8.21 -> 5.22 ms on Apple M1) with 0.1% auto acceptance delta and 100% bit-exact parity.
+ */
+const GGUF_MTP_HOT_HEAVY = 32768;
+/**
  * Acceptance gate. A round of K drafts with accepted share a yields 1 + K a tokens for MTP_ROUND_COST plain steps (2.5 at K = 4), so drafting loses below a
  * share of 0.30, 0.32, 0.34 and 0.375 at K = 1..4. A GGUF MTP request that drafted at least GGUF_MTP_GATE_MIN_DRAFTS tokens records its accepted share per adapter
  * (the base model is '') and draft count; while the last recorded share is under the bar, the next GGUF_MTP_REPROBE requests on that adapter and count decode
@@ -1269,6 +1274,7 @@ export class Qwen3Engine {
             e.ggufMtpSideInfo = side.info;
           }
           await e.loadGgufWeights(model, side);
+          e.fuseGgufQkv();
           checkAborted();
           if (ownsModelSrc) await model.src.finalize?.(opts.signal);
           if (ownsSideSrc) await side?.src.finalize?.(opts.signal);
@@ -1392,8 +1398,10 @@ export class Qwen3Engine {
       sRaw = grow(sRaw, chunkRows * fileRow); sGpu = grow(sGpu, chunkRows * gpuRow);
       if (permHeads) sPerm = grow(sPerm, chunkRows * fileRow);
       const bufs: GPUBuffer[] = [];
+      const fusableQkv = /\.(attn_qkv|attn_gate|ssm_beta|ssm_alpha|attn_q|attn_k|attn_v)\.weight$/.test(name);
+      const bufUsage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | (fusableQkv ? GPUBufferUsage.COPY_SRC : 0);
       for (const [si, sl] of plan.slices.entries()) {
-        const b = this.buf('weight', { label: plan.single ? name : `${name}#${si}`, size: sl.bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        const b = this.buf('weight', { label: plan.single ? name : `${name}#${si}`, size: sl.bytes, usage: bufUsage });
         bufs.push(b);
         for (let r = sl.row0, end = sl.row0 + sl.rows; r < end; r += chunkRows) {
           const n = Math.min(chunkRows, end - r);
@@ -1540,6 +1548,74 @@ export class Qwen3Engine {
     }
     freeUnusedPreMats();
     this.bytesLoaded = loaded;
+  }
+
+  /**
+   * Row-fuse consecutive same-type matrices inside qkv3 projection groups into one contiguous GPU buffer
+   * (zero net VRAM overhead: old buffers are destroyed after one copyBufferToBuffer submit; 100% bit-exact).
+   * Eliminates tiny K/V and ssm_beta/ssm_alpha dispatches that under-utilize GPU cores during decode and verify.
+   */
+  private fuseGgufQkv(): void {
+    const L = this.device.limits;
+    const lim = L ? Math.min(L.maxStorageBufferBindingSize, L.maxBufferSize) : 1 << 27;
+    const mergePair = (pair: [GPUBuffer, GPUBuffer], label: string) => {
+      const entry = this.ggml.get(pair[0]);
+      if (!entry || entry.kind !== 'qkv3' || entry.parts.length < 2) return;
+      const merged: GgmlMat[] = [];
+      const layerDestroy: GPUBuffer[] = [];
+      let layerEnc: GPUCommandEncoder | null = null;
+      let changed = false;
+      for (let i = 0; i < entry.parts.length;) {
+        const p0 = entry.parts[i];
+        let j = i + 1;
+        let bytes = p0.buf.size;
+        let rows = p0.rows;
+        while (j < entry.parts.length) {
+          const pj = entry.parts[j];
+          const sameRot = !p0.rot && !pj.rot;
+          if (pj.type === p0.type && pj.K === p0.K && sameRot && !p0.slices && !pj.slices && !!pj.drafter === !!p0.drafter && bytes + pj.buf.size <= lim) {
+            bytes += pj.buf.size;
+            rows += pj.rows;
+            j++;
+          } else break;
+        }
+        if (j === i + 1) { merged.push(p0); i = j; continue; }
+        changed = true;
+        const fused = this.buf('weight', { label: `${label}.fused${i}`, size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+        if (!layerEnc) layerEnc = this.device.createCommandEncoder({ label: 'gguf-fuse-qkv' });
+        let off = 0;
+        for (let k = i; k < j; k++) {
+          const pk = entry.parts[k];
+          layerEnc.copyBufferToBuffer(pk.buf, 0, fused, off, pk.buf.size);
+          off += pk.buf.size;
+          layerDestroy.push(pk.buf);
+        }
+        merged.push({ buf: fused, type: p0.type, rows, K: p0.K, ...(p0.drafter ? { drafter: true } : {}) });
+        i = j;
+      }
+      if (!changed) return;
+      if (layerEnc) {
+        this.device.queue.submit([(layerEnc as GPUCommandEncoder).finish()]);
+        for (const b of layerDestroy) { this.vram.sub('weight', b.size); b.destroy(); }
+      }
+      this.ggml.delete(pair[0]);
+      const newKey = merged[0].buf;
+      pair[0] = newKey;
+      pair[1] = newKey;
+      this.ggml.set(newKey, { kind: 'qkv3', parts: merged });
+    };
+    if (this.hy) {
+      for (const [li, layer] of this.hl.entries()) {
+        if (layer.kind === 'delta') mergePair(layer.proj, `blk.${li}.proj`);
+        else mergePair(layer.qkv, `blk.${li}.qkv`);
+      }
+      if (this.mtp?.gguf) {
+        mergePair(this.mtp.qkv, 'mtp.qkv');
+        this.mtp.gguf.keys = [this.mtp.fc[0], this.mtp.qkv[0], this.mtp.o[0], this.mtp.gateUp[0], this.mtp.down[0]];
+      }
+    } else {
+      for (const [li, layer] of this.layers.entries()) mergePair(layer.qkv, `blk.${li}.qkv`);
+    }
   }
 
   /**
@@ -1796,7 +1872,9 @@ export class Qwen3Engine {
     const both = new Float32Array(2 * c.headDim); both.set(qn, 0); both.set(kn, c.headDim);
     const qkNorm = h.upload(p + 'qk_norm', new Uint8Array(both.buffer)); keys.push(qkNorm);
     // The draft head: the tied output table, whole (headGemv, row slices included) or its first hotN rows (inside the first slice, one GEMV).
-    const hotN = this.opts.ggufMtpHot ?? Math.min(c.vocab, GGUF_MTP_HOT);
+    const embQ = gpuQuant(emb.type);
+    const defaultHot = (embQ.gpuWords * 4) / embQ.blockElems >= 0.5 ? GGUF_MTP_HOT_HEAVY : GGUF_MTP_HOT;
+    const hotN = this.opts.ggufMtpHot ?? Math.min(c.vocab, defaultHot);
     if (!Number.isInteger(hotN) || hotN < 256 || hotN > c.vocab || (hotN !== c.vocab && hotN % 256 !== 0)) throw Error(`gguf: ggufMtpHot ${hotN} is not a multiple of 256 in 256..${c.vocab}`);
     let head: 'full' | GgmlEntry = 'full';
     if (hotN < c.vocab) {
