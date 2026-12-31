@@ -184,7 +184,8 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
     let bitDiff = 0; for (let i = 0; i < a[0].length; i++) if (a[0][i] !== b[0][i]) bitDiff++;
     rows.push({ type: GPU_QUANTS[type].name, kernel: 'gemm-short', mode, C: 20, maxRel: bitDiff, bitDiff, ok: bitDiff === 0 && a[0].length > 0 });
   }
-  // v0.5.1: coalesced K-quant multi-column GEMV (ggmlKMcWgsl) across every decode/verify width C = 2, 3, 5, 6, 7, 8, 16 and grouped col0 > 0
+  // v0.5.1 + 0.5.5: coalesced K-quant multi-column GEMV (ggmlKMcWgsl) across every decode/verify width C = 2, 3, 5, 6, 7, 8, 16, grouped col0 > 0,
+  // and bit-exact family check (column c of C = 16 equals C = 1 bit for bit so verify columns match plain decode identically).
   if (o.reduce === 'subgroup' && o.xf16) {
     const kmcTypes = [GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS].filter((t) => types.includes(t));
     for (const type of kmcTypes) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
@@ -192,6 +193,14 @@ export async function verifyGgmlKernels(device: GPUDevice, o: { xf16: boolean; r
       grouped = true;
       for (const C of [7, 8, 16]) await matmulCase('gemv', type, type, C, mode);
       grouped = false;
+      const wide: Uint32Array[] = [], one: Uint32Array[] = [];
+      colBase = 0; await matmulCase('gemv', type, type, 16, mode, false, wide); grouped = true; await matmulCase('gemv', type, type, 16, mode, false, wide); grouped = false;
+      for (let c = 0; c < 16; c++) { colBase = c; await matmulCase('gemv', type, type, 1, mode, false, one); }
+      colBase = undefined;
+      rows.splice(rows.length - 18, 18);
+      let bitDiff = 0;
+      for (let c = 0; c < 16; c++) for (let r = 0; r < rows_; r++) for (const w of wide) if (w[c * rows_ + r] !== one[c][r]) bitDiff++;
+      rows.push({ type: GPU_QUANTS[type].name, kernel: 'gemv-family', mode, C: 16, maxRel: bitDiff, bitDiff, ok: wide.length === 2 && one.length === 16 && bitDiff === 0 });
     }
   }
   // v0.5.1: register-blocked prefill GEMM (ggmlBlkWgsl) on f16 tiers (fast-sg32-f16 and portable-wg-f16): full tile, short tile, tok0 > 0 split plan, and mixed swiglu pairs

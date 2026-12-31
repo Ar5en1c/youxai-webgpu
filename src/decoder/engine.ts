@@ -488,9 +488,10 @@ export interface EngineOptions {
   ggufMtp?: boolean;
   /**
    * Draft vocabulary of the GGUF MTP head: its argmax runs over the first `ggufMtpHot` rows of the tied output table (a multiple of 256, or the
-   * whole vocabulary; BPE ids are roughly in merge order, so a prefix holds the frequent tokens). Default GGUF_MTP_HOT (65,536) or the whole
-   * vocabulary when smaller: on Ternary-Bonsai-2-4B it keeps 95% to 97% of the whole table's accepted drafts at about a fifth of its head GEMV time (Wave 2B sweep and profile).
-   * A draft outside the prefix is never proposed; every emitted token is still the trunk's own argmax, so this changes speed only.
+   * whole vocabulary; BPE ids are roughly in merge order, so a prefix holds the frequent tokens). Defaults to GGUF_MTP_HOT (65,536) for lighter
+   * tied heads (< 4 bpw, e.g. PQ2_0 on Ternary-Bonsai-2-4B) and GGUF_MTP_HOT_HEAVY (32,768) for heavier tied heads (>= 4 bpw, e.g. Q6_K on
+   * OCC-4B-IQ4_XS), or the whole vocabulary when smaller. A draft outside the prefix is never proposed; every emitted token is still the trunk's
+   * own argmax, so this changes speed only.
    */
   ggufMtpHot?: number;
   /**
@@ -609,7 +610,8 @@ const GGML_PREFILL_CHUNK = 256;
 const GGUF_MTP_HOT = 65536;
 /**
  * For heavier tied output heads (>= 4.0 bpw, e.g. Q6_K on OCC-4B-IQ4_XS where 65,536 rows is 139 MB vs 49 MB on PQ2_0),
- * 32,768 rows cuts the MTP draft chain by 36% (8.21 -> 5.22 ms on Apple M1) with 0.1% auto acceptance delta and 100% bit-exact parity.
+ * 32,768 rows cuts the MTP draft chain by ~33% (8.5 -> 5.7 ms balanced ABBA on Apple M1) with 100% bit-exact parity.
+ * Acceptance trade-off vs 65,536 rows: Auto 67.7% -> 67.6% (-0.1%), K=2 67.3% -> 65.9% on the 6-prompt suite and 52.3% -> 47.8% on English+Rust.
  */
 const GGUF_MTP_HOT_HEAVY = 32768;
 /**
@@ -1610,8 +1612,10 @@ export class Qwen3Engine {
         else mergePair(layer.qkv, `blk.${li}.qkv`);
       }
       if (this.mtp?.gguf) {
+        const partBufs = () => { const g = this.ggml.get(this.mtp!.qkv[0]); return g?.kind === 'qkv3' ? g.parts.map((x) => x.buf) : []; };
+        const before = new Set(partBufs());
         mergePair(this.mtp.qkv, 'mtp.qkv');
-        this.mtp.gguf.keys = [this.mtp.fc[0], this.mtp.qkv[0], this.mtp.o[0], this.mtp.gateUp[0], this.mtp.down[0]];
+        this.mtp.gguf.keys = this.mtp.gguf.keys.filter((b) => !before.has(b)).concat(partBufs());
       }
     } else {
       for (const [li, layer] of this.layers.entries()) mergePair(layer.qkv, `blk.${li}.qkv`);

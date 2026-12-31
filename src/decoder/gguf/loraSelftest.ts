@@ -120,7 +120,7 @@ export async function verifyLoraKernels(device: GPUDevice, o: { f16: boolean; to
       return Float32Array.from(w.subarray(0, n), (h) => f16ToF32(h));
     };
     const K = 512, NR = 37;
-    for (const type of [GGML.Q2_0, GGML.PQ2_0, GGML.Q1_0, GGML.Q4_0, GGML.Q4_K]) for (const C of [1, 3]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
+    for (const type of [GGML.Q2_0, GGML.PQ2_0, GGML.Q1_0, GGML.Q4_0, GGML.Q4_K, GGML.Q5_K, GGML.Q6_K, GGML.IQ4_XS]) for (const C of [1, 3]) for (const mode of ['store', 'add', 'swiglu'] as GgmlMode[]) {
       const sw = mode === 'swiglu', DO = sw ? 0 : 6, dstStride = sw ? NR : DO + NR + 3;
       const fileG = randomBlocks(type, NR * K, 31 + type * 3 + C), fileU = randomBlocks(type, NR * K, 57 + type * 5 + C);
       const wG = dequantTensor(type, fileG, NR * K), wU = dequantTensor(type, fileU, NR * K);

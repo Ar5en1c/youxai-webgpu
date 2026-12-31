@@ -317,7 +317,7 @@ export async function main(): Promise<number> {
     assert(pkg.exports['./pkg'].default === './dist/pkg/index.js' && pkg.exports['./pkg/decoder'].default === './dist/pkg/decoder/index.js', 'legacy ./pkg exports preserved');
   });
 
-  await check('roofline 0.5.5 kernels & graph: unit-stride 16L hm4/hm5/hm6/KV2 exact-f32 dot and per-layer fuseGgufQkv()', async () => {
+  await check('roofline 0.5.5 kernels & graph: unit-stride 16L hm4/hm5/hm6/KV2 exact-f32 dot, per-layer fuseGgufQkv(), and 0-leak detachMtp()', async () => {
     const q4 = strip(ggmlK1Wgsl({ type: GGML.Q4_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
     assert(q4.includes('fn hm4(') && q4.includes('wq[bo + 4u + hl]') && q4.includes('wq[bo + 20u + hl]') && !q4.includes('hiG'), 'Q4_K unit-stride branch-free hm4');
     const q5 = strip(ggmlK1Wgsl({ type: GGML.Q5_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
@@ -325,12 +325,41 @@ export async function main(): Promise<number> {
     const q6 = strip(ggmlKMcWgsl({ type: GGML.Q6_K, C: 1, mode: 'store', xf16: true, reduce: 'subgroup' }));
     assert(q6.includes('fn hm6(') && q6.includes('wq[bo + hl]') && q6.includes('wq[bo + 16u + hl]'), 'Q6_K unit-stride hm6');
     const model = await loadGgufModel(tinyOcc4bIq4xsGguf());
-    const { e } = mockEngine(model.cfg);
+    // Measure trunk-only weight baseline (ggufMtp: false) to prove detachMtp() after fuseGgufQkv() returns to exact 0-leak VRAM & buffer count.
+    const trunkOnly = mockEngine(model.cfg, { ggufMtp: false });
+    let trunkWeightBytes = 0;
+    trunkOnly.e.vram = { add(c: string, n: number) { if (c === 'weight') trunkWeightBytes += n; }, sub(c: string, n: number) { if (c === 'weight') trunkWeightBytes -= n; } };
+    await trunkOnly.e.loadGgufWeights(model);
+    trunkOnly.e.fuseGgufQkv();
+    const trunkLiveBufs = trunkOnly.bufs.filter((b) => !b.destroyed).length;
+
+    const { e, bufs } = mockEngine(model.cfg);
+    let weightBytes = 0, actBytes = 0;
+    e.vram = {
+      add(c: string, n: number) { if (c === 'weight') weightBytes += n; else if (c === 'activation') actBytes += n; },
+      sub(c: string, n: number) { if (c === 'weight') weightBytes -= n; else if (c === 'activation') actBytes -= n; },
+    };
     await e.loadGgufWeights(model);
     const beforeParts = e.hl.reduce((a: number, l: any) => a + e.ggml.get(l.kind === 'delta' ? l.proj[0] : l.qkv[0]).parts.length, 0);
+    const beforeMtpParts = e.ggml.get(e.mtp.qkv[0]).parts.length;
     e.fuseGgufQkv();
     const afterParts = e.hl.reduce((a: number, l: any) => a + e.ggml.get(l.kind === 'delta' ? l.proj[0] : l.qkv[0]).parts.length, 0);
-    assert(afterParts < beforeParts, `fuseGgufQkv must reduce qkv3 dispatches (${beforeParts} -> ${afterParts})`);
+    const afterMtpParts = e.ggml.get(e.mtp.qkv[0]).parts.length;
+    assert(afterParts < beforeParts, `fuseGgufQkv must reduce trunk qkv3 dispatches (${beforeParts} -> ${afterParts})`);
+    assert(afterMtpParts < beforeMtpParts, `fuseGgufQkv must fuse MTP Q+K IQ4_XS parts (${beforeMtpParts} -> ${afterMtpParts})`);
+    // Regression guard for P1-1: detachMtp() after fuseGgufQkv() must destroy 100% of fused MTP QKV, unfused attn_v, ffn_up, norms, qk_norm, and owned activations.
+    const mtpKeysBeforeDetach = [...e.mtp.gguf.keys];
+    const mtpOwnedBeforeDetach = e.mtp.owned.map((x: any) => x.b);
+    e.detachMtp();
+    assert(e.mtp === null, 'mtp detached');
+    const leakedKeys = mtpKeysBeforeDetach.filter((b) => !b.destroyed);
+    const leakedOwned = mtpOwnedBeforeDetach.filter((b: any) => !b.destroyed);
+    assert(leakedKeys.length === 0, `leaked ${leakedKeys.length} MTP weight/norm buffers after detachMtp(): ${leakedKeys.map((b) => b.label).join(', ')}`);
+    assert(leakedOwned.length === 0, `leaked ${leakedOwned.length} MTP owned buffers after detachMtp()`);
+    const liveAfterDetach = bufs.filter((b) => !b.destroyed && b !== e.featBuf);
+    assert(liveAfterDetach.length === trunkLiveBufs, `live buffers after detachMtp (${liveAfterDetach.length}) != trunk-only (${trunkLiveBufs}); leaked: ${liveAfterDetach.filter((b) => b.label.startsWith('blk.4.') || b.label.startsWith('mtp.')).map((b) => b.label).join(', ')}`);
+    assert(weightBytes === trunkWeightBytes, `weight VRAM after detachMtp (${weightBytes} B) != trunk-only (${trunkWeightBytes} B), delta=${weightBytes - trunkWeightBytes} B`);
+    assert(actBytes === (e.featBuf ? e.featBuf.size : 0), `activation VRAM after detachMtp (${actBytes} B) != engine featBuf (${e.featBuf ? e.featBuf.size : 0} B)`);
   });
 
   console.log(`\nv054-mtp-prefix-exports: ${passed} passed, ${failed} failed`);
