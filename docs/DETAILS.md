@@ -6,9 +6,28 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu`. This tree is `v0.5.3`. The API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu`. This tree is `v0.5.6`. The API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## What's new in v0.5.6
+
+`0.5.6` is the release after `0.5.3` on npm. `0.5.4` and `0.5.5` were local builds, so it includes their changes. The full list, with limits and credits, is in the [changelog](../CHANGELOG.md).
+
+Measured on `OCC-4B-IQ4_XS` in Chrome 159 with `draft: 2`, over ten prompts in Hindi, Chinese, Japanese, Russian and Arabic:
+
+| Machine | Plain tok/s | Drafting tok/s | Against plain | Drafts accepted |
+|---|---:|---:|---:|---:|
+| Apple M1 | 21.55 | 31.92 | 1.48x | 47.8% |
+| RTX 5070 | 168.2 | 192.1 | 1.14x | 47.8% |
+
+All 252 test replies on the M1 and all 468 on the RTX 5070 matched plain decoding by SHA-256. The two machines gave the same hash on 18 of 18 prompts. The receipt files for these runs aren't in this repo yet.
+
+New options and calls:
+- `ggufMtpRows: 'guided' | 'prefix'` on `loadGguf` picks the token ids the draft head scores. `'guided'` is the default for output tables of 4 bits per weight and up. `'prefix'` is the fixed list from `0.5.5`.
+- `engine.mtpHead.rows` tells you which one is in use.
+- `verifyDraftRows` runs the draft list shaders against a plain JavaScript version on your GPU.
+- `pinned`, `tag` and `admit: 'reuse'` control the prefix cache for pages that change.
 
 ## What's new in v0.5.3
 

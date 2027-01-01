@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.5.6] - 2027-01-01
+
+Speculative drafting now pays off in Hindi, Chinese, Japanese, Russian and Arabic, and Qwen3.5 GGUFs split Hindi and Thai text correctly.
+
+0.5.4 and 0.5.5 never went to npm, so this is the upgrade from 0.5.3 and includes their changes.
+
+### Speed
+
+`OCC-4B-IQ4_XS` in Chrome 159, in tokens per second. 0.5.3 couldn't draft with this file at all.
+
+| Suite | GPU | Plain | Drafting | Against plain |
+|---|---|---:|---:|---:|
+| Multilingual, 10 prompts | Apple M1, `draft: 2` | 21.55 | 31.92 | 1.48x |
+| | RTX 5070, `draft: 2` | 168.2 | 192.1 | 1.14x |
+| Hinglish, and Chinese with JS | Apple M1, `draft: 2` | 21.19 | 32.88 | 1.55x |
+| | RTX 5070, `draft: 2` | 168.0 | 199.9 | 1.19x |
+| English and code, 6 prompts | Apple M1, Auto | 20.95 | 37.89 | 1.81x |
+| | RTX 5070, `draft: 2` | 167.6 | 227.5 | 1.36x |
+
+Against 0.5.5, a local build, the multilingual suite is 55.8% faster on the M1 and 52.9% faster on the RTX 5070. All 252 test replies on the M1 and all 468 on the RTX 5070 matched plain decoding by SHA-256, and the two GPUs agreed on 18 of 18 prompts.
+
+### New in 0.5.6
+
+- The draft head scores 12,288 token ids that the GPU picks again every round from the main model's own scores. 0.5.5 always scored the first 32,768. This is the default for output tables of 4 bits per weight and up. `ggufMtpRows: 'prefix'` brings the fixed list back, and 2-bit models still use it.
+- On Apple GPUs, K-quant and `IQ4_XS` models keep drafting down to 20% accepted. The old bar was 35%. In one session of 18 mixed prompts, 0.5.5 blocked drafting on 16 and 0.5.6 on none, on both GPUs.
+- `mtpHead.rows` tells you which list is in use, and `verifyDraftRows` tests the new kernels on your GPU.
+
+### From 0.5.5
+
+- Faster kernels for K-quant and `IQ4_XS` weights, built after profiling every kernel against the M1's memory bandwidth.
+- Each layer's Q, K and V weights run in one dispatch where their types match.
+- All 576 kernel self-tests pass on the M1 and on the RTX 5070.
+
+### From 0.5.4
+
+- `IQ4_XS` GGUFs can use their built-in MTP draft layer.
+- The prefix cache has `pinned`, `tag` and `admit: 'reuse'`, for pages that change. You have to opt in.
+- `import('youxai-webgpu')` works from `node_modules` in Node 22.
+
+### Fixed
+
+- GGUFs with the `qwen35` tokenizer had Hindi and Thai words cut at every vowel sign, so Hindi took 1.53x as many tokens as it should. 0.5.3 has this bug. On 30 test texts checked against Hugging Face `tokenizers`, 0.5.5 matched 15 and 0.5.6 matches all 30.
+
+### Upgrading
+
+- On NVIDIA, pass `draft: 2`. Auto is slower for now (184.6 against 192.1 tok/s on the RTX 5070, multilingual suite), because its cost table is out of date.
+- Saved prompts from 0.5.3 have to be made again for K-quant and `IQ4_XS` models, because their kernels changed. Saved Hindi or Thai prompts on Qwen3.5 models need it too, because the text now gets different token ids.
+
+### Limits
+
+- Tested in Chrome on one Apple M1 and one RTX 5070, with one model, one quantization and 18 prompts. 0.5.6 hasn't run on AMD or Intel, or in Safari or Firefox.
+- The check that runs when a model loads doesn't cover the new draft list shaders. The main model still checks every draft, so a fault there costs speed and can't change the reply. `verifyDraftRows` tests them directly.
+- One Japanese prompt only breaks even on the RTX 5070 (1.01x), and an 8-token English reply runs at 0.86x plain there.
+- Once the gate trips, it still blocks drafting for the next eight requests.
+
+### Credits
+
+[NanoSpec](https://arxiv.org/abs/2605.26444), [SpecVocab](https://arxiv.org/abs/2602.13836) and [DynaSpec](https://arxiv.org/abs/2510.13847) chose draft vocabularies on the fly before this. OCC-4B is by [occ-ai](https://huggingface.co/occ-ai/OCC-4B-GGUF).
+
+Claude Opus 5.6 wrote the code and ran the RTX 5070 tests, which haven't had a second audit. Gemini 4 Neon audited the M1 run.
+
 ## [0.5.4] - 2026-12-30
 
 Faster `IQ4_XS` decoding, package imports that work under Node 22, and prefix cache controls for pages that change.

@@ -38,7 +38,24 @@ Tokens a second in Chrome 159, against wllama 4.1.0, which is llama.cpp for the 
 
 Drafting means a small helper guesses the next few words and the model checks them in one go. The text stays the same as without it.
 
-I ran these on December 24, 2026 with the 0.5.1 builds, on one Mac and one PC, with four prompts and 128 new tokens each. wllama ran at its default settings with every layer on the graphics card. I haven't raced 0.5.3 again. Bonsai's drafting needs a file we packed ourselves, and wllama can't open that one, so its column is empty there.
+I ran these on December 24, 2026 with the 0.5.1 builds, on one Mac and one PC, with four prompts and 128 new tokens each. wllama ran at its default settings with every layer on the graphics card. I haven't raced a newer build. Bonsai's drafting needs a file we packed ourselves, and wllama can't open that one, so its column is empty there.
+
+### Drafting outside English
+
+The helper used to pick from a fixed list of mostly English word pieces. In 0.5.5, a build I never released, that made drafting slower than no drafting over ten prompts in Hindi, Chinese, Japanese, Russian and Arabic. In 0.5.6 the list follows the text. These are tokens a second on the same ten prompts, with OCC-4B (`IQ4_XS`) in Chrome 159 and two guesses at a time.
+
+| Machine | no drafting | with drafting | gain |
+|---|---:|---:|---:|
+| Apple M1 | 21.55 | 31.92 | 1.48x |
+| RTX 5070 | 168.2 | 192.1 | 1.14x |
+
+Every reply matched plain decoding, and both machines gave the same text on all 18 test prompts (these ten, six in English and two mixed). Claude Opus 5.6 ran the RTX 5070 test and nobody has audited that one yet. Gemini 4 Neon audited the M1 run.
+
+Drafting needs a file that has its own draft layer, like [`OCC-4B-IQ4_XS.gguf`](https://huggingface.co/occ-ai/OCC-4B-GGUF). You ask for it like this:
+
+```ts
+engine.generate([{ role: 'user', content: 'भारत की राजधानी क्या है?' }], { drafter: 'mtp', draft: 2, maxNewTokens: 64 });
+```
 
 We don't win everywhere. In my November test LiteRT-LM got the first word out 3.1 to 7.2 times sooner on Gemma 4 with the RTX 5070. The races against WebLLM and Transformers.js, and every limit, are in [the details](docs/DETAILS.md).
 
@@ -58,7 +75,13 @@ Nobody has run it on Intel, AMD, Qualcomm or Mali graphics yet. There are slower
 
 ## It checks the card's math
 
-Some graphics cards return wrong numbers without any error. I found that out the hard way with [a bug on NVIDIA cards](https://crbug.com/535116173) that turned a model's answers into fluent nonsense. So when a model loads, the engine tests its new fast shaders against the right answer, worked out on the CPU, and switches to the older ones if they disagree.
+Some graphics cards return wrong numbers without any error. I found that out the hard way with [a bug on NVIDIA cards](https://crbug.com/535116173) that turned a model's answers into fluent nonsense. So when a model loads, the engine tests its new fast shaders against the right answer, worked out on the CPU, and switches to the older ones if they disagree. The draft list shaders new in 0.5.6 aren't part of that test. If they go wrong you lose speed, and the text stays the same.
+
+## Coming from 0.5.3
+
+- Saved prompts have to be made again for K-quant and `IQ4_XS` models.
+- Qwen3.5 files used to cut Hindi and Thai words at every vowel sign, so Hindi took 1.53x as many tokens as it should. That's fixed. Saved Hindi and Thai prompts for those models need making again too.
+- On NVIDIA cards, pass `draft: 2` when you draft. The automatic setting is slower there for now.
 
 ## Coming from 0.4.0
 
@@ -66,7 +89,7 @@ Some graphics cards return wrong numbers without any error. I found that out the
 - A complete Gemma copy still opens, offline too. A Gemma download that stopped halfway starts over, because 0.4.0 didn't note which version of the file it had.
 - If you wrote your own file source, it can now get up to 3 reads at once. Pass `coalesce: false` to go back to one.
 
-0.5.0, 0.5.1 and 0.5.2 never went to npm.
+0.5.0, 0.5.1, 0.5.2, 0.5.4 and 0.5.5 never went to npm.
 
 ## More
 
