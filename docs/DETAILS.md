@@ -6,9 +6,13 @@ A zero-dependency WebGPU inference runtime that runs quantized language models i
 
 It runs Qwen3.5-2B (hybrid Gated DeltaNet + attention) with two exact speculative drafters, Qwen3.5's own 1-layer MTP head (the default, no training) and our trained EAGL1 drafter, and Gemma 4 E2B (first published as `gemma4-webgpu-engine`).
 
-Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu`. This tree is `v0.5.6`. The API will change.
+Status: alpha. With the drafter on ("Turbo"), every output is SHA-256 exact against plain greedy decode in the same browser: 12 of 12 pairs with the MTP head and 12 of 12 with EAGL1 in the runs below, 0 mismatches. Published on npm as `youxai-webgpu`. This tree is `v0.5.7`. The API will change.
 
 Most of the engine and demo code was written with Claude Code, which also ran many of the benchmark jobs. Kuldeep Singh designed the architecture, the experiments and the checks, and verified every receipt.
+
+## What's new in v0.5.7
+
+`0.5.7` fixes one bug that's in `0.5.3` and `0.5.6`. A request that saved its prompt and drafted with MTP could open its reply with a token from the prompt, with no error. If you use `prefixCache` and `drafter: 'mtp'` together, please upgrade. The [changelog](../CHANGELOG.md) has the cause, who it affects and the tests.
 
 ## What's new in v0.5.6
 

@@ -77,6 +77,11 @@ Nobody has run it on Intel, AMD, Qualcomm or Mali graphics yet. There are slower
 
 Some graphics cards return wrong numbers without any error. I found that out the hard way with [a bug on NVIDIA cards](https://crbug.com/535116173) that turned a model's answers into fluent nonsense. So when a model loads, the engine tests its new fast shaders against the right answer, worked out on the CPU, and switches to the older ones if they disagree. The draft list shaders new in 0.5.6 aren't part of that test. If they go wrong you lose speed, and the text stays the same.
 
+## Coming from 0.5.6
+
+- If you use `prefixCache` and `drafter: 'mtp'` together, 0.5.6 can get the first token of a reply wrong, and you won't see an error. 0.5.3 has the same bug. 0.5.7 fixes it.
+- Prompts you saved with 0.5.6 still open.
+
 ## Coming from 0.5.3
 
 - Saved prompts have to be made again for K-quant and `IQ4_XS` models.

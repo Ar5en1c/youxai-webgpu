@@ -4,7 +4,7 @@
 //   2. prefixCache: 0.5.3-exact default LRU on multi-turn & interleaved chats, importPrefix/exportPrefix saveLiveSlot admission,
 //      warm({ tag, pinned }) in-place upgrade, dense-cache supersede protection, zero-allocation planDeltaSnap pre-check on pinned caches,
 //      and opt-in scan-resistant admit: 'reuse' for unpinned warmed schemas under dynamic per-page scans;
-//   3. Node 22 package.json exports pointing cleanly to built dist/pkg ESM JS + .d.ts (version 0.5.6).
+//   3. Node 22 package.json exports pointing cleanly to built dist/pkg ESM JS + .d.ts (version 0.5.7).
 import fs from 'node:fs';
 import path from 'node:path';
 import { Qwen3Engine } from '../../src/decoder/engine';
@@ -307,9 +307,9 @@ export async function main(): Promise<number> {
     }
   });
 
-  await check('package.json Node 22 exports & version 0.5.6: "." and "./decoder" resolve to built dist/pkg JS + .d.ts (never ./src/*.ts)', () => {
+  await check('package.json Node 22 exports & version 0.5.7: "." and "./decoder" resolve to built dist/pkg JS + .d.ts (never ./src/*.ts)', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-    assert(pkg.version === '0.5.6', `expected version 0.5.6, got ${pkg.version}`);
+    assert(pkg.version === '0.5.7', `expected version 0.5.7, got ${pkg.version}`);
     assert(pkg.main === './dist/pkg/index.js', `main=${pkg.main}`);
     assert(pkg.types === './dist/pkg/index.d.ts', `types=${pkg.types}`);
     assert(pkg.exports['.'].default === './dist/pkg/index.js' && pkg.exports['.'].import === './dist/pkg/index.js' && pkg.exports['.'].types === './dist/pkg/index.d.ts', 'root export');

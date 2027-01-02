@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.5.7] - 2027-01-02
+
+If you use `prefixCache` and `drafter: 'mtp'` together, please upgrade. In 0.5.3 and 0.5.6 that combination can get the first token of a reply wrong, and you won't see an error.
+
+### Fixed
+
+- A request that saves its prompt and drafts with MTP could open its reply with a token from your own prompt. The rest of the reply then carried on from there. 0.5.3 and 0.5.6 both do this with Qwen3.5 models. 0.4.0 doesn't.
+
+### Who it affects
+
+Saving is on by default once you turn on `prefixCache`, so you can run into this without asking for it. It can happen on the first question, and on later turns of a chat that add ten or more tokens.
+
+Plain decoding is fine, and so is drafting with `savePrefix: false`. Use that if you can't upgrade yet.
+
+### The fix
+
+The first token sits in a small GPU buffer until it's copied out. Getting the draft layer ready for the prompt uses the same buffer. When a request saved its prompt, that step ran before the copy, so the copy picked up a prompt token instead.
+
+0.5.7 does the copy first. It's four lines in `src/decoder/engine.ts`. The GPU runs the same commands as before, in a different order, and no shader changed.
+
+Prompts saved with 0.5.6 still open. If you're coming from 0.5.3, the upgrade notes under 0.5.6 apply to you too.
+
+### Tests
+
+- There's a new Node test, `prefix-mtp-first-token`. It runs the real engine on a fake GPU and checks every reply against plain decoding, with the prompt cold or cached, drafting on or off, and saving on or off. It also tries every prompt length from 8 to 100 tokens, and a chat of four turns. Five of its six checks fail on 0.5.6, and all six pass now.
+- I sent the same kinds of requests to 0.5.3 and 0.4.0 on that fake GPU. 0.5.3 has the bug and 0.4.0 doesn't.
+- I also ran 0.4.0, 0.5.3, 0.5.6 and 0.5.7 in Chrome on an Apple M1, with Ternary-Bonsai-2-4B. Each got the same six prompts, three first questions and a chat of three turns, and I compared the first 24 tokens with plain decoding. 0.5.3 and 0.5.6 were wrong on all six. 0.4.0 and 0.5.7 matched every time.
+- I haven't run 0.5.7 on the RTX 5070, or in Safari or Firefox.
+
+Claude Opus 5.6 found the bug, wrote the fix and the test, and ran the checks.
+
 ## [0.5.6] - 2027-01-01
 
 Speculative drafting now pays off in Hindi, Chinese, Japanese, Russian and Arabic, and Qwen3.5 GGUFs split Hindi and Thai text correctly.
