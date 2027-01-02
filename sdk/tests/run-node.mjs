@@ -54,6 +54,7 @@ const AJV_FREE = new Set([
   'opfs-model-cache',
   'v054-mtp-prefix-exports',
   'script-aware-mtp',
+  'prefix-mtp-first-token',
 ]);
 const { Ajv2020, AjvDraft7 } = AJV_FREE.has(name) ? {} : loadAjv();
 const ajvFactory = (schema) => {

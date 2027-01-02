@@ -4525,10 +4525,11 @@ export class Qwen3Engine {
   }
 
   /** Submit the encoder with a copy of ids[0] into a fresh readback slot; resolves to that id. */
-  private submitWithRead(enc: GPUCommandEncoder, workTokens = 1): Promise<number> {
+  private submitWithRead(enc: GPUCommandEncoder, workTokens = 1, afterCopy?: () => void): Promise<number> {
     if (this.readRing.length < 8) for (let i = this.readRing.length; i < 8; i++) this.readRing.push(this.buf('activation', { size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }));
     const rb = this.readRing[this.readNext++ % this.readRing.length];
     enc.copyBufferToBuffer(this.bufs.ids, 0, rb, 0, 4);
+    afterCopy?.(); // work in the same submission that may overwrite ids[0]
     this.device.queue.submit([enc.finish()]);
     this.releaseStaging(enc);
     this.uniUsed = 0;
@@ -4811,8 +4812,8 @@ export class Qwen3Engine {
         };
         try {
           this.encodeFeatureCopy(enc, 1); // the prefill's head left the last prompt column's final-norm row in x16[0]
-          if (useMtp && !deferMtp) this.encodeMtpPromptEnd(enc);
-          const first = this.submitWithRead(enc, prefillWork);
+          // The prompt's MTP rows load prompt ids into bufs.ids (encodeMtpChunk), so token 0 is copied out first.
+          const first = this.submitWithRead(enc, prefillWork, useMtp && !deferMtp ? () => this.encodeMtpPromptEnd(enc) : undefined);
           prefilled = true;
           this.savePromptPrefix(ids, o);
           let last = await first;
